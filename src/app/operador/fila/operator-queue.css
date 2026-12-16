@@ -1,0 +1,95 @@
+.credit-queue-page { display: grid; gap: 16px; min-width: 0; }
+.credit-queue-page .a2-heading { align-items: center; margin: 0; }
+.credit-queue-page .a2-heading h1 { font-size: clamp(22px, 2vw, 30px); letter-spacing: -.035em; }
+.credit-queue-page .a2-description { margin-top: 5px; }
+.credit-queue-page > .a2-alert { margin: 0; }
+.credit-queue-page > .a2-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.credit-queue-page .a2-metric { display: grid; min-width: 0; gap: 5px; padding: 13px 15px; border-color: var(--admin-line); border-radius: 11px; background: var(--admin-surface); }
+.credit-queue-page .a2-metric > div span, .credit-queue-page .a2-metric > small { color: var(--admin-muted); font-size: 11px; }
+.credit-queue-page .a2-metric > strong { font-size: 23px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.credit-queue-page .a2-queue-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 292px); align-items: start; gap: 14px; }
+.credit-queue-page .a2-panel { min-width: 0; padding: 16px; border-color: var(--admin-line); border-radius: 12px; box-shadow: 0 1px 2px color-mix(in srgb, var(--admin-ink) 5%, transparent); }
+.credit-queue-page .a2-panel-heading { align-items: center; gap: 12px; margin-bottom: 13px; }
+.credit-queue-page .a2-panel-heading h2 { font-size: 15px; letter-spacing: -.015em; }
+.credit-queue-page .a2-panel-heading p { margin-top: 3px; font-size: 11px; }
+.credit-queue-page .a2-queue-results { display: grid; gap: 12px; }
+.credit-queue-page .a2-query-form { display: grid; gap: 10px; }
+.credit-queue-page .a2-query-form > label { min-width: 0; }
+.credit-queue-page .a2-queue-filters { display: grid; grid-template-columns: minmax(150px, 1.4fr) repeat(3, minmax(95px, .8fr)) auto auto; align-items: end; gap: 8px; }
+.credit-queue-page .a2-queue-filters > label, .credit-queue-page .a2-control-disclosure label, .credit-queue-page .a2-save-filter label { display: grid; min-width: 0; gap: 5px; color: var(--admin-muted); font-size: 10px; font-weight: 600; }
+.credit-queue-page .a2-queue-filters input, .credit-queue-page .a2-queue-filters select, .credit-queue-page .a2-control-disclosure input, .credit-queue-page .a2-control-disclosure select, .credit-queue-page .a2-save-filter input, .credit-queue-page .a2-bulk-bar select { width: 100%; min-width: 0; min-height: 36px; padding: 7px 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 11px; }
+.credit-queue-page .a2-queue-filters .a2-check-field { display: flex; min-height: 36px; align-items: center; gap: 6px; white-space: nowrap; }
+.credit-queue-page .a2-check-field input, .credit-queue-page .a2-row-select input { width: 15px; min-height: auto; height: 15px; accent-color: var(--admin-accent); }
+.credit-queue-page .a2-filter-tabs { display: flex; gap: 5px; overflow-x: auto; padding: 0 0 4px; border-bottom: 1px solid var(--admin-line); }
+.credit-queue-page .a2-filter-tabs a { display: inline-flex; flex: 0 0 auto; min-height: 34px; align-items: center; gap: 7px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px; color: var(--admin-muted); font-size: 11px; text-decoration: none; }
+.credit-queue-page .a2-filter-tabs a[aria-current="page"] { border-color: var(--admin-line); color: var(--admin-ink); background: color-mix(in srgb, var(--admin-ink) 4%, var(--admin-surface)); font-weight: 650; }
+.credit-queue-page .a2-filter-tabs span { color: var(--admin-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.credit-queue-page .a2-bulk-bar { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--admin-line); border-radius: 8px; background: color-mix(in srgb, var(--admin-ink) 3%, var(--admin-surface)); font-size: 11px; }
+.credit-queue-page .a2-bulk-bar select { width: auto; min-width: 140px; }
+.credit-queue-page .a2-record-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.credit-queue-page .a2-queue-row { display: grid; grid-template-columns: 18px minmax(200px, 1fr) minmax(145px, auto) minmax(100px, auto) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); }
+.credit-queue-page .a2-queue-row.is-waiting { border-color: color-mix(in srgb, var(--admin-accent) 40%, var(--admin-line)); background: color-mix(in srgb, var(--admin-accent) 4%, var(--admin-surface)); }
+.credit-queue-page .a2-row-select { display: grid; place-items: center; }
+.credit-queue-page .a2-queue-person { display: grid; min-width: 0; gap: 3px; }
+.credit-queue-page .a2-queue-person > a { overflow: hidden; color: var(--admin-ink); font-size: 13px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.credit-queue-page .a2-queue-person > span, .credit-queue-page .a2-queue-status > small { color: var(--admin-muted); font-size: 10px; }
+.credit-queue-page .a2-badge-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.credit-queue-page .a2-badge { font-size: 9px; }
+.credit-queue-page .a2-queue-offer { display: grid; gap: 3px; text-align: right; }
+.credit-queue-page .a2-queue-offer > strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+.credit-queue-page .a2-queue-offer > span:last-child { color: var(--admin-muted); font-size: 10px; }
+.credit-queue-page .a2-queue-status { display: grid; justify-items: start; gap: 4px; }
+.credit-queue-page .a2-queue-actions { display: flex; align-items: center; gap: 5px; }
+.credit-queue-page .a2-button { min-height: 34px; padding: 0 10px; border-radius: 7px; font-size: 10px; }
+.credit-queue-page .a2-row-menu { position: relative; }
+.credit-queue-page .a2-row-menu > summary { display: grid; min-height: 34px; place-items: center; padding: 0 8px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font-size: 10px; cursor: pointer; list-style: none; }
+.credit-queue-page .a2-row-menu[open] > div { position: absolute; z-index: 8; top: calc(100% + 5px); right: 0; display: grid; min-width: 190px; gap: 7px; padding: 9px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); box-shadow: 0 10px 30px color-mix(in srgb, var(--admin-ink) 14%, transparent); }
+.credit-queue-page .a2-row-menu form { display: grid; gap: 6px; }
+.credit-queue-page .a2-row-menu a, .credit-queue-page .a2-row-menu button { color: var(--admin-ink); font: inherit; font-size: 10px; text-align: left; }
+.credit-queue-page .a2-queue-sidebar { display: grid; gap: 12px; }
+.credit-queue-page .a2-queue-percent { display: block; font-size: 28px; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.credit-queue-page .a2-helptext { margin: 6px 0 0; color: var(--admin-muted); font-size: 10px; line-height: 1.5; }
+.credit-queue-page .a2-stat-rows { display: grid; gap: 7px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--admin-line); }
+.credit-queue-page .a2-stat-rows span { display: flex; justify-content: space-between; gap: 10px; color: var(--admin-muted); font-size: 10px; }
+.credit-queue-page .a2-stat-rows b { color: var(--admin-ink); font-variant-numeric: tabular-nums; }
+.credit-queue-page .a2-control-disclosure { padding: 9px 0; border-top: 1px solid var(--admin-line); }
+.credit-queue-page .a2-control-disclosure > summary { color: var(--admin-ink); font-size: 11px; font-weight: 600; cursor: pointer; }
+.credit-queue-page .a2-control-disclosure form { display: grid; gap: 8px; margin-top: 9px; }
+.credit-queue-page .a2-switch-form { padding-top: 9px; border-top: 1px solid var(--admin-line); }
+.credit-queue-page .a2-switch { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border: 0; color: var(--admin-ink); background: transparent; font: inherit; font-size: 10px; text-align: left; cursor: pointer; }
+.credit-queue-page .a2-switch span { padding: 4px 8px; border-radius: 999px; color: var(--admin-accent); background: color-mix(in srgb, var(--admin-accent) 10%, var(--admin-surface)); font-weight: 700; }
+.credit-queue-page .a2-queue-bottom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.credit-queue-page .a2-queue-bottom .a2-panel { height: auto; }
+.credit-queue-page .a2-compact-list, .credit-queue-page .a2-saved-filters { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.credit-queue-page .a2-compact-list a { display: grid; gap: 3px; padding: 8px 0; border-bottom: 1px solid var(--admin-line); color: var(--admin-ink); text-decoration: none; }
+.credit-queue-page .a2-compact-list a > strong, .credit-queue-page .a2-saved-filters a { font-size: 11px; }
+.credit-queue-page .a2-compact-list a > span, .credit-queue-page .a2-compact-list a > small { color: var(--admin-muted); font-size: 10px; }
+.credit-queue-page .a2-saved-filters li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.credit-queue-page .a2-saved-filters form button { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--admin-line); border-radius: 6px; color: var(--admin-muted); background: var(--admin-surface); cursor: pointer; }
+.credit-queue-page .a2-save-filter { display: grid; gap: 7px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--admin-line); }
+.credit-queue-page .a2-pagination { margin-top: 7px; }
+
+@media (max-width: 1200px) {
+  .credit-queue-page .a2-queue-layout { grid-template-columns: minmax(0, 1fr) 250px; }
+  .credit-queue-page .a2-queue-filters { grid-template-columns: repeat(3, minmax(100px, 1fr)); }
+  .credit-queue-page .a2-queue-row { grid-template-columns: 18px minmax(170px, 1fr) minmax(125px, auto) auto; }
+  .credit-queue-page .a2-queue-status { display: none; }
+}
+@media (max-width: 900px) {
+  .credit-queue-page .a2-queue-layout { grid-template-columns: 1fr; }
+  .credit-queue-page .a2-queue-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .credit-queue-page .a2-queue-bottom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .credit-queue-page { gap: 11px; }
+  .credit-queue-page > .a2-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .credit-queue-page .a2-metric { padding: 10px; }
+  .credit-queue-page .a2-metric > strong { font-size: 19px; }
+  .credit-queue-page .a2-panel { padding: 12px; }
+  .credit-queue-page .a2-queue-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .credit-queue-page .a2-queue-row { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 7px; padding: 9px; }
+  .credit-queue-page .a2-queue-offer { grid-column: 2; grid-row: 2; text-align: left; }
+  .credit-queue-page .a2-queue-actions { grid-column: 3; grid-row: 1 / span 2; flex-direction: column; align-items: stretch; }
+  .credit-queue-page .a2-row-menu[open] > div { right: 0; }
+  .credit-queue-page .a2-queue-sidebar, .credit-queue-page .a2-queue-bottom { grid-template-columns: 1fr; }
+}

@@ -16,6 +16,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { APPLICATION_STATUS_LABELS, formatCents, waitLabel } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 import { normalizeSavedQueueFilter } from "@/lib/operator/saved-queue-filter";
+import "./operator-queue.css";
 
 const clock = () => Date.now();
 const isFuture = (iso: string) => Date.parse(iso) > clock();
@@ -111,7 +112,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const sequenceHref = (id: string) => `/operador/analise?id=${id}&queue_return=${encodeURIComponent(queueReturn)}`;
   const returnField = <input type="hidden" name="return_to" value={queueReturn} />;
   const assignOptions = <>{creditTeam.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}</option>)}</>;
-  return <AdminScreen>
+  return <AdminScreen><div className="credit-queue-page">
     <AdminHeading title="Fila de análise" description="Priorize fichas pelo tempo de espera, cliente na loja e prazo de resposta." actions={<div className="a2-option-row">
       {canCredit && <form action={claimNextApplication}>{returnField}<AdminSubmit><Play size={14} /> Pegar próxima</AdminSubmit></form>}
       {(openCounts.aguardando ?? 0) > 0 && <Link className="a2-button is-secondary" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}>{canCredit ? "Analisar sequência" : "Consultar sequência"}</Link>}
@@ -235,5 +236,5 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         </>}
       </AdminPanel>
     </div>
-  </AdminScreen>;
+  </div></AdminScreen>;
 }
