@@ -15,9 +15,9 @@ export function AnalysisInsights({ commitment, signals }: { commitment: Commitme
       <span>{formatCents(Number(commitment.proposed_monthly_cents))} desta proposta{Number(commitment.other_monthly_cents) ? ` + ${formatCents(Number(commitment.other_monthly_cents))} de ${commitment.other_sales} outra(s) compra(s) ativa(s)` : ""}{commitment.income_cents ? ` · renda ${formatCents(Number(commitment.income_cents))}` : ""}</span>
       {ratio !== null && <span className="commitment-bar"><span style={{ width: `${Math.min(100, Math.round(ratio * 100))}%` }} /></span>}
     </div>}
-    <h3 className="insights-title">Sinais para conferir</h3>
+    <div className="insights-title-row"><h3 className="insights-title">Sinais para conferir</h3>{signals.length > 0 && <span className="insights-count">{signals.length}</span>}</div>
     {signals.length === 0 ? <p className="insight-ok"><ShieldCheck size={14} /> Nenhum sinal encontrado.</p>
-      : <ul className="insight-list">{signals.map((signal) => <li key={signal.kind}><AlertTriangle size={14} /> {signal.text}</li>)}</ul>}
+      : <ul className="insight-list insight-list-compact">{signals.map((signal) => <li key={signal.kind}><AlertTriangle size={14} /> {signal.text}</li>)}</ul>}
     <p className="status-explainer">Apoio à análise. A decisão é sua; nada aqui aprova, recusa ou bloqueia.</p>
   </section>;
 }

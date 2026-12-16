@@ -90,41 +90,49 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
       <p className={result.schedule.withinCap === false ? "form-error" : "info-banner"} role="status">{scheduleMessage}</p>
     </div>}
 
-    {result.categories.length > 0 && <div className="mt-2 overflow-x-auto"><h3 className="insights-title">Despesas por categoria (mensal)</h3>
+    {result.categories.length > 0 && <details className="capacity-more"><summary>Despesas por categoria ({result.categories.length})</summary><div className="mt-2 overflow-x-auto">
       <table className="data-table"><thead><tr><th>Categoria</th><th>Extratos</th><th>Declarado</th><th>Usado</th></tr></thead><tbody>
         {result.categories.map((row) => <tr key={row.category}><td>{EXPENSE_CATEGORIES[row.category]}</td><td>{formatCents(row.statementCents)}</td><td>{formatCents(row.declaredCents)}</td><td>{formatCents(row.usedCents)} <small>({row.source})</small></td></tr>)}
         {result.extraCents > 0 && <tr><td>Ajustes manuais do analista</td><td>—</td><td>—</td><td>{formatCents(result.extraCents)}</td></tr>}
         {result.internalMonthlyCents > 0 && <tr><td>Parcelas ativas na CredMaisPay</td><td>—</td><td>—</td><td>{formatCents(result.internalMonthlyCents)}</td></tr>}
-      </tbody></table></div>}
+      </tbody></table></div></details>}
 
-    {result.perMonth.length > 0 && <div className="mt-2 overflow-x-auto"><h3 className="insights-title">Por mês nos extratos</h3>
+    {result.perMonth.length > 0 && <details className="capacity-more"><summary>Valores por mês ({result.perMonth.length})</summary><div className="mt-2 overflow-x-auto">
       <table className="data-table"><thead><tr><th>Mês</th><th>Entradas consideradas</th><th>Saídas consideradas</th></tr></thead><tbody>
         {result.perMonth.map((row) => <tr key={row.month}><td>{formatMonth(`${row.month}-01`)}</td><td>{formatCents(row.incomeCents)}</td><td>{formatCents(row.expenseCents)}</td></tr>)}
-      </tbody></table></div>}
+      </tbody></table></div></details>}
 
-    {watched.length > 0 && <div className="mt-2"><h3 className="insights-title">Recorrências, sinais e dúvidas para conferir</h3>
-      <ul className="insight-list capacity-watch-list">{watched.map((group) => <li key={group.key}>
-        <div className="capacity-watch-copy">
-          <strong>{group.label}</strong> · {group.count} lançamento(s), {formatCents(group.totalCents)} no período (≈ {formatCents(group.monthlyAvgCents)}/mês) · {group.direction === "in" ? "entrada" : "saída"} · {group.treatment === "excluded" ? "FORA da conta" : group.treatment === "income" ? "contada como renda" : "contada como despesa"} · {cadenceNote(group)}{group.category ? ` · ${EXPENSE_CATEGORIES[group.category]}` : ""}
-          {group.flags.map((flag) => <span key={flag} className="finding-tag" title={FLAG_TEXT[flag]}> {FLAG_TEXT[flag]}</span>)}
-          <br /><small>Evidência: {group.evidence.map((item) => `${documents.get(item.documentId) ?? "extrato"}${item.page ? `, p. ${item.page}` : ""}, ${item.occurredOn.split("-").reverse().join("/")}, ${formatCents(item.amountCents)}`).join(" · ")}</small>
-        </div>
-        {canCredit && <details className="cancel-details capacity-watch-correction"><summary className="disclosure-button">Corrigir classificação</summary>
+    {watched.length > 0 && <section className="capacity-review" aria-labelledby="capacity-review-title"><div className="capacity-review-heading"><h3 id="capacity-review-title">Lançamentos para conferir</h3><span>{watched.length}</span></div>
+      <ul className="capacity-watch-list">{watched.map((group) => <li key={group.key}>
+        <details className="capacity-watch-item">
+          <summary>
+            <span className="capacity-watch-name">{group.label}</span>
+            <span className="capacity-watch-total">{formatCents(group.totalCents)}</span>
+            <span className="capacity-watch-meta">{group.count} {group.count === 1 ? "lançamento" : "lançamentos"} · {group.direction === "in" ? "entrada" : "saída"} · {group.treatment === "excluded" ? "ignorado" : group.treatment === "income" ? "renda" : "despesa"}</span>
+            <span className="capacity-watch-expand">Detalhes e evidências</span>
+          </summary>
+          <div className="capacity-watch-details">
+            <p>{formatCents(group.monthlyAvgCents)}/mês · {cadenceNote(group)}{group.category ? ` · ${EXPENSE_CATEGORIES[group.category]}` : ""}</p>
+            {group.flags.length > 0 && <ul className="capacity-watch-flags">{group.flags.map((flag) => <li key={flag} className="finding-tag" title={FLAG_TEXT[flag]}>{FLAG_TEXT[flag]}</li>)}</ul>}
+            <p className="capacity-watch-evidence"><strong>Evidências</strong> · {group.evidence.map((item) => `${documents.get(item.documentId) ?? "extrato"}${item.page ? `, p. ${item.page}` : ""}, ${item.occurredOn.split("-").reverse().join("/")}, ${formatCents(item.amountCents)}`).join(" · ")}</p>
+          </div>
+        </details>
+        {canCredit && <details className="cancel-details capacity-watch-correction"><summary className="disclosure-button">Corrigir</summary>
           <AdjustForm applicationId={applicationId} back={back} target="group" group={group.label} button="Registrar ajuste">
             <label className="form-field"><span>Tratar como</span><select name="category" defaultValue="exclude">
               <option value="exclude">Ignorar (não é despesa nem renda)</option><option value="income">Contar como renda</option><option value="auto">Voltar à classificação automática</option>
               {Object.entries(EXPENSE_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
           </AdjustForm></details>}
-      </li>)}</ul></div>}
+      </li>)}</ul></section>}
 
-    <div className="mt-2"><h3 className="insights-title">Leitura dos extratos</h3>
+    <details className="capacity-more"><summary>Leitura dos extratos ({loaded.runs.length})</summary>
       {loaded.runs.length === 0 ? <p className="status-explainer">Nenhum extrato lido ainda. A leitura roda em segundo plano depois do envio.</p>
         : <ul className="insight-list">{loaded.runs.map((run) => <li key={run.documentId}>{documents.get(run.documentId)}: {RUN_STATUS[run.status] ?? run.status}{run.status === "done" ? ` · ${run.lineCount} lançamentos${run.truncated ? " (cortado por tamanho)" : ""} · ${SOURCE_LABEL[run.source ?? ""] ?? "leitura da imagem"}${run.ocrError && run.ocrError !== "nao_configurado" ? ` (OCR local não usado: ${OCR_ERROR_LABEL[run.ocrError] ?? run.ocrError})` : ""}` : ""}{run.summary ? ` · ${run.summary}` : ""}</li>)}</ul>}
-    </div>
+    </details>
 
-    {canCredit && <div className="mt-2"><h3 className="insights-title">Correções do analista</h3>
-      <details className="cancel-details"><summary className="disclosure-button">Definir a renda mensal</summary>
+    {canCredit && <details className="capacity-more"><summary>Ajustes da análise{loaded.adjustments.length ? ` (${loaded.adjustments.length} registrados)` : ""}</summary>
+      <details className="cancel-details"><summary className="disclosure-button">Definir renda mensal</summary>
         <AdjustForm applicationId={applicationId} back={back} target="income" button="Registrar renda">
           <input type="hidden" name="category" value="income" />
           <label className="form-field"><span>Renda mensal (R$)</span><input name="monthly" inputMode="decimal" required placeholder="5000,00" /></label>
@@ -136,9 +144,9 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
           <label className="form-field"><span>Valor mensal (R$)</span><input name="monthly" inputMode="decimal" required /></label>
         </AdjustForm></details>
       {loaded.adjustments.length > 0 && <ul className="insight-list">{loaded.adjustments.slice(-8).reverse().map((item) => <li key={item.id}>{formatDateTime(item.createdAt)} · {item.targetType === "income" ? "renda" : item.targetType === "extra" ? `despesa “${item.targetKey}”` : item.targetKey} → {item.category}{item.monthlyCents !== null ? ` ${formatCents(item.monthlyCents)}` : ""} · {item.reason}</li>)}</ul>}
-    </div>}
+    </details>}
 
-    <details className="cancel-details"><summary className="disclosure-button">Como o teto é calculado</summary>
+    <details className="capacity-more"><summary>Como calculamos o teto</summary>
       <ul className="insight-list">{CAPACITY_POLICY_TEXT.map((line) => <li key={line}>{line}</li>)}</ul></details>
 
     {canCredit && <IdentityHistory checks={identity ?? []} artifacts={identityArtifacts ?? []} unavailable={Boolean(identityError || identityArtifactsError)} reviewEnabled={contractIdentityCaptureEnabled()} />}
