@@ -44,6 +44,6 @@ export function InboxLive({ newest, arrivals }: { newest: number; arrivals: numb
 
   return <>
     <AutoRefresh seconds={60} />
-    {fresh > 0 && <AdminBadge tone="info">{fresh} novo(s) desde a última visita</AdminBadge>}
+    {fresh > 0 && <span role="status" aria-live="polite"><AdminBadge tone="info">{fresh} novo(s) desde a última visita</AdminBadge></span>}
   </>;
 }
