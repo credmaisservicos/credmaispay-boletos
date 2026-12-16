@@ -1,12 +1,14 @@
+import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { OperatorRelatedNav } from "@/components/operator/related-nav";
-import { CountUp } from "@/components/operator/count-up";
-import { TvRotator } from "@/components/operator/tv-rotator";
+import { AdminAlert, AdminHeading, AdminPanel } from "@/components/operator/admin-ui";
+import { AdminWallRotator } from "@/components/operator/admin-wall-rotator";
 import { requireOperator } from "@/lib/operator/context";
-import { todayInBrazil } from "@/lib/ui/labels";
-import "./tv.css";
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
-/** Wall display for a TV or second screen: three scenes that rotate, readable from 3 m. The data refreshes every minute. */
+function WallMetric({ label, value, hint, alert = false, unavailable = false }: { label: string; value: string; hint?: string; alert?: boolean; unavailable?: boolean }) {
+  return <article className={`a2-wall-metric${alert ? " is-alert" : ""}`}><span>{label}</span><strong>{unavailable ? "—" : value}</strong>{hint && <small>{unavailable ? "Leitura indisponível" : hint}</small>}</article>;
+}
+
 export default async function OperatorTvPage() {
   const { client } = await requireOperator();
   const today = todayInBrazil();
@@ -29,27 +31,19 @@ export default async function OperatorTvPage() {
   const salesCents = Number(salesToday.data?.amount_cents ?? 0);
   const overdueRow = ((overdue.data ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).find((row) => row.bucket === "overdue");
   const overdueCents = Number(overdueRow?.amount_cents ?? 0);
-  const waitingCount = waiting.count ?? 0;
   const now = new Date();
+  const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(now);
   const scenes = [
-    { key: "fila", title: "Análise", body: <>
-      <article className={`tvw-card is-hero${waitingCount ? " is-bad" : ""}`}><span>{waitingCount ? <span className="om-live" aria-hidden="true" /> : null}Cliente esperando na loja</span><strong>{waitingUnavailable ? "—" : <CountUp value={waitingCount} />}</strong><small>{waitingUnavailable ? "Leitura indisponível" : waitingCount ? "Analise primeiro estes casos." : "Ninguém esperando agora."}</small></article>
-      <article className="tvw-card"><span>Na fila de análise</span><strong>{queueUnavailable ? "—" : <CountUp value={queue.count ?? 0} />}</strong>{queueUnavailable && <small>Leitura indisponível</small>}</article>
-    </> },
-    { key: "dinheiro", title: "Dinheiro", body: <>
-      <article className="tvw-card is-hero"><span>Vendido hoje</span><strong>{salesUnavailable ? "—" : <CountUp value={salesCents} format="brl" />}</strong><small>{salesUnavailable ? "Leitura indisponível" : `${Number(salesToday.data?.sale_count ?? 0)} venda(s) até agora`}</small></article>
-      <article className={`tvw-card${overdueCents ? " is-bad" : ""}`}><span>Em atraso</span><strong>{overdueUnavailable ? "—" : <CountUp value={overdueCents} format="brl" />}</strong><small>{overdueUnavailable ? "Leitura indisponível" : `${Number(overdueRow?.installment_count ?? 0)} parcela(s)`}</small></article>
-    </> },
-    { key: "atendimento", title: "Atendimento", body: <>
-      <article className="tvw-card is-half"><span>Pedidos de clientes abertos</span><strong>{requestsUnavailable ? "—" : <CountUp value={requests.count ?? 0} />}</strong>{requestsUnavailable && <small>Leitura indisponível</small>}</article>
-      <article className="tvw-card is-half"><span>Chamados das lojas abertos</span><strong>{ticketsUnavailable ? "—" : <CountUp value={tickets.count ?? 0} />}</strong>{ticketsUnavailable && <small>Leitura indisponível</small>}</article>
-    </> },
+    { id: "queue", title: "Análise", children: <div className="a2-wall-grid"><WallMetric label="Clientes esperando na loja" value={String(waiting.count ?? 0)} hint={waiting.count ? "Priorize estas solicitações" : "Ninguém esperando agora"} alert={Boolean(waiting.count)} unavailable={waitingUnavailable} /><WallMetric label="Na fila de análise" value={String(queue.count ?? 0)} hint="Solicitações enviadas e em revisão" unavailable={queueUnavailable} /></div> },
+    { id: "money", title: "Financeiro", children: <div className="a2-wall-grid"><WallMetric label="Vendido hoje" value={formatCents(salesCents)} hint={`${Number(salesToday.data?.sale_count ?? 0)} venda(s) até agora`} unavailable={salesUnavailable} /><WallMetric label="Em atraso" value={formatCents(overdueCents)} hint={`${Number(overdueRow?.installment_count ?? 0)} parcela(s)`} alert={Boolean(overdueCents)} unavailable={overdueUnavailable} /></div> },
+    { id: "service", title: "Atendimento", children: <div className="a2-wall-grid"><WallMetric label="Pedidos de clientes abertos" value={String(requests.count ?? 0)} unavailable={requestsUnavailable} /><WallMetric label="Chamados de lojas abertos" value={String(tickets.count ?? 0)} unavailable={ticketsUnavailable} /></div> },
   ];
-  return <div className="tvw">
+  return <main className="a2-wall">
     <AutoRefresh seconds={60} />
-    <header className="tvw-top"><strong>CredMaisPay · agora</strong><span><span className="om-live" aria-hidden="true" /> atualiza a cada minuto · <time className="tvw-clock" dateTime={now.toISOString()}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(now)}</time></span></header>
-    <OperatorRelatedNav current="tv" />
-    {failed && <p className="tvw-empty" role="alert">Parte dos números não carregou. O painel tenta de novo no próximo minuto.</p>}
-    <TvRotator scenes={scenes} />
-  </div>;
+    <header className="a2-wall-header"><Link href="/operador/painel" className="a2-wall-brand">CredMaisPay <span>Operação</span></Link><div><span className="a2-wall-live" aria-hidden="true" />Atualiza a cada minuto · <time dateTime={now.toISOString()}>{clock}</time></div><Link className="a2-button" href="/operador/caixa">Abrir caixa</Link></header>
+    <AdminHeading eyebrow="Painel para TV" title="Visão da operação" description="Indicadores em tela cheia para acompanhamento da equipe." />
+    {failed && <AdminAlert tone="warning">Parte dos números não carregou. O painel tenta novamente em um minuto.</AdminAlert>}
+    <AdminWallRotator scenes={scenes} />
+    <AdminPanel title="Atalhos" description="Acesse a fila completa e os módulos da operação."><nav className="a2-wall-links"><Link href="/operador/fila">Fila de análise</Link><Link href="/operador/cobranca-hoje">Cobranças de hoje</Link><Link href="/operador/suporte">Atendimento</Link><Link href="/operador/saude">Saúde do sistema</Link></nav></AdminPanel>
+  </main>;
 }

@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { Search, UserPlus } from "lucide-react";
-import { CountUp } from "@/components/operator/count-up";
-import { CsvButton } from "@/components/operator/csv-button";
-import { ActionMenu } from "@/components/action-menu";
-import { FinancialForm } from "@/components/billing/financial-form";
+import { AdminCsvButton } from "@/components/operator/admin-csv-button";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { reassignFieldSeller, reverseCommissionMark } from "@/app/actions/financial-management";
 import { decideFieldCommissionCancellation, payFieldCommissions, saveFieldAgent } from "@/app/actions/field";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
-import { ModalAction } from "@/components/modal-action";
 import { PendingSubmit } from "@/components/pending-submit";
+import { FieldFinancialAction } from "./field-financial-action";
 import { setFieldGoal } from "@/app/actions/growth";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
-import "./rua.css";
+import "./operator-field-team.css";
+
+function FieldDisclosure({ label, title, children }: { label: string; title: string; children: React.ReactNode }) {
+  return <details className="oft-disclosure"><summary>{label}</summary><div><h3>{title}</h3>{children}</div></details>;
+}
 
 const MESSAGES: Record<string, string> = {
   meta: "Não foi possível salvar a meta. Confira os números (0 a 100.000) e se o vendedor é da equipe.",
@@ -68,35 +70,35 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
     <span className="rt-avatar" aria-hidden="true">{initials(agent.name)}</span>
     <div className="rt-main">
       <strong>{agent.name}{agent.kind === "coordinator" ? " · Coordenador" : ""}{agent.active ? "" : " (inativo)"}</strong>
-      <div className="rt-bar" role="img" aria-label={`Vendido no mês: ${formatCents(Number(agent.sales_month_cents))}`}><i className="om-grow" style={{ width: `${Math.round(Number(agent.sales_month_cents) / topSales * 100)}%` }} /></div>
+      <div className="rt-bar" role="img" aria-label={`Vendido no mês: ${formatCents(Number(agent.sales_month_cents))}`}><i className="oft-progress-fill" style={{ width: `${Math.round(Number(agent.sales_month_cents) / topSales * 100)}%` }} /></div>
       <small>{agent.forms_month} ficha(s) · {agent.sales_month} venda(s) · {formatCents(Number(agent.sales_month_cents))} · comissão {pct(agent.rate_bps)}%{agent.kind === "coordinator" ? ` + ${pct(agent.override_bps)}% da equipe · vendedores que ele adicionar: ${pct(agent.seller_rate_bps)}%` : ""}</small>
       <small>{Number(agent.pending_cents) > 0 ? <>Em aberto <b>{formatCents(Number(agent.pending_cents))}</b> · disponível <b>{formatCents(Number(agent.payable_cents ?? 0))}</b></> : "Nenhuma comissão em aberto"}{Number(agent.late_customers) > 0 ? <span className="rt-late"> · {agent.late_customers} cliente(s) em atraso</span> : ""}{agent.phone ? ` · ${agent.phone}` : ""}</small>
       {agent.next_payable_at && <small>Próxima liberação em {formatDateTime(agent.next_payable_at)}</small>}
     </div>
     {agent.kind === "seller" && (() => { const goal = goals.get(agent.id); return goal
-      ? <small className="rt-goal">Meta do mês: {agent.sales_month} de {goal.conversions} venda(s) · {goal.visits} visitas · {goal.opportunities} oportunidades<span className="rt-goal-bar"><i className="om-grow" style={{ width: `${Math.min(100, goal.conversions ? Math.round(Number(agent.sales_month) / goal.conversions * 100) : 0)}%` }} /></span></small>
+      ? <small className="rt-goal">Meta do mês: {agent.sales_month} de {goal.conversions} venda(s) · {goal.visits} visitas · {goal.opportunities} oportunidades<span className="rt-goal-bar"><i className="oft-progress-fill" style={{ width: `${Math.min(100, goal.conversions ? Math.round(Number(agent.sales_month) / goal.conversions * 100) : 0)}%` }} /></span></small>
       : <small className="rt-goal">Sem meta neste mês.</small>; })()}
     <div className="rt-acts">
-      {canAdmin && agent.kind === "seller" && agent.coordinator_id && <ModalAction label={goals.has(agent.id) ? "Editar meta" : "Definir meta"} title={`Meta do mês · ${agent.name}`} triggerClassName="ob-chip">
-        <form action={setFieldGoal} className="decision-form"><input type="hidden" name="team_id" value={agent.coordinator_id} /><input type="hidden" name="seller_id" value={agent.id} /><input type="hidden" name="month" value={monthKey} />
+      {canAdmin && agent.kind === "seller" && agent.coordinator_id && <FieldDisclosure label={goals.has(agent.id) ? "Editar meta" : "Definir meta"} title={`Meta do mês · ${agent.name}`}>
+        <form action={setFieldGoal} className="oft-form"><input type="hidden" name="team_id" value={agent.coordinator_id} /><input type="hidden" name="seller_id" value={agent.id} /><input type="hidden" name="month" value={monthKey} />
           <label>Vendas (conversões)<input name="conversions" type="number" min={0} max={100000} required defaultValue={goals.get(agent.id)?.conversions ?? 0} /></label>
           <label>Oportunidades<input name="opportunities" type="number" min={0} max={100000} required defaultValue={goals.get(agent.id)?.opportunities ?? 0} /></label>
           <label>Visitas<input name="visits" type="number" min={0} max={100000} required defaultValue={goals.get(agent.id)?.visits ?? 0} /></label>
-          <button className="ob-btn is-dark" type="submit">Salvar meta</button></form>
-      </ModalAction>}
+          <button className="a2-button is-primary" type="submit">Salvar meta</button></form>
+      </FieldDisclosure>}
       {canPay && Number(agent.payable_cents) > 0 && <form action={payFieldCommissions} className="rt-pay">
         <input type="hidden" name="agent_id" value={agent.id} />
         <input type="hidden" name="total_cents" value={agent.payable_cents} />
-        <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" required /> Já paguei {formatCents(Number(agent.payable_cents))} a {agent.name}</label>
+        <label className="oft-confirm"><input type="checkbox" name="confirm" value="yes" required /> Já paguei {formatCents(Number(agent.payable_cents))} a {agent.name}</label>
         <label>Referência do comprovante<input name="payment_reference" required minLength={3} maxLength={130} /></label>
-        <PendingSubmit className="ob-btn is-dark">Registrar pagamento externo</PendingSubmit>
+        <PendingSubmit className="a2-button is-primary">Registrar pagamento externo</PendingSubmit>
       </form>}
-      {canAdmin && <ActionMenu>
-        {agent.kind === "seller" && agent.coordinator_id && <FinancialForm action={reassignFieldSeller} hidden={{ id: agent.id, previous_coordinator: agent.coordinator_id }} label="Transferir vendedor" warning="Muda o coordenador para as próximas vendas. As comissões já geradas mantêm seu responsável e taxa. A comissão atual do vendedor é preservada." confirmLabel="Confirmo a transferência deste vendedor">
+      {canAdmin && <details className="oft-menu"><summary>Ações da equipe</summary>
+        {agent.kind === "seller" && agent.coordinator_id && <FieldFinancialAction action={reassignFieldSeller} hidden={{ id: agent.id, previous_coordinator: agent.coordinator_id }} label="Transferir vendedor" warning="Muda o coordenador nas próximas vendas; comissões já geradas mantêm seus valores e responsáveis." confirmLabel="Confirmo a transferência">
           <label>Novo coordenador<select name="coordinator_id" required defaultValue=""><option value="">Selecione</option>{coordinators.filter((coordinator) => coordinator.active && coordinator.id !== agent.coordinator_id).map((coordinator) => <option key={coordinator.id} value={coordinator.id}>{coordinator.name}</option>)}</select></label>
-        </FinancialForm>}
-        <ModalAction label="Alterar cadastro" title="Alterar cadastro">
-        <form action={saveFieldAgent} className="inline-actions mt-1 flex-wrap">
+        </FieldFinancialAction>}
+        <FieldDisclosure label="Alterar cadastro" title={`Cadastro · ${agent.name}`}>
+        <form action={saveFieldAgent} className="oft-form">
           <input type="hidden" name="user_id" value={agent.id} /><input type="hidden" name="kind" value={agent.kind} /><input type="hidden" name="coordinator_id" value={agent.coordinator_id ?? ""} />
           <input name="full_name" defaultValue={agent.name} required aria-label="Nome" />
           <input name="phone" defaultValue={agent.phone ?? ""} aria-label="Celular" placeholder="Celular" />
@@ -104,8 +106,8 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
           {agent.kind === "coordinator" && <input name="override" defaultValue={pct(agent.override_bps)} aria-label="Comissão sobre a equipe (%)" className="w-20" />}
           {agent.kind === "coordinator" && <input name="seller_rate" defaultValue={pct(agent.seller_rate_bps)} aria-label="Comissão dos vendedores que ele adicionar (%)" className="w-20" />}
           <select name="active" defaultValue={String(agent.active)} aria-label="Situação"><option value="true">Ativo</option><option value="false">Desativado</option></select>
-          <button className="button-secondary" type="submit">Salvar</button>
-        </form></ModalAction></ActionMenu>}
+          <button className="a2-button is-primary" type="submit">Salvar cadastro</button>
+        </form></FieldDisclosure></details>}
     </div>
   </li>;
 
@@ -115,92 +117,81 @@ export default async function FieldTeamPage({ searchParams }: { searchParams: Pr
   const shown = coordinators.map((coordinator) => ({ coordinator, members: teamOf(coordinator).filter(matches) })).filter((team) => team.members.length > 0);
   const shownOrphans = orphans.filter(matches);
 
-  return <div className="page-content ob-page rt-page">
-    <header className="ob-hello">
-      <div><p>Coordenadores e vendedores que levam clientes às lojas parceiras. Eles entram em {process.env.STORE_HOST ?? "crediario.sejacredmais.com"}/rua, preenchem a ficha com o cliente e acompanham vendas, comissões e atrasos.</p><h1>Equipe de rua</h1></div>
-      <div className="ob-acts">
-        {canAdmin && <Link className="ob-btn" href="/operador/configuracoes/comissoes-rua">Configurar comissões</Link>}
-        <CsvButton filename="equipe-de-rua-mes.csv" label="Exportar o mês" rows={[["Pessoa", "Função", "Situação", "Fichas", "Vendas", "Vendido (R$)", "A pagar (R$)", "Clientes em atraso"], ...agents.map((agent) => [agent.name, agent.kind === "coordinator" ? "Coordenador" : "Vendedor", agent.active ? "Ativo" : "Inativo", String(agent.forms_month), String(agent.sales_month), csvMoney(Number(agent.sales_month_cents)), csvMoney(Number(agent.pending_cents)), String(agent.late_customers)])]} />
-        {canAdmin && <a className="ob-btn is-dark" href="#rt-novo"><UserPlus size={15} aria-hidden="true" /> Adicionar pessoa</a>}
-      </div>
-    </header>
-    {params.salvo && <div className="info-banner" role="status">Equipe atualizada. Quem ainda não tinha conta recebe um e-mail para criar a senha.</div>}
-    {params.pago && <div className="info-banner" role="status">Comissões marcadas como pagas.</div>}
-    {params.meta && <div className="info-banner" role="status">Meta do mês salva.</div>}
-    {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
+  return <AdminScreen><div className="oft-page">
+    <AdminHeading
+      eyebrow="Equipe externa"
+      title="Equipe de rua"
+      description={`Coordenadores e vendedores que cadastram clientes, acompanham vendas e recebem comissões via ${process.env.STORE_HOST ?? "crediario.sejacredmais.com"}/rua.`}
+      actions={<>
+        {canAdmin && <Link className="a2-button" href="/operador/configuracoes/comissoes-rua">Comissões</Link>}
+        <AdminCsvButton filename="equipe-de-rua-mes.csv" label="Exportar CSV" rows={[["Pessoa", "Função", "Situação", "Fichas", "Vendas", "Vendido (R$)", "A pagar (R$)", "Clientes em atraso"], ...agents.map((agent) => [agent.name, agent.kind === "coordinator" ? "Coordenador" : "Vendedor", agent.active ? "Ativo" : "Inativo", String(agent.forms_month), String(agent.sales_month), csvMoney(Number(agent.sales_month_cents)), csvMoney(Number(agent.pending_cents)), String(agent.late_customers)])]} />
+        {canAdmin && <a className="a2-button is-primary" href="#rt-novo"><UserPlus size={15} aria-hidden="true" /> Adicionar pessoa</a>}
+      </>}
+    />
+    {params.salvo && <AdminAlert tone="success">Equipe atualizada. Quem ainda não tinha conta recebe um e-mail para criar a senha.</AdminAlert>}
+    {params.pago && <AdminAlert tone="success">Comissões marcadas como pagas.</AdminAlert>}
+    {params.meta && <AdminAlert tone="success">Meta do mês salva.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</AdminAlert>}
     {error && <ErrorNote retry>Não foi possível carregar a equipe de rua.</ErrorNote>}
 
-    <section className="ob-card" aria-labelledby="rt-teams">
-      <div className="ob-head"><div><h2 id="rt-teams">Equipes</h2><p>A comissão é calculada sobre o valor de cada venda feita. Venda cancelada cancela a comissão ainda não paga. A barra compara cada pessoa com quem mais vendeu no mês.</p></div><span className="ob-chip">{agents.length}</span></div>
-      <form method="get" className="ob-search" role="search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="rt-q">Buscar pessoa</label><input id="rt-q" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Buscar pessoa da equipe" /><button className="ob-chip is-on" type="submit">Buscar</button>{search && <Link className="ob-chip" href="/operador/rua">Limpar</Link>}</form>
-      {agents.length === 0 ? <div className="ob-ghost">Nenhuma equipe ainda. {canAdmin ? "Comece cadastrando um coordenador no formulário abaixo." : "Um administrador cadastra o primeiro coordenador."}</div>
-        : shown.length === 0 && shownOrphans.length === 0 ? <div className="ob-ghost">Ninguém da equipe corresponde à busca.</div>
-        : <div className="rt-teams om-stagger">
+    <AdminMetrics><AdminMetric label="Ativos" value={agents.filter((agent) => agent.active).length} hint={`${agents.length} pessoas na equipe`} /><AdminMetric label="Fichas neste mês" value={totals.forms} /><AdminMetric label="Vendas neste mês" value={totals.sales} /><AdminMetric label="Vendido" value={formatCents(totals.cents)} /><AdminMetric label="Comissão a pagar" value={formatCents(totals.pending)} /></AdminMetrics>
+    <AdminPanel className="oft-team-panel" title="Pessoas e equipes" description="Comissões seguem as vendas concluídas. Cancelamentos interrompem comissões ainda não pagas.">
+      <form method="get" className="oft-search" role="search"><Search size={16} aria-hidden="true" /><label className="screen-reader-only" htmlFor="rt-q">Buscar pessoa</label><input id="rt-q" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Buscar pessoa da equipe" /><button className="a2-button is-primary" type="submit">Buscar</button>{search && <Link className="a2-button" href="/operador/rua">Limpar</Link>}</form>
+      {agents.length === 0 ? <AdminEmpty title="Nenhuma equipe cadastrada" description={canAdmin ? "Cadastre um coordenador para começar." : "Um administrador precisa cadastrar o primeiro coordenador."} />
+        : shown.length === 0 && shownOrphans.length === 0 ? <AdminEmpty title="Nenhuma pessoa encontrada" description="Tente outro nome na busca." />
+        : <div className="rt-teams">
           {shown.map(({ coordinator, members }) => <div key={coordinator.id} className="rt-team"><ul className="rt-list">{members.map(card)}</ul></div>)}
           {/* Sellers whose coordinator is missing still count in the totals, so they must be listed too. */}
           {shownOrphans.length > 0 && <div className="rt-team"><h3 className="ranking-title">Sem coordenador</h3><ul className="rt-list">{shownOrphans.map(card)}</ul></div>}
         </div>}
-    </section>
+    </AdminPanel>
 
-    {canAdmin ? <section className="ob-card" id="rt-novo" aria-labelledby="rt-new-title">
-      <div className="ob-head"><div><h2 id="rt-new-title">Adicionar pessoa</h2><p>O e-mail não pode ser de operador nem de loja.</p></div></div>
-      <form action={saveFieldAgent} className="rt-form">
-        <div className="form-field"><label htmlFor="fa-kind">Função</label><select id="fa-kind" name="kind" defaultValue={coordinators.length ? "seller" : "coordinator"}><option value="coordinator">Coordenador</option><option value="seller">Vendedor</option></select></div>
-        <div className="form-field"><label htmlFor="fa-coord">Coordenador (para vendedor)</label><select id="fa-coord" name="coordinator_id" defaultValue=""><option value="">—</option>{coordinators.map((coordinator) => <option key={coordinator.id} value={coordinator.id}>{coordinator.name}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="fa-name">Nome</label><input id="fa-name" name="full_name" required minLength={3} maxLength={120} /></div>
-        <div className="form-field"><label htmlFor="fa-email">E-mail</label><input id="fa-email" name="email" type="email" required autoComplete="off" /></div>
-        <div className="form-field"><label htmlFor="fa-phone">Celular</label><input id="fa-phone" name="phone" inputMode="tel" /></div>
-        <div className="form-field"><label htmlFor="fa-rate">Comissão por venda (%)</label><input id="fa-rate" name="rate" inputMode="decimal" defaultValue="0" required /></div>
-        <div className="form-field"><label htmlFor="fa-override">Comissão sobre a equipe (%, só coordenador)</label><input id="fa-override" name="override" inputMode="decimal" defaultValue="0" /></div>
-        <div className="form-field"><label htmlFor="fa-seller-rate">Comissão dos vendedores que o coordenador adicionar (%)</label><input id="fa-seller-rate" name="seller_rate" inputMode="decimal" defaultValue="0" /></div>
-        <button className="ob-btn is-dark" type="submit">Adicionar</button>
+    {canAdmin ? <div id="rt-novo"><AdminPanel title="Adicionar pessoa" description="O e-mail não pode pertencer a um operador nem a uma loja.">
+      <form action={saveFieldAgent} className="oft-add-form">
+        <label>Função<select name="kind" defaultValue={coordinators.length ? "seller" : "coordinator"}><option value="coordinator">Coordenador</option><option value="seller">Vendedor</option></select></label>
+        <label>Coordenador<select name="coordinator_id" defaultValue=""><option value="">—</option>{coordinators.map((coordinator) => <option key={coordinator.id} value={coordinator.id}>{coordinator.name}</option>)}</select></label>
+        <label>Nome<input name="full_name" required minLength={3} maxLength={120} /></label>
+        <label>E-mail<input name="email" type="email" required autoComplete="off" /></label>
+        <label>Celular<input name="phone" inputMode="tel" /></label>
+        <label>Comissão por venda (%)<input name="rate" inputMode="decimal" defaultValue="0" required /></label>
+        <label>Comissão sobre equipe (%)<input name="override" inputMode="decimal" defaultValue="0" /></label>
+        <label>Comissão de novos vendedores (%)<input name="seller_rate" inputMode="decimal" defaultValue="0" /></label>
+        <button className="a2-button is-primary" type="submit">Adicionar pessoa</button>
       </form>
-      <p className="ob-quiet">O coordenador também adiciona e desativa vendedores da equipe dele em /rua, com a comissão definida aqui. A ficha que o vendedor envia vai para a loja escolhida. A venda conta para ele quando a loja abre o pedido do mesmo CPF em até 30 dias.</p>
-    </section> : <p className="status-explainer">Só administradores cadastram ou alteram a equipe de rua{canPay ? "" : "; só o financeiro marca comissões como pagas"}.</p>}
+      <p className="oft-note">O coordenador também pode adicionar vendedores pela área de rua. A ficha enviada segue para a loja escolhida; a venda é atribuída pelo CPF em até 30 dias.</p>
+    </AdminPanel></div> : <AdminAlert tone="warning">Só administradores cadastram ou alteram a equipe. {canPay ? "" : "O financeiro pode registrar pagamentos de comissão."}</AdminAlert>}
 
-    {canPay && <section className="ob-card" aria-labelledby="rt-paid">
-      <div className="ob-head"><div><h2 id="rt-paid">Comissões marcadas como pagas</h2><p>O registro manual guarda um pagamento feito fora do painel. Até 100 por página. Estorne somente uma marcação incorreta: pagamento externo realizado exige acerto financeiro antes de qualquer correção.</p></div></div>
-      <div className="ob-acts">
-        <Link className="ob-btn" aria-current={!review ? "page" : undefined} href="/operador/rua#rt-paid">Todas as pagas</Link>
-        <Link className="ob-btn" aria-current={review ? "page" : undefined} href="/operador/rua?revisao=1#rt-paid">Vendas canceladas</Link>
-      </div>
+    {canPay && <div id="rt-paid"><AdminPanel className="oft-paid" title="Comissões registradas como pagas" description="Registro manual de pagamentos externos · 100 por página. Estorne apenas marcação incorreta; pagamento realizado exige acerto financeiro.">
+      <nav className="oft-tabs" aria-label="Filtrar comissões pagas">
+        <Link className="a2-button" aria-current={!review ? "page" : undefined} href="/operador/rua#rt-paid">Todas as pagas</Link>
+        <Link className="a2-button" aria-current={review ? "page" : undefined} href="/operador/rua?revisao=1#rt-paid">Vendas canceladas</Link>
+      </nav>
       {commissionsError && <ErrorNote retry>Não foi possível carregar as comissões pagas.</ErrorNote>}
-      {!commissionsError && !paidCommissions?.length && <div className="ob-ghost">Nenhuma comissão paga nesta página. Quando você marcar uma comissão como paga, ela aparece aqui.</div>}
-      {!!paidCommissions?.length && <div className="overflow-x-auto"><table className="data-table min-w-[760px]"><thead><tr><th>Pessoa</th><th>Venda</th><th>Valor</th><th>Marcada em</th><th>Ações</th></tr></thead><tbody>{paidCommissions.slice(0, 100).map((commission) => <tr key={commission.id}>
+      {!commissionsError && !paidCommissions?.length && <AdminEmpty title="Nenhuma comissão paga nesta página" description="Quando o financeiro registrar um pagamento externo, ele aparece aqui." />}
+      {!!paidCommissions?.length && <AdminTable label="Comissões marcadas como pagas"><thead><tr><th>Pessoa</th><th>Venda</th><th>Valor</th><th>Marcada em</th><th>Ações</th></tr></thead><tbody>{paidCommissions.slice(0, 100).map((commission) => <tr key={commission.id}>
         <td>{agentName.get(commission.agent_id) ?? "Pessoa da equipe"}<small>{commission.kind === "override" ? "Comissão de equipe" : "Comissão da venda"}</small></td>
         <td><code>{commission.sale_id}</code></td><td>{formatCents(Number(commission.amount_cents))}</td><td>{commission.paid_at ? formatDateTime(commission.paid_at) : "—"}</td>
         <td>{commission.recovery_status ? <>
           <small>{recoveryLabels[commission.recovery_status] ?? "Em revisão"}</small>
-          {canAdmin && <FinancialForm action={decideFieldCommissionCancellation} hidden={{ id: commission.id }}
-            label="Decidir tratamento" warning="O pagamento original fica no extrato. Confirme uma devolução depois de conferi-la no banco."
+          {canAdmin && <FieldFinancialAction action={decideFieldCommissionCancellation} hidden={{ id: commission.id }}
+            label="Decidir tratamento" warning="O pagamento original permanece no extrato. Confirme uma devolução somente após conferi-la no banco."
             confirmLabel="Confirmo o tratamento desta comissão">
             <label>Tratamento<select name="outcome" defaultValue={commission.recovery_status} required>
               {Object.entries(recoveryLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
-          </FinancialForm>}
+          </FieldFinancialAction>}
         </> : commission.paid_method === "manual" && commission.paid_at
-          ? <ActionMenu><FinancialForm action={reverseCommissionMark} hidden={{ id: commission.id, paid_at: commission.paid_at }}
-            label="Estornar marcação" warning="Use para corrigir um registro de pagamento feito por engano."
-            confirmLabel="Confirmo que houve erro de marcação e não houve pagamento externo" /></ActionMenu>
+          ? <FieldFinancialAction action={reverseCommissionMark} hidden={{ id: commission.id, paid_at: commission.paid_at }} label="Estornar marcação" warning="Use apenas para corrigir registro de pagamento feito por engano." confirmLabel="Confirmo que não houve pagamento externo" />
           : <small>Origem bancária ou não comprovada: faça conciliação.</small>}</td>
-      </tr>)}</tbody></table></div>}
-      <nav className="ob-chips" aria-label="Páginas de comissões">{page > 1 && <Link className="ob-chip" href={paidHref(page - 1)}>Anterior</Link>}{(paidCommissions?.length ?? 0) > 100 && <Link className="ob-chip" href={paidHref(page + 1)}>Próxima</Link>}</nav>
-    </section>}
-    <details className="ob-card"><summary>Resumo e pódio do mês</summary>
-    <div className="rt-top">
-      <section className="ob-card rt-hero om-rise" aria-label="Resumo do mês">
-        <div className="ob-head"><h2>Este mês</h2><span className="ob-chip"><span className="om-live" aria-hidden="true" /> {agents.filter((agent) => agent.active).length} ativo(s)</span></div>
-        <span className="ob-big"><CountUp value={totals.cents} format="brl" /></span><span className="ob-label">vendido pela equipe</span>
-        <dl className="rt-facts"><div><dt>Fichas</dt><dd>{totals.forms}</dd></div><div><dt>Vendas</dt><dd>{totals.sales}</dd></div><div className={totals.pending ? "is-hot" : undefined}><dt>Comissão a pagar</dt><dd>{formatCents(totals.pending)}</dd></div></dl>
-      </section>
-      <section className="ob-card" aria-labelledby="podium-title"><h2 id="podium-title">Pódio do mês</h2>
+      </tr>)}</tbody></AdminTable>}
+      <nav className="oft-pagination" aria-label="Páginas de comissões">{page > 1 && <Link className="a2-button" href={paidHref(page - 1)}>Anterior</Link>}{(paidCommissions?.length ?? 0) > 100 && <Link className="a2-button" href={paidHref(page + 1)}>Próxima</Link>}</nav>
+    </AdminPanel></div>}
+    <AdminPanel title="Pódio do mês" description="Vendas concluídas por pessoa da equipe.">
         {hasPodium ? <ol className="podium-steps">{[podium[1], podium[0], podium[2]].map((agent, index) => agent ? <li key={agent.id} className={`is-${index === 1 ? "first" : index === 0 ? "second" : "third"}`}>
           <span className="store-initials">{initials(agent.name)}</span>
           <strong>{agent.name}</strong><small>{formatCents(Number(agent.sales_month_cents))} · {agent.sales_month} venda(s)</small>
           <i aria-hidden="true">{index === 1 ? "1º" : index === 0 ? "2º" : "3º"}</i></li> : <li key={`empty-${index}`} className="is-empty" aria-hidden="true" />)}</ol>
-          : <div className="ob-ghost">Ninguém vendeu ainda neste mês. O pódio aparece com a primeira venda.</div>}
-      </section>
-    </div>
-    </details>
-  </div>;
+          : <AdminEmpty title="Ainda não há vendas neste mês" description="O pódio aparece após a primeira venda concluída." />}
+    </AdminPanel>
+  </div></AdminScreen>;
 }

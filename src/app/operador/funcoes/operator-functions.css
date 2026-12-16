@@ -1,0 +1,22 @@
+.a2-function-disclosure { position: relative; }
+.a2-function-disclosure > summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.a2-function-disclosure > summary::-webkit-details-marker { display: none; }
+.a2-function-form { position: absolute; z-index: 5; inset: auto 0 auto auto; display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 12px; width: min(520px, calc(100vw - 40px)); padding: 18px; background: var(--surface, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 12px; box-shadow: 0 12px 32px rgb(15 23 42 / 14%); }
+.a2-function-form label, .a2-function-reply label { display: grid; gap: 6px; color: var(--foreground, #171717); font-size: 13px; font-weight: 600; }
+.a2-function-form .is-full { grid-column: 1 / -1; }
+.a2-function-form input, .a2-function-form select, .a2-function-form textarea, .a2-function-reply textarea { width: 100%; min-height: 40px; padding: 9px 11px; color: inherit; background: var(--background, #fff); border: 1px solid var(--border, #d4d4d8); border-radius: 8px; font: inherit; }
+.a2-function-form button { grid-column: 1 / -1; justify-self: end; }
+.a2-function-thread { display: grid; gap: 14px; margin: 0; padding: 4px 0 20px; list-style: none; }
+.a2-function-thread li { display: flex; justify-content: flex-start; }
+.a2-function-thread li.is-operator { justify-content: flex-end; }
+.a2-function-thread li > div { width: min(720px, 88%); padding: 14px 16px; background: var(--muted, #f4f4f5); border: 1px solid var(--border, #e4e4e7); border-radius: 12px; }
+.a2-function-thread li.is-operator > div { background: var(--accent-muted, #eff6ff); }
+.a2-function-thread header { display: flex; justify-content: space-between; gap: 14px; color: var(--muted-foreground, #71717a); font-size: 12px; }
+.a2-function-thread p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.a2-function-reply { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--border, #e4e4e7); }
+.a2-function-reply button { justify-self: end; }
+@media (max-width: 720px) {
+  .a2-function-form { position: static; width: min(100%, 520px); grid-template-columns: 1fr; margin-top: 10px; }
+  .a2-function-form .is-full, .a2-function-form button { grid-column: auto; }
+  .a2-function-thread li > div { width: 100%; }
+}

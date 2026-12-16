@@ -1,13 +1,12 @@
-import { HelpCenter } from "./help-center";
-import type { HelpSection } from "@/components/help-page";
-import "./ajuda.css";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
+import Link from "next/link";
+import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 
 export default async function OperatorHelpPage() {
   const { membership } = await requireOperator();
   const shortcuts = ["/ — ir para a busca", "Alt+Shift+F — abrir a fila de análise", "Analisar em sequência: a aprovar, x recusar, i pedir informação, d documentos, n próxima (nenhum atalho envia a decisão)", "A− / A+ no topo — tamanho do texto"];
-  const sections: HelpSection[] = [
+  const sections = [
     { title: "Análise de crédito", items: [
       { q: "Por onde começo?", a: "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.", href: "/operador/fila", link: "Fila de análise" },
       { q: "O que conferir?", a: "Siga o checklist da solicitação: documento, endereço, três extratos, renda, contatos e o histórico do CPF (botão “Visão do CPF”)." },
@@ -45,9 +44,15 @@ export default async function OperatorHelpPage() {
       { q: "Lembretes ao cliente", a: "Textos de e-mail e WhatsApp em Mensagens > Automáticas.", href: "/operador/mensagens", link: "Mensagens automáticas" },
     ] },
   ];
-  return <div className="page-content ob-page">
-    <header className="ob-hello"><div><p>Sistema</p><h1>Ajuda</h1></div></header>
-    <p className="ob-quiet">Procedimento de cada tela. A decisão de crédito é sempre humana; o sistema só organiza e avisa.</p>
-    <HelpCenter sections={sections} shortcuts={shortcuts} />
-  </div>;
+  return <AdminScreen width="readable">
+    <AdminHeading eyebrow="Sistema" title="Ajuda" description="Orientações práticas para as rotinas do operador." />
+    <AdminPanel title="Atalhos de teclado">
+      <ul className="a2-shortcuts">{shortcuts.map((shortcut) => <li key={shortcut}>{shortcut}</li>)}</ul>
+    </AdminPanel>
+    {sections.map((section) => <AdminPanel key={section.title} title={section.title} className="a2-help-group">
+      {section.items.map((item) => <details className="a2-help-item" key={item.q}>
+        <summary>{item.q}</summary><p>{item.a}</p>{item.href && item.link && <Link href={item.href}>{item.link}</Link>}
+      </details>)}
+    </AdminPanel>)}
+  </AdminScreen>;
 }

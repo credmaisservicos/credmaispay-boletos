@@ -1,0 +1,9 @@
+.a2-asaas-event-id { color: var(--admin-muted); font-size: 10px; overflow-wrap: anywhere; }
+.a2-asaas-retry { position: relative; min-width: 132px; }
+.a2-asaas-retry > summary { list-style: none; }
+.a2-asaas-retry > summary::-webkit-details-marker { display: none; }
+.a2-asaas-retry[open] > form { position: absolute; z-index: 10; right: 0; display: grid; width: min(320px, calc(100vw - 32px)); gap: 9px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); box-shadow: 0 12px 30px rgb(16 24 40 / 14%); }
+.a2-asaas-retry form p { margin: 0; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
+.a2-asaas-retry form > label:not(.a2-field) { display: flex; align-items: flex-start; gap: 7px; font-size: 10px; line-height: 1.45; }
+.a2-asaas-retry .is-error { color: #9a2c28; }
+.a2-asaas-retry .is-success { color: #17603c; }

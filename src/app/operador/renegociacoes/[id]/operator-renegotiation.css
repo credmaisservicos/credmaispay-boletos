@@ -1,0 +1,25 @@
+.orr-page { display: grid; gap: 16px; width: min(100%, 1320px); margin-inline: auto; padding: 24px clamp(16px, 3vw, 36px) 40px; }
+.orr-status { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.orr-status > a { color: var(--a2-accent, #2456d3); font-size: 13px; }
+.orr-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(330px, .8fr); align-items: start; gap: 16px; }
+.orr-grid > * { min-width: 0; }
+.orr-comparison { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.orr-comparison article { display: grid; gap: 7px; padding: 16px; border: 1px solid var(--a2-line, #e3e6eb); border-radius: 12px; background: #f8f9fb; }
+.orr-comparison article > span { color: var(--a2-muted, #66707c); font-size: 12px; }
+.orr-comparison article > strong { font-size: clamp(22px, 3vw, 30px); font-variant-numeric: tabular-nums; }
+.orr-comparison article > small { color: var(--a2-muted, #66707c); line-height: 1.45; }
+.orr-comparison > span { color: var(--a2-muted, #66707c); }
+.orr-difference { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0; padding: 12px 14px; border-radius: 10px; background: #f1f3f6; }
+.orr-installments { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; margin: 0 0 14px; padding: 0; list-style: none; }
+.orr-installments li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid var(--a2-line, #e3e6eb); border-radius: 9px; font-size: 12px; }
+.orr-installments li span { color: var(--a2-muted, #66707c); }
+.orr-decision-form { display: grid; gap: 13px; }
+.orr-field { display: grid; gap: 6px; color: var(--a2-ink, #151719); font-size: 13px; font-weight: 600; }
+.orr-field input, .orr-field select, .orr-field textarea { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 9px; background: white; color: inherit; font: inherit; font-weight: 400; }
+.orr-field textarea { resize: vertical; }
+.orr-field small, .orr-note { color: var(--a2-muted, #69727d); font-size: 12px; font-weight: 400; line-height: 1.5; }
+.orr-preserve { white-space: pre-wrap; overflow-wrap: anywhere; }
+.orr-confirm { display: flex; align-items: flex-start; gap: 9px; color: var(--a2-muted, #56606c); font-size: 12px; line-height: 1.45; }
+.orr-confirm input { margin-top: 2px; }
+@media (max-width: 900px) { .orr-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) { .orr-page { padding: 16px 12px 28px; gap: 12px; } .orr-comparison { grid-template-columns: minmax(0, 1fr); } .orr-comparison > span { transform: rotate(90deg); justify-self: center; } .orr-difference { align-items: flex-start; flex-direction: column; } }

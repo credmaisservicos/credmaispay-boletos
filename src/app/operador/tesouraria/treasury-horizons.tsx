@@ -1,4 +1,4 @@
-import { ErrorNote } from "@/components/ui";
+import { AdminAlert, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 import { projectedResult, type TreasuryHorizons } from "@/lib/operator/treasury-horizons";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 
@@ -6,15 +6,13 @@ const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFracti
 const historyLabel = { installment: "Parcelas de venda", agreement: "Parcelas de acordo" };
 
 export function TreasuryHorizonPanel({ projection, preview }: { projection: TreasuryHorizons | null; preview: boolean }) {
-  return <section className="ob-card" aria-labelledby="treasury-horizon-title">
-    <div className="ob-head"><div><h2 id="treasury-horizon-title">Projeção de caixa em 7 e 30 dias</h2>
-      <p>Os vencimentos são ajustados pelo valor recebido em dia no histórico de cada tipo de parcela.</p></div></div>
-    {preview ? <p className="ob-ghost">A projeção usa registros da operação em produção.</p>
-      : !projection ? <ErrorNote retry>A projeção de caixa está indisponível.</ErrorNote> : <>
-        <div className="overflow-x-auto"><table className="data-table min-w-[740px]">
+  return <AdminPanel title="Projeção de caixa" description="Previsão para 7 e 30 dias, ajustada pelo histórico de recebimento de cada tipo de parcela." className="otreas-panel">
+    {preview ? <AdminAlert tone="info">A projeção usa registros da operação em produção.</AdminAlert>
+      : !projection ? <AdminAlert tone="warning">A projeção de caixa está indisponível.</AdminAlert> : <>
+        <AdminTable label="Projeção de caixa em 7 e 30 dias">
           <thead><tr><th scope="col">Horizonte</th><th scope="col">Vencimentos</th><th scope="col">Entradas ajustadas</th>
             <th scope="col">Envios com referência</th><th scope="col">Reservas sem data</th><th scope="col">Resultado projetado</th></tr></thead>
-          <tbody>{projection.horizons.map(row => {
+          <tbody>{projection.horizons.map((row) => {
             const result = projectedResult(row);
             return <tr key={row.days}>
               <th scope="row">D+{row.days}<br /><small>Até {formatDay(row.through_on)}</small></th>
@@ -25,11 +23,11 @@ export function TreasuryHorizonPanel({ projection, preview }: { projection: Trea
               <td>{result === null ? "Indisponível" : <strong>{formatCents(result)}</strong>}</td>
             </tr>;
           })}</tbody>
-        </table></div>
-        <p className="ob-quiet">Histórico de {formatDay(projection.history_from)} a {formatDay(projection.history_to)}. {projection.history.map(row =>
+        </AdminTable>
+        <p className="oth-note">Histórico de {formatDay(projection.history_from)} a {formatDay(projection.history_to)}. {projection.history.map((row) =>
           `${historyLabel[row.kind]} · ${row.observed_cents > 0 ? `${percent.format(row.on_time_cents / row.observed_cents)} em dia (${row.observed_count} no histórico)` : "sem base comparável"}`
         ).join(". ")}.</p>
-        <p className="ob-quiet">O resultado é a entrada ajustada menos os envios e as despesas previstas do crediário. O saldo da conta Asaas não entra na conta. Despesas sem data ficam reservadas até o mês do horizonte. A estimativa antecede tarifas futuras e a confirmação do crédito no Asaas.</p>
+        <p className="oth-note">O resultado é a entrada ajustada menos os envios e as despesas previstas do crediário. O saldo da conta Asaas não entra na conta. Despesas sem data ficam reservadas até o mês do horizonte. A estimativa antecede tarifas futuras e a confirmação do crédito no Asaas.</p>
       </>}
-  </section>;
+  </AdminPanel>;
 }

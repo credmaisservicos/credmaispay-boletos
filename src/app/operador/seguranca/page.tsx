@@ -1,24 +1,20 @@
 import Link from "next/link";
 import { endUserSessions } from "@/app/actions/compliance";
-import { ConfirmAction } from "@/components/confirm-action";
-import { CountUp } from "@/components/operator/count-up";
-import { ErrorNote, FilterChips } from "@/components/ui";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminConfirmFormButton } from "@/components/operator/admin-settings-history-controls";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { percentText } from "@/lib/billing/late-charges";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { describeSettingsChange } from "@/lib/operator/setting-labels";
 import { OPERATOR_ROLE_LABELS, operatorCan, type OperatorRole } from "@/lib/operator/permissions";
-import "./seguranca.css";
 
-const SECURITY_TYPES: Record<string, string> = { "settings.changed": "Configuração alterada", "sessions.ended": "Sessões encerradas", "password.reset_requested": "Link de nova senha enviado pela matriz", "lgpd.anonymized": "Dados anonimizados (LGPD)" };
+const SECURITY_TYPES: Record<string, string> = { "settings.changed": "Configuração alterada", "sessions.ended": "Sessões encerradas", "password.reset_requested": "Link de nova senha enviado", "lgpd.anonymized": "Dados anonimizados (LGPD)" };
 const AUDIT_TYPES: Record<string, string> = { "installment.paid_manual": "Baixa manual", "installment.cancelled": "Parcela cancelada", "installment.written_off": "Baixa como perda", "store.fees_changed": "Condições da loja alteradas" };
 const TYPES = { ...SECURITY_TYPES, ...AUDIT_TYPES };
 const LIMIT = 200;
 type TeamMember = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean };
-
 type Row = { id: string; created_at: string; actor_id: string | null; event_type: string; store_id: string | null; application_id?: string | null; target_user_id?: string | null; details: Record<string, unknown> | null };
-
 const bps = (input: unknown) => input === null || input === undefined ? "padrão" : percentText(Number(input));
 const cents = (input: unknown) => input === null || input === undefined ? "padrão" : formatCents(Number(input));
 
@@ -29,13 +25,12 @@ function describe(row: Row, who: (id: string | null | undefined) => string) {
     case "settings.changed": return describeSettingsChange(details);
     case "sessions.ended": return `De ${who(row.target_user_id)} · ${Number(details.sessions ?? 0)} sessão(ões)`;
     case "password.reset_requested": return `Para ${who(row.target_user_id)}`;
-    case "lgpd.anonymized": return `${Number(details.records ?? 0)} cadastro(s) anonimizado(s)`;
+    case "lgpd.anonymized": return `${Number(details.records ?? 0)} cadastro(s) anonimizados`;
     case "store.fees_changed": return `Comissão ${bps(details.commission_from)} → ${bps(details.commission_to)} · mensalidade ${cents(details.monthly_fee_from)} → ${cents(details.monthly_fee_to)}`;
     default: return [...part("Parcela", "installment_number"), ...part("Valor", "amount_cents", (input) => formatCents(Number(input))), ...part("Recebido", "received_cents", (input) => formatCents(Number(input))), ...part("Pago em", "paid_on"), ...part("Motivo", "reason"), ...part("Observação", "note")].join(" · ");
   }
 }
 
-/** Sensitive actions: settings changes, sessions ended, anonymizations, manual payments, cancellations, write-offs and store fee changes. */
 export default async function OperatorSecurityPage({ searchParams }: { searchParams: Promise<{ tipo?: string; sessoes?: string; erro?: string }> }) {
   const { client, user, membership } = await requireOperator();
   const params = await searchParams;
@@ -54,15 +49,12 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const emailById = new Map(((team ?? []) as { user_id: string; email: string }[]).map((member) => [member.user_id, member.email]));
   const who = (id: string | null | undefined) => !id ? "Sistema / banco" : emailById.get(id) ?? `Usuário …${id.slice(-6)}`;
   const hrefFor = (key: string) => key ? `/operador/seguranca?tipo=${encodeURIComponent(key)}` : "/operador/seguranca";
-
   const admin = operatorCan(membership.operator_role, "admin");
   const members = (team ?? []) as TeamMember[];
-  const active = members.filter((member) => member.active);
-  active.sort((a, b) => Number(a.mfa_enabled) - Number(b.mfa_enabled) || (b.last_sign_in_at ?? "").localeCompare(a.last_sign_in_at ?? ""));
+  const active = members.filter((member) => member.active).sort((a, b) => Number(a.mfa_enabled) - Number(b.mfa_enabled) || (b.last_sign_in_at ?? "").localeCompare(a.last_sign_in_at ?? ""));
   const withoutMfa = active.filter((member) => !member.mfa_enabled);
   const neverSignedIn = active.filter((member) => !member.last_sign_in_at);
   const mfaRequired = Boolean(platform?.require_operator_mfa);
-  // Recent sessions are admin-only in the database; other roles see the list without them.
   const sessions = new Map(admin ? await Promise.all(active.map(async (member) => {
     const { data: list, error } = await client.rpc("user_recent_sessions", { p_user_id: member.user_id });
     return [member.user_id, error ? null : ((list ?? []) as unknown[]).length] as const;
@@ -71,57 +63,42 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const dayAgo = Date.now() - 86_400_000;
   const last24h = rows.filter((row) => Date.parse(row.created_at) >= dayAgo).length;
   const alerts = [
-    ...(withoutMfa.length ? [{ key: "mfa", text: `${withoutMfa.length} pessoa(s) ativa(s) sem verificação em duas etapas: ${withoutMfa.map((member) => member.email).join(", ")}.`, hint: mfaRequired ? "A plataforma exige 2FA: essas pessoas não acessam o painel até ativar." : "Peça que ativem em Minha conta." }] : []),
-    ...(neverSignedIn.length ? [{ key: "invite", text: `${neverSignedIn.length} convite(s) ainda não usado(s): ${neverSignedIn.map((member) => member.email).join(", ")}.`, hint: "Cancele o convite em Equipe se não for mais necessário." }] : []),
-    ...(platform && !mfaRequired ? [{ key: "required", text: "A 2FA não é obrigatória para operadores.", hint: "A exigência fica em Configurações." }] : []),
+    ...(withoutMfa.length ? [{ key: "mfa", text: `${withoutMfa.length} pessoa(s) ativa(s) sem verificação em duas etapas: ${withoutMfa.map((member) => member.email).join(", ")}.`, hint: mfaRequired ? "A plataforma exige 2FA; ativem para continuar acessando." : "Ativem em Minha conta." }] : []),
+    ...(neverSignedIn.length ? [{ key: "invite", text: `${neverSignedIn.length} convite(s) ainda não usado(s): ${neverSignedIn.map((member) => member.email).join(", ")}.`, hint: "Revise em Equipe se esses acessos ainda são necessários." }] : []),
+    ...(platform && !mfaRequired ? [{ key: "required", text: "A verificação em duas etapas não é obrigatória para operadores.", hint: "A exigência pode ser alterada em Configurações." }] : []),
   ];
+  const eventTypes = Object.entries(TYPES);
+  const selectedType = type || "todos";
 
-  return <div className="page-content ob-page">
-    <header className="ob-hello"><div><p>Sistema</p><h1>Segurança</h1></div>
-      <div className="ob-acts"><Link href="/operador/auditoria" className="ob-btn">Auditoria completa</Link>{admin && <Link href="/operador/equipe" className="ob-btn is-dark">Gerenciar equipe</Link>}</div></header>
-    <p className="ob-quiet">Quem acessa, com que proteção, e as ações sensíveis: configurações alteradas, sessões encerradas, anonimizações, baixas manuais, cancelamentos, baixas como perda e condições de loja. Administradores recebem um aviso a cada uma.</p>
-    {params.sessoes && <div className="info-banner" role="status">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora.</div>}
-    {params.erro && <div className="form-error" role="alert">Não foi possível encerrar as sessões. Atualize a página e tente de novo.</div>}
-    <div className="ob-grid sec-grid">
-      <section className="ob-card ob-dark sec-cover"><div className="ob-head"><h2>Equipe com 2FA</h2></div>
-        <div className="ob-kpi"><div><strong className="ob-big">{teamError ? "—" : <><CountUp value={active.length - withoutMfa.length} /> <span className="ob-label">de {active.length}</span></>}</strong><small>{platformError || !platform ? "Exigência de 2FA indisponível" : mfaRequired ? "2FA obrigatória para operadores" : "2FA opcional para operadores"}</small></div></div></section>
-      <section className="ob-card"><div className="ob-head"><h2>Ações sensíveis em 24 h</h2></div>
-        <div className="ob-kpi"><div><strong className="ob-big"><CountUp value={last24h} /></strong><small>{last24h ? "Veja a linha do tempo abaixo." : "Nenhuma nas últimas 24 horas."}</small></div></div></section>
-      <section className="ob-card sec-alerts" aria-labelledby="sec-alerts"><div className="ob-head"><h2 id="sec-alerts">Alertas de acesso</h2></div>
-        {teamError ? <ErrorNote retry>Os dados de acesso da equipe estão indisponíveis.</ErrorNote> : alerts.length === 0 ? <p className="ob-ghost">Tudo certo: toda a equipe ativa usa 2FA e nenhum convite está parado.</p>
-          : <ul className="ob-list">{alerts.map((alert) => <li key={alert.key}><div className="sec-alert"><span className="ob-ico" aria-hidden="true">!</span><span className="ob-txt"><strong>{alert.text}</strong><small>{alert.hint}</small></span></div></li>)}</ul>}</section>
+  return <AdminScreen>
+    <AdminHeading eyebrow="Sistema · Acesso" title="Segurança" description="Acompanhe proteção da equipe, sessões e alterações sensíveis."
+      actions={<><Link className="a2-button" href="/operador/auditoria">Auditoria completa</Link>{admin && <Link className="a2-button is-primary" href="/operador/equipe">Gerenciar equipe</Link>}</>} />
+    {params.sessoes && <AdminAlert tone="success">Sessões encerradas. A pessoa precisará entrar novamente.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">Não foi possível encerrar as sessões. Atualize a página e tente novamente.</AdminAlert>}
+    <AdminMetrics>
+      <AdminMetric label="Equipe ativa com 2FA" value={teamError ? "Indisponível" : `${active.length - withoutMfa.length} de ${active.length}`} hint={platformError || !platform ? "Exigência da plataforma indisponível" : mfaRequired ? "Obrigatória para operadores" : "Opcional para operadores"} />
+      <AdminMetric label="Eventos sensíveis em 24 h" value={String(last24h)} hint={last24h ? "Consulte a linha do tempo abaixo" : "Nenhum evento recente"} />
+      <AdminMetric label="Sem 2FA" value={teamError ? "—" : String(withoutMfa.length)} hint="Contas ativas" />
+      <AdminMetric label="Convites sem acesso" value={teamError ? "—" : String(neverSignedIn.length)} hint="Contas ativas que ainda não entraram" />
+    </AdminMetrics>
+
+    <div className="a2-two-column">
+      <AdminPanel title="Atenção no acesso" description="Pendências de autenticação e convites.">
+        {teamError ? <AdminAlert tone="danger">Os dados da equipe estão indisponíveis.</AdminAlert> : alerts.length === 0 ? <AdminEmpty title="A equipe ativa está em dia" description="Todos os operadores usam 2FA e não há convites sem primeiro acesso." /> : <ul className="a2-plain-list">{alerts.map((alert) => <li key={alert.key}><strong>{alert.text}</strong><span>{alert.hint}</span></li>)}</ul>}
+      </AdminPanel>
+      <AdminPanel title="Acessos da equipe" description={`${active.length} conta(s) ativa(s).` }>
+        {teamError ? <AdminAlert tone="danger">Não foi possível carregar os acessos.</AdminAlert> : active.length === 0 ? <AdminEmpty title="Nenhum operador ativo" /> : <AdminTable label="Acessos dos operadores"><thead><tr><th>Conta</th><th>Perfil</th><th>2FA</th><th>Último acesso</th>{admin && <th>Sessões</th>}{admin && <th>Ação</th>}</tr></thead><tbody>{active.map((member) => {
+          const recentSessions = sessions.get(member.user_id) ?? null;
+          return <tr key={member.user_id}><td>{member.email}{member.user_id === user.id ? " (você)" : ""}</td><td>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role}</td><td>{member.mfa_enabled ? "Ativa" : "Pendente"}</td><td>{member.last_sign_in_at ? formatDateTime(member.last_sign_in_at) : "Ainda não entrou"}</td>{admin && <td>{recentSessions === null ? "Indisponível" : recentSessions}</td>}{admin && <td>{member.user_id !== user.id && recentSessions !== null && recentSessions > 0 ? <form action={endUserSessions} className="a2-inline-form"><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="return_to" value="/operador/seguranca" /><AdminConfirmFormButton confirmation={`Encerrar todas as sessões de ${member.email}? A pessoa precisará entrar novamente.`}>Encerrar sessões</AdminConfirmFormButton></form> : "—"}</td>}</tr>;
+        })}</tbody></AdminTable>}
+        {admin && <p className="a2-muted">Sessões recentes: {[...sessions.values()].some((value) => value === null) ? "dados parciais" : [...sessions.values()].reduce<number>((sum, value) => sum + (value ?? 0), 0)}.</p>}
+      </AdminPanel>
     </div>
-    <div className="ob-grid sec-grid-2">
-      <section className="ob-card" aria-labelledby="sec-team"><div className="ob-head"><h2 id="sec-team">Acessos da equipe</h2><span className="ob-label">{active.length} ativa(s)</span></div>
-        {teamError ? <ErrorNote retry>Os acessos da equipe estão indisponíveis.</ErrorNote> : active.length === 0 ? <p className="ob-ghost">Nenhum operador ativo para mostrar.</p> : <ul className="ob-list">{active.map((member) => {
-          const open = sessions.get(member.user_id) ?? null;
-          return <li key={member.user_id}><div className="sec-person"><span className="ob-txt"><strong>{member.email}{member.user_id === user.id ? " (você)" : ""}</strong>
-            <small>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.mfa_enabled ? "2FA ativa" : "sem 2FA"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}{admin && (open === null ? " · histórico de sessões indisponível" : ` · ${open} sessão(ões) recente(s)`)}</small></span>
-            {admin && member.user_id !== user.id && open !== null && open > 0 && <ConfirmAction action={endUserSessions} hidden={{ user_id: member.user_id, return_to: "/operador/seguranca" }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}</div></li>;
-        })}</ul>}
-        {!teamError && <dl className="sec-facts">
-          <div><dt>Sem 2FA</dt><dd>{withoutMfa.length}</dd></div>
-          <div><dt>Convites não usados</dt><dd>{neverSignedIn.length}</dd></div>
-          <div><dt>Contas desativadas</dt><dd>{members.length - active.length}</dd></div>
-          {admin && <div><dt>Sessões recentes</dt><dd>{[...sessions.values()].some((value) => value === null) ? "Dados parciais" : [...sessions.values()].reduce<number>((total, value) => total + (value ?? 0), 0)}</dd></div>}
-        </dl>}</section>
-    </div>
-    <section className="ob-card" aria-labelledby="sec-events">
-      <div className="ob-head"><div><h2 id="sec-events">Eventos sensíveis</h2><p>Últimos {LIMIT} · mais recentes primeiro</p></div><span className="ob-label">{rows.length}</span></div>
-      <FilterChips active={type || "todos"} items={[{ key: "todos", label: "Todos", href: hrefFor("") }, ...Object.entries(TYPES).map(([key, label]) => ({ key, label, href: hrefFor(key) }))]} />
-      {(security.error || audit.error) && <ErrorNote retry>Não foi possível carregar todos os eventos.</ErrorNote>}
-      {rows.length === 0 && !security.error && !audit.error && <p className="ob-ghost">Nenhum evento neste filtro. Mudanças de configuração, baixas manuais e cancelamentos aparecem aqui.</p>}
-      <ol className="sec-events">{rows.map((row) => <li key={`${row.event_type}-${row.id}`}>
-        <time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time>
-        <div><strong>{TYPES[row.event_type] ?? row.event_type}</strong>
-          <p>{who(row.actor_id)}{row.store_id ? <> · <Link className="table-link" href={`/operador/lojas/${row.store_id}`}>{storeName.get(row.store_id) ?? "Loja"}</Link></> : ""}</p>
-          {describe(row, who) && <p className="sec-detail">{describe(row, who)}</p>}</div>
-        {row.application_id && <Link href={`/operador/solicitacoes/${row.application_id}`} className="ob-chip">Solicitação</Link>}
-      </li>)}</ol>
-    </section>
-      <details className="ob-card"><summary>Eventos por tipo</summary>{type && <Link className="ob-chip" href={hrefFor("")}>Ver todos</Link>}
-        <ul className="ob-bars">{Object.entries(TYPES).map(([key, label]) => { const total = rows.filter((row) => row.event_type === key).length; return <li key={key}><Link href={hrefFor(key)} aria-current={type === key ? "page" : undefined}><span>{label}</span><span className="ob-track"><i style={{ width: `${rows.length ? Math.max(total ? 4 : 0, Math.round((total / rows.length) * 100)) : 0}%` }} /></span><b>{total}</b></Link></li>; })}</ul>
-        {type && <p className="ob-quiet">As contagens consideram o filtro atual.</p>}</details>
-    <p className="ob-quiet">Quem: e-mail para operadores; usuários de loja aparecem pelo final do identificador (veja o e-mail em Auditoria, filtrando a loja).</p>
-  </div>;
+
+    <AdminPanel title="Eventos sensíveis" description={`Até ${LIMIT} eventos, do mais recente ao mais antigo. Quem não é operador aparece identificado pelo final do usuário.`}>
+      <nav className="a2-filter-links" aria-label="Filtrar eventos">{[["todos", "Todos", hrefFor("")], ...eventTypes.map(([key, label]) => [key, label, hrefFor(key)])].map(([key, label, href]) => <Link key={key} href={href} aria-current={selectedType === key ? "page" : undefined}>{label}</Link>)}</nav>
+      {(security.error || audit.error) && <AdminAlert tone="warning">Não foi possível carregar todos os eventos.</AdminAlert>}
+      {rows.length === 0 && !security.error && !audit.error ? <AdminEmpty title="Nenhum evento para este filtro" /> : <AdminTable label="Linha do tempo de segurança e auditoria"><thead><tr><th>Data e hora</th><th>Evento</th><th>Responsável</th><th>Loja</th><th>Detalhes</th><th>Registro</th></tr></thead><tbody>{rows.map((row) => <tr key={`${row.event_type}-${row.id}`}><td>{formatDateTime(row.created_at)}</td><td>{TYPES[row.event_type] ?? row.event_type}</td><td>{who(row.actor_id)}</td><td>{row.store_id ? <Link className="a2-text-link" href={`/operador/lojas/${row.store_id}`}>{storeName.get(row.store_id) ?? "Loja"}</Link> : "—"}</td><td>{describe(row, who) || "—"}</td><td>{row.application_id ? <Link className="a2-text-link" href={`/operador/solicitacoes/${row.application_id}`}>Abrir ficha</Link> : "—"}</td></tr>)}</tbody></AdminTable>}
+    </AdminPanel>
+  </AdminScreen>;
 }

@@ -1,17 +1,17 @@
 import { Link2 } from "lucide-react";
-import { CountUp } from "@/components/operator/count-up";
 import Link from "next/link";
 import { revokeStoreSignupInvite } from "@/app/actions/store-signup";
-import { SignupInviteForm } from "@/components/operator/signup-invite-form";
 import { ErrorNote } from "@/components/ui";
-import { ListPagination, positivePage } from "@/components/list-pagination";
+import { positivePage } from "@/components/list-pagination";
+import { AdminBadge, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { selectAllPages } from "@/lib/queries/batch";
 import { canInviteStoreBranch, operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SIGNUP_CHECKS as CHECKS, SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, type SignupRequest } from "./signup-data";
-import "./cadastros.css";
+import { OperatorSignupInvite } from "./operator-signup-invite";
+import "./operator-store-signups.css";
 
 type Invite = { id: string; label: string | null; target_email: string | null; segment: string | null; parent_store_id: string | null; commission_rate_bps: number | null; monthly_fee_cents: number | null; setup_fee_cents: number | null; created_at: string; expires_at: string };
 type StoreOption = { id: string; name: string };
@@ -87,8 +87,11 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     <span className="cd-go">Analisar cadastro</span>
   </Link></li>; };
 
-  return <div className="page-content ob-page cd-page">
-    <header className="ob-hello">
+  return <AdminScreen><div className="oss-page">
+    <AdminHeading eyebrow="Lojas · análise e convites" title={matrixRequested ? "Convidar filial" : "Cadastros de lojas"} description="Revise cadastros, links de convite e vínculos entre lojas." actions={matrixRequested
+      ? <Link className="a2-button is-secondary" href={requestedMatrix ? operatorStoreHref(requestedMatrix.id, { voltar: backToList }) : "/operador/lojas"}>Voltar às lojas</Link>
+      : <Link className="a2-button is-primary" href="/operador/lojas/cadastros?ver=links#novo-link"><Link2 size={15} aria-hidden="true" /> Gerar link</Link>} />
+    <header className="ob-hello oss-legacy-heading">
       <div><p>Lojas</p><h1>{matrixRequested ? "Convidar filial" : "Cadastros de lojas"}</h1></div>
       <div className="ob-acts">{matrixRequested
         ? <Link className="ob-btn" href={requestedMatrix ? operatorStoreHref(requestedMatrix.id, { voltar: backToList }) : "/operador/lojas"}>{requestedMatrix ? "Voltar à loja" : "Voltar às lojas"}</Link>
@@ -100,8 +103,8 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     {params.documento === "excluido" && <div className="info-banner" role="status">Cartão CNPJ excluído conforme a regra de retenção.</div>}
     {params.link === "cancelado" && <div className="info-banner" role="status">Link cancelado.</div>}
 
-    {!matrixRequested && <section className={`ob-card ob-dark cd-lead om-rise${pendingCount ? " is-hot" : ""}`} aria-label="Cadastro mais antigo">
-      <div className="cd-lead-count"><span className="ob-label">Aguardando análise</span><strong className="ob-big">{error ? "—" : <CountUp value={pendingCount ?? 0} />}</strong><small>Decida em até 1 dia útil</small></div>
+    {!matrixRequested && <section className={`ob-card ob-dark cd-lead${pendingCount ? " is-hot" : ""}`} aria-label="Cadastro mais antigo">
+      <div className="cd-lead-count"><span className="ob-label">Aguardando análise</span><strong className="ob-big">{error ? "—" : pendingCount ?? 0}</strong><small>Decida em até 1 dia útil</small></div>
       {oldest ? <div className="cd-lead-next"><span className="ob-label">Mais antigo na fila</span><strong>{String(oldest.data.name ?? "Loja")}</strong><small>{originLabel(oldest)} · {waitText(oldest)}</small><Link className="ob-btn is-dark" href={`/operador/lojas/cadastros/${oldest.id}`}>Analisar agora</Link></div>
         : <div className="cd-lead-next"><strong>{error ? "Não foi possível consultar a fila." : "Fila em dia"}</strong><small>{error ? "Atualize a página para tentar novamente." : "Quando uma loja enviar o cadastro, ele aparece aqui. Você também pode mandar um link para a loja preencher."}</small>{!error && <Link className="ob-btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link>}</div>}
       <nav className="cd-flow ob-chips" aria-label="Cadastro de lojas">
@@ -112,21 +115,21 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
       </nav>
     </section>}
 
-    {view === "pendentes" && <section id="pendentes" className="scroll-mt-24" aria-label="Aguardando análise">
+    {view === "pendentes" && <AdminPanel title="Fila de análise" description="Cadastros aguardando revisão, do mais antigo ao mais recente.">
       {error && <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>}
       {!error && pending.length === 0 && page > 1 && <div className="ob-card"><p className="ob-quiet">Nenhum cadastro nesta página. <Link className="row-subtle-link" href="/operador/lojas/cadastros">Voltar à primeira página</Link></p></div>}
       {!error && (pending.length > 0 || page === 1) && <div className="ob-cols cd-lanes om-stagger">{lanes.map((lane) => <div key={lane.key} className={`ob-col cd-lane is-${lane.key}`}>
-        <header><span>{lane.title}</span><b>{lane.rows.length}</b></header>
-        {lane.rows.length === 0 ? <div className="ob-ghost"><span>{lane.hint}. Nenhum cadastro aqui.</span></div> : <ul className="ob-list">{lane.rows.map(card)}</ul>}
+        <header><h2>{lane.title}</h2><AdminBadge tone={lane.key === "atraso" ? "danger" : lane.key === "ontem" ? "warning" : "info"}>{lane.rows.length}</AdminBadge></header>
+        {lane.rows.length === 0 ? <AdminEmpty title={lane.hint} description="Nenhum cadastro neste grupo." /> : <ul className="ob-list">{lane.rows.map(card)}</ul>}
       </div>)}</div>}
-      {!error && <ListPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}`} label="Páginas de cadastros pendentes" />}
-    </section>}
+      {!error && <AdminPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}`} label="Páginas de cadastros pendentes" />}
+    </AdminPanel>}
 
     {matrixRequested && !matrix && <ErrorNote>A matriz precisa ser uma ótica ativa com chave Pix de recebimento cadastrada. Volte à ficha e confira a situação e a conta de recebimento.</ErrorNote>}
     {showInvites && (!matrixRequested || matrix) && <div id="novo-link" className="cd-links scroll-mt-24">
       <section className="ob-card">
         <div className="ob-head"><div><h2>{matrix ? "Dados do convite" : "Novo link de cadastro"}</h2><p>Cada link serve para um cadastro e expira na data escolhida.</p></div></div>
-        {storesError ? <ErrorNote retry>Não foi possível carregar as óticas principais.</ErrorNote> : <SignupInviteForm key={matrix?.id ?? "general"} stores={stores} matrix={matrix ? { id: matrix.id, name: matrix.name } : undefined} />}
+        {storesError ? <ErrorNote retry>Não foi possível carregar as óticas principais.</ErrorNote> : <OperatorSignupInvite key={matrix?.id ?? "general"} stores={stores} matrix={matrix ? { id: matrix.id, name: matrix.name } : undefined} />}
       </section>
       <section id="convites-abertos" className="ob-card scroll-mt-24">
         <div className="ob-head"><h2>{matrix ? "Convites abertos da matriz" : "Links abertos"}</h2>{invitesAvailable && <span className="ob-chip is-on">{inviteCount}</span>}</div>
@@ -140,7 +143,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
               <button className="ob-chip" type="submit">Cancelar</button>
             </form>
           </div></li>)}</ul>}
-        {invitesAvailable && <ListPagination page={page} count={inviteCount} pageSize={pageSize} href={invitePageHref} label="Páginas de convites abertos" />}
+        {invitesAvailable && <AdminPagination page={page} count={inviteCount} pageSize={pageSize} href={invitePageHref} label="Páginas de convites abertos" />}
       </section>
     </div>}
 
@@ -152,7 +155,7 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
         return <li key={branch.id}><div><span className="ob-txt"><Link className="row-title" href={`/operador/lojas/${branch.id}`}>{branch.name}</Link><small>{matrixName.get(branch.parent_store_id) ?? "Ótica principal"} · login próprio · dados separados</small></span>
           <span className={`status-pill ${branch.active ? "status-approved" : "status-review"}`}>{branch.active ? "Ativa" : "Inativa"}</span><Link className="ob-chip" href={`/operador/lojas/${branch.id}`}>Abrir loja</Link></div></li>;
       })}</ul>}
-      {!branchError && <ListPagination page={page} count={branchCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?ver=filiais&pagina=${n}`} label="Páginas de filiais" />}
+      {!branchError && <AdminPagination page={page} count={branchCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?ver=filiais&pagina=${n}`} label="Páginas de filiais" />}
     </section>}
 
     {view === "decididos" && <section className="ob-card" aria-label="Decididos recentemente">
@@ -165,5 +168,5 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
         {request.store_id ? <Link className="ob-chip" href={`/operador/lojas/${request.store_id}`}>Abrir loja</Link> : <Link className="ob-chip" href={`/operador/lojas/cadastros/${request.id}`}>Ver cadastro</Link>}
       </div></li>; })}</ul>}
     </section>}
-  </div>;
+  </div></AdminScreen>;
 }

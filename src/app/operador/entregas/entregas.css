@@ -1,9 +1,0 @@
-/* Delivery list and review actions. */
-.ent-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.ent-item { display: grid; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--surface-soft); }
-.ent-item.is-bad { box-shadow: inset 3px 0 0 var(--bad); }
-.ent-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.ent-top h3 { font-size: 14px; }
-.ent-top p, .ent-meta { margin: 2px 0 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.ent-actions { margin-top: 4px; }
-.ent-details > summary { width: fit-content; }

@@ -2,12 +2,14 @@ import Link from "next/link";
 import { z } from "zod";
 import { proposeStoreTermsPublication, decideStoreTermsPublication } from "@/app/actions/store-terms-publication";
 import { reviewStoreTermsClosure } from "@/app/actions/store-terms-closure";
-import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
+import { AdminSettingsForm } from "@/components/operator/admin-settings";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { storeTermsDocumentsSchema, storeTermsSourceSchema, storeTermsUnitVariables } from "@/lib/contracts/store-terms-publication";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
-import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
+import "./operator-store-terms.css";
 
 const closureRequestsSchema = z.array(z.object({ store_id: z.uuid(), store_name: z.string(), requested_at: z.string(), reviewed_at: z.string().nullable() }));
 const errors: Record<string, string> = {
@@ -25,7 +27,7 @@ const messages: Record<string, string> = {
   retirada: "Proposta retirada.",
 };
 
-export default async function StoreTermsSettings({ searchParams }: { searchParams: SettingsSearchParams }) {
+export default async function StoreTermsSettings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { client, user } = await requireOperatorPermission("admin");
   const [params, preview] = await Promise.all([searchParams, isPreviewMode()]);
   const requested = z.uuid().safeParse(params.versao);
@@ -55,106 +57,75 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
   const compare = new Map(prior.map(item => [item.kind, item.body]));
   const status = params.resultado && Object.hasOwn(messages, params.resultado) ? messages[params.resultado] : null;
   const error = params.erro && Object.hasOwn(errors, params.erro) ? errors[params.erro] : null;
-  return <>
-    <SettingsPageHeading section="contratos-loja" />
-    {status && <p className="info-banner" role="status">{status}</p>}
-    {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="settings-section-body">
-      <section className="detail-card is-wide">
-        <h2>Minutas para conferência</h2>
-        <p>Para revisão interna. A liberação para aceite depende da confirmação da credora e da aprovação das condições de cada unidade.</p>
-        <div className="flex flex-wrap gap-2">
-          <a className="button-secondary" href="/operador/configuracoes/contratos-loja/minutas?contrato=credmaispay-loja">CredMaisPay e loja (PDF)</a>
-          <a className="button-secondary" href="/operador/configuracoes/contratos-loja/minutas?contrato=loja-cliente">Loja e cliente (PDF)</a>
-        </div>
-      </section>
-      <section className="detail-card is-wide">
-        <h2>Preparar nova versão</h2>
-        <p>O sistema guarda os documentos desta versão para a revisão de outro administrador.</p>
-        {preview ? <p>As ações ficam disponíveis no ambiente autenticado.</p> : <SettingsForm formKey="storeTermsPublication" action={proposeStoreTermsPublication} className="decision-form">
-          <div className="form-field"><label htmlFor="store-terms-version">Versão</label>
-            <input id="store-terms-version" name="version" placeholder="1.0" maxLength={20} required />
+  return <AdminScreen>
+    <AdminHeading eyebrow="Configurações · loja e atendimento" title="Contratos da loja" description="Revise minutas, publique versões e acompanhe contratos de credenciamento das unidades." actions={<Link className="a2-button" href="/operador/configuracoes/contratos-loja/filiais">Adesão de filiais</Link>} />
+    {status && <AdminAlert tone="success">{status}</AdminAlert>}{error && <AdminAlert tone="danger">{error}</AdminAlert>}
+    <AdminPanel title="Minutas para conferência" description="Uso interno. A liberação para aceite depende da confirmação da credora e da aprovação das condições de cada unidade.">
+      <div className="a2-terms-actions"><a className="a2-button" href="/operador/configuracoes/contratos-loja/minutas?contrato=credmaispay-loja">CredMaisPay e loja (PDF)</a><a className="a2-button" href="/operador/configuracoes/contratos-loja/minutas?contrato=loja-cliente">Loja e cliente (PDF)</a></div>
+    </AdminPanel>
+    <AdminPanel title="Preparar nova versão" description="A proposta será salva para revisão de outro administrador antes da publicação.">
+      {preview ? <AdminAlert tone="info">As ações de publicação ficam disponíveis no ambiente autenticado.</AdminAlert> : <AdminSettingsForm formKey="storeTermsPublication" className="a2-terms-form" action={proposeStoreTermsPublication}>
+        <label className="a2-field" htmlFor="store-terms-version"><span>Versão</span><input id="store-terms-version" name="version" placeholder="1.0" maxLength={20} required /></label>
+        <label className="a2-field" htmlFor="store-terms-effective"><span>Início da vigência</span><input id="store-terms-effective" name="effective_on" type="date" min={todayInBrazil(current.data ? 30 : 0)} required /></label>
+        <AdminSubmit className="is-primary">Preparar para revisão</AdminSubmit>
+      </AdminSettingsForm>}
+    </AdminPanel>
+
+    <AdminPanel title="Versões recentes" description="Propostas, publicações e retiradas mais recentes.">
+      {history.data?.length ? <ul className="a2-terms-history">{history.data.map(item => <li key={item.id}>
+        <div><strong>Versão {item.version}</strong><small>{item.withdrawn_at ? "Retirada" : item.published_at ? "Publicada" : "Em revisão"} · Vigência {formatDay(item.effective_on)}</small></div>
+        <Link className="a2-button" href={"?versao=" + item.id} aria-current={item.id === selected?.id ? "page" : undefined}>Conferir versão</Link>
+      </li>)}</ul> : <AdminEmpty title="Nenhuma proposta registrada" description="Prepare uma nova versão para iniciar a revisão." />}
+    </AdminPanel>
+
+    {selected && <AdminPanel title={"Versão " + selected.version} description={"Vigência em " + formatDay(selected.effective_on) + ". " + (current.data ? "Comparação com a versão " + current.data.version + "." : "Primeira versão.")} actions={selected.published_at && <>
+      <Link className="a2-button" href={"/operador/configuracoes/contratos-loja/filiais?versao=" + selected.id}>Adesão de filiais</Link><a className="a2-button" href={"/operador/configuracoes/contratos-loja/exportar?versao=" + selected.id} download>Exportar aceites CSV</a>
+    </>}>
+      {closures.error ? <AdminAlert tone="warning">Não foi possível consultar os pedidos de encerramento.</AdminAlert> : closureRequests.success && !!closureRequests.data.length && <section className="a2-terms-closures" id="pedidos-encerramento">
+        <header><h3>Pedidos de encerramento</h3>{params.encerramento === "revisado" && <AdminBadge tone="success">Conferência registrada</AdminBadge>}{params.encerramento === "erro" && <AdminAlert tone="danger">Não foi possível registrar a conferência.</AdminAlert>}</header>
+        <ul>{closureRequests.data.map(item => <li key={item.store_id}><div><strong>{item.store_name}</strong><small>Recebido em {formatDateTime(item.requested_at)}{item.reviewed_at && " · Conferido em " + formatDateTime(item.reviewed_at)}</small></div>
+          <div className="a2-terms-actions"><Link className="a2-button" href={"/operador/lojas/" + item.store_id + "?aba=config#credenciamento"}>Abrir loja</Link>
+            {item.reviewed_at && <Link href={"/operador/configuracoes/contratos-loja/encerramento?versao=" + selected.id + "&loja=" + item.store_id} prefetch={false} className="a2-button">Prévia do encerramento</Link>}
+            {!item.reviewed_at && <form action={reviewStoreTermsClosure}><input type="hidden" name="publication_id" value={selected.id} /><input type="hidden" name="store_id" value={item.store_id} /><AdminSubmit>Registrar conferência</AdminSubmit></form>}
           </div>
-          <div className="form-field"><label htmlFor="store-terms-effective">Início da vigência</label>
-            <input id="store-terms-effective" name="effective_on" type="date" min={todayInBrazil(current.data ? 30 : 0)} required />
-          </div>
-          <div><SettingsSubmitButton className="button-primary">Preparar para revisão</SettingsSubmitButton></div>
-        </SettingsForm>}
-      </section>
-      <section className="detail-card is-wide">
-        <h2>Versões recentes</h2>
-        {history.data?.length ? <ul className="is-list">
-          {history.data.map(item => <li className="action-item" key={item.id}>
-            <div><strong>Versão {item.version}</strong><small>{item.withdrawn_at ? "Retirada" : item.published_at ? "Publicada" : "Em revisão"} · Vigência {formatDay(item.effective_on)}</small></div>
-            <Link href={`?versao=${item.id}`} aria-current={item.id === selected?.id ? "page" : undefined} className="button-secondary">Conferir versão {item.version}</Link>
-          </li>)}
-        </ul> : <p>Nenhuma proposta registrada.</p>}
-      </section>
-      {selected && <section className="detail-card is-wide">
-        <h2>Versão {selected.version}</h2>
-        <p>Vigência em {formatDay(selected.effective_on)}. {current.data ? `Comparação com a versão ${current.data.version}.` : "Primeira versão."}</p>
-        {selected.published_at && <div className="flex flex-wrap gap-2">
-          <Link className="button-secondary" href={`/operador/configuracoes/contratos-loja/filiais?versao=${selected.id}`}>Adesão de filiais</Link>
-          <a className="button-secondary" href={`/operador/configuracoes/contratos-loja/exportar?versao=${selected.id}`} download>Exportar aceites em CSV</a>
-        </div>}
-        {closures.error ? <p className="form-error" role="alert">Não foi possível consultar os pedidos de encerramento.</p> : closureRequests.success && !!closureRequests.data.length && <div className="mt-4" id="pedidos-encerramento">
-          <h3>Pedidos de encerramento</h3>
-          {params.encerramento === "revisado" && <p className="info-banner" role="status">Conferência registrada.</p>}
-          {params.encerramento === "erro" && <p className="form-error" role="alert">Não foi possível registrar a conferência.</p>}
-          <ul className="is-list">{closureRequests.data.map(item => <li className="action-item" key={item.store_id}>
-            <div><strong>{item.store_name}</strong><small>Recebido em {formatDateTime(item.requested_at)}.
-              {item.reviewed_at && ` Conferido em ${formatDateTime(item.reviewed_at)}.`}</small></div>
-            <div className="flex flex-wrap gap-2">
-              <Link href={`/operador/lojas/${item.store_id}?aba=config#credenciamento`} className="button-secondary">Abrir loja</Link>
-              {item.reviewed_at && <Link href={`/operador/configuracoes/contratos-loja/encerramento?versao=${selected.id}&loja=${item.store_id}`} prefetch={false} className="button-secondary">Ver prévia do encerramento</Link>}
-              {!item.reviewed_at && <form action={reviewStoreTermsClosure}>
-                <input type="hidden" name="publication_id" value={selected.id} />
-                <input type="hidden" name="store_id" value={item.store_id} />
-                <SettingsSubmitButton className="button-secondary">Registrar conferência</SettingsSubmitButton>
-              </form>}
-            </div>
-          </li>)}</ul>
-        </div>}
-        {documents.map(item => {
-          const before = compare.get(item.kind);
-          return <details key={item.kind}>
-            <summary className="disclosure-button">{item.title} · {before === undefined ? "Novo" : before === item.body ? "Sem alteração" : "Alterado"}</summary>
-            <div className={before && before !== item.body ? "grid gap-5 md:grid-cols-2" : ""}>
-              {before && before !== item.body && <div className="min-w-0"><h3>Texto anterior</h3><pre className="whitespace-pre-wrap break-words font-sans text-sm">{before}</pre></div>}
-              <div className="min-w-0"><h3>Texto desta versão</h3><pre className="whitespace-pre-wrap break-words font-sans text-sm">{item.body}</pre></div>
-            </div>
-          </details>;
-        })}
-        {pending && <section className="mt-4">
-          <h3>Condições das unidades do piloto</h3>
-          {sources.error || !units.success ? <p className="form-error" role="alert">Não foi possível consultar as condições.</p> : units.data.length ? units.data.map(unit => {
-            const variables: Record<string, string | undefined> = storeTermsUnitVariables(unit, selected.effective_on);
-            const missing = new Set<string>();
-            const annex = documents.find(document => document.kind === "condicoes_comerciais")?.body ?? "";
-            const previewBody = annex.replace(/\{\{([a-z0-9_.]+)\}\}/g, (_, name: string) => {
-              const value = variables[name];
-              if (value && !/\{\{|\}\}/.test(value)) return value;
-              missing.add(name);
-              return "Pendente";
-            });
-            return <details key={unit.store_id}>
-              <summary className="disclosure-button">{unit.name}{missing.size || !unit.representation_id ? " · Dados pendentes" : ""}</summary>
-              {!unit.representation_id && <p>Falta a conferência dos poderes de representação.</p>}
-              {unit.kind === "adesao_unidade" && !variables["unidade.credenciamento_versao"] && <p>Falta o aceite do credenciamento da Matriz.</p>}
-              <pre className="whitespace-pre-wrap break-words font-sans text-sm">{previewBody}</pre>
-            </details>;
-          }) : <p>Nenhuma unidade ativa no piloto.</p>}
-        </section>}
-        {pending && <form action={decideStoreTermsPublication} className="decision-form">
-          <input type="hidden" name="publication_id" value={selected.id} />
-          {selected.proposed_by === user.id ? <div className="flex flex-wrap gap-2">
-            {units.success && units.data.length > 0 && <SettingsSubmitButton name="decision" value="stage" className="button-primary">Preparar ofertas</SettingsSubmitButton>}
-            <SettingsSubmitButton name="decision" value="withdraw" className="button-secondary">Retirar proposta</SettingsSubmitButton>
-          </div>
-            : readiness.data ? <div><SettingsSubmitButton name="decision" value="publish" className="button-primary">Aprovar e publicar</SettingsSubmitButton></div>
-            : <p>A publicação aguarda a liberação do credenciamento e a conferência dos dados contratuais.</p>}
-        </form>}
+        </li>)}</ul>
       </section>}
-    </div>
-  </>;
+
+      <div className="a2-terms-documents">{documents.map(item => {
+        const before = compare.get(item.kind);
+        const changed = before !== undefined && before !== item.body;
+        return <details key={item.kind}><summary>{item.title}<AdminBadge tone={before === undefined ? "info" : changed ? "warning" : "neutral"}>{before === undefined ? "Novo" : changed ? "Alterado" : "Sem alteração"}</AdminBadge></summary>
+          <div className={changed ? "a2-terms-compare" : ""}>{changed && <section><h4>Texto anterior</h4><pre>{before}</pre></section>}<section><h4>Texto desta versão</h4><pre>{item.body}</pre></section></div>
+        </details>;
+      })}</div>
+
+      {pending && <section className="a2-terms-units"><header><div><h3>Condições das unidades do piloto</h3><p>Confira os dados preenchidos no Anexo I antes da segunda aprovação.</p></div></header>
+        {sources.error || !units.success ? <AdminAlert tone="danger">Não foi possível consultar as condições.</AdminAlert> : units.data.length ? units.data.map(unit => {
+          const variables: Record<string, string | undefined> = storeTermsUnitVariables(unit, selected.effective_on);
+          const missing = new Set<string>();
+          const annex = documents.find(document => document.kind === "condicoes_comerciais")?.body ?? "";
+          const previewBody = annex.replace(/\{\{([a-z0-9_.]+)\}\}/g, (_, name: string) => {
+            const value = variables[name];
+            if (value && !/\{\{|\}\}/.test(value)) return value;
+            missing.add(name);
+            return "Pendente";
+          });
+          const hasPending = missing.size > 0 || !unit.representation_id;
+          return <details key={unit.store_id}><summary>{unit.name}<AdminBadge tone={hasPending ? "warning" : "success"}>{hasPending ? "Dados pendentes" : "Conferido"}</AdminBadge></summary>
+            {!unit.representation_id && <p>Falta conferir os poderes de representação.</p>}
+            {unit.kind === "adesao_unidade" && !variables["unidade.credenciamento_versao"] && <p>Falta o aceite do credenciamento da Matriz.</p>}
+            <pre>{previewBody}</pre>
+          </details>;
+        }) : <AdminEmpty title="Nenhuma unidade ativa no piloto" />}
+      </section>}
+
+      {pending && <form action={decideStoreTermsPublication} className="a2-terms-decision"><input type="hidden" name="publication_id" value={selected.id} />
+        {selected.proposed_by === user.id ? <><p>Você criou esta proposta. Outro administrador precisa revisar e decidir sobre a publicação.</p><div className="a2-terms-actions">
+          {units.success && units.data.length > 0 && <AdminSubmit name="decision" value="stage" className="is-primary">Preparar ofertas</AdminSubmit>}
+          <AdminSubmit name="decision" value="withdraw">Retirar proposta</AdminSubmit>
+        </div></> : readiness.data ? <><p>A conferência está pronta para a segunda aprovação.</p><AdminSubmit name="decision" value="publish" className="is-primary">Aprovar e publicar</AdminSubmit></>
+          : <AdminAlert tone="warning">A publicação aguarda a liberação do credenciamento e a conferência dos dados contratuais.</AdminAlert>}
+      </form>}
+    </AdminPanel>}
+  </AdminScreen>;
 }

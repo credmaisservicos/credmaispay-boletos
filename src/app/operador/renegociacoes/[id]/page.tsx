@@ -1,15 +1,14 @@
-import { PublicMessagePreview } from "@/components/operator/public-message-preview";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { ErrorNote } from "@/components/ui";
-import { CountUp } from "@/components/operator/count-up";
-import { PendingSubmit } from "@/components/pending-submit";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { decideCase } from "@/app/actions/case-followup";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { caseDecision, type CaseRenegotiation } from "@/lib/case-followup-types";
-import "./proposta.css";
+import "./operator-renegotiation.css";
 
 export default async function CaseRenegotiationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; salvo?: string }> }) {
   const { client, membership } = await requireOperator();
@@ -24,59 +23,43 @@ export default async function CaseRenegotiationPage({ params, searchParams }: { 
   // Money in cents: what the customer would pay (entry + parts) against the balance the server computes now.
   const proposedTotal = item ? Number(item.entry_cents) + item.installments.reduce((sum, amount) => sum + Number(amount), 0) : 0;
   const gap = item ? proposedTotal - Number(item.current_balance_cents) : 0;
-  return <div className="page-content ob-page">
+  return <AdminScreen><div className="orr-page">
     {error && <ErrorNote retry>Não foi possível consultar a proposta e o saldo atual.</ErrorNote>}
-    {query.salvo && <p className="info-banner" role="status">Decisão registrada. Nenhum acordo foi criado e a dívida permanece no fluxo normal.</p>}
-    {query.erro && <p className="form-error" role="alert">{query.erro === "changed" ? "O saldo mudou ou a proposta está desatualizada. Confira os valores e solicite uma nova proposta antes de prosseguir." : query.erro === "already_decided" ? "Este pedido já tem uma decisão registrada. Confira o histórico abaixo." : "Não foi possível registrar. O atendimento pode estar encerrado ou a compra inativa. Atualize e confira."}</p>}
-    {!item && <Link className="ob-btn" href="/operador/atendimentos">Voltar aos atendimentos</Link>}
+    {query.salvo && <AdminAlert tone="success">Decisão registrada. Nenhum acordo foi criado e a dívida permanece no fluxo normal.</AdminAlert>}
+    {query.erro && <AdminAlert tone="danger">{query.erro === "changed" ? "O saldo mudou ou a proposta está desatualizada. Confira os valores e solicite uma nova proposta antes de prosseguir." : query.erro === "already_decided" ? "Este pedido já tem uma decisão registrada. Confira o histórico abaixo." : "Não foi possível registrar. O atendimento pode estar encerrado ou a compra inativa. Atualize e confira."}</AdminAlert>}
+    {!item && <Link className="a2-button" href="/operador/atendimentos">Voltar aos atendimentos</Link>}
     {item && <>
-      <header className="ob-card ob-dark rn-head om-rise">
-        <p className="ob-label"><Link href="/operador/atendimentos">Atendimentos</Link> · renegociação · {formatDateTime(item.created_at)}</p>
-        <h1>{item.customer_name}</h1>
-        <p className="ob-label break-all">Protocolo #{item.request_id.toUpperCase()}</p>
-        <div className="ob-chips">
-          <span className={`ob-chip ${requestActive && !item.decision ? "is-on" : ""}`}>{item.decision ? "Decidida" : requestActive ? "Aguardando decisão" : "Encerrada"}</span>
-          {item.sale_status !== "active" && <span className="ob-chip">Compra não ativa</span>}
-        </div>
-        <div className="ob-acts">
-          <Link className="ob-btn" href="/operador/atendimentos">Voltar aos atendimentos</Link>
-          <Link className="ob-btn" href={`/operador/solicitacoes/${item.application_id}?aba=venda#acordo`}>Abrir compra e formalização</Link>
-          <Link className="ob-btn" href={`/operador/atendimentos?q=${encodeURIComponent(item.customer_name)}&filtro=todos`}>Ver atendimentos deste cliente</Link>
-        </div>
-      </header>
-      <div className="rn-grid">
-        <div className="rn-col">
-          <section className="ob-card">
-            <div className="ob-head"><div><h2>Antes × depois</h2><p>O saldo atual vem do servidor agora; a proposta é a que o cliente enviou.</p></div></div>
-            <div className="rn-versus">
-              <div className="rn-side"><h3>Antes · saldo atual</h3><b><CountUp value={Number(item.current_balance_cents)} format="brl" /></b><small>Com multa e juros de hoje. No pedido: {formatCents(item.total_cents)}.</small></div>
-              <span className="rn-mid" aria-hidden="true">→</span>
-              <div className="rn-side is-after"><h3>Depois · proposta</h3><b>{formatCents(proposedTotal)}</b><small>{Number(item.entry_cents) > 0 ? `Entrada ${formatCents(item.entry_cents)} + ` : "Sem entrada, "}{item.installments.length} parcela(s)</small></div>
+      <AdminHeading eyebrow={`Renegociação · ${formatDateTime(item.created_at)}`} title={item.customer_name} description={`Protocolo #${item.request_id.toUpperCase()}`} actions={<><Link className="a2-button" href="/operador/atendimentos">Atendimentos</Link><Link className="a2-button is-primary" href={`/operador/solicitacoes/${item.application_id}?aba=venda#acordo`}>Abrir compra</Link></>} />
+      <div className="orr-status"><AdminBadge tone={item.decision ? "info" : requestActive ? "warning" : "neutral"}>{item.decision ? "Decidida" : requestActive ? "Aguardando decisão" : "Encerrada"}</AdminBadge>{item.sale_status !== "active" && <AdminBadge tone="danger">Compra não ativa</AdminBadge>}<Link href={`/operador/atendimentos?q=${encodeURIComponent(item.customer_name)}&filtro=todos`}>Ver atendimentos deste cliente</Link></div>
+      <div className="orr-grid">
+          <AdminPanel title="Saldo atual e proposta" description="Saldo recalculado agora pelo servidor e valores enviados pelo cliente.">
+            <div className="orr-comparison">
+              <article><span>Saldo atual</span><strong>{formatCents(item.current_balance_cents)}</strong><small>Com multa e juros de hoje · saldo no pedido {formatCents(item.total_cents)}</small></article>
+              <span aria-hidden="true">→</span>
+              <article><span>Total proposto</span><strong>{formatCents(proposedTotal)}</strong><small>{Number(item.entry_cents) > 0 ? `Entrada ${formatCents(item.entry_cents)} + ` : "Sem entrada · "}{item.installments.length} parcela(s)</small></article>
             </div>
-            <div className="rn-diff"><span>{gap < 0 ? "Desconto da proposta sobre o saldo" : gap > 0 ? "Proposta acima do saldo" : "Proposta igual ao saldo"}</span><b>{formatCents(Math.abs(gap))}</b></div>
-            <ul className="rn-parts" aria-label="Parcelas propostas">
+            <div className="orr-difference"><span>{gap < 0 ? "Proposta abaixo do saldo" : gap > 0 ? "Proposta acima do saldo" : "Proposta igual ao saldo"}</span><strong>{formatCents(Math.abs(gap))}</strong></div>
+            <ul className="orr-installments" aria-label="Parcelas propostas">
               {Number(item.entry_cents) > 0 && <li><span>Entrada</span><b>{formatCents(item.entry_cents)}</b></li>}
               {item.installments.map((amount, index) => <li key={index}><span>Parcela {index + 1}</span><b>{formatCents(amount)}</b></li>)}
             </ul>
-            {changed && <p className="form-error" role="alert">Diferença de {formatCents(Number(item.current_balance_cents) - Number(item.total_cents))} entre o saldo atual e o pedido. Para prosseguir, o cliente precisa enviar uma proposta atualizada. Revisar ou não aceitar este pedido não altera a dívida.</p>}
-            {item.sale_status !== "active" && <p className="info-banner">A compra não está ativa. Não é possível registrar nova decisão financeira.</p>}
-            {!requestActive && <p className="info-banner">O pedido está encerrado ou cancelado. Não é possível registrar uma decisão nova neste atendimento.</p>}
-          </section>
-        </div>
-        <aside className="rn-col">
-          {item.decision ? <section className="ob-card"><h2>Decisão humana registrada</h2><p><strong>{caseDecision(item.decision.outcome)}</strong> · {formatDateTime(item.decision.created_at)}</p><p>Saldo conferido na decisão: {formatCents(item.decision.balance_cents)}</p><p className="whitespace-pre-wrap"><strong>Motivo interno:</strong> {item.decision.reason}</p><p className="whitespace-pre-wrap"><strong>Mensagem ao cliente:</strong> {item.decision.public_message}</p><p className="ob-label">O registro é preservado para auditoria; uma nova proposta exige novo pedido. Esta decisão não confirma acordo.</p></section>
-          : canDecide && item.sale_status === "active" && requestActive ? <section className="ob-card rn-decide"><h2>Registrar decisão</h2><form action={decideCase}>
+            {changed && <AdminAlert tone="danger">O saldo mudou {formatCents(Math.abs(Number(item.current_balance_cents) - Number(item.total_cents)))} desde o pedido. Peça uma nova proposta antes de prosseguir. Esta revisão não altera a dívida.</AdminAlert>}
+            {item.sale_status !== "active" && <AdminAlert tone="warning">A compra não está ativa. Não é possível registrar nova decisão financeira.</AdminAlert>}
+            {!requestActive && <AdminAlert tone="warning">O pedido está encerrado ou cancelado. Não é possível registrar uma decisão nova neste atendimento.</AdminAlert>}
+          </AdminPanel>
+        <aside>
+          {item.decision ? <AdminPanel title="Decisão humana registrada"><p><AdminBadge>{caseDecision(item.decision.outcome)}</AdminBadge> · {formatDateTime(item.decision.created_at)}</p><p>Saldo conferido na decisão: <strong>{formatCents(item.decision.balance_cents)}</strong></p><p className="orr-preserve"><strong>Motivo interno</strong><br />{item.decision.reason}</p><p className="orr-preserve"><strong>Mensagem ao cliente</strong><br />{item.decision.public_message}</p><p className="orr-note">O registro permanece na auditoria. Esta decisão não confirma acordo; uma nova proposta exige novo pedido.</p></AdminPanel>
+          : canDecide && item.sale_status === "active" && requestActive ? <AdminPanel title="Registrar decisão" description="A decisão fica registrada no histórico. Nenhuma parcela ou dívida muda nesta etapa."><form action={decideCase} className="orr-decision-form">
             <input type="hidden" name="id" value={item.request_id} /><input type="hidden" name="expected_total" value={item.current_balance_cents} />
-            <div className="form-field"><label htmlFor="case-outcome">Resultado da análise</label><select id="case-outcome" name="outcome" required defaultValue={changed ? "revise" : ""}><option value="" disabled>Selecione</option><option value="proceed" disabled={Boolean(changed) || Number(item.current_balance_cents) < 1}>Prosseguir para formalização</option><option value="revise">Revisar proposta</option><option value="declined">Proposta não aceita</option></select></div>
-            <div className="form-field"><label htmlFor="case-reason">Motivo interno da decisão</label><textarea id="case-reason" name="reason" required minLength={3} maxLength={1000} rows={3} /><p className="form-microcopy">Visível somente aos operadores autorizados.</p></div>
-            <PublicMessagePreview id="case-public" required />
-            <p className="form-microcopy">A proposta é analisada por uma pessoa. Registrar não cria acordo, não muda parcelas e não representa aceite do cliente.</p>
-            <p className="form-microcopy">Proposta {gap === 0 ? "igual ao saldo consultado" : `${formatCents(Math.abs(gap))} ${gap < 0 ? "abaixo" : "acima"} do saldo consultado`}.</p>
-            <label className="cancel-confirm"><input type="checkbox" required /> Conferi o saldo atual ({formatCents(item.current_balance_cents)}) e a proposta ({formatCents(proposedTotal)}).</label>
-            <div><PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar decisão humana</PendingSubmit></div>
-          </form></section> : <p className="info-banner">A decisão financeira é reservada ao financeiro e ao administrador.</p>}
+            <label className="orr-field">Resultado<select id="case-outcome" name="outcome" required defaultValue={changed ? "revise" : ""}><option value="" disabled>Selecione</option><option value="proceed" disabled={Boolean(changed) || Number(item.current_balance_cents) < 1}>Prosseguir para formalização</option><option value="revise">Pedir revisão da proposta</option><option value="declined">Não aceitar esta proposta</option></select></label>
+            <label className="orr-field">Motivo interno<textarea id="case-reason" name="reason" required minLength={3} maxLength={1000} rows={3} /><small>Visível somente aos operadores autorizados.</small></label>
+            <label className="orr-field">Mensagem ao cliente<textarea id="case-public" name="public_message" required minLength={3} maxLength={500} rows={3} /><small>Esta mensagem será mostrada no app do cliente.</small></label>
+            <p className="orr-note">A proposta é analisada por uma pessoa. Registrar não cria acordo nem altera parcelas. Diferença atual: {gap === 0 ? "nenhuma" : `${formatCents(Math.abs(gap))} ${gap < 0 ? "abaixo" : "acima"} do saldo`}.</p>
+            <label className="orr-confirm"><input type="checkbox" required /> Conferi o saldo atual ({formatCents(item.current_balance_cents)}) e a proposta ({formatCents(proposedTotal)}).</label>
+            <AdminSubmit className="is-primary" pendingLabel="Registrando…">Registrar decisão</AdminSubmit>
+          </form></AdminPanel> : <AdminAlert tone="warning">A decisão financeira é reservada ao financeiro e ao administrador.</AdminAlert>}
         </aside>
       </div>
     </>}
-  </div>;
+  </div></AdminScreen>;
 }

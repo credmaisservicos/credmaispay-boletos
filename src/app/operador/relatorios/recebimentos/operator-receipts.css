@@ -1,0 +1,4 @@
+.a2-receipt-filters { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)) auto; align-items: end; gap: 12px; }
+.a2-receipt-filters label { display: grid; gap: 6px; color: var(--foreground, #171717); font-size: 13px; font-weight: 600; }
+.a2-receipt-filters input, .a2-receipt-filters select { min-height: 40px; padding: 8px 10px; background: var(--background, #fff); border: 1px solid var(--border, #d4d4d8); border-radius: 8px; font: inherit; }
+@media (max-width: 760px) { .a2-receipt-filters { grid-template-columns: 1fr 1fr; } .a2-receipt-filters button { align-self: start; } }

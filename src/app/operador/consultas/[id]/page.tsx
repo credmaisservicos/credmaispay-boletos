@@ -4,15 +4,15 @@ import { Download, Loader2 } from "lucide-react";
 import { resolveBureauSubmission } from "@/app/actions/bureau";
 import { BureauPoller } from "@/components/bureau/poller";
 import { BureauResultView } from "@/components/bureau/result-view";
-import { CountUp } from "@/components/operator/count-up";
+import { AdminAlert, AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { BUREAU_STATUS } from "@/lib/bureau/items";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatCpf, formatDateTime } from "@/lib/ui/labels";
 import { formatCnpj } from "@/lib/validation/cnpj";
-import "./relatorio.css";
+import "../operator-consultation-detail.css";
 
-/** Result of one consultation seen by the operator (any origin). Pending ones refresh until finished. */
 export default async function OperatorBureauResultPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; reconciliada?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -28,58 +28,20 @@ export default async function OperatorBureauResultPage({ params, searchParams }:
   if (!fetchedRow) notFound();
   const row = { ...fetchedRow, results: result };
   const nameOf = Object.fromEntries((names ?? []).map((item) => [item.code, item.name]));
-  const [label, tone] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
+  const [label] = BUREAU_STATUS[row.status] ?? [row.status, "status-review"];
   const doc = row.document_type === "cpf" ? formatCpf(row.document) : formatCnpj(row.document);
-
   const resultItems = (Array.isArray(row.results) ? row.results : []) as { item: string; erro: unknown }[];
-  const failed = resultItems.filter((result) => result.erro).length;
-  return <div className="page-content ob-page">
+  const failed = resultItems.filter((item) => item.erro).length;
+  const tone: "neutral" | "info" | "success" | "warning" | "danger" = row.status === "concluido" ? "success" : row.status === "erro" ? "danger" : row.status === "processando" ? "info" : "warning";
+
+  return <AdminScreen>
     {row.status === "processando" && <BureauPoller ids={[row.id]} />}
-    <header className="ob-card ob-dark bq-head om-rise">
-      <div className="bq-id">
-        <p className="ob-label"><Link href="/operador/consultas">Consultas de crédito</Link> · {formatDateTime(row.created_at)}</p>
-        <h1>{row.document_type.toUpperCase()} {doc}</h1>
-        <p className="ob-label">{row.items.map((code: string) => nameOf[code] ?? code).join(", ")}{row.purpose ? ` · finalidade: ${row.purpose}` : ""}</p>
-        <div className="ob-chips"><span className={`status-pill ${tone}`}>{row.status === "processando" && <Loader2 size={12} className="mr-1 inline animate-spin" />}{label}</span></div>
-        <div className="ob-acts">
-          {row.status === "concluido" && row.provider_id && <a className="ob-btn is-dark" href={`/api/consultas/${row.id}/pdf`}><Download size={14} /> Baixar PDF</a>}
-          {row.application_id && <Link className="ob-btn" href={`/operador/solicitacoes/${row.application_id}#bureau`}>Abrir a ficha</Link>}
-          <Link className="ob-btn" href="/operador/consultas">Voltar às consultas</Link>
-        </div>
-      </div>
-      <dl className="bq-facts">
-        <div><dt>Custo para a CredMaisPay</dt><dd className="ob-big">{row.provider_cost_cents == null ? "—" : <CountUp value={Number(row.provider_cost_cents)} format="brl" />}</dd></div>
-        <div><dt>Itens consultados</dt><dd>{row.items.length}{row.status === "concluido" ? ` · ${resultItems.length - failed} com resultado${failed ? `, ${failed} sem retorno` : ""}` : ""}</dd></div>
-      </dl>
-    </header>
-    {query.erro === "limite" && <div className="form-error" role="alert">O birô está ocupado. Tente de novo em alguns minutos.</div>}
-    {query.erro === "provedor" && <div className="form-error" role="alert">O birô não respondeu. A situação da consulta aparece abaixo.</div>}
-    {query.erro === "incerto" && <div className="form-error" role="alert">O birô pode ter recebido a solicitação. Não inicie outra consulta; o envio está sendo reconciliado.</div>}
-    {query.erro === "reconciliacao" && <div className="form-error" role="alert">Não foi possível salvar a reconciliação. Confira o protocolo e tente novamente.</div>}
-    {query.reconciliada === "1" && <p className="info-banner" role="status">Reconciliação registrada e auditada.</p>}
-    {row.reused_from && row.cached_at && <p className="info-banner" role="status">Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca.</p>}
-    {row.status === "processando" && row.error_code === "provider_submission_uncertain" && !row.provider_id && <section className="ob-card" aria-labelledby="bureau-reconcile-title">
-      <h2 id="bureau-reconcile-title">Reconciliação necessária</h2>
-      <p className="ob-quiet">O provedor pode ter aceitado a solicitação sem devolver o protocolo. Não refaça a consulta. Confira o painel do provedor antes de escolher uma ação.</p>
-      {operatorCan(membership.operator_role, "admin") ? <div className="mt-3 grid gap-4">
-        <form action={resolveBureauSubmission} className="grid gap-3">
-          <input type="hidden" name="consultation_id" value={row.id} /><input type="hidden" name="resolution" value="provider_id" />
-          <label className="form-field">Protocolo encontrado no provedor<input name="provider_id" autoComplete="off" maxLength={120} pattern="[A-Za-z0-9_-]{1,120}" required /></label>
-          <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="sandbox" /> O protocolo pertence ao ambiente de teste</label>
-          <button className="button-secondary" type="submit">Associar protocolo e consultar resultado</button>
-        </form>
-        <form action={resolveBureauSubmission} className="grid gap-3 border-t border-[var(--line)] pt-4">
-          <input type="hidden" name="consultation_id" value={row.id} /><input type="hidden" name="resolution" value="confirmed_not_submitted" />
-          <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" name="confirm_not_submitted" required /> Confirmei no painel do provedor que a consulta não foi criada. Autorizo o estorno do saldo.</label>
-          <button className="button-secondary" type="submit">Confirmar ausência e estornar</button>
-        </form>
-      </div> : <p className="form-microcopy">Um administrador precisa conferir o painel do provedor e reconciliar esta solicitação.</p>}
-    </section>}
-    {row.status === "processando" && row.error_code === "provider_submission_uncertain" && row.provider_id && <section className="ob-card"><p className="ob-quiet">O protocolo foi recuperado e o resultado está sendo consultado automaticamente.</p></section>}
-    {row.status === "processando" && row.error_code !== "provider_submission_uncertain" && <section className="ob-card"><p className="ob-quiet"><span className="om-live" aria-hidden="true" /> Consultando os birôs. A página atualiza sozinha.</p></section>}
-    {row.status === "erro" && <section className="ob-card"><h2>A consulta falhou</h2><p className="ob-label">{row.error_code ? `Código ${row.error_code}. ` : ""}Faça uma nova consulta pela tela de consultas.</p></section>}
-    {row.status === "concluido" && resultItems.length > 0 && <ul className="bq-items" aria-label="Itens da consulta">{resultItems.map((result, index) => <li key={`${result.item}-${index}`} className={result.erro ? "is-bad" : ""}>{nameOf[result.item] ?? result.item}{result.erro ? " · sem retorno" : ""}</li>)}</ul>}
-    {row.status === "concluido" && <div className="bq-report"><BureauResultView results={row.results} names={nameOf} /></div>}
-    <p className="bq-note">Informação de apoio. A decisão de crédito continua com o analista. Os resultados do birô não são enviados à IA.</p>
-  </div>;
+    <AdminHeading eyebrow="Consulta de crédito" title={`${row.document_type.toUpperCase()} ${doc}`} description={`${row.items.map((code: string) => nameOf[code] ?? code).join(", ")} · ${formatDateTime(row.created_at)}${row.purpose ? ` · finalidade: ${row.purpose}` : ""}`} actions={<><AdminBadge tone={tone}>{row.status === "processando" && <Loader2 size={12} className="a2-spin" aria-hidden="true" />} {label}</AdminBadge>{row.status === "concluido" && row.provider_id && <a className="a2-button" href={`/api/consultas/${row.id}/pdf`}><Download size={14} aria-hidden="true" /> Baixar PDF</a>}{row.application_id && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${row.application_id}#bureau`}>Abrir a ficha</Link>}<Link className="a2-button is-secondary" href="/operador/consultas">Voltar às consultas</Link></>} />
+    <AdminMetrics><AdminMetric label="Custo para a CredMaisPay" value={row.provider_cost_cents == null ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(row.provider_cost_cents) / 100)} /><AdminMetric label="Itens consultados" value={row.items.length} hint={row.status === "concluido" ? `${resultItems.length - failed} com resultado${failed ? ` · ${failed} sem retorno` : ""}` : "resultado pendente"} /><AdminMetric label="Origem" value={row.source === "store" ? "Loja" : row.application_id ? "Análise" : "Avulsa"} /></AdminMetrics>
+    {query.erro === "limite" && <AdminAlert tone="danger">O birô está ocupado. Tente de novo em alguns minutos.</AdminAlert>}{query.erro === "provedor" && <AdminAlert tone="danger">O birô não respondeu. A situação da consulta aparece abaixo.</AdminAlert>}{query.erro === "incerto" && <AdminAlert tone="warning">O birô pode ter recebido a solicitação. Não inicie outra consulta; o envio está sendo reconciliado.</AdminAlert>}{query.erro === "reconciliacao" && <AdminAlert tone="danger">Não foi possível salvar a reconciliação. Confira o protocolo e tente novamente.</AdminAlert>}{query.reconciliada === "1" && <AdminAlert tone="success">Reconciliação registrada e auditada.</AdminAlert>}{row.reused_from && row.cached_at && <AdminAlert>Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca.</AdminAlert>}
+    {row.status === "processando" && row.error_code === "provider_submission_uncertain" && !row.provider_id && <AdminPanel title="Reconciliação necessária" description="O provedor pode ter aceitado a solicitação sem devolver o protocolo. Não refaça a consulta; confira o painel do provedor antes de escolher uma ação.">{operatorCan(membership.operator_role, "admin") ? <div className="a2-reconciliation-grid"><form action={resolveBureauSubmission} className="a2-consult-form"><input type="hidden" name="consultation_id" value={row.id} /><input type="hidden" name="resolution" value="provider_id" /><label className="a2-field">Protocolo encontrado no provedor<input name="provider_id" autoComplete="off" maxLength={120} pattern="[A-Za-z0-9_-]{1,120}" required /></label><label className="a2-check-row"><input type="checkbox" name="sandbox" /><span>O protocolo pertence ao ambiente de teste</span></label><AdminSubmit className="a2-button">Associar protocolo e consultar resultado</AdminSubmit></form><form action={resolveBureauSubmission} className="a2-consult-form"><input type="hidden" name="consultation_id" value={row.id} /><input type="hidden" name="resolution" value="confirmed_not_submitted" /><label className="a2-check-row"><input type="checkbox" name="confirm_not_submitted" required /><span>Confirmei no painel do provedor que a consulta não foi criada. Autorizo o estorno do saldo.</span></label><AdminSubmit className="a2-button is-secondary">Confirmar ausência e estornar</AdminSubmit></form></div> : <p className="a2-helptext">Um administrador precisa conferir o painel do provedor e reconciliar esta solicitação.</p>}</AdminPanel>}
+    {row.status === "processando" && row.error_code === "provider_submission_uncertain" && row.provider_id && <AdminAlert>O protocolo foi recuperado e o resultado está sendo consultado automaticamente.</AdminAlert>}{row.status === "processando" && row.error_code !== "provider_submission_uncertain" && <AdminAlert><span className="a2-live-dot" aria-hidden="true" /> Consultando os birôs. A página atualiza sozinha.</AdminAlert>}{row.status === "erro" && <AdminPanel title="A consulta falhou"><p className="a2-helptext">{row.error_code ? `Código ${row.error_code}. ` : ""}Faça uma nova consulta pela tela de consultas.</p></AdminPanel>}
+    {row.status === "concluido" && resultItems.length > 0 && <AdminPanel title="Itens consultados"><ul className="a2-result-items" aria-label="Itens da consulta">{resultItems.map((item, index) => <li key={`${item.item}-${index}`}><AdminBadge tone={item.erro ? "danger" : "success"}>{nameOf[item.item] ?? item.item}{item.erro ? " · sem retorno" : " · com resultado"}</AdminBadge></li>)}</ul></AdminPanel>}{row.status === "concluido" && <AdminPanel title="Resultado do bureau" description="Informação de apoio; a decisão de crédito continua com o analista."><div className="a2-result-view"><BureauResultView results={row.results} names={nameOf} /></div></AdminPanel>}
+    <AdminAlert>Uso responsável: os resultados do birô não são enviados à IA. Mantenha a finalidade registrada e a decisão humana documentada.</AdminAlert>
+  </AdminScreen>;
 }

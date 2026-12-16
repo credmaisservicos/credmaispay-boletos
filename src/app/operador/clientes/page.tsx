@@ -1,21 +1,17 @@
-import { TableScroll } from "@/components/ui/data-table";
+import { Download, MessageCircle, Phone } from "lucide-react";
+import Link from "next/link";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { OperatorCustomerSearch } from "./operator-customer-search";
 import { fullCpfExportHref } from "@/lib/auth/step-up-target";
 import { cpfHref, openDocument, sealDocument, searchTerm } from "@/lib/security/document-ref.mjs";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import Link from "next/link";
-import { Download, MessageCircle, Phone } from "lucide-react";
-import { ErrorNote } from "@/components/ui";
-import { ListPagination } from "@/components/list-pagination";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { CUSTOMER_FILTERS, ON_TIME_MIN, isGoodPayer, loadOperatorCustomers, type OperatorCustomer } from "@/lib/operator/customers";
 import { initials, telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
 import { formatCents, formatCpf } from "@/lib/ui/labels";
-import "./clientes.css";
+import "./operator-customers.css";
 
 const PAGE = 50;
-
-/** All customers of every store, one line per CPF, as a dense list with a side preview of the chosen customer. */
 export default async function OperatorCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; ver?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const canExport = operatorCan(membership.operator_role, "admin");
@@ -27,74 +23,44 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
   const filter = typeof params.filtro === "string" && Object.hasOwn(CUSTOMER_FILTERS, params.filtro) ? params.filtro : "";
   const page = Math.max(1, Math.floor(Number(params.pagina)) || 1);
   const { rows, total, storeName, error } = await loadOperatorCustomers(client, raw, filter, PAGE, (page - 1) * PAGE);
-  const link = (extra: Record<string, string>, base = "/operador/clientes") => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const text = search.toString(); return text ? `${base}?${text}` : base; };
+  const href = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const query = search.toString(); return query ? `/operador/clientes?${query}` : "/operador/clientes"; };
   const selected = canReadCpf ? openDocument(params.ver) ?? params.ver : params.ver;
-  const chosen = selected ? rows.find(row => (canReadCpf ? row.cpf : row.customerId) === selected) : undefined;
+  const chosen = selected ? rows.find((row) => (canReadCpf ? row.cpf : row.customerId) === selected) : undefined;
   const cpfLabel = (row: OperatorCustomer) => {
     if (canReadCpf) return formatCpf(row.cpf);
     const digits = row.cpf.replace(/\D/g, "");
     return digits.length >= 2 ? `***.***.***-${digits.slice(-2)}` : "—";
   };
-  const exportHref = link({ pagina: "" }, "/operador/clientes/csv");
+  const exportHref = href({ pagina: "" });
 
-  return <div className="page-content ob-page cl-page">
-    <header className="ob-hello">
-      <h1>Clientes</h1>
-      <div className="ob-acts">{canExport && <><a className="ob-btn" href={exportHref}><Download size={14} aria-hidden="true" /> Exportar CSV</a><a className="ob-btn" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></>}</div>
-    </header>
-
-    <section className="ob-card" aria-labelledby="operator-customers-list">
-      <div className="ob-head"><div><h2 id="operator-customers-list">Clientes cadastrados</h2><p>Um cadastro por CPF em toda a rede</p></div></div>
-      <ListToolbar key={link({})} action="/operador/clientes" label="Filtrar clientes" sealedSearch hidden={{ filtro: filter }}
-        search={{ name: "q", value: canReadCpf || !ref ? raw : "", maxLength: 100, placeholder: searchFields }}
-        active={[
-          // A sealed CPF search is never echoed to a profile that cannot read the document.
-          ...(raw || ref ? [{ label: canReadCpf || !ref ? `Busca: ${raw}` : "Busca informada", removeHref: link({ q: "", ref: "", pagina: "" }) }] : []),
-        ]}
-        clearHref={raw || filter ? "/operador/clientes" : undefined}
-        tabs={[["", "Todos os clientes"], ...Object.entries(CUSTOMER_FILTERS)].map(([key, label]) => ({ label, href: link({ filtro: key, pagina: "" }), current: filter === key }))} tabsLabel="Segmento" />
-      {!error && <div className="ob-list-meta">
-        <span>{total} {total === 1 ? "cliente" : "clientes"}</span>
-        {(raw || filter) && <Link href="/operador/clientes">Limpar filtros</Link>}
-      </div>}
-      {filter === "bons" && <p className="ob-quiet">Sem parcela vencida e com ao menos uma compra quitada ou {ON_TIME_MIN} parcelas pagas até o vencimento.</p>}
-      {error && <ErrorNote retry>Não foi possível carregar os clientes.</ErrorNote>}
-      <div className={chosen ? "cl-split has-preview" : "cl-split"}>
-        <div className="cl-list">
-          {!error && rows.length === 0 && <div className="cl-empty"><strong>{raw || filter ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}</strong><span>{raw || filter ? `Confira a busca por ${searchFields.toLowerCase()} ou retire o filtro.` : "Os clientes aparecem aqui quando as lojas enviam a primeira ficha."}</span>{(raw || filter) && <Link className="ob-btn is-dark" href="/operador/clientes">Ver todos</Link>}</div>}
-          {rows.length > 0 && <TableScroll label="Clientes encontrados" className="cl-scroll"><table className="cl-table">
-            <thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col">Em aberto</th><th scope="col">Vencido</th></tr></thead>
-            <tbody>{rows.map((row, index) => {
-              const rowRef = canReadCpf ? sealDocument(row.cpf) : row.customerId;
-              return <tr key={(canReadCpf ? row.cpf : row.customerId) ?? index} className={`${row.overdue ? "is-late" : ""}${chosen === row ? " is-chosen" : ""}`}>
-              <td>{rowRef ? <Link className="row-title" href={link({ ver: rowRef, pagina: page > 1 ? String(page) : "" })} aria-current={chosen === row ? "true" : undefined}>{row.name}</Link> : <strong>{row.name}</strong>}<small>CPF {cpfLabel(row)}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small></td>
-              <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td>
-              <td>{row.purchases}</td>
-              <td className="cl-money">{formatCents(row.open)}</td>
-              <td className={`cl-money${row.overdue ? " cl-bad" : ""}`}>{formatCents(row.overdue)}{row.overdue > 0 && <span className="sale-progress is-risk" role="img" aria-label={`${row.open ? Math.round(row.overdue / row.open * 100) : 0}% vencido`}><i style={{ width: `${row.open ? Math.min(100, row.overdue / row.open * 100) : 0}%` }} /></span>}</td>
-            </tr>; })}</tbody>
-          </table></TableScroll>}
-        </div>
-        {chosen && <aside className="cl-preview" aria-label="Prévia do cliente">
-            <div className="cl-id"><span className="ob-ico" aria-hidden="true">{initials(chosen.name)}</span><div><h2>{chosen.name}</h2><p>CPF {cpfLabel(chosen)}</p></div></div>
-            <p className="ob-quiet">Os valores abaixo somam as compras do cliente nas lojas listadas.</p>
-            <dl className="cl-facts">
-              <div><dt>Em aberto</dt><dd>{formatCents(chosen.open)}</dd></div>
-              <div><dt>Vencido</dt><dd className={chosen.overdue ? "cl-bad" : undefined}>{formatCents(chosen.overdue)}</dd></div>
-              <div><dt>Compras ativas</dt><dd>{chosen.purchases}</dd></div>
-              <div><dt>Quitadas</dt><dd>{chosen.paidOff}</dd></div>
-            </dl>
-            <p className="ob-quiet">{chosen.phone}{chosen.city ? ` · ${chosen.city}` : ""}</p>
-            <p className="ob-quiet">{[...chosen.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</p>
-            <div className="ob-acts">
-              {canReadCpf && <><Link className="ob-btn is-dark" href={cpfHref(chosen.cpf)}>Abrir ficha</Link>
-                <Link className="ob-btn" href={`/operador/consultas?ref=${sealDocument(chosen.cpf) ?? ""}#consultar`}>Consultar CPF</Link></>}
-              {telHref(chosen.phone) && <a className="ob-btn" href={telHref(chosen.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}
-              {whatsappHref(chosen.phone) && <a className="ob-btn" href={whatsappHref(chosen.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}
-            </div>
-        </aside>}
+  return <AdminScreen>
+    <AdminHeading title="Clientes" description="Consulte o histórico de compras por CPF em todas as lojas." actions={canExport ? <div className="a2-customer-export"><a className="a2-button" href={exportHref}><Download size={14} aria-hidden="true" /> Exportar CSV</a><a className="a2-button" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></div> : undefined} />
+    <AdminPanel title="Cadastros" description="Um registro por CPF em toda a rede.">
+      <div className="a2-customer-filters">
+        <OperatorCustomerSearch query={canReadCpf || !ref ? raw : ""} filter={filter} placeholder={searchFields} />
+        <nav className="a2-customer-tabs" aria-label="Filtrar clientes">
+          {[...[ ["", "Todos"] as const ], ...Object.entries(CUSTOMER_FILTERS)].map(([key, label]) => <Link key={key} href={href({ filtro: key, pagina: "" })} aria-current={filter === key ? "page" : undefined}>{label}</Link>)}
+        </nav>
       </div>
-      <ListPagination page={page} count={total} pageSize={PAGE} href={(n) => link({ pagina: String(n) })} label="Páginas" />
-    </section>
-  </div>;
+      {filter === "bons" && <AdminAlert>Clientes sem parcelas vencidas e com compra quitada ou pelo menos {ON_TIME_MIN} parcelas pagas em dia.</AdminAlert>}
+      {error && <AdminAlert tone="danger">Não foi possível carregar os clientes. Atualize para tentar novamente.</AdminAlert>}
+      {!error && <p className="a2-customer-count">{total} {total === 1 ? "cliente" : "clientes"}{(raw || filter) && <> · <Link href="/operador/clientes">Limpar filtros</Link></>}</p>}
+      {!error && rows.length === 0 && <AdminEmpty title={raw || filter ? "Nenhum cliente encontrado" : "Nenhum cliente cadastrado"} description={raw || filter ? `Confira a busca por ${searchFields.toLowerCase()} ou retire o filtro.` : "Os clientes aparecem quando as lojas enviam a primeira ficha."} action={(raw || filter) ? <Link className="a2-button" href="/operador/clientes">Ver todos</Link> : undefined} />}
+      {rows.length > 0 && <AdminTable label="Clientes encontrados"><thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col">Em aberto</th><th scope="col">Vencido</th></tr></thead><tbody>{rows.map((row, index) => {
+        const rowRef = canReadCpf ? sealDocument(row.cpf) : row.customerId;
+        return <tr key={(canReadCpf ? row.cpf : row.customerId) ?? index}>
+          <td>{rowRef ? <Link className="a2-customer-name" href={href({ ver: rowRef, pagina: page > 1 ? String(page) : "" })} aria-current={chosen === row ? "true" : undefined}>{row.name}</Link> : <strong>{row.name}</strong>}<small>CPF {cpfLabel(row)}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small></td>
+          <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td><td>{row.purchases}</td><td>{formatCents(row.open)}</td><td>{row.overdue > 0 ? <AdminBadge tone="danger">{formatCents(row.overdue)}</AdminBadge> : formatCents(row.overdue)}</td>
+        </tr>;
+      })}</tbody></AdminTable>}
+      <AdminPagination page={page} count={total} pageSize={PAGE} href={(value) => href({ pagina: String(value) })} label="Páginas de clientes" />
+    </AdminPanel>
+    {chosen && <AdminPanel title="Resumo do cliente" className="a2-customer-profile">
+      <header><span aria-hidden="true">{initials(chosen.name)}</span><div><h2>{chosen.name}</h2><p>CPF {cpfLabel(chosen)}</p></div></header>
+      <p>Valores somados nas lojas listadas.</p>
+      <dl><div><dt>Em aberto</dt><dd>{formatCents(chosen.open)}</dd></div><div><dt>Vencido</dt><dd>{formatCents(chosen.overdue)}</dd></div><div><dt>Compras ativas</dt><dd>{chosen.purchases}</dd></div><div><dt>Quitadas</dt><dd>{chosen.paidOff}</dd></div></dl>
+      <p>{chosen.phone}{chosen.city ? ` · ${chosen.city}` : ""}</p><p>{[...chosen.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</p>
+      <div className="a2-customer-links">{canReadCpf && <><Link className="a2-button is-primary" href={cpfHref(chosen.cpf)}>Abrir ficha</Link><Link className="a2-button" href={`/operador/consultas?ref=${sealDocument(chosen.cpf) ?? ""}#consultar`}>Consultar CPF</Link></>}{telHref(chosen.phone) && <a className="a2-button" href={telHref(chosen.phone)!}><Phone size={14} aria-hidden="true" /> Ligar</a>}{whatsappHref(chosen.phone) && <a className="a2-button" href={whatsappHref(chosen.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a>}</div>
+    </AdminPanel>}
+  </AdminScreen>;
 }

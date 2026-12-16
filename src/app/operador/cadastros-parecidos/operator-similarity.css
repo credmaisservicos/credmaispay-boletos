@@ -1,0 +1,18 @@
+.a2-sim-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.a2-sim-people article { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--admin-line); border-radius: 12px; }
+.a2-sim-people p { margin: 0; color: var(--admin-muted); font-size: 13px; }
+.a2-sim-current { width: fit-content; color: #17489d; font-size: 11px; font-weight: 650; }
+.a2-sim-name { color: var(--admin-ink); font-size: 16px; font-weight: 650; }
+.a2-sim-confirm { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--admin-line); }
+.a2-sim-confirm summary { width: fit-content; cursor: pointer; color: var(--admin-ink); font-size: 12px; font-weight: 600; }
+.a2-sim-confirm form { display: grid; justify-items: start; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--admin-soft); }
+.a2-sim-confirm p { color: var(--admin-ink); }
+.a2-sim-confirm label { display: flex; gap: 8px; align-items: flex-start; color: var(--admin-ink); font-size: 12px; }
+.a2-sim-undo { margin-top: 14px; }
+.a2-sim-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.a2-sim-tabs a { padding: 7px 10px; border-radius: 8px; color: var(--admin-muted); text-decoration: none; }
+.a2-sim-tabs a[aria-current="page"] { background: var(--admin-ink); color: white; }
+.a2-sim-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.a2-sim-list a { display: grid; gap: 4px; padding: 13px 14px; border: 1px solid var(--admin-line); border-radius: 10px; color: var(--admin-ink); text-decoration: none; }
+.a2-sim-list a:hover { background: var(--admin-soft); }
+.a2-sim-list span { color: var(--admin-muted); font-size: 12px; }

@@ -4,6 +4,7 @@ import { setStoreNetworkAdmin } from "@/app/actions/operator-store-network";
 import { reviewStoreTermsRepresentation } from "@/app/actions/store-terms-representation";
 import { resendApprovedStoreInvite } from "@/app/actions/store-signup";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
+import { AdminBadge, AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessageCircle, Phone, UserPlus } from "lucide-react";
@@ -31,7 +32,7 @@ import { StoreCustomers } from "./store-customers";
 import { StoreRiskOverview } from "./store-risk-overview";
 import { StoreOnboardingProgress } from "./onboarding-progress";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
-import "./ficha.css";
+import "./operator-store-detail.css";
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -100,7 +101,6 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const inviteHref = canAdmin && canInviteStoreBranch(store) ? `/operador/lojas/cadastros?${inviteParams}#novo-link` : undefined;
   const parentHref = parentStore ? operatorStoreHref(parentStore.id, { voltar }, "#rede") : undefined;
 
-  const initials = store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase();
   const contactPhone = phoneDigits(registration?.responsible_phone ?? registration?.whatsapp ?? registration?.phone);
   const alerts = storeAlerts({ active: store.active, blocked: typeof blocked === "boolean" ? blocked : null, hasPayout: Boolean(store.payout_destination), missingFields: missing.length,
     openCents: risk?.delinquency?.openCents ?? 0, overdueCents: risk?.delinquency?.overdueCents ?? 0, sold30Cents: recentSalesError || recentSales ? 1 : 0, createdOn: store.created_at.slice(0, 10), today });
@@ -135,32 +135,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       </section>
   );
 
-  return <div className="page-content ob-page fc-page">
-      <Link className="ob-btn fc-back" href={storeDirectoryHref(voltar, store.id)}><ArrowLeft size={15} aria-hidden="true" /> Voltar às lojas</Link>
-      <header className="ob-card ob-dark fc-head om-rise">
-        <span className="fc-avatar" aria-hidden="true">{initials}</span>
-        <div className="fc-id">
-          <h1>{store.name}</h1>
-          <div className="fc-meta">
-            <span className={`status-pill ${!store.active || blocked === true ? "status-declined" : "status-approved"}`}>{statusLabel}</span>
-            {storeLocation && <p className="ob-label">{storeLocation}</p>}
-          </div>
-          {parentStore && parentHref && <p className="ob-label">Filial de <Link className="table-link" href={parentHref}>{parentStore.name}</Link> · Recebimento na chave Pix da matriz</p>}
-        </div>
-        <details className="fc-contact">
-          <summary className="ob-btn">Contato</summary>
-          <div className="fc-contact-body">
-            <p className="ob-label">{registration?.responsible_name ?? "Responsável não informado"}</p>
-            {contactPhone ? <div className="ob-acts"><a className="ob-btn" href={`tel:+${contactPhone}`}><Phone size={14} aria-hidden="true" />Ligar</a><a className="ob-btn" href={`https://wa.me/${contactPhone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" />WhatsApp</a></div> : <p className="ob-quiet">Sem celular cadastrado.{canAdmin && <> <Link href={editHref}>Completar cadastro</Link></>}</p>}
-            <Link className="ob-btn" href={`/operador/suporte?loja=${store.id}#novo`}>Abrir chamado</Link>
-          </div>
-        </details>
-      </header>
-      <div className="fc-bar">
-        <nav className="ob-chips" aria-label="Seções da loja">
-          {([["visao", "Visão geral"], ["clientes", "Clientes"], ["historico", "Histórico"], ["config", "Configurações"]] as const).map(([name, label]) => <Link key={name} className="ob-chip" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
-        </nav>
-      </div>
+  return <AdminScreen><div className="osd-page">
+    <AdminHeading eyebrow={`Loja · ${store.slug}`} title={store.name} description={`${statusLabel}${storeLocation ? ` · ${storeLocation}` : ""}`} actions={<div className="osd-actions">
+      {parentStore && parentHref && <Link className="a2-button is-secondary" href={parentHref}>Matriz: {parentStore.name}</Link>}
+      <details className="osd-contact"><summary className="a2-button is-secondary">Contato</summary><div><strong>{registration?.responsible_name ?? "Responsável não informado"}</strong>{contactPhone ? <span><a href={`tel:+${contactPhone}`}><Phone size={14} aria-hidden="true" /> Ligar</a><a href={`https://wa.me/${contactPhone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a></span> : <small>Sem celular cadastrado</small>}<Link href={`/operador/suporte?loja=${store.id}#novo`}>Abrir chamado</Link></div></details>
+      <Link className="a2-button is-secondary" href={storeDirectoryHref(voltar, store.id)}><ArrowLeft size={15} aria-hidden="true" /> Voltar às lojas</Link>
+    </div>} />
+    <div className="osd-status"><AdminBadge tone={!store.active || blocked === true ? "danger" : "success"}>{statusLabel}</AdminBadge>{registration?.responsible_name && <span>Responsável: {registration.responsible_name}</span>}{registration?.email && <span>{registration.email}</span>}</div>
+    <nav className="osd-tabs" aria-label="Seções da loja">
+      {([ ["visao", "Visão geral"], ["clientes", "Clientes"], ["historico", "Histórico"], ["config", "Configurações"] ] as const).map(([name, label]) => <Link key={name} href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
+    </nav>
       {query.erro === "documento" && <div className="form-error" role="alert">Loja desativada. A exclusão do cartão CNPJ ainda precisa ser confirmada; refaça a limpeza em <Link className="font-bold underline" href="/operador/lojas/cadastros">Cadastros de lojas</Link>.</div>}
       {query.criada && query.convite && <div className="info-banner" role="status">Loja aprovada e acesso vinculado. O responsável entra com o e-mail do cadastro. No primeiro acesso, use o convite para criar a senha. {query.pix === "1" ? "A chave Pix informada no cadastro já é a conta de recebimento das antecipações." : <>Confira a <a className="underline" href={`${tabHref("config")}#conta`}>conta de recebimento das antecipações</a>.</>}</div>}
       {query.pix === "erro" && <div className="form-error" role="alert">A chave Pix do cadastro não foi aceita como conta de recebimento. Confira e cadastre em Configurações.</div>}
@@ -454,7 +438,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
           </section>
         </aside>
       </div></>}
-  </div>;
+  </div></AdminScreen>;
 }
 
 function Data({ label, value }: { label: string; value: string }) { return <div className="data-item"><small>{label}</small><strong>{value}</strong></div>; }

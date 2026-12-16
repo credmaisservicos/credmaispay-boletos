@@ -1,7 +1,7 @@
-import { PageHeader } from "@/components/chronicle/page-header";
-import { ErrorNote } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import Link from "next/link";
 
 const STATUS_LABELS: Record<string, string> = { new: "Nova", opened: "Em atendimento" };
 
@@ -18,19 +18,20 @@ export default async function OperatorOnlineFormsPage() {
     : { data: [] as { id: string; name: string }[] };
   const storeNames = new Map((stores ?? []).map((store) => [store.id, store.name]));
 
-  return <main className="page-content">
-    <PageHeader title="Fichas online" description="Fichas recebidas diretamente dos formulários das lojas. Elas aparecem aqui sem aguardar a loja abrir uma solicitação de crédito." />
-    {error ? <ErrorNote retry>Não foi possível carregar as fichas online.</ErrorNote> : <>
-      <p className="ob-label">{forms?.length ?? 0} fichas aguardando encaminhamento{(forms?.length ?? 0) === 100 ? " · mostrando as 100 mais recentes" : ""}</p>
-      {forms?.length ? <ul className="ob-list" aria-label="Fichas online aguardando encaminhamento">
-        {forms.map((form) => <li key={form.id}><div>
-          <span className="ob-txt"><strong>{form.full_name}</strong>
-            <small>{storeNames.get(form.store_id) ?? "Loja"} · {formatDateTime(form.created_at)} · {STATUS_LABELS[form.status] ?? form.status}</small>
-            <small>{form.product || "Produto não informado"}{form.amount_cents != null ? ` · ${formatCents(Number(form.amount_cents))}` : ""} · Telefone: {form.phone}</small>
-          </span>
-        </div></li>)}
-      </ul> : <p className="ob-ghost">Nenhuma ficha online aguardando encaminhamento.</p>}
-      <p className="ob-label">A ficha online é uma pré-ficha. Para iniciar a análise de crédito, a loja ainda precisa completar e enviar a solicitação com as condições da venda.</p>
-    </>}
-  </main>;
+  return <AdminScreen>
+    <AdminHeading title="Fichas online" description="Pré-cadastros recebidos dos formulários das lojas. A loja ainda precisa enviar a proposta completa para iniciar a análise." />
+    {error ? <AdminAlert tone="danger">Não foi possível carregar as fichas. <Link href="/operador/fichas">Tentar novamente</Link></AdminAlert> : <AdminPanel title="Aguardando envio da proposta" description={`${forms?.length ?? 0} fichas${(forms?.length ?? 0) === 100 ? " · mostrando as 100 mais recentes" : ""}`}>
+      {forms?.length ? <AdminTable label="Fichas online aguardando proposta da loja">
+        <thead><tr><th>Cliente</th><th>Loja</th><th>Produto e valor</th><th>Contato</th><th>Recebida</th><th>Situação</th></tr></thead>
+        <tbody>{forms.map((form) => <tr key={form.id}>
+          <td><strong>{form.full_name}</strong></td>
+          <td>{storeNames.get(form.store_id) ?? "Loja"}</td>
+          <td>{form.product || "Produto não informado"}{form.amount_cents != null ? ` · ${formatCents(Number(form.amount_cents))}` : ""}</td>
+          <td>{form.phone}</td>
+          <td>{formatDateTime(form.created_at)}</td>
+          <td><AdminBadge tone={form.status === "opened" ? "info" : "neutral"}>{STATUS_LABELS[form.status] ?? form.status}</AdminBadge></td>
+        </tr>)}</tbody>
+      </AdminTable> : <AdminEmpty title="Nenhuma ficha aguardando" description="As pré-fichas aparecem aqui quando um cliente preenche o formulário de uma loja." />}
+    </AdminPanel>}
+  </AdminScreen>;
 }

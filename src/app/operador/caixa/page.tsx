@@ -1,12 +1,8 @@
 import type { ReactNode } from "react";
-import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
 import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Headset, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
-import { ErrorNote } from "@/components/ui";
-import { SearchForm } from "@/components/search-form";
-import { ListPagination } from "@/components/list-pagination";
-import { InboxLive } from "@/components/operator/inbox-live";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminLiveRefresh } from "@/components/operator/admin-live-refresh";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
 import { QUICK_TIMES } from "@/lib/operator/quick-times";
 import { heartbeatProblems, monthlyReportsScheduled, requiredHeartbeatJobs, type Heartbeat } from "@/lib/health";
@@ -18,7 +14,8 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime, formatDay, waitLabel } from "@/lib/ui/labels";
-import "./inbox.css";
+import { OperatorInboxDocumentSearch, OperatorInboxLive } from "./operator-inbox-live";
+import "./operator-inbox.css";
 
 type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string; storeId?: string; applicationId?: string; owner?: string; deadline?: string };
 type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
@@ -127,11 +124,6 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     if (targetPage > 1) next.set("pagina", String(targetPage));
     return `/operador/caixa${next.size ? `?${next}` : ""}`;
   };
-  const withParam = (key: string, value: string) => {
-    const next = new URL(href(group), "http://x").searchParams;
-    if (value) next.set(key, value); else next.delete(key);
-    return `/operador/caixa${next.size ? `?${next}` : ""}`;
-  };
   const activeFilters = Boolean(group || search || newest || storeFilter || atStore || showSnoozed);
   const backHref = href(group, page);
   const now = Date.parse(nowIso());
@@ -148,10 +140,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const waitTone = (item: Item) => waited(item) >= 172_800_000 ? "is-old" : waited(item) >= 86_400_000 ? "is-mid" : "is-new";
   const next = [...active].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
   const groupCounts = Object.entries(GROUPS).map(([key, label]) => ({ key, label, count: active.filter((item) => item.group === key).length }));
-  const maxAge = Math.max(1, ...ages.map((age) => age.value));
   const done = doneToday ?? 0;
   const doneTotal = done + (openTasks ?? 0);
-  const doneShare = doneTotal ? Math.round(done / doneTotal * 100) : 0;
   const requiredJobs = requiredHeartbeatJobs({
     monthlyReports: monthlyReportsScheduled(),
     ai: aiReviewConfigured(), asaasEnabled: process.env.ASAAS_ENABLED === "true", asaasConfigured: Boolean(getBankConfig()),
@@ -163,126 +153,62 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const routineLeft = ROUTINE.filter((row) => !routineDone.has(row.item)).length;
   const storeOptions = [...new Map(loaded.filter((item) => item.storeId).map((item) => [item.storeId!, storeName.get(item.storeId!) ?? "Loja"])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
   const flash = Object.keys(FLASH).find((key) => params[key as keyof Params] === "1");
-  const arrivals = active.map((item) => Date.parse(item.at)).filter(Number.isFinite);
-  return <div className="page-content ob-page inbox-bento">
-    <header className="ob-hello">
-      <div><p>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(now))} · tudo o que precisa de uma pessoa</p><h1>Caixa de entrada</h1></div>
-      <div className="ob-acts">
-        <InboxLive newest={arrivals.length ? Math.max(...arrivals) : 0} arrivals={arrivals} />
-        <SearchForm to="/operador/consultas" className="ob-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={16} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="ob-chip" type="submit">Consultar</button></SearchForm>
-        <Link className="ob-btn is-dark" href={next?.href ?? "/operador/fila"} prefetch={false}><span className="ob-btn-icon"><Play size={14} aria-hidden="true" /></span>{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link>
-      </div>
-    </header>
-    <OperatorRelatedNav current="hoje" />
-    {flash && <p className="info-banner" role="status">{FLASH[flash]}</p>}
-    {params.erro && ERRORS[params.erro] && <p className="form-error" role="alert">{ERRORS[params.erro]}</p>}
-    {failedSources.length > 0 && <ErrorNote retry>Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores abaixo podem estar incompletos.</ErrorNote>}
-    {limited && <div className="info-banner inbox-limit" role="status"><span>Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte; consulte as áreas para ver a lista completa.</span>{cutSources.map(index => <Link key={index} className="ob-chip" href={sourceHrefs[index]}>Abrir {sourceLabels[index]}</Link>)}</div>}
+  return <AdminScreen>
+    <AdminLiveRefresh seconds={60} /><OperatorInboxLive />
+    <AdminHeading eyebrow={new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(now))} title="Caixa de entrada" description="Trabalho que precisa de uma pessoa, ordenado pelo tempo de espera." actions={<><OperatorInboxDocumentSearch className="a2-inbox-document-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={15} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="a2-button" type="submit">Consultar</button></OperatorInboxDocumentSearch><Link className="a2-button is-primary" href={next?.href ?? "/operador/fila"} prefetch={false}><Play size={14} aria-hidden="true" />{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link></>} />
+    {flash && <AdminAlert tone="success">{FLASH[flash]}</AdminAlert>}
+    {params.erro && ERRORS[params.erro] && <AdminAlert tone="danger">{ERRORS[params.erro]}</AdminAlert>}
+    {failedSources.length > 0 && <AdminAlert tone="warning">Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores podem estar incompletos.</AdminAlert>}
+    {limited && <AdminAlert tone="warning">Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte.{cutSources.map(index => <Link key={index} className="a2-text-link" href={sourceHrefs[index]}> Abrir {sourceLabels[index]}</Link>)}</AdminAlert>}
 
-    <div className="ob-grid inbox-grid">
-      <section className="ob-card ob-dark inbox-focus" aria-labelledby="inbox-next">
-        <div className="ob-head"><h2 id="inbox-next" className="ob-label">Próximo item</h2>{inStore > 0 && <span className="ob-chip is-on">{inStore} cliente(s) na loja</span>}</div>
-        {next ? <>
-          <div><small>{next.kind} · {GROUPS[next.group]} · {waitLabel(next.at)}{next.owner ? ` · Responsável: ${next.owner}` : ""}{next.deadline ? ` · Prazo: ${next.deadline}` : ""}</small><p className="ob-dark-title">{next.title}</p>{next.detail && <p>{next.detail.length > 140 ? `${next.detail.slice(0, 140)}…` : next.detail}</p>}</div>
-          <Link className="ob-white-btn" href={next.href} prefetch={false}>{next.action} <ArrowRight size={16} aria-hidden="true" /></Link>
-          <form action={snoozeInboxItem}><input type="hidden" name="item_key" value={next.key} /><input type="hidden" name="until" value="1h" /><input type="hidden" name="back" value={backHref} /><button type="submit" className="ob-chip inbox-skip">Pular por 1 hora e ver o próximo</button></form>
-        </> : <>
-          <div><small>Nada esperando agora</small><p className="ob-dark-title">Caixa zerada</p><p>Quando chegar uma análise, antecipação, pedido de cliente ou chamado de loja, o mais antigo aparece aqui com o botão para resolver.</p></div>
-          <Link className="ob-white-btn" href="/operador/fila">Abrir fila de análise <ArrowRight size={16} aria-hidden="true" /></Link>
-        </>}
-        <details className="inbox-routine-details"><summary>Rotina do dia · {routineLeft ? `${routineLeft} de ${ROUTINE.length} por fazer` : "Concluída"}</summary>
-        <ul className="ob-list inbox-routine">{ROUTINE.map((row) => { const doneItem = routineDone.has(row.item); return <li key={row.item} className={doneItem ? "is-done" : undefined}><div>
-          <form action={toggleRoutine}><input type="hidden" name="item" value={row.item} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="inbox-check" aria-pressed={doneItem} aria-label={`${doneItem ? "Desmarcar" : "Marcar como feito"}: ${row.label}`}>{doneItem && <CheckCircle2 size={16} aria-hidden="true" />}</button></form>
-          <Link href={row.href} prefetch={false} className="ob-txt"><strong>{row.label}{routineCounts[row.item] ? ` · ${routineCounts[row.item]}` : ""}</strong><small>{row.hint}</small></Link>
-        </div></li>; })}</ul>
-        </details>
-      </section>
+    <AdminMetrics>
+      <AdminMetric label="Itens abertos" value={active.length} hint={`${groupCounts.filter((row) => row.count).length} áreas com pendências`} />
+      <AdminMetric label="Esperando há mais de 2 dias" value={old} hint={old ? "Priorize os mais antigos" : "Nenhum item atrasado"} />
+      <AdminMetric label="Clientes aguardando na loja" value={inStore} />
+      <AdminMetric label="Concluídos hoje" value={`${done} de ${doneTotal}`} />
+    </AdminMetrics>
 
-      <section className="ob-card inbox-work" aria-labelledby="inbox-work-title">
-        <div className="ob-head"><div><h2 id="inbox-work-title">Lista de trabalho</h2><p>{group ? GROUPS[group] + " · " : ""}{filtered.length} {filtered.length === 1 ? "item" : "itens"}</p></div></div>
-        <ListToolbar action="/operador/caixa" label="Filtrar a lista de trabalho" hidden={{ tipo: group }}
-          search={{ name: "q", value: search, placeholder: "Cliente, loja, protocolo ou assunto" }}
-          sort={{ name: "ordem", value: newest ? "recentes" : "", options: [{ value: "", label: "Mais antigos" }, { value: "recentes", label: "Mais recentes" }] }}
-          filterCount={[storeFilter, atStore, showSnoozed].filter(Boolean).length}
-          filters={<>
-            <label htmlFor="inbox-store">Loja<select id="inbox-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-            <label><input type="checkbox" name="naloja" value="1" defaultChecked={atStore} /> Só cliente aguardando na loja ({inStore})</label>
-            <label><input type="checkbox" name="adiados" value="1" defaultChecked={showSnoozed} /> Mostrar itens adiados ({snoozed.size})</label>
-          </>}
-          active={[
-            ...(search ? [{ label: `Busca: ${search}`, removeHref: withParam("q", "") }] : []),
-            ...(storeFilter ? [{ label: `Loja: ${storeOptions.find(([id]) => id === storeFilter)?.[1] ?? "selecionada"}`, removeHref: withParam("loja", "") }] : []),
-            ...(atStore ? [{ label: "Cliente na loja", removeHref: withParam("naloja", "") }] : []),
-            ...(showSnoozed ? [{ label: "Adiados", removeHref: withParam("adiados", "") }] : []),
-          ]}
-          clearHref={activeFilters ? "/operador/caixa" : undefined}
-          tabs={[{ label: "Todas", href: href(""), count: active.length, current: !group }, ...groupCounts.map((row) => ({ label: row.label, href: href(row.key), count: row.count, current: group === row.key }))]} />
-        <div className="ob-cols">{sections.map((section) => <section key={section.key} className={`ob-col inbox-col is-${section.key}`} aria-labelledby={`inbox-${section.key}`}>
-          <header><h3 id={`inbox-${section.key}`}>{section.title}</h3><span>{section.items.length}</span></header>
-          {section.items.length === 0 ? <p className="ob-ghost">{activeFilters ? "Nada com estes filtros." : EMPTY_COLUMN[section.key]}</p>
-            : <ul className="ob-list inbox-items">{section.items.map(item => <li key={item.key} className="inbox-item"><Link href={item.href} prefetch={false} aria-label={`${item.action}: ${item.title}`} className={`inbox-row ${waitTone(item)}`}>
-              <span className="ob-ico">{item.icon}</span>
-              <span className="ob-txt"><small>{item.kind} · {GROUPS[item.group]}</small><strong>{item.title}</strong>{item.owner && <small>Responsável: {item.owner}</small>}{item.deadline && <small>Prazo: {item.deadline}</small>}{item.detail && <small>{item.detail}</small>}<small className="inbox-wait" title={formatDateTime(item.at)}><Clock3 size={12} aria-hidden="true" /> <time dateTime={item.at}>{waitLabel(item.at)}</time> · {item.action}</small></span>
-            </Link>
-              <div className="inbox-item-actions">
-                {/^(a|r|t)-/.test(item.key) && !showSnoozed && <form action={takeInboxItem}><input type="hidden" name="item_key" value={item.key} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="ob-chip">Pegar para mim</button></form>}
-                {showSnoozed
-                  ? <form action={wakeInboxItem}><input type="hidden" name="item_key" value={item.key} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="ob-chip">Trazer de volta{snoozed.get(item.key) ? ` (até ${formatDateTime(snoozed.get(item.key)!)})` : ""}</button></form>
-                  : <details className="inbox-menu"><summary className="ob-chip">Adiar</summary><div>{(["1h", "tarde", "amanha", "segunda"] as const).map((option) => <form key={option} action={snoozeInboxItem}><input type="hidden" name="item_key" value={item.key} /><input type="hidden" name="until" value={option} /><input type="hidden" name="back" value={backHref} /><button type="submit">{QUICK_TIMES[option]}</button></form>)}</div></details>}
-                <details className="inbox-menu"><summary className="ob-chip">Lembrar depois</summary><div>{(["1h", "amanha", "segunda"] as const).map((option) => <form key={option} action={remindInboxItem}><input type="hidden" name="title" value={item.title} /><input type="hidden" name="until" value={option} />{item.applicationId && <input type="hidden" name="application_id" value={item.applicationId} />}<input type="hidden" name="back" value={backHref} /><button type="submit">{QUICK_TIMES[option]}</button></form>)}</div></details>
-              </div>
-            </li>)}</ul>}
-        </section>)}</div>
-        <ListPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
-      </section>
+    <AdminPanel title="Próximo item" description={next ? `${next.kind} · ${GROUPS[next.group]} · aguardando ${waitLabel(next.at)}${next.owner ? ` · responsável: ${next.owner}` : ""}${next.deadline ? ` · prazo: ${next.deadline}` : ""}` : "Nada aguardando agora."} actions={next && <AdminBadge tone={waited(next) >= 172_800_000 ? "danger" : waited(next) >= 86_400_000 ? "warning" : "neutral"}>{waitLabel(next.at)}</AdminBadge>} className="a2-inbox-next">
+      {next ? <div className="a2-inbox-next-content"><div><h2>{next.title}</h2>{next.detail && <p>{next.detail}</p>}</div><div className="a2-inbox-next-actions"><Link className="a2-button is-primary" href={next.href} prefetch={false}>{next.action}<ArrowRight size={14} aria-hidden="true" /></Link><form action={snoozeInboxItem}><input type="hidden" name="item_key" value={next.key} /><input type="hidden" name="until" value="1h" /><input type="hidden" name="back" value={backHref} /><button type="submit" className="a2-button">Pular por 1 hora</button></form></div></div> : <AdminEmpty title="Caixa zerada" description="Quando chegar uma análise, antecipação, pedido de cliente ou chamado, o item mais antigo aparecerá aqui." action={<Link className="a2-button is-primary" href="/operador/fila">Abrir fila de análise</Link>} />}
+    </AdminPanel>
 
-      <Link href={href("")} className="ob-card inbox-k1"><div className="ob-head"><span className="ob-label">Itens abertos</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
-        <div className="ob-kpi"><div><span className="ob-big">{active.length}</span><small>{groupCounts.filter((row) => row.count).length} de {groupCounts.length} áreas com itens</small></div><Ticks value={active.length} /></div></Link>
-      <article className="ob-card inbox-k2"><div className="ob-head"><span className="ob-label">Esperando há mais de 2 dias</span>{old > 0 && <span className="ob-dot" aria-hidden="true" />}</div>
-        <div className="ob-kpi"><div><span className="ob-big">{old}</span><small>{old ? "comece por eles" : "meta: nenhum item antigo"}</small></div><Ticks value={old} /></div></article>
-      <Link href="/operador/repasses" className="ob-card inbox-k3"><div className="ob-head"><span className="ob-label">Dinheiro parado</span><span className="ob-arrow"><ArrowRight size={14} aria-hidden="true" /></span></div>
-        <div className="ob-kpi"><div><span className="ob-big">{money(moneyWaiting)}</span><small>{(advances ?? []).length} antecipação(ões) a aprovar · {(failedPayouts ?? []).length} com falha</small></div></div></Link>
+    <AdminPanel title="Lista de trabalho" description={`${group ? `${GROUPS[group]} · ` : ""}${filtered.length} ${filtered.length === 1 ? "item" : "itens"}`}>
+      <nav className="a2-inbox-tabs" aria-label="Filtrar por área">{[{ key: "", label: "Todas", count: active.length }, ...groupCounts].map((tab) => <Link key={tab.key || "all"} href={href(tab.key)} aria-current={(tab.key === group) ? "page" : undefined}>{tab.label}<span>{tab.count}</span></Link>)}</nav>
+      <form action="/operador/caixa" method="get" role="search" aria-label="Filtrar lista de trabalho" className="a2-inbox-filters">
+        <input type="hidden" name="tipo" value={group} />
+        <label className="a2-field"><span>Buscar</span><input id="a2-inbox-search" type="search" name="q" defaultValue={search} maxLength={160} placeholder="Cliente, loja, protocolo ou assunto" autoComplete="off" /></label>
+        <label className="a2-field"><span>Ordenar</span><select name="ordem" defaultValue={newest ? "recentes" : ""}><option value="">Mais antigos</option><option value="recentes">Mais recentes</option></select></label>
+        <label className="a2-field"><span>Loja</span><select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label className="a2-inbox-check"><input type="checkbox" name="naloja" value="1" defaultChecked={atStore} /> Cliente aguardando na loja</label>
+        <label className="a2-inbox-check"><input type="checkbox" name="adiados" value="1" defaultChecked={showSnoozed} /> Mostrar itens adiados ({snoozed.size})</label>
+        <button type="submit" className="a2-button is-primary">Aplicar filtros</button>
+        {activeFilters && <Link className="a2-text-link" href="/operador/caixa">Limpar filtros</Link>}
+      </form>
+      <div className="a2-inbox-columns">{sections.map((section) => <section key={section.key} aria-labelledby={`inbox-${section.key}`}>
+        <header><h3 id={`inbox-${section.key}`}>{section.title}</h3><AdminBadge>{section.items.length}</AdminBadge></header>
+        {section.items.length === 0 ? <p className="a2-helptext">{activeFilters ? "Nada com esses filtros." : EMPTY_COLUMN[section.key]}</p> : <ul>{section.items.map((item) => <li key={item.key}>
+          <Link href={item.href} prefetch={false} aria-label={`${item.action}: ${item.title}`} className={`a2-inbox-row ${waitTone(item)}`}><span className="a2-inbox-icon">{item.icon}</span><span className="a2-inbox-copy"><small>{item.kind} · {GROUPS[item.group]}</small><strong>{item.title}</strong>{item.owner && <small>Responsável: {item.owner}</small>}{item.deadline && <small>Prazo: {item.deadline}</small>}{item.detail && <small>{item.detail}</small>}<small className="a2-inbox-meta"><Clock3 size={12} aria-hidden="true" /><time dateTime={item.at} title={formatDateTime(item.at)}>{waitLabel(item.at)}</time> · {item.action}</small></span></Link>
+          <div className="a2-inbox-item-actions">
+            {/^(a|r|t)-/.test(item.key) && !showSnoozed && <form action={takeInboxItem}><input type="hidden" name="item_key" value={item.key} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="a2-button">Pegar para mim</button></form>}
+            {showSnoozed ? <form action={wakeInboxItem}><input type="hidden" name="item_key" value={item.key} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="a2-button">Trazer de volta{snoozed.get(item.key) ? ` · ${formatDateTime(snoozed.get(item.key)!)}` : ""}</button></form> : <details><summary className="a2-button">Adiar</summary><div>{(["1h", "tarde", "amanha", "segunda"] as const).map((option) => <form key={option} action={snoozeInboxItem}><input type="hidden" name="item_key" value={item.key} /><input type="hidden" name="until" value={option} /><input type="hidden" name="back" value={backHref} /><button type="submit">{QUICK_TIMES[option]}</button></form>)}</div></details>}
+            <details><summary className="a2-button">Lembrar depois</summary><div>{(["1h", "amanha", "segunda"] as const).map((option) => <form key={option} action={remindInboxItem}><input type="hidden" name="title" value={item.title} /><input type="hidden" name="until" value={option} />{item.applicationId && <input type="hidden" name="application_id" value={item.applicationId} />}<input type="hidden" name="back" value={backHref} /><button type="submit">{QUICK_TIMES[option]}</button></form>)}</div></details>
+          </div>
+        </li>)}</ul>}
+      </section>)}</div>
+      <AdminPagination page={page} count={filtered.length} pageSize={PAGE_SIZE} href={(n) => href(group, n)} label="Páginas da caixa de entrada" />
+    </AdminPanel>
 
-      <section className="ob-card inbox-done" aria-labelledby="inbox-done-title">
-        <div className="ob-head"><h2 id="inbox-done-title">Concluídos hoje</h2><Link className="ob-arrow" href="/operador/pendencias" aria-label="Abrir fila de pendências"><ArrowRight size={14} aria-hidden="true" /></Link></div>
-        <div className="ob-ring" style={{ ["--v" as string]: doneShare }} role="img" aria-label={`${done} tarefa(s) concluída(s) hoje de ${doneTotal}`}><span>{done}<small>de {doneTotal}</small></span></div>
-        <p className="ob-quiet">Suas tarefas e lembretes concluídos hoje, contra os que ainda estão abertos.</p>
-        <p className="ob-quiet inbox-keys">Teclado: <kbd>J</kbd>/<kbd>K</kbd> navegar · <kbd>Enter</kbd> abrir · <kbd>/</kbd> buscar</p>
-      </section>
-
-      <details className="ob-card inbox-age">
-        <summary>Idade dos itens</summary>
-        <ul className="ob-hist" aria-label="Itens por tempo de espera">{ages.map((age) => <li key={age.key} className={age.key === "old" && age.value ? "is-on" : undefined} aria-label={`${age.label}: ${age.value}`}><b>{age.value}</b><i style={{ height: `${Math.max(6, age.value / maxAge * 70)}px` }} />{age.label}</li>)}</ul>
-        <p className="ob-quiet">Itens com mais de 2 dias geram aviso por e-mail.</p>
-      </details>
-
-      <section className="ob-card inbox-system" aria-labelledby="inbox-system-title">
-        <div className="ob-head"><h2 id="inbox-system-title">Agora no sistema</h2><Link className="ob-arrow" href="/operador/saude" aria-label="Abrir saúde do sistema"><ArrowRight size={14} aria-hidden="true" /></Link></div>
-        <ul className="ob-list">
-          <li><Link href="/operador/saude" prefetch={false}><span className="ob-ico">{jobProblems.length ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{jobProblems.length ? `${jobProblems.length} rotina(s) com problema` : "Rotinas automáticas em dia"}</strong><small>{jobProblems.length ? jobProblems.slice(0, 2).map((row) => `${row.label}: ${row.problem}`).join(" · ") : "lembretes, backup e verificações"}</small></span></Link></li>
-          <li><Link href="/operador/lojas?filtro=incompleto" prefetch={false}><span className="ob-ico">{storesWithoutAccount ? "!" : <CheckCircle2 size={16} aria-hidden="true" />}</span><span className="ob-txt"><strong>{storesWithoutAccount ? `${storesWithoutAccount} loja(s) sem conta de recebimento` : "Todas as lojas com conta de recebimento"}</strong><small>{storesWithoutAccount ? "antecipações travadas até o cadastro" : "antecipações podem ser enviadas"}</small></span></Link></li>
-        </ul>
-      </section>
-
-      <section className="ob-card inbox-shortcuts" aria-labelledby="inbox-shortcuts-title">
-        <div className="ob-head"><h2 id="inbox-shortcuts-title">Atalhos</h2></div>
-        <div className="ob-chips">
-          <Link className="ob-chip" href="/operador/pendencias#nova-tarefa">+ Nova tarefa</Link>
-          <Link className="ob-chip" href="/operador/tarefas">+ Lembrete</Link>
-          <Link className="ob-chip" href="/operador/fila">Fila de análise</Link>
-          <Link className="ob-chip" href="/operador/cobranca-hoje">Cobrança de hoje</Link>
-          <Link className="ob-chip" href="/operador/atendimentos">Atendimento ao cliente</Link>
-          <Link className="ob-chip" href="/operador/suporte">Suporte às lojas</Link>
-        </div>
-      </section>
-
+    <div className="a2-inbox-secondary">
+      <AdminPanel title="Rotina do dia" description={`${routineLeft ? `${routineLeft} de ${ROUTINE.length} por fazer` : "Concluída"}`}>
+        <ul className="a2-inbox-routine">{ROUTINE.map((row) => { const doneItem = routineDone.has(row.item); return <li key={row.item}><form action={toggleRoutine}><input type="hidden" name="item" value={row.item} /><input type="hidden" name="back" value={backHref} /><button type="submit" className="a2-inbox-routine-toggle" aria-pressed={doneItem} aria-label={`${doneItem ? "Desmarcar" : "Marcar como feito"}: ${row.label}`}>{doneItem && <CheckCircle2 size={15} aria-hidden="true" />}</button></form><Link href={row.href} prefetch={false}><strong>{row.label}{routineCounts[row.item] ? ` · ${routineCounts[row.item]}` : ""}</strong><small>{row.hint}</small></Link></li>; })}</ul>
+      </AdminPanel>
+      <AdminPanel title="Sistema e recebimentos" actions={<Link className="a2-text-link" href="/operador/saude">Abrir saúde</Link>}>
+        <ul className="a2-inbox-system"><li><Link href="/operador/saude"><span>{jobProblems.length ? "Atenção" : "Em dia"}</span><strong>{jobProblems.length ? `${jobProblems.length} rotina(s) com problema` : "Rotinas automáticas"}</strong><small>{jobProblems.length ? jobProblems.slice(0, 2).map((row) => `${row.label}: ${row.problem}`).join(" · ") : "Lembretes, backup e verificações"}</small></Link></li><li><Link href="/operador/lojas?filtro=incompleto"><span>{storesWithoutAccount ? "Atenção" : "Em dia"}</span><strong>{storesWithoutAccount ? `${storesWithoutAccount} loja(s) sem conta de recebimento` : "Contas das lojas"}</strong><small>{storesWithoutAccount ? "Antecipações travadas até o cadastro" : "Antecipações podem ser enviadas"}</small></Link></li><li><Link href="/operador/repasses"><span>Em análise</span><strong>{money(moneyWaiting)} · dinheiro aguardando</strong><small>{(advances ?? []).length} antecipação(ões) a aprovar · {(failedPayouts ?? []).length} com falha</small></Link></li></ul>
+      </AdminPanel>
+      <details className="a2-panel a2-inbox-details"><summary>Idade dos itens e atalhos de teclado</summary><ul>{ages.map((age) => <li key={age.key}><span>{age.label}</span><strong>{age.value}</strong></li>)}</ul><p className="a2-helptext">Atalhos: <kbd>J</kbd>/<kbd>K</kbd> percorrem a lista, <kbd>Enter</kbd> abre o item e <kbd>/</kbd> foca a busca.</p></details>
     </div>
-  </div>;
+    <nav className="a2-inbox-shortcuts" aria-label="Atalhos de operação"><Link href="/operador/pendencias#nova-tarefa">Nova tarefa</Link><Link href="/operador/tarefas">Meus lembretes</Link><Link href="/operador/fila">Fila de análise</Link><Link href="/operador/cobranca-hoje">Cobrança de hoje</Link><Link href="/operador/atendimentos">Atendimento ao cliente</Link><Link href="/operador/suporte">Suporte às lojas</Link></nav>
+  </AdminScreen>;
 }
 
 const EMPTY_COLUMN: Record<string, string> = { old: "Nada atrasado.", mid: "Nada no limite do prazo.", new: "O que chegar hoje aparece aqui." };
-
-/** Twelve ticks, one filled per item up to twelve. */
-function Ticks({ value }: { value: number }) {
-  return <span className="ob-ticks" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} className={index < value ? "is-on" : undefined} />)}</span>;
-}

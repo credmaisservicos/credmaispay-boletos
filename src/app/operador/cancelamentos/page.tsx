@@ -1,23 +1,22 @@
 import Link from "next/link";
-import { CheckCircle2, Undo2 } from "lucide-react";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminConfirmAction } from "@/components/operator/admin-confirm-action";
 import { decideSaleCancellation } from "@/app/actions/store-tools";
-import { ConfirmAction } from "@/components/confirm-action";
-import { ErrorNote, FilterChips } from "@/components/ui";
-import { CANCEL_BLOCKED } from "@/components/cancel-form";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { cancelEffect, waitLane, waitText } from "@/lib/operator/sales-customers-view";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
-import "./cancelamentos.css";
+import "./operator-cancellations.css";
+import "./operator-cancellations.css";
 
 type Request = { id: string; store_id: string; sale_id: string; kind: string; reason: string; status: string; created_at: string; decided_at: string | null; decision_note: string | null };
 const KIND: Record<string, string> = { cancelamento: "Cancelamento", devolucao: "Devolução" };
-const STATUS: Record<string, { label: string; tone: string }> = { pending: { label: "Pendente", tone: "status-pending" }, approved: { label: "Aprovado", tone: "status-approved" }, withdrawn: { label: "Retirado pela loja", tone: "status-review" }, rejected: { label: "Recusado", tone: "status-rejected" } };
+const STATUS: Record<string, { label: string; tone: "neutral" | "success" | "warning" | "danger" }> = { pending: { label: "Pendente", tone: "warning" }, approved: { label: "Aprovado", tone: "success" }, withdrawn: { label: "Retirado pela loja", tone: "neutral" }, rejected: { label: "Recusado", tone: "danger" } };
+const CANCEL_BLOCKED: Record<string, string> = { delivered: "Produto entregue: a venda não pode mais ser cancelada.", advance_sent: "A antecipação já foi enviada à loja: a venda não pode mais ser cancelada." };
+const LANES = [{ key: "recente", title: "Até 2 dias" }, { key: "semana", title: "Até 7 dias" }, { key: "antigo", title: "Mais antigos" }] as const;
 const clock = () => Date.now();
-const LANES = [{ key: "recente", title: "Até 2 dias", hint: "Chegaram agora" }, { key: "semana", title: "Até 7 dias", hint: "Já esperam alguns dias" }, { key: "antigo", title: "Mais antigos", hint: "Passou de uma semana" }] as const;
 
-/** Cancellation and return requests sent by stores, as an inbox: the oldest pending one in highlight, the rest by waiting time. Approving cancels the sale (finance permission). */
 export default async function OperatorCancellationRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; decidido?: string; erro?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
@@ -25,8 +24,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   const filter = params.filtro === "todos" ? "todos" : "pendentes";
   let query = client.from("sale_cancellation_requests").select("id, store_id, sale_id, kind, reason, status, created_at, decided_at, decision_note").order("created_at", { ascending: false }).limit(200);
   if (filter === "pendentes") query = query.eq("status", "pending");
-  // Counts in the database (head requests), not from the 200 rows listed.
-  const head = (status: string | null, kind?: string) => { let count = client.from("sale_cancellation_requests").select("id", { count: "exact", head: true }); if (status) count = count.eq("status", status); if (kind) count = count.eq("kind", kind); return count; };
+  const head = (status: string | null) => { let count = client.from("sale_cancellation_requests").select("id", { count: "exact", head: true }); if (status) count = count.eq("status", status); return count; };
   const [{ data, error }, pending, approved, rejected] = await Promise.all([query, head("pending"), head("approved"), head("rejected")]);
   const rows = (data ?? []) as Request[];
   const open = rows.filter((row) => row.status === "pending").sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
@@ -38,67 +36,46 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   ]);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const saleById = new Map(sales.map((row) => [row.id, row]));
-  // Database rule: no cancellation after delivery or after the advance was sent.
-  const blockers = new Map(await Promise.all(open.map(async (row) => [row.id, (await client.rpc("sale_cancel_blocker", { p_sale_id: row.sale_id }))] as const)));
+  const blockers = new Map(await Promise.all(open.map(async (row) => [row.id, await client.rpc("sale_cancel_blocker", { p_sale_id: row.sale_id })] as const)));
   const now = clock();
-  const urgent = open[0];
   const lanes = [...LANES].reverse().map((lane) => ({ ...lane, items: open.slice(1).filter((row) => waitLane(row.created_at, now) === lane.key) }));
   const pendingCount = pending.count ?? 0, approvedCount = approved.count ?? 0, rejectedCount = rejected.count ?? 0;
 
-  // One pending request: what, from whom, the rule check, the financial effect and the two decisions.
-  const card = (row: Request) => {
+  const requestCard = (row: Request, highlighted = false) => {
     const sale = saleById.get(row.sale_id);
     const effect = cancelEffect(installments.filter((item) => item.sale_id === row.sale_id));
     const blocker = blockers.get(row.id);
     const reason = !blocker || blocker.error ? "Não foi possível conferir se o cancelamento está disponível. Atualize a página." : blocker.data ? CANCEL_BLOCKED[String(blocker.data)] ?? "Esta venda não pode mais ser cancelada." : null;
-    return <>
-      <div className="cn-top"><strong><Undo2 size={14} className="mr-1 inline" aria-hidden="true" />{KIND[row.kind] ?? row.kind} · {storeName.get(row.store_id) ?? "Loja"}</strong><time dateTime={row.created_at}>{waitText(row.created_at, now)}</time></div>
-      <small>{formatDateTime(row.created_at)}{sale ? ` · venda de ${formatCents(Number(sale.sale_amount_cents))}` : ""}{sale ? <> · <Link className="table-link action-control" href={`/operador/solicitacoes/${sale.application_id}`}>abrir venda</Link></> : null}</small>
-      <blockquote className="cancel-reason">{row.reason}</blockquote>
-      <ul className="cancel-checks" aria-label="Conferência da regra de cancelamento">
-        <li className={reason ? "is-no" : "is-yes"}>{reason ?? "Nenhum impedimento foi encontrado na conferência."}</li>
-      </ul>
-      <dl className="cn-effect" aria-label="Efeito financeiro se aprovar">
-        <div><dt>Será cancelado</dt><dd>{formatCents(effect.openCents)}<small>{effect.openCount} parcela(s) em aberto</small></dd></div>
-        <div><dt>Já pago</dt><dd>{formatCents(effect.paidCents)}<small>{effect.paidCount} parcela(s); o sistema não estorna</small></dd></div>
-      </dl>
-      {canFinance ? <div className="cn-acts">
-        {!reason && <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar a venda" warning="Cancela a venda e as parcelas em aberto. Não dá para desfazer." confirmLabel="Confirmo o cancelamento desta venda">
-          <div className="form-field"><label htmlFor={`note-${row.id}`}>Nota para a loja (opcional)</label><input id={`note-${row.id}`} name="note" maxLength={500} /></div>
-        </ConfirmAction>}
-        <ConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "false" }} label="Recusar" warning="A venda continua ativa e a loja é avisada da recusa." confirmLabel="Confirmo a recusa do pedido">
-          <div className="form-field"><label htmlFor={`deny-${row.id}`}>Motivo da recusa para a loja (opcional)</label><input id={`deny-${row.id}`} name="note" maxLength={500} /></div>
-        </ConfirmAction>
-      </div> : <p className="status-explainer">Só o financeiro ou um administrador aprova ou recusa este pedido.</p>}
-    </>;
+    return <article key={row.id} className={`a2-cancel-card${highlighted ? " is-oldest" : ""}`}>
+      <header><div><AdminBadge tone={STATUS[row.status]?.tone ?? "neutral"}>{KIND[row.kind] ?? row.kind}</AdminBadge><strong>{storeName.get(row.store_id) ?? "Loja"}</strong></div><time dateTime={row.created_at}>{waitText(row.created_at, now)}</time></header>
+      <p className="a2-cancel-meta">{formatDateTime(row.created_at)}{sale && <> · venda de {formatCents(Number(sale.sale_amount_cents))} · <Link href={`/operador/solicitacoes/${sale.application_id}`}>Abrir venda</Link></>}</p>
+      <blockquote>{row.reason}</blockquote>
+      {row.status === "pending" && <>
+        <AdminAlert tone={reason ? "warning" : "success"}>{reason ?? "Conferência automática: nenhum impedimento encontrado."}</AdminAlert>
+        <dl className="a2-cancel-effect"><div><dt>Parcelas em aberto a cancelar</dt><dd>{formatCents(effect.openCents)} <small>{effect.openCount} parcela(s)</small></dd></div><div><dt>Parcelas já pagas</dt><dd>{formatCents(effect.paidCents)} <small>{effect.paidCount}; sem estorno automático</small></dd></div></dl>
+        {canFinance ? <div className="a2-cancel-actions">
+          {!reason && <AdminConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "true" }} label="Aprovar e cancelar" warning="Cancela a venda e as parcelas em aberto. Esta ação não pode ser desfeita." confirmLabel="Confirmo o cancelamento desta venda"><label>Nota para a loja (opcional)<input name="note" maxLength={500} /></label></AdminConfirmAction>}
+          <AdminConfirmAction action={decideSaleCancellation} hidden={{ id: row.id, approve: "false" }} label="Recusar pedido" warning="A venda continua ativa e a loja recebe a decisão." confirmLabel="Confirmo a recusa do pedido"><label>Motivo para a loja (opcional)<input name="note" maxLength={500} /></label></AdminConfirmAction>
+        </div> : <p className="a2-cancel-meta">Somente o financeiro ou um administrador pode decidir este pedido.</p>}
+      </>}
+      {row.status !== "pending" && <p className="a2-cancel-meta">{row.decided_at ? formatDateTime(row.decided_at) : "Decisão registrada"}{row.decision_note ? ` · ${row.decision_note}` : ""}</p>}
+    </article>;
   };
 
-  return <div className="page-content ob-page cn-page">
-    <header className="ob-hello">
-      <h1>Cancelamentos e devoluções</h1>
-    </header>
-    {params.decidido && <div className="info-banner" role="status">Decisão registrada e loja avisada.</div>}
-    {params.erro && <ErrorNote>{params.erro === "permissao" ? "Só operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada (produto entregue ou antecipação já enviada). Recuse o pedido." : params.erro === "cobranca" ? "A venda continua ativa. Uma cobrança do Asaas não foi cancelada e confirmada; confira o financeiro antes de tentar novamente." : "Não foi possível registrar a decisão."}</ErrorNote>}
-    {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
-
-    <section className="ob-card" aria-labelledby="cn-inbox">
-      <div className="ob-head"><div><h2 id="cn-inbox">Caixa de entrada</h2><p>{filter === "pendentes" ? "Pedidos pendentes, do mais antigo ao mais novo." : "Pendentes e já decididos, até 200 pedidos."}</p></div></div>
-      <FilterChips active={filter} items={[{ key: "pendentes", label: "Pendentes", href: "/operador/cancelamentos", count: pendingCount }, { key: "todos", label: "Todos", href: "/operador/cancelamentos?filtro=todos", count: pendingCount + approvedCount + rejectedCount }]} />
-      {!error && rows.length === 0 && <div className="cn-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>{filter === "pendentes" ? "Nenhum pedido esperando decisão." : "Nenhum pedido de cancelamento ou devolução."}</strong><span>A loja pede pela ficha da venda. Você decide aqui, com a regra conferida e o efeito nas parcelas à vista.</span><Link className="ob-btn is-dark" href="/operador/vendas">Ver vendas</Link></div>}
-      {urgent && <article className="cn-urgent" aria-label="Pedido mais antigo"><span className="ob-chip is-on">Mais antigo</span>{card(urgent)}</article>}
-      {open.length > 1 && <div className="ob-cols cn-lanes">{lanes.filter((lane) => lane.items.length > 0).map((lane) => <section key={lane.key} className="ob-col" aria-label={lane.title}>
-        <header><span>{lane.title}</span><span>{lane.items.length}</span></header>
-        <ul className="cn-items">{lane.items.map((row) => <li key={row.id} className="cn-item">{card(row)}</li>)}</ul>
-      </section>)}</div>}
-      {decided.length > 0 && <details className="cn-history"><summary className="disclosure-button">Já decididos · {decided.length}</summary><ul className="ob-list">{decided.map((row) => {
-        const sale = saleById.get(row.sale_id);
-        return <li key={row.id}><div><span className="ob-txt"><strong>{KIND[row.kind] ?? row.kind} · {storeName.get(row.store_id) ?? "Loja"}</strong><small>{row.decided_at ? formatDateTime(row.decided_at) : formatDateTime(row.created_at)}{sale ? ` · ${formatCents(Number(sale.sale_amount_cents))}` : ""}{row.decision_note ? ` · Nota: ${row.decision_note}` : ""}</small></span>{sale && <Link className="table-link action-control" href={`/operador/solicitacoes/${sale.application_id}`}>Abrir</Link>}<span className={`status-pill ${STATUS[row.status]?.tone ?? "status-review"}`}>{STATUS[row.status]?.label ?? row.status}</span></div></li>;
-      })}</ul></details>}
-      {rows.length === 200 && <p className="ob-quiet">Mostrando os 200 pedidos mais recentes.</p>}
-    </section>
-    <details className="ob-card ob-fold">
-      <summary>Regras de cancelamento</summary>
-      <ul className="rail-rules"><li>O pedido só pode ser aprovado antes da entrega e do envio da antecipação.</li><li>Ao aprovar, são cancelados a venda, as parcelas, os boletos e o Pix Automático. A loja recebe um aviso.</li></ul>
-    </details>
-  </div>;
+  const errorText = params.erro === "permissao" ? "Somente operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada porque foi entregue ou antecipada. Recuse o pedido." : params.erro === "cobranca" ? "A cobrança do Asaas não foi cancelada e confirmada. Confira o financeiro antes de tentar novamente." : "Não foi possível registrar a decisão.";
+  return <AdminScreen>
+    <AdminHeading title="Cancelamentos e devoluções" description="Confira a regra e o efeito nas parcelas antes de decidir." actions={<Link className="a2-button" href="/operador/vendas">Ver vendas</Link>} />
+    {params.decidido && <AdminAlert tone="success">Decisão registrada e loja avisada.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">{errorText}</AdminAlert>}
+    {error && <AdminAlert tone="danger">Não foi possível carregar os pedidos. Atualize para tentar novamente.</AdminAlert>}
+    <AdminMetrics><AdminMetric label="Pendentes" value={pendingCount} /><AdminMetric label="Aprovados" value={approvedCount} /><AdminMetric label="Recusados" value={rejectedCount} /></AdminMetrics>
+    <AdminPanel title="Pedidos" description={filter === "pendentes" ? "Do mais antigo ao mais recente." : "Até 200 pedidos recentes, incluindo os já decididos."} actions={<nav className="a2-cancel-tabs" aria-label="Filtrar pedidos"><Link href="/operador/cancelamentos" aria-current={filter === "pendentes" ? "page" : undefined}>Pendentes</Link><Link href="/operador/cancelamentos?filtro=todos" aria-current={filter === "todos" ? "page" : undefined}>Todos</Link></nav>}>
+      {!error && rows.length === 0 && <AdminEmpty title={filter === "pendentes" ? "Nenhum pedido aguardando decisão" : "Nenhum pedido de cancelamento ou devolução"} description="A loja solicita o cancelamento pela ficha da venda." />}
+      {open[0] && requestCard(open[0], true)}
+      {open.length > 1 && <div className="a2-cancel-lanes">{lanes.filter((lane) => lane.items.length).map((lane) => <section key={lane.key}><h3>{lane.title}<span>{lane.items.length}</span></h3>{lane.items.map((row) => requestCard(row))}</section>)}</div>}
+      {decided.length > 0 && <details className="a2-cancel-history"><summary>Pedidos decididos · {decided.length}</summary>{decided.map((row) => <div key={row.id} className="a2-cancel-history-row"><div><strong>{KIND[row.kind] ?? row.kind} · {storeName.get(row.store_id) ?? "Loja"}</strong><small>{row.decided_at ? formatDateTime(row.decided_at) : formatDateTime(row.created_at)}{row.decision_note ? ` · ${row.decision_note}` : ""} {saleById.get(row.sale_id) && <>· <Link href={`/operador/solicitacoes/${saleById.get(row.sale_id)!.application_id}`}>Abrir venda</Link></>}</small></div><AdminBadge tone={STATUS[row.status]?.tone ?? "neutral"}>{STATUS[row.status]?.label ?? row.status}</AdminBadge></div>)}</details>}
+      {rows.length === 200 && <p className="a2-cancel-meta">Exibindo os 200 pedidos mais recentes.</p>}
+    </AdminPanel>
+    <details className="a2-cancel-rules"><summary>Regras de cancelamento</summary><p>O pedido só pode ser aprovado antes da entrega e do envio da antecipação. Ao aprovar, a venda, as parcelas, os boletos e o Pix Automático são cancelados; a loja recebe um aviso.</p></details>
+  </AdminScreen>;
 }

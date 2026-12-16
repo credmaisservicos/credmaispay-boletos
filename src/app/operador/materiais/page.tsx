@@ -1,21 +1,21 @@
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { ImagePlus } from "lucide-react";
-import { CountUp } from "@/components/operator/count-up";
 import { deleteMaterial, deleteMaterialsBatch, retryMaterialCleanup } from "@/app/actions/admin-management";
 import { MaterialEdit } from "@/components/operator/material-edit";
 import { ActionMenu } from "@/components/action-menu";
 import { ConfirmAction } from "@/components/confirm-action";
 import { setMaterialActive } from "@/app/actions/materials";
 import { ErrorNote } from "@/components/ui";
-import { ListPagination, positivePage } from "@/components/list-pagination";
+import { positivePage } from "@/components/list-pagination";
+import { AdminHeading, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { downloadName, MATERIAL_KINDS, MaterialCard } from "@/components/material-card";
+import { downloadName, MATERIAL_KINDS } from "@/components/material-card";
 import { MaterialUpload, OpticalMaterialBatchUpload } from "@/components/operator/material-upload";
 import { PendingSubmit } from "@/components/pending-submit";
 import { requireOperator } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
-import "./materiais.css";
+import { OperatorMaterialPreview } from "./operator-material-preview";
+import "./operator-materials.css";
 
 /** CredMaisPay publishes banners, posters, posts and promotions for the stores to advertise the crediário. */
 export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; removidos?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string; pagina?: string }> }) {
@@ -65,9 +65,10 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
     return `/operador/materiais${query.size ? `?${query}` : ""}`;
   };
 
-  return <div className="page-content ob-page mt-page">
+  return <AdminScreen><div className="omt-page">
+    <AdminHeading eyebrow="Conteúdo para as lojas" title="Materiais de divulgação" description="Publique artes, campanhas e promoções para os painéis das lojas." actions={<div className="omt-heading-actions"><a className="a2-button is-secondary" href="#mt-opticas"><ImagePlus size={15} aria-hidden="true" /> Artes de ótica</a><a className="a2-button is-primary" href="#mt-novo">Publicar material</a></div>} />
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
-    <header className="ob-hello">
+    <header className="ob-hello omt-legacy-heading">
       <div><p>Banners, cartazes, posts, stories, vídeos e promoções para as lojas anunciarem o crediário. As lojas recebem aviso e baixam no painel delas.</p><h1>Materiais de divulgação</h1></div>
       <div className="ob-acts"><a className="ob-btn is-dark" href="#mt-opticas"><ImagePlus size={15} aria-hidden="true" /> Publicar artes de ótica</a><a className="ob-btn" href="#mt-novo">Publicar material</a></div>
     </header>
@@ -84,33 +85,23 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
     {params.erro && params.erro !== "ativar" && params.erro !== "storage" && params.erro !== "exclusao-lote" && <ErrorNote>Não foi possível salvar. Confira o título (3 a 120 caracteres), as datas (a final depois da inicial) e o público (escolha o segmento ou a loja).</ErrorNote>}
 
     <section className="ob-card mt-bar om-rise" aria-label="Filtros da galeria">
-      <div className="mt-count"><span className="ob-big">{activeCount == null ? "—" : <CountUp value={activeCount} />}</span><span className="ob-label">no painel das lojas<br />{archivedCount ?? "—"} arquivado(s)</span></div>
-      <ListToolbar action="/operador/materiais" label="Buscar pelo título" hidden={{ tipo: kind }}
-        search={{ name: "q", value: search, maxLength: 100, placeholder: "Buscar pelo título", id: "mt-q" }}
-        filterCount={status ? 1 : 0}
-        filters={<label>Situação<select name="situacao" defaultValue={status}><option value="">Qualquer situação</option><option value="ativos">Publicados</option><option value="desativados">Arquivados</option></select></label>}
-        active={status ? [{ label: status === "ativos" ? "Publicados" : "Arquivados", removeHref: href({ situacao: "" }) }] : []}
-        tabs={[{ label: "Todos", href: href({ tipo: "" }), count: allCount ?? undefined, current: !kind }, ...Object.entries(MATERIAL_KINDS).map(([key, label]) => ({ label, href: href({ tipo: key }), count: kindCounts.get(key) ?? undefined, current: kind === key }))]} tabsLabel="Tipo de material" />
+      <div className="mt-count"><span className="ob-big">{activeCount == null ? "—" : activeCount}</span><span className="ob-label">no painel das lojas<br />{archivedCount ?? "—"} arquivado(s)</span></div>
+      <form action="/operador/materiais" method="get" className="omt-toolbar"><label className="omt-search"><span className="sr-only">Buscar pelo título</span><input name="q" defaultValue={search} maxLength={100} placeholder="Buscar pelo título" /></label><label><span className="sr-only">Tipo</span><select name="tipo" defaultValue={kind}><option value="">Todos os tipos</option>{Object.entries(MATERIAL_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label><span className="sr-only">Situação</span><select name="situacao" defaultValue={status}><option value="">Qualquer situação</option><option value="ativos">Publicados</option><option value="desativados">Arquivados</option></select></label><button className="a2-button is-primary" type="submit">Aplicar</button>{(search || kind || status) && <Link className="a2-button is-secondary" href="/operador/materiais">Limpar</Link>}</form>
+      <nav className="omt-kinds" aria-label="Filtrar por tipo">{[{ key: "", label: "Todos", count: allCount }, ...Object.entries(MATERIAL_KINDS).map(([key, label]) => ({ key, label, count: kindCounts.get(key) }))].map(item => <Link key={item.key || "all"} href={href({ tipo: item.key })} aria-current={kind === item.key ? "page" : undefined}>{item.label}<span>{item.count ?? "—"}</span></Link>)}</nav>
     </section>
     {(countError || activeError || categoryCounts.some(result => result.error)) && <ErrorNote retry>Não foi possível carregar todos os totais de materiais.</ErrorNote>}
     {cleanupError && <ErrorNote retry>Não foi possível verificar a limpeza dos arquivos desta página.</ErrorNote>}
 
     {emptyPage ? <p className="ob-quiet">Nenhum material nesta página. <Link className="table-link" href={href({})}>Primeira página</Link></p>
-      : error ? null : materials.length === 0 ? <div className="ob-card"><div className="ob-ghost">{allCount === 0 ? "Nenhum material publicado ainda. Envie o primeiro no formulário abaixo e as lojas recebem aviso." : "Nenhum material neste filtro. Tire um filtro para ver mais."}{allCount === 0 && <a className="ob-chip" href="#mt-novo">Ir para o formulário</a>}</div></div> : <div className="material-grid mt-grid om-stagger">{materials.map((material) => <MaterialCard key={material.id} material={material}
-      url={bucket.getPublicUrl(material.object_path).data.publicUrl}
-      downloadUrl={bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl}
-      footer={<div className="material-admin">
-        <small>{material.audience === "segment" ? `Segmento ${STORE_SEGMENTS[material.segment ?? ""] ?? material.segment}` : material.audience === "store" ? `Só ${storeName.get(material.store_id ?? "") ?? "uma loja"}` : "Todas as lojas"}{material.active ? "" : " · arquivado"}</small>
-        <ActionMenu title={material.title}>
-          {!material.deletion_pending && <MaterialEdit material={material} stores={stores} segments={Object.entries(STORE_SEGMENTS)} />}
-          {cleanupIds.has(material.id) && <form action={retryMaterialCleanup}><input type="hidden" name="id" value={material.id} /><button className="button-secondary" type="submit">Tentar limpeza de arquivos</button></form>}
-          {!material.deletion_pending && <form action={setMaterialActive}><input type="hidden" name="id" value={material.id} /><input type="hidden" name="active" value={material.active ? "false" : "true"} /><button className="table-link" type="submit">{material.active ? "Arquivar (tirar do painel das lojas)" : "Voltar a publicar para as lojas"}</button></form>}
-          <ConfirmAction action={deleteMaterial} hidden={{ id: material.id }} label={material.deletion_pending ? "Concluir exclusão" : "Excluir publicação e arquivo"} warning="A publicação sai do painel e o arquivo público é removido do Storage. Cópias já baixadas ou em cache não podem ser recolhidas. O histórico é preservado." confirmLabel="Confirmo excluir a publicação e o arquivo">
-            <label>Motivo<input name="reason" required minLength={3} maxLength={300} /></label><label><input type="checkbox" name="confirm" value="yes" required /> Confirmo a exclusão</label>
-          </ConfirmAction>
-        </ActionMenu>
-      </div>} />)}</div>}
-    {!emptyPage && !error && count != null && <ListPagination page={page} count={count} pageSize={pageSize}
+      : error ? null : materials.length === 0 ? <div className="ob-card"><div className="ob-ghost">{allCount === 0 ? "Nenhum material publicado ainda. Envie o primeiro no formulário abaixo e as lojas recebem aviso." : "Nenhum material neste filtro. Tire um filtro para ver mais."}{allCount === 0 && <a className="ob-chip" href="#mt-novo">Ir para o formulário</a>}</div></div> : <div className="material-grid mt-grid om-stagger">{materials.map(material => <article className="omt-card" key={material.id}>
+      <OperatorMaterialPreview material={material} url={bucket.getPublicUrl(material.object_path).data.publicUrl} downloadUrl={bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl} />
+      <div className="omt-admin"><small>{material.audience === "segment" ? `Segmento ${STORE_SEGMENTS[material.segment ?? ""] ?? material.segment}` : material.audience === "store" ? `Só ${storeName.get(material.store_id ?? "") ?? "uma loja"}` : "Todas as lojas"}{material.active ? "" : " · arquivado"}</small><ActionMenu title={material.title}>
+        {!material.deletion_pending && <MaterialEdit material={material} stores={stores} segments={Object.entries(STORE_SEGMENTS)} />}
+        {cleanupIds.has(material.id) && <form action={retryMaterialCleanup}><input type="hidden" name="id" value={material.id} /><button className="a2-button is-secondary" type="submit">Tentar limpeza de arquivos</button></form>}
+        {!material.deletion_pending && <form action={setMaterialActive}><input type="hidden" name="id" value={material.id} /><input type="hidden" name="active" value={material.active ? "false" : "true"} /><button className="a2-button is-secondary" type="submit">{material.active ? "Arquivar publicação" : "Voltar a publicar"}</button></form>}
+        <ConfirmAction action={deleteMaterial} hidden={{ id: material.id }} label={material.deletion_pending ? "Concluir exclusão" : "Excluir publicação e arquivo"} warning="A publicação sai do painel e o arquivo é removido do armazenamento. Cópias baixadas não podem ser recolhidas; o histórico permanece." confirmLabel="Confirmo a exclusão"><label>Motivo<input name="reason" required minLength={3} maxLength={300} /></label><label><input type="checkbox" name="confirm" value="yes" required /> Confirmo a exclusão</label></ConfirmAction>
+      </ActionMenu></div></article>)}</div>}
+    {!emptyPage && !error && count != null && <AdminPagination page={page} count={count} pageSize={pageSize}
       href={(next) => href({ pagina: next })} label="Páginas da galeria de materiais" />}
 
     <section className="ob-card" id="mt-opticas" aria-labelledby="mt-opticas-title">
@@ -132,5 +123,5 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
       <div className="ob-head"><div><h2 id="mt-new-title">Publicar novo material</h2><p>Os arquivos ficam públicos (são propaganda): não envie nada com dados de clientes.</p></div></div>
       <MaterialUpload segments={Object.entries(STORE_SEGMENTS)} stores={stores} />
     </section>
-  </div>;
+  </div></AdminScreen>;
 }

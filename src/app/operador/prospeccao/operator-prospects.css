@@ -1,0 +1,24 @@
+.a2-prospect-tabs, .a2-prospect-actions, .a2-prospect-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.a2-prospect-tabs { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border, #e4e4e7); }
+.a2-prospect-tabs [aria-current="page"] { color: var(--primary-foreground, #fff); background: var(--primary, #18181b); }
+.a2-prospect-filters { display: grid; grid-template-columns: minmax(170px, 2fr) repeat(3, minmax(150px, 1fr)) auto auto; align-items: end; gap: 10px; margin-bottom: 18px; }
+.a2-prospect-filters label, .a2-prospect-form label { display: grid; gap: 6px; color: var(--foreground, #171717); font-size: 13px; font-weight: 600; }
+.a2-prospect-filters input, .a2-prospect-filters select, .a2-prospect-form input:not([type="hidden"]), .a2-prospect-form select, .a2-prospect-form textarea { width: 100%; min-height: 40px; padding: 8px 10px; color: inherit; background: var(--background, #fff); border: 1px solid var(--border, #d4d4d8); border-radius: 8px; font: inherit; }
+.a2-prospect-board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: 12px; align-items: start; }
+.a2-prospect-lane { min-width: 0; }
+.a2-prospect-lane > ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.a2-prospect-card { display: grid; gap: 10px; padding: 13px; background: var(--background, #fff); border: 1px solid var(--border, #e4e4e7); border-radius: 10px; }
+.a2-prospect-card.is-late { border-left: 3px solid var(--destructive, #b42318); }
+.a2-prospect-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: var(--muted-foreground, #71717a); font-size: 11px; }
+.a2-prospect-card h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.a2-prospect-card > p, .a2-prospect-notes p { margin: 0; color: var(--muted-foreground, #71717a); font-size: 13px; overflow-wrap: anywhere; }
+.a2-prospect-notes summary { cursor: pointer; color: var(--primary, #18181b); font-size: 12px; font-weight: 600; }
+.a2-prospect-actions > form { display: contents; }
+.a2-prospect-actions > span { width: 100%; color: var(--muted-foreground, #71717a); font-size: 11px; }
+.a2-prospect-actions .a2-button { min-height: 34px; padding: 6px 9px; font-size: 12px; }
+.a2-prospect-links { padding-top: 8px; border-top: 1px solid var(--border, #e4e4e7); }
+.a2-prospect-form { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 14px; max-width: 880px; }
+.a2-prospect-form .is-wide { grid-column: 1 / -1; }
+.a2-prospect-form .a2-button { justify-self: start; }
+@media (max-width: 1180px) { .a2-prospect-board { grid-template-columns: repeat(2, minmax(220px, 1fr)); } }
+@media (max-width: 760px) { .a2-prospect-filters { grid-template-columns: 1fr 1fr; } .a2-prospect-board { grid-template-columns: 1fr; } .a2-prospect-form { grid-template-columns: 1fr; } .a2-prospect-form .is-wide { grid-column: auto; } }

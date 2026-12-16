@@ -1,0 +1,35 @@
+.a2-announcement-composer { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: 18px; }
+.a2-announcement-composer form, .a2-announcement-composer aside { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.a2-announcement-composer label, .a2-announcement-actions form label { display: grid; gap: 5px; color: var(--admin-ink); font-size: 12px; font-weight: 600; }
+.a2-announcement-composer input:not([type="checkbox"]), .a2-announcement-composer textarea, .a2-announcement-composer select, .a2-announcement-actions input:not([type="hidden"]), .a2-announcement-actions textarea, .a2-announcement-actions select { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); color: var(--admin-ink); font: inherit; }
+.a2-announcement-composer small, .a2-announcement-composer aside small { color: var(--admin-muted); font-size: 11px; font-weight: 400; }
+.a2-announcement-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.a2-announcement-check { display: flex !important; align-items: flex-start; grid-template-columns: auto 1fr; gap: 8px !important; }
+.a2-announcement-error { margin: 0; padding: 10px; border-radius: 8px; background: #fff0ee; color: #9a2c28; font-size: 12px; }
+.a2-announcement-composer aside { padding: 14px; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--admin-soft); }
+.a2-announcement-composer aside > header { display: flex; align-items: center; gap: 9px; }
+.a2-announcement-composer aside > header > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--admin-ink); color: white; }
+.a2-announcement-composer aside > header div { display: grid; gap: 2px; }
+.a2-announcement-composer aside article { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--admin-line); border-radius: 10px; background: var(--admin-surface); }
+.a2-announcement-composer aside article p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.a2-announcement-composer aside dl { display: grid; gap: 7px; margin: 0; }
+.a2-announcement-composer aside dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.a2-announcement-composer aside dt { color: var(--admin-muted); }
+.a2-announcement-composer aside dd { margin: 0; font-weight: 600; text-align: right; }
+.a2-announcement-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.a2-announcement-record { display: grid; gap: 12px; padding: 15px; border: 1px solid var(--admin-line); border-radius: 12px; }
+.a2-announcement-record > header { display: flex; justify-content: space-between; gap: 14px; }
+.a2-announcement-record h3 { margin: 0; font-size: 14px; }
+.a2-announcement-record header p, .a2-announcement-meta { margin: 4px 0 0; color: var(--admin-muted); font-size: 11px; }
+.a2-announcement-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.a2-announcement-read { display: flex; align-items: center; gap: 12px; }
+.a2-announcement-read > div { display: grid; min-width: 75px; gap: 2px; }
+.a2-announcement-read > div span { color: var(--admin-muted); font-size: 10px; }
+.a2-announcement-track { height: 6px; flex: 1; overflow: hidden; border-radius: 99px; background: var(--admin-soft); }
+.a2-announcement-track i { display: block; height: 100%; border-radius: inherit; background: var(--admin-ink); }
+.a2-announcement-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; border-top: 1px solid var(--admin-line); padding-top: 10px; }
+.a2-announcement-actions > details { flex: 1 1 230px; min-width: 0; }
+.a2-announcement-actions > details > summary { cursor: pointer; color: var(--admin-ink); font-size: 12px; font-weight: 650; }
+.a2-announcement-actions form { display: grid; gap: 10px; margin-top: 9px; padding: 12px; border-radius: 9px; background: var(--admin-soft); }
+.a2-announcement-actions form p { margin: 0; color: var(--admin-muted); font-size: 11px; }
+@media (max-width: 760px) { .a2-announcement-composer { grid-template-columns: minmax(0, 1fr); } .a2-announcement-grid { grid-template-columns: minmax(0, 1fr); } .a2-announcement-record > header { align-items: flex-start; flex-direction: column; } }

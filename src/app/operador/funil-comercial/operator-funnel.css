@@ -1,0 +1,32 @@
+.a2-funnel-presets,
+.a2-funnel-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.a2-funnel-presets { margin-bottom: 4px; }
+.a2-funnel-presets a[aria-current="page"] { border-color: var(--admin-accent); color: var(--admin-accent); }
+.a2-funnel-filters { align-items: end; }
+.a2-funnel-filters .a2-field { min-width: min(100%, 160px); flex: 1 1 160px; }
+.a2-funnel-filters > button { min-height: 36px; }
+.a2-funnel-sales { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; color: #fff; background: #172033; }
+.a2-funnel-sales > div { display: grid; gap: 5px; }
+.a2-funnel-sales > div > span { color: #c4ccda; font-size: 11px; }
+.a2-funnel-sales > div > strong { font-size: clamp(25px, 3vw, 36px); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.a2-funnel-sales > p { max-width: 390px; margin: 0; color: #c4ccda; font-size: 11px; line-height: 1.5; }
+.a2-funnel-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.a2-funnel-bars { display: grid; gap: 15px; margin: 0; padding: 2px 0; list-style: none; }
+.a2-funnel-bars li { display: grid; grid-template-columns: minmax(110px, 150px) minmax(30px, 1fr) minmax(50px, auto); align-items: center; gap: 6px 12px; font-size: 12px; }
+.a2-funnel-bars li > strong { text-align: right; font-variant-numeric: tabular-nums; }
+.a2-funnel-track { height: 9px; overflow: hidden; border-radius: 99px; background: #edf0f4; }
+.a2-funnel-track > i { display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--admin-accent); }
+.a2-funnel-conversion .a2-funnel-track > i { background: #25815a; }
+.a2-funnel-conversion li > small { grid-column: 3; color: var(--admin-muted); font-size: 10px; text-align: right; }
+.a2-funnel-method { display: block; }
+.a2-funnel-method > summary { min-height: 24px; cursor: pointer; font-size: 12px; font-weight: 650; }
+.a2-funnel-method > p { max-width: 100ch; margin: 10px 0 0; color: var(--admin-muted); font-size: 11px; line-height: 1.55; }
+@media (max-width: 900px) { .a2-funnel-columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .a2-funnel-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .a2-funnel-filters .a2-field { min-width: 0; }
+  .a2-funnel-filters > button { grid-column: 1 / -1; }
+  .a2-funnel-bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .a2-funnel-track { grid-column: 1 / -1; grid-row: 2; }
+  .a2-funnel-conversion li > small { grid-column: 2; grid-row: 1; }
+}

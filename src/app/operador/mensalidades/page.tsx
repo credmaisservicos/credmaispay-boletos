@@ -1,13 +1,11 @@
 import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { selectByIds } from "@/lib/queries/batch";
-import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
-import { ListPagination } from "@/components/list-pagination";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { storeListPage } from "@/lib/store/list-filters";
 import { ModalAction } from "@/components/modal-action";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
 import { ActionMenu } from "@/components/action-menu";
 import { BoletoCorrection } from "@/components/billing/boleto-correction";
 import { FinancialForm } from "@/components/billing/financial-form";
@@ -20,11 +18,10 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { operatorCan } from "@/lib/operator/permissions";
 import { CopyButton } from "@/components/copy-button";
 import { phoneDigits } from "@/lib/store/health";
-import { MonthBars } from "@/components/month-bars";
 import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { FEE_STATUS, feeTitle, formatCents, formatDay, formatMonth, isFutureInstant, todayInBrazil } from "@/lib/ui/labels";
-import "./mensalidades.css";
+import "./operator-monthly-fees.css";
 
 const FILTERS = [
   { key: "abertas", label: "Em aberto" },
@@ -105,32 +102,27 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const counts: Record<string, number | null> = { abertas: openCount.error ? null : openCount.count, atrasadas: lateCount.error ? null : lateCount.count };
   const phoneOf = new Map(storeContacts.map((store) => [store.id, phoneDigits(store.whatsapp ?? store.responsible_phone)]));
 
-  return <div className="page-content ob-page mn-page">
+  return <AdminScreen><div className="omf-page">
+    <AdminHeading eyebrow="Financeiro · Lojas" title="Mensalidades" description="Acompanhe cobranças, pagamentos e atrasos em um só lugar." actions={<>{canFinance && <Link className="a2-button" href="/operador/mensalidades/revisao">Revisar inatividade</Link>}<Link className="a2-button" href="/operador/financeiro">Financeiro</Link></>} />
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
-    <FinanceHeading title="Mensalidades das lojas" description="Confira faturas, gere cobranças e registre pagamentos da unidade." backHref="/operador/financeiro" />
-    {canFinance && <div className="ob-acts"><Link className="ob-btn" href="/operador/mensalidades/revisao">Conferir cobranças na inatividade</Link></div>}
-    {params.pix && <div className="info-banner" role="status">Pix gerado. A loja também vê o código na tela Mensalidade.</div>}
-    {params.boleto && <div className="info-banner" role="status">Boleto registrado na mensalidade.</div>}
-    {params.baixa && <div className="info-banner" role="status">Mensalidade marcada como paga.</div>}
-    {params.cancelado && <div className="info-banner" role="status">Mensalidade cancelada.</div>}
-    {params.reaberta && <div className="info-banner" role="status">Mensalidade reaberta. Ela voltou a ser cobrada.</div>}
-    {params.erro && <div className="form-error" role="alert">{message ?? "Não foi possível concluir. Atualize a página e tente de novo."}</div>}
+    {params.pix && <AdminAlert tone="success">Pix gerado. A loja também vê o código na tela Mensalidade.</AdminAlert>}
+    {params.boleto && <AdminAlert tone="success">Boleto registrado na mensalidade.</AdminAlert>}
+    {params.baixa && <AdminAlert tone="success">Mensalidade marcada como paga.</AdminAlert>}
+    {params.cancelado && <AdminAlert>Mensalidade cancelada.</AdminAlert>}
+    {params.reaberta && <AdminAlert tone="warning">Mensalidade reaberta. Ela voltou a ser cobrada.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">{message ?? "Não foi possível concluir. Atualize a página e tente de novo."}</AdminAlert>}
 
-    <FinanceSummary label={storeFilter ? storeName.get(storeFilter) ?? "Unidade selecionada" : "Faturas de todas as lojas"} metrics={[
-      { label: "Em atraso", value: lateCount.error || lateCount.count === null ? "Indisponível" : lateCount.count, detail: "Faturas vencidas e ainda abertas", href: hrefFor("atrasadas") },
-      { label: "Em aberto", value: openCount.error || openCount.count === null ? "Indisponível" : openCount.count, detail: "Inclui faturas em atraso", href: hrefFor("abertas") },
-      { label: "Pagas neste mês", value: paidMonth.error || paidMonth.count === null ? "Indisponível" : paidMonth.count, detail: "Pela data do pagamento" },
-    ]} />
+    <AdminMetrics>
+      <AdminMetric label="Em atraso" value={lateCount.error || lateCount.count === null ? "—" : lateCount.count} hint="Vencidas e ainda abertas" />
+      <AdminMetric label="Em aberto" value={openCount.error || openCount.count === null ? "—" : openCount.count} hint="Inclui as vencidas" />
+      <AdminMetric label="Pagas neste mês" value={paidMonth.error || paidMonth.count === null ? "—" : paidMonth.count} hint="Pela data do pagamento" />
+    </AdminMetrics>
 
-    <section className="ob-card mn-fees" aria-labelledby="mn-fees-title">
-      <div className="ob-head"><div><h2 id="mn-fees-title">Faturas</h2><p>{filter.label} · {storeFilter ? storeName.get(storeFilter) ?? "Unidade selecionada" : "Todas as lojas"} · {error ? "Contagem indisponível" : `${feeCount ?? 0} no recorte`}</p></div></div>
-      <ListToolbar action="/operador/mensalidades" label="Filtrar mensalidades" hidden={{ filtro: filter.key }}
-        filterCount={storeFilter ? 1 : 0}
-        filters={<label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
-        active={storeFilter ? [{ label: storeName.get(storeFilter) ?? "Loja selecionada", removeHref: `/operador/mensalidades?filtro=${filter.key}` }] : []}
-        tabs={FILTERS.map((item) => ({ label: item.label, href: hrefFor(item.key), count: counts[item.key] ?? undefined, current: filter.key === item.key }))} tabsLabel="Situação da fatura" />
+    <AdminPanel className="omf-fees" title="Faturas" description={`${storeFilter ? storeName.get(storeFilter) ?? "Unidade selecionada" : "Todas as lojas"} · ${error ? "contagem indisponível" : `${feeCount ?? 0} registros`}`}>
+      <nav className="omf-tabs" aria-label="Filtrar por situação">{FILTERS.map((item) => <Link key={item.key} href={hrefFor(item.key)} aria-current={filter.key === item.key ? "page" : undefined}>{item.label}{counts[item.key] != null && <span>{counts[item.key]}</span>}</Link>)}</nav>
+      <form className="omf-filter" action="/operador/mensalidades" method="get"><input type="hidden" name="filtro" value={filter.key} /><label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label><button className="a2-button is-primary" type="submit">Filtrar</button>{storeFilter && <Link className="a2-button" href={hrefFor(filter.key)}>Limpar</Link>}</form>
       {error && <ErrorNote retry>Não foi possível carregar as mensalidades. Atualize a página.</ErrorNote>}
-      {!error && page === 1 && (fees ?? []).length === 0 && <div className="ob-ghost"><span>{filter.key === "atrasadas" ? "Nenhuma mensalidade em atraso." : filter.key === "abertas" ? "Nenhuma mensalidade esperando pagamento." : "Nenhuma mensalidade neste filtro."} As cobranças nascem sozinhas no dia em que vencem.</span></div>}
+      {!error && page === 1 && (fees ?? []).length === 0 && <AdminEmpty title={filter.key === "atrasadas" ? "Nenhuma mensalidade em atraso" : filter.key === "abertas" ? "Nenhuma mensalidade aguardando pagamento" : "Nenhuma mensalidade neste filtro"} description="As cobranças são criadas automaticamente na data de vencimento." />}
       {(fees ?? []).length > 0 && <ul className="mn-rows om-stagger">{fees!.map((fee) => {
         const overdue = fee.status === "open" && fee.due_on < today;
         const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "status-review" };
@@ -163,30 +155,23 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
         </li>;
       })}</ul>}
       {error?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href={hrefFor(filter.key)}>Voltar à primeira página</Link>}
-      {!error && <ListPagination page={page} count={feeCount ?? 0} pageSize={pageSize} href={(next) => hrefFor(filter.key, next)} label="Páginas de faturas" />}
-    </section>
-    <p className="page-footnote">Setup em atraso além do prazo configurado bloqueia a loja até o pagamento; mensalidade em atraso só fica em destaque. As cobranças são criadas pelo cron no dia em que vencem (fim do período grátis e, depois, todo mês na mesma data).</p>
-    <details className="ob-card" id="historico-mensalidades" open={Boolean(params.pagina_historico)}><summary className="disclosure-button">Histórico de pagamentos por loja</summary><div className="mn-mid mt-3">
-      <section className="ob-card" aria-labelledby="mn-grid-title"><div className="ob-head"><div><h2 id="mn-grid-title">Pagamentos por loja · últimos 6 meses</h2><p>Clique no nome da loja para ver as faturas dela.</p></div></div>
+      {!error && <AdminPagination page={page} count={feeCount ?? 0} pageSize={pageSize} href={(next) => hrefFor(filter.key, next)} label="Páginas de faturas" />}
+    </AdminPanel>
+    <p className="omf-footnote">Setup em atraso além do prazo configurado bloqueia a loja até o pagamento; mensalidade em atraso só fica em destaque. As cobranças são criadas automaticamente na data de vencimento.</p>
+    <details className="omf-history" id="historico-mensalidades" open={Boolean(params.pagina_historico)}><summary>Histórico por loja <span>Últimos 6 meses</span></summary><div className="omf-history-grid">
+      <AdminPanel title="Pagamentos por loja" description="Selecione uma loja para abrir suas faturas.">
         {gridError || storeGridError ? <ErrorNote retry>Não foi possível carregar o histórico por loja.</ErrorNote> : <>
         <div className="fee-grid" role="table" aria-label="Situação da mensalidade por loja e mês">
           <div className="fee-grid-row is-head" role="row"><span role="columnheader">Loja</span>{months.map((month) => <span key={month.key} role="columnheader">{month.label}</span>)}</div>
           {activeStoreCount === 0 ? <div className="ob-ghost"><span>Nenhuma loja ativa ainda. Cadastre uma loja para acompanhar a mensalidade dela aqui.</span><Link className="ob-chip" href="/operador/lojas/nova">Cadastrar loja</Link></div> : (activeStores ?? []).map((store) => <div key={store.id} className="fee-grid-row" role="row"><Link role="rowheader" href={`/operador/mensalidades?filtro=todas&loja=${store.id}`}>{store.name}</Link>{months.map((month) => { const state = cell(store.id, month.key); return <span key={month.key} role="cell" className={`fee-dot is-${state}`} title={`${store.name} · ${month.label}: ${state === "paid" ? "paga" : state === "late" ? "atrasada" : state === "open" ? "em aberto" : "sem fatura"}`}><i /></span>; })}</div>)}
         </div>
         <p className="fee-legend"><span className="fee-dot is-paid"><i /></span> paga <span className="fee-dot is-open"><i /></span> em aberto <span className="fee-dot is-late"><i /></span> atrasada <span className="fee-dot is-none"><i /></span> sem fatura (período grátis ou antes do cadastro)</p>
-        <ListPagination page={historyPage} count={activeStoreCount ?? 0} pageSize={historyPageSize} href={historyHref} label="Páginas do histórico de mensalidades" />
+        <AdminPagination page={historyPage} count={activeStoreCount ?? 0} pageSize={historyPageSize} href={historyHref} label="Páginas do histórico de mensalidades" />
         </>}
-      </section>
-      <section className="ob-card">{monthError ? <ErrorNote retry>Não foi possível carregar os totais por competência.</ErrorNote> : <MonthBars title="Faturas pagas por competência" caption="Mensalidades e setup agrupados pelo mês da fatura" points={months.map((month) => { const cents = Number(monthTotals.get(month.key)?.paid_cents ?? 0); return { key: month.key, label: month.label, value: cents, display: formatCents(cents) }; })} />}</section>
+      </AdminPanel>
+      <AdminPanel title="Recebimentos por mês" description="Mensalidades e adesões pagas pela competência.">{monthError ? <ErrorNote retry>Não foi possível carregar os totais por competência.</ErrorNote> : <div className="omf-months">{months.map((month) => { const cents = Number(monthTotals.get(month.key)?.paid_cents ?? 0); const max = Math.max(1, ...months.map((item) => Number(monthTotals.get(item.key)?.paid_cents ?? 0))); return <div key={month.key}><div><span>{month.label}</span><strong>{formatCents(cents)}</strong></div><span className="omf-bar"><i style={{ width: `${Math.round(cents / max * 100)}%` }} /></span></div>; })}</div>}</AdminPanel>
     </div>
-      {mrr !== null && <p className="ob-quiet">Receita recorrente mensal estimada para todas as lojas ativas à tarifa padrão: {formatCents(mrr)}.</p>}
-      {!monthError && currentTotals && currentTotals.invoice_count > 0 && <p className="ob-quiet">{formatMonth(thisMonth)}: {currentTotals.paid_count} fatura(s) paga(s) de {currentTotals.invoice_count} fatura(s) da competência.</p>}
     </details>
-
-    <FinanceTools title="Ferramentas relacionadas" items={[
-      { label: "Fechamento mensal", description: "Confira mensalidades recebidas no demonstrativo do mês.", href: "/operador/fechamento" },
-      { label: "Conciliação", description: "Investigue divergências de pagamento antes da baixa.", href: "/operador/conciliacao" },
-      { label: "Configurações", description: "Consulte condições e prazos de cobrança das lojas.", href: "/operador/configuracoes" },
-    ]} />
-  </div>;
+    {mrr !== null && <p className="omf-footnote">Receita recorrente estimada das lojas ativas: <strong>{formatCents(mrr)}</strong>. {currentTotals && !monthError && `${formatMonth(thisMonth)}: ${currentTotals.paid_count} de ${currentTotals.invoice_count} faturas pagas.`}</p>}
+  </div></AdminScreen>;
 }

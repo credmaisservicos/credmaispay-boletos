@@ -1,0 +1,51 @@
+.a2-recon-kind-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding-block: 10px; }
+.a2-recon-kind-filter .a2-field { min-width: min(100%, 340px); }
+.a2-recon-kind-filter select, .a2-recon-history-filters :is(input, select), .a2-recon-action :is(input:not([type="checkbox"]), select, textarea) { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 11px; }
+.a2-recon-history-filters { display: grid; grid-template-columns: minmax(190px, 1.4fr) repeat(3, minmax(130px, .8fr)); align-items: end; gap: 9px; padding-block: 12px; }
+.a2-recon-history-filters > button, .a2-recon-history-filters > a { align-self: end; }
+.a2-recon-history-filters > a { grid-column: 4; justify-self: start; }
+.a2-recon-history-filters > label:nth-of-type(5), .a2-recon-history-filters > label:nth-of-type(6) { grid-row: 2; }
+.a2-recon-history-filters > label:nth-of-type(5) { grid-column: 1; }
+.a2-recon-history-filters > label:nth-of-type(6) { grid-column: 2; }
+.a2-recon-history-filters > button { grid-column: 3; grid-row: 2; }
+.a2-recon-actions, .a2-recon-item-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+.a2-recon-action { position: relative; }
+.a2-recon-action[open] > form, .a2-recon-action[open] > .a2-recon-link-forms { display: grid; gap: 9px; margin-top: 6px; padding: 11px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-canvas); }
+.a2-recon-action > form > p, .a2-recon-link-forms form > p, .a2-recon-note { margin: 0; color: var(--admin-muted); font-size: 10px; line-height: 1.5; }
+.a2-recon-confirm { display: flex; align-items: flex-start; gap: 7px; font-size: 10px; }
+.a2-recon-link-forms { display: grid; gap: 10px; }
+.a2-recon-uncertain { display: grid; gap: 8px; width: 100%; }
+.a2-recon-uncertain > p { margin: 0; color: var(--admin-muted); font-size: 10px; }
+.a2-recon-uncertain > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.a2-recon-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 0; }
+.a2-recon-comparison section { padding: 10px; border: 1px solid var(--admin-line); border-radius: 7px; }
+.a2-recon-comparison h3, .a2-recon-timeline h3 { margin: 0 0 7px; font-size: 11px; }
+.a2-recon-comparison dl { display: grid; gap: 5px; margin: 0; }
+.a2-recon-comparison dl div { display: flex; justify-content: space-between; gap: 8px; }
+.a2-recon-comparison dt, .a2-recon-comparison a { color: var(--admin-muted); font-size: 9px; }
+.a2-recon-comparison dd { margin: 0; font-size: 9px; text-align: right; overflow-wrap: anywhere; }
+.a2-recon-timeline { padding: 10px; border-radius: 7px; background: var(--admin-canvas); }
+.a2-recon-timeline ol { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: 9px; }
+.a2-recon-timeline time, .a2-recon-item-top time { color: var(--admin-muted); }
+.a2-recon-urgent { display: grid; gap: 9px; margin: 10px 0; padding: 12px; border: 1px solid var(--admin-line); border-left: 3px solid #bd403b; border-radius: 8px; }
+.a2-recon-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.a2-recon-item-top > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.a2-recon-item-top > div > strong { font-size: 12px; }
+.a2-recon-item-top time, .a2-recon-urgent > p, .a2-recon-lane-item > p, .a2-recon-lane-item > small { font-size: 9px; }
+.a2-recon-item-value { font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.a2-recon-urgent > p, .a2-recon-lane-item > p { margin: 0; color: var(--admin-muted); overflow-wrap: anywhere; }
+.a2-recon-urgent > p a, .a2-recon-lane-item > p a, .a2-recon-lane-item > a { color: var(--admin-ink); font-weight: 650; }
+.a2-recon-urgent > small, .a2-recon-lane-item > small { color: var(--admin-muted); }
+.a2-recon-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.a2-recon-lanes ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.a2-recon-lane-item { display: grid; gap: 7px; min-width: 0; padding: 10px; border: 1px solid var(--admin-line); border-radius: 7px; }
+.a2-recon-guidance { padding: 12px; border: 1px solid var(--admin-line); border-radius: 8px; }
+.a2-recon-guidance summary { font-size: 11px; font-weight: 700; cursor: pointer; }
+.a2-recon-guidance p { margin: 9px 0 0; color: var(--admin-muted); font-size: 10px; line-height: 1.55; }
+.a2-recon-guidance a, .a2-recon-item-actions a { color: var(--admin-ink); }
+.a2-table td small { display: block; margin-top: 3px; color: var(--admin-muted); font-size: 9px; overflow-wrap: anywhere; }
+.a2-table td a { display: inline-block; margin-top: 4px; color: var(--admin-ink); font-size: 9px; }
+.a2-table td details { margin-top: 5px; }
+.a2-table td details p { max-width: 360px; overflow-wrap: anywhere; font-size: 9px; }
+@media (max-width: 1000px) { .a2-recon-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .a2-recon-history-filters, .a2-recon-comparison, .a2-recon-lanes { grid-template-columns: minmax(0, 1fr); } .a2-recon-history-filters > label:nth-of-type(n), .a2-recon-history-filters > button, .a2-recon-history-filters > a { grid-column: auto; grid-row: auto; } }

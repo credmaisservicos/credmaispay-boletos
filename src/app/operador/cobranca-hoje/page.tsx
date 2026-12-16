@@ -1,17 +1,10 @@
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { FinanceSummary } from "@/components/finance-workspace";
-import { PendingSubmit } from "@/components/pending-submit";
-import { Handshake, Mail, MessageCircle, PhoneCall, Search } from "lucide-react";
+import { Handshake, Mail, MessageCircle, PhoneCall } from "lucide-react";
 import { sendCollectionNow, sendCollectionToAll } from "@/app/actions/collection-send";
 import { confirmAgreementProposal } from "@/app/actions/wave2";
 import { withdrawAgreementProposal } from "@/app/actions/operator-edits";
-import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
-import { CollectionContactForm } from "@/components/billing/collection-contact";
-import { CollectionContactFeedback } from "@/components/operator/collection-contact-form";
-import { ActionMenu } from "@/components/action-menu";
-import { ModalAction } from "@/components/modal-action";
-import { ErrorNote } from "@/components/ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { getAnyConnectionState, getEvolutionApiConfig } from "@/lib/whatsapp/evolution";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { COLLECTION_REASONS, collectionReason, isCollectionReason } from "@/lib/operator/finance-view";
@@ -20,12 +13,15 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
-import "./cobranca-hoje.css";
+import { OperatorCollectionContact, OperatorCollectionFeedback, OperatorManualPayment } from "./operator-collection-interactions";
+import "./operator-collection-today.css";
 
 type Row = { sale_id: string; application_id: string; store_name: string; customer_name: string; phone: string; overdue_cents: number; overdue_count: number; max_days_late: number; last_contact_at: string | null; promised_on: string | null; broken_promise: boolean; priority: number };
 type Installment = { id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; boleto_url: string | null; digitable_line: string | null };
 type OfferRequest = { id: string; sale_id: string; installment_count: number; part_cents: number; total_cents: number; first_due_on: string; created_at: string; installment_ids: string[] };
 
+const CONTACT_CHANNELS = { phone: "Ligação", whatsapp: "WhatsApp", email: "E-mail", sms: "SMS", in_person: "Presencial", other: "Outro" };
+const CONTACT_OUTCOMES = { no_answer: "Não atendeu", promised: "Prometeu pagar", callback: "Pediu retorno", refused: "Recusou pagar", wrong_contact: "Contato errado", paid_reported: "Diz que já pagou", other: "Outro" };
 const RANGES = [[1, 15, "1 a 15 dias"], [16, 30, "16 a 30 dias"], [31, 60, "31 a 60 dias"], [61, 90, "61 a 90 dias"], [91, Infinity, "mais de 90 dias"]] as const;
 
 /** Who to contact first today, with one-click collection by WhatsApp/e-mail and manual write-offs. */
@@ -98,160 +94,65 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   const returnTo = hrefFor({});
   const filtered = Boolean(reasonFilter || contactFilter || storeFilter || rawQuery);
 
-  return <div className="page-content ob-page ch-page"><CollectionContactFeedback>
-    <header className="ob-hello">
-      <h1>Cobrança de hoje</h1>
-      <div className="ob-acts"><Link className="ob-btn" href="/operador/financeiro">Financeiro</Link>{offers.length > 0 && <Link className="ob-btn" href="#pedidos-acordo">Pedidos de acordo ({offerCount ?? offers.length})</Link>}</div>
-    </header>
-    {params.cobranca === "enviada" && <div className="info-banner" role="status">Cobrança enviada por {params.via}. O contato ficou registrado no histórico.</div>}
-    {params.cobranca === "falhou" && <ErrorNote>Não foi enviada: {params.motivo}.</ErrorNote>}
-    {params.cobranca === "lote" && <div className="info-banner" role="status">Cobrança enviada para {params.enviadas} de {params.total} cliente(s) sem contato hoje.</div>}
-    {params.cobranca === "erro" && <ErrorNote>Escolha WhatsApp e/ou e-mail.</ErrorNote>}
-    {params.cobranca === "permissao" && <ErrorNote>Só o financeiro ou um administrador envia cobrança ao cliente.</ErrorNote>}
-    {params.baixa && <div className="info-banner" role="status">Baixa registrada. Os lembretes pendentes foram cancelados.</div>}
-    {params.contato === "1" && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
-    {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</ErrorNote>}
-    {params.erro === "baixa" && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje) e o valor: ele não pode passar da parcela com multa e juros da data.</ErrorNote>}
-    {params.acordo && <div className="info-banner" role="status">Acordo criado com os termos pedidos pelo cliente. Os boletos do acordo aparecem na venda.</div>}
-    {params.erro === "proposta" && <ErrorNote>Não foi possível criar o acordo: as parcelas mudaram (pagas ou em outro acordo) ou falta permissão do financeiro.</ErrorNote>}
-    {params.erro === "acordo-cobranca" && <ErrorNote>O acordo aguarda a conferência das parcelas e o cancelamento das cobranças anteriores.</ErrorNote>}
-    {params.proposta === "retirada" && <div className="info-banner" role="status">Pedido de acordo recusado. O cliente pode pedir de novo no app.</div>}
-    {params.erro === "retirar" && <ErrorNote>Informe o motivo (3 a 300 caracteres) para recusar o pedido.</ErrorNote>}
+  return <AdminScreen>
+    <OperatorCollectionFeedback>
+      <AdminHeading eyebrow="Financeiro · recuperação" title="Cobrança de hoje" description="Fila de clientes com parcelas vencidas, priorizada por promessa, contato recente e tempo de atraso." actions={<><Link className="a2-button" href="/operador/financeiro">Financeiro</Link>{offers.length > 0 && <Link className="a2-button" href="#pedidos-acordo">Pedidos de acordo ({offerCount ?? offers.length})</Link>}</>} />
+      {params.cobranca === "enviada" && <AdminAlert tone="success">Cobrança enviada por {params.via}. O contato ficou registrado no histórico.</AdminAlert>}
+      {params.cobranca === "falhou" && <AdminAlert tone="danger">Não foi enviada: {params.motivo}.</AdminAlert>}
+      {params.cobranca === "lote" && <AdminAlert tone="success">Cobrança enviada para {params.enviadas} de {params.total} cliente(s) sem contato hoje.</AdminAlert>}
+      {params.cobranca === "erro" && <AdminAlert tone="danger">Escolha WhatsApp e/ou e-mail.</AdminAlert>}
+      {params.cobranca === "permissao" && <AdminAlert tone="danger">Só o financeiro ou um administrador envia cobrança ao cliente.</AdminAlert>}
+      {params.baixa && <AdminAlert tone="success">Baixa registrada. Os lembretes pendentes foram cancelados.</AdminAlert>}
+      {params.contato === "1" && <AdminAlert tone="success">Contato de cobrança registrado no histórico da venda.</AdminAlert>}
+      {params.erro === "contato" && <AdminAlert tone="danger">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</AdminAlert>}
+      {params.erro === "baixa" && <AdminAlert tone="danger">Não foi possível dar baixa. Confira a data e o valor informado.</AdminAlert>}
+      {params.acordo && <AdminAlert tone="success">Acordo criado com os termos pedidos pelo cliente. Os boletos aparecem na venda.</AdminAlert>}
+      {params.erro === "proposta" && <AdminAlert tone="danger">Não foi possível criar o acordo: as parcelas mudaram ou falta permissão do financeiro.</AdminAlert>}
+      {params.erro === "acordo-cobranca" && <AdminAlert tone="warning">O acordo aguarda a conferência das parcelas e o cancelamento das cobranças anteriores.</AdminAlert>}
+      {params.proposta === "retirada" && <AdminAlert tone="success">Pedido de acordo recusado. O cliente pode pedir de novo no app.</AdminAlert>}
+      {params.erro === "retirar" && <AdminAlert tone="danger">Informe o motivo (3 a 300 caracteres) para recusar o pedido.</AdminAlert>}
+      {offersError && <AdminAlert tone="warning">Não foi possível consultar os pedidos de acordo pelo app.</AdminAlert>}
 
-    {offersError && <ErrorNote retry>Não foi possível consultar os pedidos de acordo pelo app.</ErrorNote>}
-    <section className="ob-card ch-list-card" id="fila-cobranca" aria-labelledby="ch-list-title">
-      <div className="ob-head"><div><h2 id="ch-list-title">Quem contatar agora</h2>
-        {!error && <p>{filtered ? visible.length + " de " + rows.length : rows.length} {rows.length === 1 ? "registro" : "registros"} na ordem de prioridade</p>}
-      </div>
-        {!error && rows.length > 0 && canSend && <ModalAction label="Revisar cobrança em lote" title="Cobrança em lote" triggerClassName="button-secondary">
-          <form action={sendCollectionToAll} className="ch-bulk">
-            <input type="hidden" name="return_to" value={returnTo} />
-            <p>O envio usa a fila do dia inteira. Até 40 vendas sem contato hoje entram no lote.</p>
-            <fieldset><legend>Canais de envio</legend>
-              <label><input type="checkbox" name="channel" value="whatsapp" defaultChecked={whatsappState === "open"} /> WhatsApp</label>
-              <label><input type="checkbox" name="channel" value="email" defaultChecked={emailReady} /> E-mail</label>
-            </fieldset>
-            <label><input type="checkbox" required /> Conferi os canais e o alcance do envio</label>
-            <PendingSubmit className="ob-btn is-dark" pendingLabel="Enviando cobranças…">Confirmar envio</PendingSubmit>
-          </form>
-        </ModalAction>}
-      </div>
-      <ListToolbar key={returnTo} action="/operador/cobranca-hoje" label="Filtrar cobranças de hoje" hidden={{ razao: reasonFilter }}
-        search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Cliente ou loja" }}
-        filterCount={[storeFilter, contactFilter].filter(Boolean).length}
-        filters={<>
-          <label htmlFor="ch-store">Loja<select id="ch-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{stores.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
-          <label htmlFor="ch-contact">Contato<select id="ch-contact" name="recorte" defaultValue={contactFilter}><option value="">Todos</option><option value="contatadas">Contatadas hoje</option><option value="sem-contato">Sem contato hoje</option></select></label>
-        </>}
-        active={[
-          ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: hrefFor({ q: "" }) }] : []),
-          ...(storeFilter ? [{ label: `Loja: ${storeFilter}`, removeHref: hrefFor({ loja: "" }) }] : []),
-          ...(contactFilter ? [{ label: contactFilter === "contatadas" ? "Contatadas hoje" : "Sem contato hoje", removeHref: hrefFor({ recorte: "" }) }] : []),
-        ]}
-        clearHref={rawQuery || storeFilter || contactFilter || reasonFilter ? "/operador/cobranca-hoje" : undefined}
-        tabs={[{ label: "Todos os motivos", href: hrefFor({ razao: "" }), current: !reasonFilter }, ...Object.entries(COLLECTION_REASONS).map(([key, label]) => ({ label, href: hrefFor({ razao: key }), count: error ? undefined : reasonCount(key), current: reasonFilter === key }))]} tabsLabel="Motivo" />
-      <div className="ob-list-meta">
-        {!error && <span>{contactedToday} de {scoped.length} com contato hoje na busca e loja selecionadas</span>}
-        {filtered && <Link href="/operador/cobranca-hoje">Limpar filtros</Link>}
-      </div>
-      {error && <ErrorNote retry>Não foi possível montar a fila de cobrança.</ErrorNote>}
-      {!error && !installmentsComplete && <p className="ob-quiet">A consulta das parcelas deste recorte está incompleta. Confira a ficha da venda para ver todos os valores.</p>}
-      {!error && rows.length === 0 && <div className="ch-empty"><PhoneCall size={28} aria-hidden="true" /><strong>Ninguém para cobrar hoje</strong><span>Quem tem promessa futura ou acordo ativo fica fora desta lista. Quando uma parcela vencer sem promessa, o cliente aparece aqui com os botões de cobrança.</span><Link className="ob-btn is-dark" href="/operador/vencidas">Ver todas as vencidas</Link></div>}
-      {!error && rows.length > 0 && visible.length === 0 && <div className="ch-empty"><Search size={28} aria-hidden="true" /><strong>Nenhum cliente neste filtro</strong><span>Mude a busca, a loja ou o motivo para ver os outros clientes da lista.</span><Link className="ob-btn is-dark" href="/operador/cobranca-hoje">Limpar filtros</Link></div>}
-      <ol className="ch-list">{visible.map((row, index) => {
-        const phone = row.phone.replace(/\D/g, "");
-        const items = bySale.get(row.sale_id) ?? [];
-        const reason = collectionReason(row, today);
-        const hasPhone = phone.length >= 10;
-        const primaryChannel = canSend && whatsappState === "open" && hasPhone ? "whatsapp" : canSend && emailReady ? "email" : null;
-        const text = `Olá, ${row.customer_name.split(" ")[0]}! Aqui é da CredMaisPay, sobre o crediário da ${row.store_name}. Consta ${Number(row.overdue_count)} parcela(s) em aberto, no total de ${formatCents(Number(row.overdue_cents))}. Podemos ajudar a regularizar?`;
-        return <li key={row.sale_id} className={`ch-row${row.broken_promise ? " is-urgent" : ""}`}>
-          <span className="ch-rank" aria-label={`Posição ${index + 1}`}>{index + 1}</span>
-          <div className="ch-main">
-            <Link className="row-title" href={`/operador/solicitacoes/${row.application_id}`}>{row.customer_name}</Link>
-            <small>{row.store_name} · {Number(row.overdue_count)} parcela(s) · {row.max_days_late} dia(s) de atraso</small>
-            <small>{row.broken_promise && row.promised_on ? `Promessa não cumprida (${formatDay(row.promised_on)})` : row.promised_on ? `Promessa para ${formatDay(row.promised_on)}` : row.last_contact_at ? `Último contato ${formatDateTime(row.last_contact_at)}` : "Nunca contatado"}</small>
-          </div>
-          <div className="ch-money"><strong>{formatCents(Number(row.overdue_cents))}</strong><span className={`ch-tag is-${reason}`}>{COLLECTION_REASONS[reason]}</span></div>
-          <div className="ch-acts">
-            {primaryChannel ? <form action={sendCollectionNow}>
-              <input type="hidden" name="sale_id" value={row.sale_id} />
-              <input type="hidden" name="return_to" value={returnTo} />
-              <button className="ob-btn is-dark" type="submit" name="channel" value={primaryChannel}>
-                {primaryChannel === "whatsapp" ? <><MessageCircle size={14} aria-hidden="true" /> Cobrar no WhatsApp</> : <><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</>}
-              </button>
-            </form> : hasPhone && <a className="ob-btn is-dark" href={"https://wa.me/55" + phone + "?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">Abrir conversa</a>}
-            {(hasPhone || (primaryChannel === "whatsapp" && emailReady)) && <ActionMenu label="Mais opções" title={row.customer_name}>
-              {primaryChannel === "whatsapp" && emailReady && <form action={sendCollectionNow}>
-                <input type="hidden" name="sale_id" value={row.sale_id} />
-                <input type="hidden" name="return_to" value={returnTo} />
-                <button className="button-secondary" type="submit" name="channel" value="email"><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</button>
-              </form>}
-              {primaryChannel && hasPhone && <a className="button-secondary" href={"https://wa.me/55" + phone + "?text=" + encodeURIComponent(text)} target="_blank" rel="noreferrer">Abrir conversa</a>}
-              {hasPhone && <a className="button-secondary" href={"tel:+55" + phone}><PhoneCall size={14} aria-hidden="true" /> Ligar</a>}
-            </ActionMenu>}
-          </div>
-          {canSend && <div className="ch-contact"><CollectionContactForm compact saleId={row.sale_id} installmentId={items[0]?.id} returnTo={returnTo} today={today} /></div>}
-          <details className="ch-details">
-            <summary className="disclosure-button">Parcelas, baixa manual e acordo</summary>
-            <ul className="ch-installments">{items.map((item) => {
-              const updated = updatedAmount(item);
-              return <li key={item.id}>
-                <span><strong>Parcela {item.installment_number}</strong> · venceu {formatDay(item.due_on)} · {formatCents(Number(item.amount_cents))} (hoje {formatCents(updated)}){item.boleto_url ? <> · <a className="table-link" href={item.boleto_url} target="_blank" rel="noreferrer">2ª via do boleto</a></> : " · sem boleto"}</span>
-                {canSend && <ManualPaymentForm kind="installment" id={item.id} returnTo={returnTo} today={today} updatedCents={updated} />}
-              </li>;
-            })}</ul>
-            <div className="ob-acts">
-              <Link className="ob-btn" href={`/operador/solicitacoes/${row.application_id}#acordo`}><Handshake size={14} aria-hidden="true" /> Fazer acordo</Link>
-              {canSend && <>
-                <a className="ob-btn" href={`/operador/cobranca/carta?venda=${row.sale_id}`}>Carta de cobrança (PDF)</a>
-                <a className="ob-btn" href={`/operador/cobranca/carta?venda=${row.sale_id}&tipo=notificacao`}>Notificação extrajudicial (PDF)</a>
-              </>}
+      <AdminMetrics>
+        <AdminMetric label="Vendas vencidas" value={error ? "—" : visible.length} hint={`${scoped.length} no recorte atual`} />
+        <AdminMetric label="Valor vencido" value={error ? "—" : formatCents(total)} hint="Valor original das parcelas" />
+        <AdminMetric label="Promessas quebradas" value={error ? "—" : broken} hint="Na busca e loja selecionadas" />
+        <AdminMetric label="Contatadas hoje" value={error ? "—" : contactedToday} hint={`De ${scoped.length} vendas`} />
+        <AdminMetric label="Recebido hoje" value={realizedToday === null ? "—" : formatCents(realizedToday)} hint="Todas as lojas" />
+        <AdminMetric label="Atualizado com encargos" value={error || updatedTotal === null ? "—" : formatCents(updatedTotal)} hint={installmentsComplete ? "Parcelas conferidas" : "Consulta incompleta"} />
+      </AdminMetrics>
+
+      <AdminPanel title="Quem contatar agora" description={`${filtered ? `${visible.length} de ${rows.length}` : rows.length} vendas na fila prioritária · ${contactedToday} já contatadas hoje.`} actions={!error && rows.length > 0 && canSend && <details className="a2-collection-bulk"><summary className="a2-button">Revisar envio em lote</summary><form action={sendCollectionToAll}><input type="hidden" name="return_to" value={returnTo} /><p>Até 40 vendas sem contato hoje entram no lote.</p><fieldset><legend>Canais</legend><label><input type="checkbox" name="channel" value="whatsapp" defaultChecked={whatsappState === "open"} /> WhatsApp</label><label><input type="checkbox" name="channel" value="email" defaultChecked={emailReady} /> E-mail</label></fieldset><label className="a2-collection-confirm"><input type="checkbox" required /> Conferi os canais e o alcance</label><AdminSubmit className="is-primary" pendingLabel="Enviando cobranças…">Confirmar envio</AdminSubmit></form></details>}>
+        <nav className="a2-collection-tabs" aria-label="Motivo da cobrança">{[{ key: "", label: "Todos os motivos", count: rows.length }, ...Object.entries(COLLECTION_REASONS).map(([key, label]) => ({ key, label, count: error ? 0 : reasonCount(key) }))].map((tab) => <Link key={tab.key || "all"} href={hrefFor({ razao: tab.key })} aria-current={reasonFilter === tab.key ? "page" : undefined}>{tab.label}<span>{tab.count}</span></Link>)}</nav>
+        <form action="/operador/cobranca-hoje" method="get" className="a2-collection-filters"><input type="hidden" name="razao" value={reasonFilter} /><label className="a2-field"><span>Cliente ou loja</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Buscar na fila" /></label><label className="a2-field"><span>Loja</span><select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{stores.map((name) => <option key={name} value={name}>{name}</option>)}</select></label><label className="a2-field"><span>Contato</span><select name="recorte" defaultValue={contactFilter}><option value="">Todos</option><option value="contatadas">Contatadas hoje</option><option value="sem-contato">Sem contato hoje</option></select></label><button className="a2-button is-primary" type="submit">Aplicar filtros</button>{filtered && <Link className="a2-text-link" href="/operador/cobranca-hoje">Limpar filtros</Link>}</form>
+        {error && <AdminAlert tone="danger">Não foi possível montar a fila de cobrança.</AdminAlert>}
+        {!error && !installmentsComplete && <AdminAlert tone="warning">A consulta das parcelas está incompleta. Confira a ficha da venda para confirmar todos os valores.</AdminAlert>}
+        {!error && rows.length === 0 && <AdminEmpty title="Ninguém para cobrar hoje" description="Promessas futuras e acordos ativos ficam fora da fila. Quando uma parcela vencer sem promessa, o cliente aparece aqui." action={<Link className="a2-button is-primary" href="/operador/vencidas">Ver todas as vencidas</Link>} />}
+        {!error && rows.length > 0 && visible.length === 0 && <AdminEmpty title="Nenhum cliente neste filtro" description="Mude a busca, a loja ou o motivo para ver outros clientes." action={<Link className="a2-button" href="/operador/cobranca-hoje">Limpar filtros</Link>} />}
+        <ol className="a2-collection-list">{visible.map((row, index) => {
+          const phone = row.phone.replace(/\D/g, "");
+          const items = bySale.get(row.sale_id) ?? [];
+          const reason = collectionReason(row, today);
+          const hasPhone = phone.length >= 10;
+          const primaryChannel = canSend && whatsappState === "open" && hasPhone ? "whatsapp" : canSend && emailReady ? "email" : null;
+          const text = `Olá, ${row.customer_name.split(" ")[0]}! Aqui é da CredMaisPay, sobre o crediário da ${row.store_name}. Consta ${Number(row.overdue_count)} parcela(s) em aberto, no total de ${formatCents(Number(row.overdue_cents))}. Podemos ajudar a regularizar?`;
+          return <li key={row.sale_id} className={row.broken_promise ? "is-broken-promise" : undefined}>
+            <div className="a2-collection-main"><span className="a2-collection-rank">{index + 1}</span><div><Link href={`/operador/solicitacoes/${row.application_id}`}><strong>{row.customer_name}</strong></Link><small>{row.store_name} · {Number(row.overdue_count)} parcela(s) · {row.max_days_late} dia(s) de atraso</small><small>{row.broken_promise && row.promised_on ? `Promessa não cumprida (${formatDay(row.promised_on)})` : row.promised_on ? `Promessa para ${formatDay(row.promised_on)}` : row.last_contact_at ? `Último contato ${formatDateTime(row.last_contact_at)}` : "Nunca contatado"}</small></div><div className="a2-collection-amount"><strong>{formatCents(Number(row.overdue_cents))}</strong><AdminBadge tone={row.broken_promise ? "danger" : "warning"}>{COLLECTION_REASONS[reason]}</AdminBadge></div></div>
+            <div className="a2-collection-actions">
+              {primaryChannel && <form action={sendCollectionNow}><input type="hidden" name="sale_id" value={row.sale_id} /><input type="hidden" name="return_to" value={returnTo} /><button className="a2-button is-primary" type="submit" name="channel" value={primaryChannel}>{primaryChannel === "whatsapp" ? <><MessageCircle size={14} /> Cobrar no WhatsApp</> : <><Mail size={14} /> Cobrar por e-mail</>}</button></form>}
+              {primaryChannel === "whatsapp" && emailReady && <form action={sendCollectionNow}><input type="hidden" name="sale_id" value={row.sale_id} /><input type="hidden" name="return_to" value={returnTo} /><button className="a2-button" type="submit" name="channel" value="email"><Mail size={14} /> Cobrar por e-mail</button></form>}
+              {hasPhone && <a className="a2-button" href={`https://wa.me/55${phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}{hasPhone && <a className="a2-button" href={`tel:+55${phone}`}><PhoneCall size={14} /> Ligar</a>}
+              {canSend && <OperatorCollectionContact saleId={row.sale_id} installmentId={items[0]?.id} returnTo={returnTo} today={today} channels={CONTACT_CHANNELS} outcomes={CONTACT_OUTCOMES} />}
             </div>
-          </details>
-        </li>;
-      })}</ol>
-      {rows.length > 0 && <p className="ob-quiet">A mensagem leva as parcelas, o valor atualizado e os boletos. Cada envio fica no histórico de cobrança.</p>}
-    </section>
-    {offers.length > 0 && <section className="ob-card ch-offers" id="pedidos-acordo" aria-label="Pedidos de acordo do app">
-      <div className="ob-head"><div><h2><Handshake size={15} className="mr-1 inline" aria-hidden="true" />Pedidos de acordo pelo app</h2><p>Confira termos e data da primeira parcela. {offerCount !== null && offerCount > offers.length ? `Mostrando os ${offers.length} pedidos mais antigos de ${offerCount}.` : `${offers.length} pedido(s) aguardam decisão.`}</p></div></div>
-      <ul className="ch-offer-list">{offers.map((offer) => {
-        const info = offerContext(offer.sale_id);
-        return <li key={offer.id}>
-          <div>
-            {info.applicationId ? <Link className="row-title" href={`/operador/solicitacoes/${info.applicationId}#acordo`}>{info.name}</Link> : <strong>{info.name}</strong>}
-            <small>{info.protocol} · {offer.installment_ids.length} parcela(s) vencida(s) · {offer.installment_count}x de até {formatCents(Number(offer.part_cents))} · total {formatCents(Number(offer.total_cents))} · 1º vencimento {formatDay(offer.first_due_on)} · pedido {formatDateTime(offer.created_at)}</small>
-          </div>
-          {canSend && <div className="ob-acts">
-            <ModalAction label="Criar acordo" title="Conferir pedido de acordo" subtitle={info.name} triggerClassName="ob-btn is-dark"><form action={confirmAgreementProposal} className="decision-form"><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="back" value="/operador/cobranca-hoje" /><p>O acordo totaliza <strong>{formatCents(Number(offer.total_cents))}</strong> em {offer.installment_count} parcela(s), com primeira parcela em {formatDay(offer.first_due_on)}.</p><label className="cancel-confirm"><input type="checkbox" required /> Conferi as condições aceitas pelo cliente no app</label><PendingSubmit className="button-primary" pendingLabel="Criando acordo…">Criar acordo</PendingSubmit></form></ModalAction>
-            <form action={withdrawAgreementProposal} className="ch-refuse"><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="return_to" value={returnTo} /><input name="reason" required minLength={3} maxLength={300} placeholder="Motivo da recusa" aria-label="Motivo da recusa" /><button className="ob-btn" type="submit">Recusar</button></form>
-          </div>}
-        </li>;
-      })}</ul>
-    </section>}
+            <details className="a2-collection-details"><summary>Parcelas e opções de pagamento ({items.length})</summary><ul>{items.map((item) => { const updated = updatedAmount(item); return <li key={item.id}><div><strong>Parcela {item.installment_number}</strong><small>Venceu {formatDay(item.due_on)} · {formatCents(Number(item.amount_cents))} · atualizado {formatCents(updated)} · {item.boleto_url ? <a href={item.boleto_url} target="_blank" rel="noreferrer">2ª via do boleto</a> : "sem boleto"}</small></div>{canSend && <OperatorManualPayment id={item.id} returnTo={returnTo} today={today} updatedCents={updated} />}</li>; })}</ul><div className="a2-collection-doc-links"><Link className="a2-button" href={`/operador/solicitacoes/${row.application_id}#acordo`}><Handshake size={14} /> Fazer acordo</Link>{canSend && <><a className="a2-button" href={`/operador/cobranca/carta?venda=${row.sale_id}`}>Carta de cobrança (PDF)</a><a className="a2-button" href={`/operador/cobranca/carta?venda=${row.sale_id}&tipo=notificacao`}>Notificação extrajudicial (PDF)</a></>}</div></details>
+          </li>;
+        })}</ol>
+        {rows.length > 0 && <p className="a2-helptext">A mensagem inclui parcelas, valor atualizado e boletos. Cada envio fica no histórico de cobrança.</p>}
+      </AdminPanel>
 
-    <details className="ob-card ob-fold">
-      <summary>Resumo e canais de cobrança</summary>
-      <div className="ob-fold-content">
-        <FinanceSummary label={`Fila prioritária · até 200 vendas · ${storeFilter ? `Nome da loja: ${storeFilter}` : "Todas as lojas"}`} metrics={[
-          { label: "Valor original em atraso", value: error ? "Indisponível" : formatCents(total), detail: `${visible.length} venda(s) no recorte atual`, href: "#fila-cobranca" },
-          { label: "Atualizado com encargos", value: error || updatedTotal === null ? "Indisponível" : formatCents(updatedTotal), detail: installmentsComplete ? "Parcelas do recorte atual" : "Consulta das parcelas incompleta" },
-          { label: "Promessas quebradas", value: error ? "Indisponível" : broken, detail: "Na busca e loja selecionadas", href: `${hrefFor({ razao: "quebrada", recorte: "" })}#fila-cobranca` },
-          { label: "Vendas com contato hoje", value: error ? "Indisponível" : contactedToday, detail: `De ${scoped.length} na busca e loja selecionadas`, href: `${hrefFor({ razao: "", recorte: "contatadas" })}#fila-cobranca` },
-        ]} />
-        <FinanceSummary label="Registros de hoje · todas as lojas" metrics={[
-          { label: "Recebimentos registrados hoje", value: realizedToday === null ? "Indisponível" : formatCents(realizedToday), detail: "Entradas, parcelas e acordos pagos ou baixados. Todas as lojas." },
-          { label: "Pedidos de acordo pelo app", value: offersError || offerCount === null ? "Indisponível" : offerCount, detail: "Pedidos pendentes de todas as lojas", href: offers.length ? "#pedidos-acordo" : undefined },
-        ]} />
-        {!error && <>
-          <dl className="ch-split" aria-label="Valor por faixa de atraso">{ranges.map((range) => <div key={range.label}><dt>{range.label} ({range.count})</dt><dd>{formatCents(range.cents)}</dd></div>)}</dl>
-        </>}
-        <ul className="ch-channels" aria-label="Canais de cobrança">
-          <li className={whatsappState === "open" ? undefined : "is-off"}><i aria-hidden="true" />WhatsApp · {whatsappState === "open" ? "conectado" : whatsapp ? "desconectado" : "não configurado"}</li>
-          <li className={emailReady ? undefined : "is-off"}><i aria-hidden="true" />E-mail · {emailReady ? "pronto" : "não configurado"}</li>
-        </ul>
-        <p className="ob-quiet">A fila prioriza promessas não cumpridas, promessas para hoje, falta de contato recente e maior atraso. Promessas futuras e acordos ativos ficam fora da fila.</p>
-      </div>
-    </details>
-  </CollectionContactFeedback></div>;
+      {offers.length > 0 && <div id="pedidos-acordo"><AdminPanel title="Pedidos de acordo pelo app" description={offerCount !== null && offerCount > offers.length ? `Mostrando os ${offers.length} pedidos mais antigos de ${offerCount}.` : `${offers.length} pedido(s) aguardam decisão.`} className="a2-collection-offers"><ul>{offers.map((offer) => { const info = offerContext(offer.sale_id); return <li key={offer.id}><div>{info.applicationId ? <Link href={`/operador/solicitacoes/${info.applicationId}#acordo`}><strong>{info.name}</strong></Link> : <strong>{info.name}</strong>}<small>{info.protocol} · {offer.installment_ids.length} vencida(s) · {offer.installment_count}x de até {formatCents(Number(offer.part_cents))} · total {formatCents(Number(offer.total_cents))} · primeira em {formatDay(offer.first_due_on)} · pedido {formatDateTime(offer.created_at)}</small></div>{canSend && <div className="a2-collection-offer-actions"><details><summary className="a2-button is-primary">Conferir e criar acordo</summary><form action={confirmAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="back" value="/operador/cobranca-hoje" /><p>Total de <strong>{formatCents(Number(offer.total_cents))}</strong> em {offer.installment_count} parcela(s), primeira em {formatDay(offer.first_due_on)}.</p><label className="a2-collection-confirm"><input type="checkbox" required /> Conferi as condições aceitas pelo cliente no app</label><AdminSubmit className="is-primary" pendingLabel="Criando acordo…">Criar acordo</AdminSubmit></form></details><form action={withdrawAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="return_to" value={returnTo} /><label className="a2-field"><span>Motivo da recusa</span><input name="reason" required minLength={3} maxLength={300} /></label><button className="a2-button" type="submit">Recusar</button></form></div>}</li>; })}</ul></AdminPanel></div>}
+
+      <div className="a2-collection-secondary"><AdminPanel title="Atraso por período"><AdminTable label="Saldo vencido por faixa de atraso"><thead><tr><th>Faixa</th><th>Vendas</th><th>Saldo original</th></tr></thead><tbody>{ranges.map((range) => <tr key={range.label}><th scope="row">{range.label}</th><td>{range.count}</td><td>{formatCents(range.cents)}</td></tr>)}</tbody></AdminTable></AdminPanel><AdminPanel title="Canais e recebimentos" description="Valores recebidos hoje em todas as lojas."><p>WhatsApp · {whatsappState === "open" ? "conectado" : whatsapp ? "desconectado" : "não configurado"}</p><p>E-mail · {emailReady ? "pronto" : "não configurado"}</p><p>{offersError || offerCount === null ? "Pedidos de acordo: indisponível" : `Pedidos de acordo pelo app: ${offerCount}`}</p><p className="a2-helptext">Promessas futuras e acordos ativos não aparecem na fila. A prioridade considera promessas não cumpridas, promessas de hoje, contato recente e dias de atraso.</p></AdminPanel></div>
+    </OperatorCollectionFeedback>
+  </AdminScreen>;
 }

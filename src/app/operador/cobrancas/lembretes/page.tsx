@@ -1,24 +1,19 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
-import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { FinanceHeading, FinanceSummary, FinanceTools } from "@/components/finance-workspace";
-import { ActionMenu } from "@/components/action-menu";
-import { FinancialForm } from "@/components/billing/financial-form";
-import { manageScheduledNotification } from "@/app/actions/financial-management";
-import { CheckCircle2, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { retryNotification } from "@/app/actions/applications";
-import { CountUp } from "@/components/operator/count-up";
-import { ErrorNote } from "@/components/ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminPagination } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { getAnyConnectionState, getEvolutionConfigs } from "@/lib/whatsapp/evolution";
-import { ListPagination, positivePage } from "@/components/list-pagination";
+import { positivePage } from "@/components/list-pagination";
 import { beforeReminderDays, reminderKindLabel } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { formatCents, formatDay, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
-import "./lembretes.css";
+import "./operator-reminders.css";
+import { OperatorReminderActionForm } from "./operator-reminder-action-form";
 
 const STATUS = {
   scheduled: { label: "Programada", tone: "status-pending" },
@@ -125,91 +120,73 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
   const delivered = countOf("sent"), totalDone = countOf("sent") + failedCount;
   const rate = totalDone ? Math.round(delivered / totalDone * 100) : 0;
-  const channelMax = Math.max(1, ...["email", "whatsapp"].flatMap((key) => [channelStats(key).sent, channelStats(key).failed]));
   const channelList = [
     { key: "whatsapp", label: "WhatsApp", state: whatsappState === "open" ? "Conectado" : whatsappConfig ? "Desconectado" : "Não configurado", ok: whatsappState === "open" },
     { key: "email", label: "E-mail", state: emailReady ? "Pronto" : "Não configurado", ok: emailReady },
   ];
 
-  return <div className="page-content ob-page lm-page">
-    <FinanceHeading title="Avisos automáticos" description="Acompanhe os lembretes e confira falhas por canal." backHref="/operador/financeiro" />
-    <OperatorRelatedNav current="lembretes" role={membership.operator_role} />
-    {params.reagendado && <div className="info-banner">Notificação recolocada na fila. O cron vai tentar enviá-la na próxima execução.</div>}
-    {params.erro && <ErrorNote>Não foi possível reagendar a notificação. Atualize os dados e tente novamente.</ErrorNote>}
-    {countsUnavailable && <ErrorNote retry>Parte das contagens de avisos está indisponível.</ErrorNote>}
+  return <AdminScreen>
+    <AdminHeading eyebrow="Financeiro · comunicação" title="Avisos automáticos" description="Acompanhe a fila, investigue falhas e ajuste somente envios ainda programados." actions={<><Link className="a2-button" href="/operador/configuracoes/cobranca">Régua de cobrança</Link>{operatorCan(membership.operator_role, "admin") && <Link className="a2-button" href="/operador/whatsapp">Conexões</Link>}<Link className="a2-button is-primary" href="/operador/cobranca-hoje">Cobrança de hoje</Link></>} />
+    {params.reagendado && <AdminAlert tone="success">Notificação recolocada na fila. O cron tentará enviá-la na próxima execução.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">Não foi possível reagendar a notificação. Atualize os dados e confira se o estado do envio mudou.</AdminAlert>}
+    {countsUnavailable && <AdminAlert tone="warning">Parte das contagens de avisos está indisponível.</AdminAlert>}
 
-    <FinanceSummary label="Fila de lembretes de todas as lojas" metrics={[
-      { label: "Falhas", value: failedResult.error || failedResult.count === null ? "Indisponível" : failedCount, detail: "Revise o motivo antes de reagendar", href: "/operador/cobrancas/lembretes?filtro=falhas" },
-      { label: "Programadas", value: scheduledResult.error || scheduledResult.count === null ? "Indisponível" : countOf("scheduled"), href: "/operador/cobrancas/lembretes?filtro=programadas" },
-      { label: "Em processamento", value: sendingResult.error || sendingResult.count === null ? "Indisponível" : countOf("sending"), href: "/operador/cobrancas/lembretes?filtro=enviando" },
-      { label: "Aceitas pelo provedor", value: sentResult.error || sentResult.count === null ? "Indisponível" : delivered, href: "/operador/cobrancas/lembretes?filtro=enviadas" },
-    ]} />
+    <AdminMetrics>
+      <AdminMetric label="Falhas" value={failedResult.error || failedResult.count === null ? "—" : failedCount} hint="Revise o motivo antes de reagendar" />
+      <AdminMetric label="Programadas" value={scheduledResult.error || scheduledResult.count === null ? "—" : countOf("scheduled")} />
+      <AdminMetric label="Em processamento" value={sendingResult.error || sendingResult.count === null ? "—" : countOf("sending")} />
+      <AdminMetric label="Aceitas pelo provedor" value={sentResult.error || sentResult.count === null ? "—" : delivered} />
+    </AdminMetrics>
 
-    <div className="lm-main">
-      <section className="ob-card lm-list" aria-labelledby="lm-list-title">
-        <div className="ob-head"><div><h2 id="lm-list-title">Fila de avisos</h2><p>{filter.label}{channel ? ` · ${CHANNELS.find((item) => item.key === channel)?.label}` : ""}</p></div><span className="ob-chip is-on">{error ? "—" : itemCount}</span></div>
-        <ListToolbar action="/operador/cobrancas/lembretes" label="Buscar cliente, protocolo ou loja" hidden={{ filtro: filter.key }}
-          search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Cliente, protocolo ou loja", id: "billing-search" }}
-          filterCount={channel ? 1 : 0}
-          filters={<label>Canal<select name="canal" defaultValue={channel}>{CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>}
-          active={[
-            ...(rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: `/operador/cobrancas/lembretes?${new URLSearchParams({ filtro: filter.key, ...(channel ? { canal: channel } : {}) })}` }] : []),
-            ...(channel ? [{ label: CHANNELS.find((item) => item.key === channel)?.label ?? channel, removeHref: hrefFor(filter.key, "") }] : []),
-          ]}
-          tabs={FILTERS.map((item) => ({ label: item.label, href: hrefFor(item.key), count: item.status ? countOf(item.status) : undefined, current: item.key === filter.key }))} tabsLabel="Situação dos envios" />
-        {error && <ErrorNote retry>Não foi possível carregar a fila de lembretes.</ErrorNote>}
-        {!error && itemCount === 0 && <div className="lm-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum envio neste filtro</strong><span>{filter.key === "falhas" ? "Quando um aviso falhar, ele aparece aqui para reagendar." : "Os avisos entram na fila quando a parcela tem boleto e a régua de cobrança marca a data."}</span><Link className="ob-btn is-dark" href={hrefFor("todas")}>Ver todos os envios</Link></div>}
-        <ul className="lm-cards">{pageRows.map((job) => {
+    <div className="a2-reminders-layout">
+      <AdminPanel title="Fila de avisos" description={`${filter.label}${channel ? ` · ${CHANNELS.find((item) => item.key === channel)?.label}` : ""} · ${error ? "total indisponível" : `${itemCount} registro(s)`}`}>
+        <nav className="a2-reminders-tabs" aria-label="Situação dos envios">{FILTERS.map((item) => <Link key={item.key} href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}{item.status && <span>{countsUnavailable ? "—" : countOf(item.status)}</span>}</Link>)}</nav>
+        <form action="/operador/cobrancas/lembretes" method="get" className="a2-reminders-filters">
+          <input type="hidden" name="filtro" value={filter.key} />
+          <label className="a2-field"><span>Cliente, protocolo ou loja</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Buscar avisos" /></label>
+          <label className="a2-field"><span>Canal</span><select name="canal" defaultValue={channel}>{CHANNELS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+          <button type="submit" className="a2-button is-primary">Aplicar filtros</button>
+          {(rawQuery || channel) && <Link className="a2-button" href={hrefFor(filter.key, "")}>Limpar</Link>}
+        </form>
+        {error && <AdminAlert tone="danger">Não foi possível carregar a fila de lembretes.</AdminAlert>}
+        {!error && itemCount === 0 && <AdminEmpty title="Nenhum aviso neste filtro" description={filter.key === "falhas" ? "Avisos com falha aparecem aqui para conferência e possível reagendamento." : "Os avisos entram na fila quando a parcela tem boleto e a régua marca a data."} action={<Link className="a2-button" href={hrefFor("todas")}>Ver todos os envios</Link>} />}
+        <ul className="a2-reminders-list">{pageRows.map((job) => {
           const installment = targetOf(job);
           const sale = sales.get(installment?.sale_id ?? "");
           const status = STATUS[job.status] ?? { label: job.status, tone: "status-review" };
           const uncertain = job.status === "sending" || (job.status === "failed" && (job.last_error_code === "delivery_result_unknown" || job.provider_message_id || job.sent_at));
-          return <li key={job.id} className={`lm-card${job.status === "failed" ? " is-failed" : ""}`}>
-            <div className="lm-card-top"><span className={`status-pill ${uncertain ? "status-review" : status.tone}`}>{uncertain ? "Conferir no provedor" : status.label}</span><span className="ob-chip">{job.channel === "email" ? "E-mail" : "WhatsApp"}</span></div>
-            <div className="lm-who">{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="row-title">{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol} · {storeName.get(job.store_id) ?? "Loja"}</small></div>
-            <dl className="lm-facts">
-              <div><dt>Aviso</dt><dd>{reminderKindLabel(job.reminder_kind)}</dd></div>
-              <div><dt>Agendado</dt><dd>{formatDay(job.scheduled_on)}</dd></div>
-              <div><dt>Parcela</dt><dd>{installment ? <>{installment.label.startsWith("acordo") ? installment.label : `${installment.label}/${sale?.installmentCount ?? "—"}`} · {formatCents(installment.amount_cents)}</> : "—"}</dd></div>
-              <div><dt>Tentativas</dt><dd>{job.attempts}</dd></div>
-            </dl>
-            <p className="lm-detail">{job.last_error_code ? <>Motivo: <code>{job.last_error_code}</code></> : job.sent_at ? `Aceito pelo provedor em ${formatDateTime(job.sent_at)}` : installment ? (installment.boleto_url ? "Boleto registrado" : "Sem boleto") : "—"}</p>
-            {uncertain && <p className="lm-detail">Confira o resultado no provedor. Envio incerto não pode ser repetido por aqui; solicite conciliação ao responsável.</p>}
-            <div className="lm-acts">
-              {installment?.sale_id && <Link href={`/crediario/carnes/${installment.sale_id}`} className="ob-chip">Abrir carnê</Link>}
-              {canFinance && job.status === "failed" && job.last_error_code !== "delivery_result_unknown" && !job.provider_message_id && !job.sent_at && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><button className="ob-btn is-dark" type="submit"><RotateCcw size={13} aria-hidden="true" /> Reagendar</button></form>}
-              {canFinance && job.status === "scheduled" && <ActionMenu>
-                <FinancialForm action={manageScheduledNotification} hidden={{ id: job.id, mode: "reschedule", previous_on: job.scheduled_on }} label="Reagendar" warning="Muda a data deste envio ainda programado. Se o processamento já começou, a alteração será recusada." confirmLabel="Confirmo a nova data do envio">
-                  <label>Data do envio<input name="scheduled_on" type="date" min={today} defaultValue={job.scheduled_on < today ? today : job.scheduled_on} required /></label>
-                </FinancialForm>
-                <FinancialForm action={manageScheduledNotification} hidden={{ id: job.id, mode: "cancel", previous_on: job.scheduled_on }} label="Cancelar envio" warning="Cancela somente este lembrete programado. A dívida e os demais lembretes continuam válidos." confirmLabel="Confirmo o cancelamento deste envio" />
-              </ActionMenu>}
+          const tone = uncertain ? "warning" : job.status === "sent" ? "success" : job.status === "failed" ? "danger" : job.status === "scheduled" ? "info" : "neutral";
+          return <li key={job.id} className={job.status === "failed" ? "is-failed" : undefined}>
+            <header><div><AdminBadge tone={tone}>{uncertain ? "Conferir no provedor" : status.label}</AdminBadge><AdminBadge>{job.channel === "email" ? "E-mail" : "WhatsApp"}</AdminBadge></div><strong>{reminderKindLabel(job.reminder_kind)}</strong></header>
+            <div className="a2-reminders-customer">{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{sale?.protocol || "Sem protocolo"} · {storeName.get(job.store_id) ?? "Loja"}</small></div>
+            <dl><div><dt>Data programada</dt><dd>{formatDay(job.scheduled_on)}</dd></div><div><dt>Parcela</dt><dd>{installment ? <>{installment.label.startsWith("acordo") ? installment.label : `${installment.label}/${sale?.installmentCount ?? "—"}`} · {formatCents(installment.amount_cents)}</> : "—"}</dd></div><div><dt>Tentativas</dt><dd>{job.attempts}</dd></div></dl>
+            <p className="a2-reminders-result">{job.last_error_code ? <>Motivo: <code>{job.last_error_code}</code></> : job.sent_at ? `Aceito pelo provedor em ${formatDateTime(job.sent_at)}` : installment ? (installment.boleto_url ? "Boleto registrado" : "Sem boleto") : "Sem detalhe adicional."}</p>
+            {uncertain && <AdminAlert tone="warning">Confira o resultado no provedor. Envios incertos não podem ser repetidos por aqui para evitar duplicidade.</AdminAlert>}
+            <div className="a2-reminders-actions">
+              {installment?.sale_id && <Link className="a2-button" href={`/crediario/carnes/${installment.sale_id}`}>Abrir carnê</Link>}
+              {canFinance && job.status === "failed" && job.last_error_code !== "delivery_result_unknown" && !job.provider_message_id && !job.sent_at && <form action={retryNotification}><input type="hidden" name="job_id" value={job.id} /><AdminSubmit className="is-primary"><RotateCcw size={14} aria-hidden="true" /> Reagendar</AdminSubmit></form>}
+              {canFinance && job.status === "scheduled" && <>
+                <OperatorReminderActionForm hidden={{ id: job.id, mode: "reschedule", previous_on: job.scheduled_on }} label="Alterar data" warning="A alteração vale somente enquanto o envio continuar programado." confirmLabel="Confirmo a nova data">
+                  <label className="a2-field"><span>Data do envio</span><input name="scheduled_on" type="date" min={today} defaultValue={job.scheduled_on < today ? today : job.scheduled_on} required /></label><label className="a2-field"><span>Motivo</span><input name="reason" minLength={3} maxLength={300} required /></label>
+                </OperatorReminderActionForm>
+                <OperatorReminderActionForm hidden={{ id: job.id, mode: "cancel", previous_on: job.scheduled_on }} label="Cancelar envio" warning="Cancela apenas este aviso. A dívida e os demais lembretes continuam válidos." confirmLabel="Confirmo o cancelamento"><label className="a2-field"><span>Motivo</span><input name="reason" minLength={3} maxLength={300} required /></label></OperatorReminderActionForm>
+              </>}
             </div>
           </li>;
         })}</ul>
-        {!error && <ListPagination page={page} count={itemCount} pageSize={pageSize} href={pageHref} label="Páginas dos avisos" />}
-      </section>
+        {!error && <AdminPagination page={page} count={itemCount} pageSize={pageSize} href={pageHref} label="Páginas dos avisos" />}
+      </AdminPanel>
 
-      <aside aria-label="Diagnóstico dos avisos"><details className="ob-card"><summary className="disclosure-button">Diagnóstico de envios</summary><div className="lm-side">
-        <section className="ob-card"><div className="ob-head"><div><h2>Taxa de aceite pelo provedor</h2><p>Envios aceitos em relação a aceitos e falhas. Não confirma entrega no aparelho.</p></div></div>
-          {countsUnavailable ? <ErrorNote retry>Contagem indisponível.</ErrorNote> : <div className="lm-rate"><strong className="ob-big">{totalDone ? <CountUp value={rate} format="percent" /> : "—"}</strong><span className="ob-track" aria-hidden="true"><i className="om-grow" style={{ width: `${rate}%` }} /></span><small>{delivered} aceita(s) pelo provedor · {failedCount} falha(s)</small></div>}
-        </section>
-        <section className="ob-card"><div className="ob-head"><div><h2>Canais nos últimos 7 dias</h2><p>Enviados e falhas por canal</p></div></div>
-          <ul className="lm-channels">{channelList.map((item) => { const stats = channelStats(item.key); return <li key={item.key} className={item.ok ? undefined : "is-off"}>
-            <header><strong>{item.label}</strong><span>{item.state}</span></header>
-            {!totalsError ? <ul className="ob-bars"><li><div><span>Aceitos</span><span className="ob-track"><i className="om-grow" style={{ width: `${stats.sent / channelMax * 100}%` }} /></span><b>{stats.sent}</b></div></li><li><div><span>Falhas</span><span className="ob-track"><i className="om-grow lm-bad" style={{ width: `${stats.failed / channelMax * 100}%` }} /></span><b>{stats.failed}</b></div></li></ul> : <small>Contagem dos últimos sete dias indisponível.</small>}
-          </li>; })}</ul>
-        </section>
-        <section className="ob-card" aria-labelledby="ladder-title"><div className="ob-head"><div><h2 id="ladder-title">Régua de cobrança</h2><p>Quando cada aviso sai e quantos estão programados</p></div></div>
-          {policyError || !policy ? <ErrorNote retry>Não foi possível carregar a régua.</ErrorNote> : <ol className="lm-ladder">{ladder.map((step) => <li key={step.kind} className={step.kind === "due" ? "is-due" : undefined}><i aria-hidden="true" /><strong>{step.label}</strong><span>{!totalsError ? `${step.scheduled} programado(s)` : "Contagem indisponível"}</span></li>)}</ol>}
-        </section>
-      </div></details></aside>
+      <div className="a2-reminders-diagnostics">
+        <AdminPanel title="Entrega pelos canais" description="Aceite pelo provedor não confirma entrega no aparelho.">
+          {countsUnavailable ? <AdminAlert tone="warning">Taxa indisponível enquanto as contagens estiverem incompletas.</AdminAlert> : <div className="a2-reminders-rate"><strong>{totalDone ? `${rate}%` : "—"}</strong><span>{delivered} aceitos · {failedCount} falhas</span></div>}
+          <ul className="a2-reminders-channels">{channelList.map((item) => { const stats = channelStats(item.key); return <li key={item.key}><header><strong>{item.label}</strong><AdminBadge tone={item.ok ? "success" : "warning"}>{item.state}</AdminBadge></header>{totalsError ? <small>Contagem dos últimos sete dias indisponível.</small> : <p>{stats.sent} aceitos · {stats.failed} falhas nos últimos 7 dias</p>}</li>; })}</ul>
+        </AdminPanel>
+        <AdminPanel title="Régua de cobrança" description="Agenda e quantidade atualmente programada.">
+          {policyError || !policy ? <AdminAlert tone="warning">Não foi possível carregar a régua.</AdminAlert> : <ol className="a2-reminders-ladder">{ladder.map((step) => <li key={step.kind} className={step.kind === "due" ? "is-due" : undefined}><strong>{step.label}</strong><span>{!totalsError ? `${step.scheduled} programado(s)` : "Contagem indisponível"}</span></li>)}</ol>}
+        </AdminPanel>
+        <p className="a2-reminders-note">O cron envia avisos apenas com boleto emitido e link HTTPS. Resultados ambíguos exigem conferência no provedor antes de qualquer ação.</p>
+      </div>
     </div>
-    <FinanceTools title="Ferramentas dos avisos" items={[
-      { label: "Régua de cobrança", description: "Consulte ou ajuste, conforme o seu papel, os dias de lembrete.", href: "/operador/configuracoes/cobranca" },
-      ...(operatorCan(membership.operator_role, "admin") ? [{ label: "Conexões do WhatsApp", description: "Confira a conexão dos remetentes e a contingência.", href: "/operador/whatsapp" }] : []),
-      { label: "Cobrança de hoje", description: "Use os canais disponíveis para contato na fila prioritária.", href: "/operador/cobranca-hoje" },
-    ]} />
-    <p className="ob-quiet">O envio só acontece com boleto emitido e link HTTPS. O cron do VPS faz as tentativas automáticas; resultados ambíguos não são repetidos para evitar mensagem duplicada.</p>
-  </div>;
+  </AdminScreen>;
 }

@@ -7,7 +7,7 @@ import { ApplicationManagementMenu } from "@/components/application-management-m
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Clock3, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
+import { ArrowLeft, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { writeOffInstallment } from "@/app/actions/compliance";
@@ -42,7 +42,7 @@ import { assignApplication, confirmCreditSecondReview } from "@/app/actions/impr
 import { PendingSubmit } from "@/components/pending-submit";
 import { setApplicationPriorityOnSheet } from "@/app/actions/application-detail";
 import { DetailNavigation } from "./tab-hash-redirect";
-import "./ficha-solicitacao.css";
+import "./operator-application-detail.css";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { sendCollectionNow } from "@/app/actions/collection-send";
 import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
@@ -58,6 +58,7 @@ import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { NextStepCard } from "@/components/store/next-step-card";
 import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, waitLabel } from "@/lib/ui/labels";
+import { AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 const REQUESTED_DOCUMENT_LABELS: Record<string, string> = { ...DOCUMENT_LABELS, bank_statement: "Extratos bancários", income: "Comprovante de renda", other: "Outro documento" };
@@ -164,6 +165,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   </ul>;
 
   return <DetailNavigation current={tab} available={tabs.map(([name]) => name)} queueReturn={queueReturn}>
+    <AdminScreen>
+    <div className="osd-page">
     <div className="ob-acts sd-back"><Link href={queueReturn} className="ob-btn"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="ob-btn">Todas as solicitações</Link>}</div>
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
@@ -171,27 +174,22 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
     {canCredit && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/>}
 
-    <header className="ob-card ob-dark sd-head om-rise">
-      <div className="sd-id">
-        <div>
-          <p className="ob-label">{application.protocol}</p>
-          <h1>{company?.legal_name ?? customer.full_name}</h1>
-          <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
-        </div>
-        <div className="ob-chips">
-          <ApplicationStatus status={application.status} />
-          {application.customer_waiting && application.status === "submitted" && <span className="ob-chip">Cliente aguardando na loja</span>}
-          {prioritized && <span className="ob-chip is-on">Prioridade</span>}
-          {assignment && <span className="ob-chip">{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</span>}
-        </div>
-        <div className="ob-acts sd-quick-actions">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}{!company && canCredit && <Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link>}</div>
-      </div>
-      <section className="sd-offer" aria-label="Resumo da proposta">
-        <div><span>{application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"}</span><strong>{formatCents(application.proposed_sale_amount_cents)}</strong></div>
-        <div><span>Entrada</span><strong>{Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"}</strong></div>
-        <div className="sd-offer-installments"><span>Prazo</span><strong>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</strong><small>{frequencyLabel(application.proposed_payment_frequency)} · 1ª em {formatDay(application.proposed_first_due_on)}</small></div>
-      </section>
-    </header>
+    <AdminHeading eyebrow={application.protocol} title={company?.legal_name ?? customer.full_name}
+      description={`${store?.name ?? "Loja"} · recebida ${formatDateTime(receivedAt)} (${waitLabel(receivedAt)})`}
+      actions={<div className="osd-statuses"><ApplicationStatus status={application.status} />
+        {application.customer_waiting && application.status === "submitted" && <AdminBadge tone="warning">Cliente na loja</AdminBadge>}
+        {prioritized && <AdminBadge tone="info">Prioridade</AdminBadge>}
+        {assignment && <AdminBadge tone={assignment.user_id === user.id ? "success" : "neutral"}>{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</AdminBadge>}
+        {nextId && <Link className="ob-btn is-dark" href={analysisHref}>Próxima da fila</Link>}
+        {!company && canCredit && <Link className="ob-btn" href={cpfHref(customer.cpf)}>Visão do CPF</Link>}
+      </div>} />
+    <AdminPanel title="Proposta recebida" className="osd-offer-panel">
+      <AdminMetrics>
+        <AdminMetric label={application.proposed_cash_price_cents != null ? "Preço no crediário" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
+        <AdminMetric label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
+        <AdminMetric label="Parcelamento" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)}`} hint={`${frequencyLabel(application.proposed_payment_frequency)} · 1ª em ${formatDay(application.proposed_first_due_on)}`} />
+      </AdminMetrics>
+    </AdminPanel>
     <div className="sd-bar">
       <nav className="ob-chips" aria-label="Seções da solicitação">
         {tabs.map(([name, label]) => <Link key={name} className="ob-chip" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
@@ -535,6 +533,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>
       </aside>
     </div>}
+    </div>
+    </AdminScreen>
   </DetailNavigation>;
 }
 

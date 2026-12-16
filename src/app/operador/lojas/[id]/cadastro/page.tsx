@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { StoreRegistrationForm } from "@/components/store-registration-form";
+import { notFound } from "next/navigation";
+import { AdminAlert, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
-import { registrationMissing, registrationValues, STORE_REGISTRATION_COLUMNS, type StoreRegistrationRow } from "@/lib/store/registration";
-import "../../nova/nova.css";
+import { registrationMissing, STORE_REGISTRATION_COLUMNS, type StoreRegistrationRow } from "@/lib/store/registration";
+import { OperatorStoreRegistrationForm } from "./operator-store-registration-form";
+import "./operator-store-registration.css";
 
 export default async function EditStoreRegistrationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ voltar?: string }> }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -16,23 +17,15 @@ export default async function EditStoreRegistrationPage({ params, searchParams }
   if (!store) notFound();
   const row = store as unknown as StoreRegistrationRow;
   const missing = registrationMissing(row);
-  return <div className="page-content ob-page nv-page">
-    <header className="ob-hello">
-      <div><p>Lojas · {store.slug}</p><h1>Cadastro de {store.name}</h1></div>
-      <div className="ob-acts"><Link href={operatorStoreHref(id, { voltar })} className="ob-btn"><ArrowLeft size={14} aria-hidden="true" /> Voltar à loja</Link></div>
-    </header>
-    <div className="task-workspace">
-      <div className="task-split">
-        <div id="campos-cadastro" tabIndex={-1} className="nv-main scroll-mt-28"><StoreRegistrationForm mode="edit" storeId={id} voltar={voltar} initial={registrationValues(row)} /></div>
-        <aside className="nv-side" aria-label="Situação do cadastro">
-          <section className="ob-card ob-dark">
-            <h2>{missing.length ? "O que falta" : "Cadastro completo"}</h2>
-            {missing.length ? <ul className="nv-missing">{missing.map((item) => <li key={item}>{item}</li>)}</ul> : <p className="ob-quiet">Todos os dados obrigatórios estão preenchidos.</p>}
-            {missing.length > 0 && <a className="ob-btn" href="#campos-cadastro">Conferir os campos do cadastro</a>}
-            <p className="ob-quiet">As alterações ficam na auditoria. Dados de contato corretos permitem ligar ou chamar o responsável direto da ficha da loja.</p>
-          </section>
-        </aside>
-      </div>
+  return <AdminScreen>
+    <AdminHeading eyebrow={`Lojas · ${store.slug}`} title={`Cadastro de ${store.name}`} description="Atualize os dados fiscais, de contato e endereço da loja." actions={<Link href={operatorStoreHref(id, { voltar })} className="a2-button is-secondary"><ArrowLeft size={15} aria-hidden="true" /> Voltar à loja</Link>} />
+    <div className="osc-layout">
+      <main id="campos-cadastro" tabIndex={-1}><OperatorStoreRegistrationForm storeId={id} voltar={voltar ?? ""} initial={row} /></main>
+      <aside className="osc-aside" aria-label="Situação do cadastro"><AdminPanel title={missing.length ? "Dados pendentes" : "Cadastro completo"} description={missing.length ? `${missing.length} campo(s) obrigatório(s) precisam de conferência.` : "Todos os dados obrigatórios estão preenchidos."}>
+        {missing.length ? <ul className="osc-missing">{missing.map(item => <li key={item}>{item}</li>)}</ul> : <AdminAlert tone="success">Cadastro completo.</AdminAlert>}
+        {missing.length > 0 && <a href="#campos-cadastro" className="a2-button is-secondary">Ir para os campos</a>}
+        <p className="osc-note">Alterações registradas na auditoria. Confira os contatos para facilitar o suporte à loja.</p>
+      </AdminPanel></aside>
     </div>
-  </div>;
+  </AdminScreen>;
 }

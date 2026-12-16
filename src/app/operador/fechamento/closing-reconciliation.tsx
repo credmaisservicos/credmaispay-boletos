@@ -1,19 +1,14 @@
-import { EmptyState } from "@/components/ui/empty-state";
-import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
-import { ListPagination, positivePage } from "@/components/list-pagination";
-import { ErrorNote } from "@/components/ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminMetric, AdminMetrics, AdminPanel, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
 import { CLOSING_CATEGORIES, readClosingComparisons, type ClosingCategory } from "@/lib/operator/closing-reconciliation";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 
 const PAGE_SIZE = 25;
-const STATUS = { match: "Valores iguais", difference: "Diferença de valor", missing: "Sem par comprovado" } as const;
+const STATUS = { match: "Valores iguais", difference: "Diferença", missing: "Sem par comprovado" } as const;
 const money = (value: number | null) => value === null ? "—" : formatCents(value);
-const signed = (value: number | null) => value !== null && value > 0 ? "+" + formatCents(value) : money(value);
+const signed = (value: number | null) => value !== null && value > 0 ? `+${formatCents(value)}` : money(value);
 
-export async function ClosingReconciliation({ month, category, showAll, page }: {
-  month: string; category?: string; showAll?: string; page?: string;
-}) {
+export async function ClosingReconciliation({ month, category, showAll, page }: { month: string; category?: string; showAll?: string; page?: string }) {
   const section = category && Object.hasOwn(CLOSING_CATEGORIES, category) ? category as ClosingCategory : "recebimentos";
   const all = showAll === "todos";
   const report = await readClosingComparisons(month);
@@ -21,19 +16,18 @@ export async function ClosingReconciliation({ month, category, showAll, page }: 
     const query = new URLSearchParams({ mes: month, conferencia: target });
     if (view) query.set("registros", "todos");
     if (next > 1) query.set("pagina_conferencia", String(next));
-    return "/operador/fechamento?" + query + "#conferencia";
+    return `/operador/fechamento?${query}#conferencia`;
   };
-
-  return <section className="ob-card scroll-mt-28" aria-labelledby="conferencia">
-    <div className="ob-head"><div><h2 id="conferencia">Conferência do mês</h2><p>Compare registros pela referência Asaas. Diferença = valor Asaas menos valor do sistema.</p></div>
-      {report.status === "ok" && <a className="button-secondary" href={"/operador/fechamento/exportar?" + new URLSearchParams({ mes: month, tipo: "conferencia" })}>Baixar conferência do mês (CSV)</a>}
-    </div>
-    {report.status === "preview" ? <p className="ob-quiet">Conferência de movimentações de produção indisponível na demonstração.</p>
-      : report.status === "limit" ? <ErrorNote>Este mês excede o limite de conferência. Consulte os históricos para ver os registros.</ErrorNote>
-      : report.status === "unavailable" ? <ErrorNote retry>Não foi possível consultar todas as origens da conferência deste mês.</ErrorNote>
-      : <ComparisonRecords report={report} section={section} all={all} page={positivePage(page)} href={href} month={month} />}
-  </section>;
+  return <AdminPanel title="Conferência do mês" description="Compare as referências do Asaas com os registros do sistema. Diferença = Asaas menos sistema." className="a2-scroll-anchor" >
+    <div id="conferencia" />
+    {report.status === "preview" ? <AdminAlert tone="info">A conferência das movimentações de produção não aparece na demonstração.</AdminAlert>
+      : report.status === "limit" ? <AdminAlert tone="warning">Este mês excede o limite de conferência. Consulte os históricos para ver os registros.</AdminAlert>
+        : report.status === "unavailable" ? <AdminAlert tone="danger">Não foi possível consultar todas as origens da conferência.</AdminAlert>
+          : <ComparisonRecords report={report} section={section} all={all} page={positivePage(page)} href={href} month={month} />}
+  </AdminPanel>;
 }
+
+function positivePage(value?: string) { return value && /^\d{1,5}$/.test(value) ? Math.max(1, Number(value)) : 1; }
 
 function ComparisonRecords({ report, section, all, page, href, month }: {
   report: Extract<Awaited<ReturnType<typeof readClosingComparisons>>, { status: "ok" }>;
@@ -48,43 +42,23 @@ function ComparisonRecords({ report, section, all, page, href, month }: {
     const value = records.reduce((total, row) => total + (row[side] ?? 0), 0);
     return Number.isSafeInteger(value) ? value : null;
   };
-  const movementHref = (type: string) => "/operador/movimentacoes?" + new URLSearchParams({ tipo: type, mes: month });
+  const movementHref = (type: string) => `/operador/movimentacoes?${new URLSearchParams({ tipo: type, mes: month })}`;
   const filtered = all ? rows : rows.filter((row) => row.status !== "match");
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
   const visible = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-
   return <>
-    <nav className="ob-chips" aria-label="Origens da conferência">
-      {Object.entries(CLOSING_CATEGORIES).map(([key, { label }]) => <Link key={key} className={key === section ? "ob-chip is-on" : "ob-chip"} aria-current={key === section ? "page" : undefined} href={href(key as ClosingCategory)}>{label}</Link>)}
-    </nav>
-    <p className="ob-quiet">{CLOSING_CATEGORIES[section].basis} Horário de Brasília.</p>
-    <dl className="fc-comparison">
-      <div><dt>Asaas nos pares comparáveis</dt><dd>{money(sum("bank"))}</dd></div>
-      <div><dt>Sistema nos pares comparáveis</dt><dd>{money(sum("internal"))}</dd></div>
-      <div><dt>Diferença líquida</dt><dd>{signed(sum("difference"))}</dd></div>
-    </dl>
-    {section === "recebimentos" && <p className="ob-quiet"><Link className="table-link" href={movementHref("recebimentos")}>Total bruto nos recibos Asaas</Link> · {money(sum("bank", rows.filter((row) => row.bankHref)))}. Tarifas nesses recibos · {money(report.receiptFees)}, com uma única origem.</p>}
-    {section === "tarifas" && <p className="ob-quiet"><Link className="table-link" href={movementHref("tarifas")}>Total registrado de tarifas de transferência</Link> · {money(sum("internal", rows))}.</p>}
-    <div className="inline-actions fc-comparison-controls">
-      <strong>{differences} com diferença · {missing} sem par comprovado · {comparable.length} comparáveis</strong>
-      <Link className="button-secondary" href={href(section, !all)}>{all ? "Ver apenas diferenças e pendências" : "Ver todos os registros"}</Link>
-    </div>
-    {visible.length === 0 ? <EmptyState>{rows.length === 0 ? "Sem registros deste tipo no recorte." : "Os registros encontrados neste recorte têm valores iguais."}</EmptyState> :
-      <TableScroll label="Conferência do mês" className="fc-scroll"><table className="data-table operator-finance-table" role="table">
-        <caption className="sr-only">{CLOSING_CATEGORIES[section].label} · conferência por referência</caption>
-        <thead><tr><th scope="col">Referência</th><th scope="col">Asaas</th><th scope="col">Sistema</th><th scope="col">Diferença</th><th scope="col">Conferência</th></tr></thead>
-        <tbody>{visible.map((row) => <tr key={row.key}>
-          <td className="finance-identity"><strong className="row-title break-all">{row.reference}</strong><small><time dateTime={row.date}>{formatDateTime(row.date)}</time></small></td>
-          <td data-label="Asaas">{money(row.bank)}</td><td data-label="Sistema">{money(row.internal)}</td>
-          <td data-label="Diferença" className={row.status === "difference" ? "fc-discrepancy" : undefined}>{signed(row.difference)}</td>
-          <td className="finance-actions"><strong>{STATUS[row.status]}</strong><small>{row.detail}</small>
-            {row.bankHref && <Link className="table-link" href={row.bankHref}>Ver recibo Asaas</Link>}
-            {row.internalHref && <Link className="table-link" href={row.internalHref}>{row.category === "recebimentos" ? "Ver baixa" : row.category === "repasses" ? "Ver repasses vinculados" : "Ver tarifa"}</Link>}
-          </td>
-        </tr>)}</tbody>
-      </table></TableScroll>}
-    <ListPagination page={current} count={filtered.length} pageSize={PAGE_SIZE} href={(next) => href(section, all, next)} label="Páginas da conferência mensal" />
-    <p className="ob-quiet">Os pares se baseiam nas evidências gravadas. Para correções e estornos, <Link className="table-link" href="/operador/conciliacao">consulte a Conciliação</Link>.</p>
+    <nav className="a2-filter-links" aria-label="Origem da conferência">{Object.entries(CLOSING_CATEGORIES).map(([key, item]) => <Link key={key} aria-current={key === section ? "page" : undefined} href={href(key as ClosingCategory)}>{item.label}</Link>)}</nav>
+    <p className="a2-muted">{CLOSING_CATEGORIES[section].basis} Todos os horários usam Brasília.</p>
+    <AdminMetrics><AdminMetric label="Asaas · pares comparáveis" value={money(sum("bank"))} /><AdminMetric label="Sistema · pares comparáveis" value={money(sum("internal"))} /><AdminMetric label="Diferença líquida" value={signed(sum("difference"))} /></AdminMetrics>
+    {section === "recebimentos" && <AdminAlert tone="info"><Link className="a2-text-link" href={movementHref("recebimentos")}>Total bruto nos recibos Asaas</Link>: {money(sum("bank", rows.filter((row) => row.bankHref)))}. Tarifas nesses recibos: {money(report.receiptFees)}, contabilizadas uma vez.</AdminAlert>}
+    {section === "tarifas" && <AdminAlert tone="info"><Link className="a2-text-link" href={movementHref("tarifas")}>Total registrado de tarifas de transferência</Link>: {money(sum("internal", rows))}.</AdminAlert>}
+    <div className="a2-inline-summary"><strong>{differences} com diferença · {missing} sem par · {comparable.length} comparáveis</strong><Link className="a2-button" href={href(section, !all)}>{all ? "Mostrar pendências" : "Mostrar todos"}</Link>
+      {report.status === "ok" && <a className="a2-button is-secondary" href={`/operador/fechamento/exportar?${new URLSearchParams({ mes: month, tipo: "conferencia" })}`}>Baixar conferência CSV</a>}</div>
+    {visible.length === 0 ? <AdminEmpty title={rows.length === 0 ? "Sem registros deste tipo neste mês" : "Todos os valores conferem"} description={rows.length > 0 ? "Não há diferenças nem pendências para mostrar." : undefined} /> : <AdminTable label="Conferência mensal por referência"><thead><tr><th>Referência</th><th>Asaas</th><th>Sistema</th><th>Diferença</th><th>Situação e origem</th></tr></thead><tbody>{visible.map((row) => <tr key={row.key}>
+      <td><strong>{row.reference}</strong><small>{formatDateTime(row.date)}</small></td><td>{money(row.bank)}</td><td>{money(row.internal)}</td><td>{signed(row.difference)}</td>
+      <td><AdminBadge tone={row.status === "match" ? "success" : row.status === "difference" ? "warning" : "neutral"}>{STATUS[row.status]}</AdminBadge><small>{row.detail}</small>{row.bankHref && <Link className="a2-text-link" href={row.bankHref}>Ver recibo Asaas</Link>}{row.internalHref && <Link className="a2-text-link" href={row.internalHref}>{row.category === "recebimentos" ? "Ver baixa" : row.category === "repasses" ? "Ver repasses vinculados" : "Ver tarifa"}</Link>}</td>
+    </tr>)}</tbody></AdminTable>}
+    <AdminPagination page={current} count={filtered.length} pageSize={PAGE_SIZE} href={(next) => href(section, all, next)} label="Páginas da conferência mensal" />
+    <p className="a2-muted">Os pares usam as evidências registradas. Para correções e estornos, consulte a <Link className="a2-text-link" href="/operador/conciliacao">Conciliação</Link>.</p>
   </>;
 }
-

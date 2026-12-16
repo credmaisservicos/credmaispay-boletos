@@ -4,42 +4,26 @@ import { requireFreshMfa } from "@/lib/auth/step-up";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { isPreviewMode } from "@/lib/preview/client";
 import { APPLICATION_STATUS_LABELS, formatDateTime } from "@/lib/ui/labels";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import type { SettingsSearchParams } from "../../settings-page-heading";
+import "./operator-closure-preview.css";
 
 const path = "/operador/configuracoes/contratos-loja";
 const counts = z.record(z.string(), z.number().int().nonnegative());
 const closurePreviewSchema = z.object({
-  store_name: z.string(),
-  request: z.object({
-    location: z.string().min(1).nullable(),
-    version: z.string().min(1),
-    requested_at: z.iso.datetime({ offset: true }),
-    reviewed_at: z.iso.datetime({ offset: true }),
-  }).optional(),
-  pre_applications: counts,
-  applications: counts,
-  sales: counts,
-  advances: counts,
+  store_name: z.string(), request: z.object({ location: z.string().min(1).nullable(), version: z.string().min(1), requested_at: z.iso.datetime({ offset: true }), reviewed_at: z.iso.datetime({ offset: true }) }).optional(),
+  pre_applications: counts, applications: counts, sales: counts, advances: counts,
 });
-
 const groups = [
   { key: "pre_applications", title: "Pré-fichas", labels: { new: "Nova", opened: "Aberta", converted: "Convertida", discarded: "Descartada" } },
   { key: "applications", title: "Solicitações", labels: APPLICATION_STATUS_LABELS },
   { key: "sales", title: "Vendas", labels: { active: "Ativa", paid: "Quitada", cancelled: "Cancelada" } },
-  { key: "advances", title: "Antecipações", labels: {
-    awaiting_approval: "Aguardando aprovação", pending: "Aguardando envio", processing: "Em processamento",
-    completed: "Paga", failed: "Falha no envio", cancelled: "Cancelada",
-  } },
+  { key: "advances", title: "Antecipações", labels: { awaiting_approval: "Aguardando aprovação", pending: "Aguardando envio", processing: "Em processamento", completed: "Paga", failed: "Falha no envio", cancelled: "Cancelada" } },
 ] as const;
 
 function OperationCounts({ title, values, labels }: { title: string; values: Record<string, number>; labels: Record<string, string> }) {
   const rows = Object.entries(values);
-  return <section className="detail-card">
-    <h2>{title}</h2>
-    {rows.length ? <dl>{rows.map(([status, total]) => <div key={status} className="flex justify-between gap-4">
-      <dt>{Object.hasOwn(labels, status) ? labels[status] : status}</dt><dd className="tabular-nums">{total.toLocaleString("pt-BR")}</dd>
-    </div>)}</dl> : <p>Nenhum registro nesta unidade.</p>}
-  </section>;
+  return <AdminPanel title={title}>{rows.length ? <AdminTable label={`Contagens atuais: ${title}`}><thead><tr><th>Situação</th><th>Registros</th></tr></thead><tbody>{rows.map(([status, total]) => <tr key={status}><td>{Object.hasOwn(labels, status) ? labels[status] : status}</td><td>{total.toLocaleString("pt-BR")}</td></tr>)}</tbody></AdminTable> : <AdminEmpty title="Nenhum registro nesta unidade" />}</AdminPanel>;
 }
 
 export default async function StoreTermsClosurePreview({ searchParams }: { searchParams: SettingsSearchParams }) {
@@ -56,24 +40,17 @@ export default async function StoreTermsClosurePreview({ searchParams }: { searc
     if (!error && validated.success) snapshot = validated.data;
   }
   const request = snapshot?.request;
-  return <>
-    <div className="page-heading">
-      <div>
-        <h1 tabIndex={-1}>Prévia do encerramento</h1>
-        {snapshot && <p>{snapshot.store_name}{request?.location && ` · ${request.location}`}</p>}
-      </div>
-      <Link className="button-secondary" href={back}>Voltar aos contratos</Link>
-    </div>
+  const totalApplications = snapshot ? Object.values(snapshot.applications).reduce((sum, value) => sum + value, 0) : 0;
+  const totalSales = snapshot ? Object.values(snapshot.sales).reduce((sum, value) => sum + value, 0) : 0;
+  const totalAdvances = snapshot ? Object.values(snapshot.advances).reduce((sum, value) => sum + value, 0) : 0;
+
+  return <AdminScreen>
+    <AdminHeading eyebrow="Configurações · Contratos da loja" title="Prévia do encerramento" description={snapshot ? `${snapshot.store_name}${request?.location ? ` · ${request.location}` : ""}` : "Confira o pedido e as operações ainda existentes nesta unidade."} actions={<Link className="a2-button" href={back}>Voltar aos contratos</Link>} />
     {snapshot ? <>
-      {request && <dl className="detail-card grid gap-3 sm:grid-cols-3" aria-label="Pedido conferido">
-        <div><dt>Versão aceita</dt><dd className="font-semibold">{request.version}</dd></div>
-        <div><dt>Pedido registrado</dt><dd className="font-semibold">{formatDateTime(request.requested_at)}</dd></div>
-        <div><dt>Conferência registrada</dt><dd className="font-semibold">{formatDateTime(request.reviewed_at)}</dd></div>
-      </dl>}
-      <p className="info-banner">Estas contagens mostram a situação atual das operações. A apuração de valores pendentes é feita pelo Financeiro.</p>
-      <div className="grid gap-4 md:grid-cols-2">{groups.map(group => <OperationCounts
-        key={group.key} title={group.title} values={snapshot[group.key]} labels={group.labels}
-      />)}</div>
-    </> : <p className="form-error" role="alert">Não foi possível consultar a prévia. Confira a versão e o pedido de encerramento.</p>}
-  </>;
+      {request && <AdminPanel title="Pedido conferido" description="Versão e datas registradas no processo de encerramento."><AdminMetrics><AdminMetric label="Versão aceita" value={request.version} /><AdminMetric label="Pedido registrado" value={formatDateTime(request.requested_at)} /><AdminMetric label="Conferência registrada" value={formatDateTime(request.reviewed_at)} /></AdminMetrics></AdminPanel>}
+      <AdminAlert tone="info">As contagens mostram a situação atual das operações. A apuração de valores pendentes é responsabilidade do Financeiro.</AdminAlert>
+      <AdminMetrics><AdminMetric label="Solicitações" value={totalApplications} /><AdminMetric label="Vendas" value={totalSales} /><AdminMetric label="Antecipações" value={totalAdvances} /></AdminMetrics>
+      <div className="a2-closure-grid">{groups.map((group) => <OperationCounts key={group.key} title={group.title} values={snapshot[group.key]} labels={group.labels} />)}</div>
+    </> : <AdminPanel><AdminAlert tone="danger">Não foi possível consultar a prévia. Confira a versão e o pedido de encerramento; a consulta exige autenticação reforçada.</AdminAlert></AdminPanel>}
+  </AdminScreen>;
 }

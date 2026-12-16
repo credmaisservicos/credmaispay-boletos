@@ -1,60 +1,96 @@
 import Link from "next/link";
-import { ModuleExportLink } from "@/components/module-export-link";
-import { CountUp } from "@/components/operator/count-up";
-import { commercialPeriod, type CommercialFunnel } from "@/components/commercial-reporting-funnel";
-import { ErrorNote } from "@/components/ui";
-import { conversionPercent } from "@/lib/commercial-reporting";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { commercialPeriod, conversionPercent, type CommercialFunnel } from "@/lib/commercial-reporting";
+import { moduleExportHref } from "@/lib/module-exports";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
-import "./funil.css";
+import "./operator-funnel.css";
 
-const STAGES = [["interests", "Interesses"], ["quotes", "Orçamentos"], ["proposals", "Propostas iniciadas"], ["approved", "Aprovadas"], ["sales", "Vendas"]] as const;
+const STAGES = [
+  ["interests", "Interesses"],
+  ["quotes", "Orçamentos"],
+  ["proposals", "Propostas iniciadas"],
+  ["approved", "Aprovadas"],
+  ["sales", "Vendas"],
+] as const;
 
-/** Operator report of the commercial funnel: period presets, activity bars and the cohort conversion. Same RPC and rules as the store view. */
-export function OperatorFunnelView({ params, data, failed, stores, sellers }: { params: Record<string, string | undefined>; data: CommercialFunnel | null; failed: boolean; stores: { id: string; name: string }[]; sellers: { id: string; name: string }[] }) {
+type Props = {
+  params: Record<string, string | undefined>;
+  data: CommercialFunnel | null;
+  failed: boolean;
+  stores: { id: string; name: string }[];
+  sellers: { id: string; name: string }[];
+};
+
+export function OperatorFunnelView({ params, data, failed, stores, sellers }: Props) {
   const period = commercialPeriod(params);
   const today = todayInBrazil();
-  const keep = new URLSearchParams(Object.entries({ loja: period.store ?? "", vendedor: period.seller ?? "" }).filter(([, value]) => value));
-  const preset = (from: string, until: string) => { const search = new URLSearchParams(keep); search.set("de", from); search.set("ate", until); return `/operador/funil-comercial?${search}`; };
-  const presets = [["Este mês", `${today.slice(0, 7)}-01`, today], ["Últimos 7 dias", addDays(today, -6), today], ["Últimos 30 dias", addDays(today, -29), today]] as const;
-  const max = data ? Math.max(1, ...STAGES.map(([key]) => data[key])) : 1;
-  const empty = Boolean(data) && STAGES.every(([key]) => data![key] === 0 && data!.cohort[key] === 0);
+  const filters = new URLSearchParams(Object.entries({ loja: period.store ?? "", vendedor: period.seller ?? "" }).filter(([, value]) => value));
+  const presets = [
+    ["Este mês", `${today.slice(0, 7)}-01`, today],
+    ["7 dias", addDays(today, -6), today],
+    ["30 dias", addDays(today, -29), today],
+  ] as const;
+  const presetHref = (from: string, until: string) => {
+    const query = new URLSearchParams(filters);
+    query.set("de", from);
+    query.set("ate", until);
+    return `/operador/funil-comercial?${query}`;
+  };
+  const exportHref = moduleExportHref("operador", "funil", params);
+  const maxActivity = data ? Math.max(1, ...STAGES.map(([key]) => data[key])) : 1;
+  const noActivity = data && STAGES.every(([key]) => data[key] === 0 && data.cohort[key] === 0);
 
-  return <div className="page-content ob-page fn-page">
-    <header className="ob-hello">
-      <div><p>Comercial · {period.from} a {period.until}</p><h1>Funil comercial</h1></div>
-      <div className="ob-acts"><ModuleExportLink area="operador" module="funil" params={params} /></div>
-    </header>
+  return <AdminScreen>
+    <AdminHeading
+      eyebrow="Comercial"
+      title="Funil comercial"
+      description={`Atividade e conversão entre ${period.from} e ${period.until}.`}
+      actions={<a className="a2-button is-secondary" href={exportHref}>Exportar CSV</a>}
+    />
 
-    <form method="get" className="ob-card fn-period" aria-label="Período e filtros">
-      <div className="fn-presets ob-chips" role="group" aria-label="Períodos prontos">{presets.map(([label, from, until]) => <Link key={label} className="ob-chip" href={preset(from, until)} aria-current={period.from === from && period.until === until ? "page" : undefined}>{label}</Link>)}</div>
-      <label className="fn-field">Desde<input type="date" name="de" required defaultValue={period.from} /></label>
-      <label className="fn-field">Até<input type="date" name="ate" required defaultValue={period.until} /></label>
-      <label className="fn-field">Loja<select name="loja" defaultValue={period.store ?? ""}><option value="">Todas autorizadas</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-      <label className="fn-field">Autoria da proposta / orçamento<select name="vendedor" defaultValue={period.seller ?? ""}><option value="">Todos autorizados</option>{sellers.map((seller) => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></label>
-      <button className="ob-btn is-dark" type="submit">Consultar</button>
-    </form>
+    <AdminPanel title="Período e filtros">
+      <nav className="a2-funnel-presets" aria-label="Períodos rápidos">
+        {presets.map(([label, from, until]) => <Link key={label} href={presetHref(from, until)} className="a2-button is-secondary" aria-current={period.from === from && period.until === until ? "page" : undefined}>{label}</Link>)}
+      </nav>
+      <form method="get" className="a2-funnel-filters">
+        <label className="a2-field">De<input type="date" name="de" required defaultValue={period.from} /></label>
+        <label className="a2-field">Até<input type="date" name="ate" required defaultValue={period.until} /></label>
+        <label className="a2-field">Loja<select name="loja" defaultValue={period.store ?? ""}><option value="">Todas autorizadas</option>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        <label className="a2-field">Vendedor<select name="vendedor" defaultValue={period.seller ?? ""}><option value="">Todos autorizados</option>{sellers.map((seller) => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></label>
+        <button className="a2-button is-primary" type="submit">Aplicar filtros</button>
+      </form>
+    </AdminPanel>
 
-    {failed || !data ? <ErrorNote retry>Não foi possível calcular o funil. Confira o período e sua permissão.</ErrorNote> : <>
-      <section className="ob-card ob-dark fn-sales om-rise" aria-label="Vendas efetivadas">
-        <div><span className="ob-label">Valor das vendas efetivadas</span><strong className="ob-big"><CountUp value={Number(data.sales_cents)} format="brl" /></strong></div>
-        <p className="ob-quiet">{data.sales} venda(s) no período. Soma só vendas reais; não representa recebimentos nem saldo de caixa.</p>
-      </section>
-      {empty && <div className="ob-ghost fn-empty"><span>Nenhuma atividade neste período. Interesses, orçamentos e propostas nascem nas lojas; experimente um período maior ou veja se as lojas já estão vendendo.</span><Link className="ob-chip" href="/operador/lojas">Ver lojas</Link></div>}
-      <div className="fn-grid">
-        <section className="ob-card" aria-labelledby="fn-activity-title">
-          <div className="ob-head"><div><h2 id="fn-activity-title">Atividade no período</h2><p>Datas locais de Brasília, inclusive. Cada linha conta entidades distintas: não são o mesmo grupo de interesses.</p></div></div>
-          <ul className="fn-bars">{STAGES.map(([key, label]) => <li key={key}><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${data[key] / max * 100}%` }} /></span><b><CountUp value={data[key]} /></b></li>)}</ul>
-        </section>
-        <section className="ob-card" aria-labelledby="fn-cohort-title">
-          <div className="ob-head"><div><h2 id="fn-cohort-title">Evolução dos interesses criados no período</h2><p>Base: {data.cohort.interests} interesse(s) criado(s) no período, acompanhados até a consulta, inclusive depois do período.</p></div></div>
-          <ul className="fn-bars is-cohort">{STAGES.map(([key, label]) => { const rate = conversionPercent(data.cohort[key], data.cohort.interests); return <li key={key}><span>{label}</span><span className="ob-track"><i className="om-grow" style={{ width: `${rate ?? 0}%` }} /></span><b>{rate === null ? "Sem base" : `${rate.toLocaleString("pt-BR")}%`}</b><small>{data.cohort[key]} de {data.cohort.interests} interesses</small></li>; })}</ul>
-        </section>
-      </div>
-      <details className="ob-card fn-rules"><summary>Como cada número é contado</summary>
-        <p>Interesses e orçamentos usam a data de criação; propostas incluem rascunhos e usam a criação; aprovadas usam a primeira aprovação registrada, uma por proposta; vendas usam a efetivação e excluem canceladas.</p>
-        <p>Cada interesse conta uma vez por etapa, mesmo com vários orçamentos. Sem vínculo explícito, a conversão não é atribuída. O filtro de autoria limita interesses aos que possuem orçamento daquele autor; não atribui interesse novo sem autor. Valor total de vendas: {formatCents(Number(data.sales_cents))}.</p>
+    {failed || !data ? <AdminAlert tone="danger">Não foi possível carregar o funil. Tente novamente ou revise o período selecionado.</AdminAlert> : <>
+      <AdminPanel className="a2-funnel-sales">
+        <div><span>Vendas efetivadas no período</span><strong>{formatCents(Number(data.sales_cents))}</strong></div>
+        <p>{data.sales.toLocaleString("pt-BR")} venda(s). O valor corresponde às vendas efetivadas, não aos recebimentos ou ao saldo de caixa.</p>
+      </AdminPanel>
+
+      {noActivity ? <AdminEmpty title="Nenhuma atividade neste período" description="Amplie o período ou consulte as lojas para verificar se há vendas." action={<Link className="a2-button is-secondary" href="/operador/lojas">Consultar lojas</Link>} /> : <div className="a2-funnel-columns">
+        <AdminPanel title="Atividade no período" description="Contagem de registros distintos por etapa, dentro do período escolhido.">
+          <ul className="a2-funnel-bars">{STAGES.map(([key, label]) => <li key={key}>
+            <span>{label}</span><span className="a2-funnel-track"><i style={{ width: `${data[key] / maxActivity * 100}%` }} /></span><strong>{data[key].toLocaleString("pt-BR")}</strong>
+          </li>)}</ul>
+        </AdminPanel>
+
+        <AdminPanel title="Conversão dos interesses" description={`${data.cohort.interests.toLocaleString("pt-BR")} interesse(s) criado(s) no período, acompanhados até hoje.`}>
+          <ul className="a2-funnel-bars a2-funnel-conversion">{STAGES.map(([key, label]) => {
+            const value = data.cohort[key];
+            const rate = conversionPercent(value, data.cohort.interests);
+            return <li key={key}>
+              <span>{label}</span><span className="a2-funnel-track"><i style={{ width: `${rate ?? 0}%` }} /></span><strong>{rate === null ? "—" : `${rate.toLocaleString("pt-BR")}%`}</strong><small>{value.toLocaleString("pt-BR")} de {data.cohort.interests.toLocaleString("pt-BR")}</small>
+            </li>;
+          })}</ul>
+        </AdminPanel>
+      </div>}
+
+      <details className="a2-panel a2-funnel-method">
+        <summary>Como os números são calculados</summary>
+        <p>Interesses, orçamentos e propostas usam a data de criação; propostas incluem rascunhos. Aprovações usam o primeiro registro por proposta. Vendas usam a data de efetivação e excluem cancelamentos.</p>
+        <p>A conversão acompanha os interesses criados no período até a consulta, mesmo quando avançam depois. Cada interesse conta uma vez por etapa. Sem vínculo explícito entre os registros, não há atribuição. O filtro de vendedor considera a autoria do orçamento.</p>
       </details>
     </>}
-  </div>;
+  </AdminScreen>;
 }

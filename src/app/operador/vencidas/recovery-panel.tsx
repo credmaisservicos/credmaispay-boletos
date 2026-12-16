@@ -1,8 +1,8 @@
-import { TableScroll } from "@/components/ui/data-table";
+
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { FinanceSummary } from "@/components/finance-workspace";
-import { ListPagination } from "@/components/list-pagination";
+
+import { AdminMetric, AdminMetrics, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import type { Database } from "@/lib/supabase/database.types";
@@ -28,17 +28,16 @@ export async function RecoveryPanel({ client, period, view, page, today }: {
         <button className="ob-btn" type="submit">Consultar mês</button>
       </form>
     </div>
-    <FinanceSummary label={`Perdas e recuperação de ${formatMonth(period.from)}`} metrics={[
-      { label: "Marcadas como perda no mês", value: summary ? formatCents(Number(summary.written_off_cents)) : "Indisponível", detail: summary ? `${summary.written_off_count} parcela(s) pela data da marcação` : undefined, href: href("perdas") },
-      { label: "Recuperadas no mês", value: summary ? formatCents(Number(summary.recovered_cents)) : "Indisponível", detail: summary ? `${summary.recovered_count} parcela(s) recebida(s) pela data do pagamento` : undefined, href: href("recuperadas") },
-    ]} />
-    <div className="vc-loss-balance"><div><strong>Perdas ainda em aberto</strong><p className="ob-quiet">Saldo atual de todos os meses</p></div><Link className="ob-chip" href={href("saldo-perdas")}>{summary ? formatCents(Number(summary.open_cents)) : "Saldo indisponível"} · Consultar parcelas</Link></div>
+    <div className="oo-recovery-summary"><AdminMetrics>
+      <AdminMetric label="Marcadas como perda no mês" value={summary ? formatCents(Number(summary.written_off_cents)) : "Indisponível"} hint={summary ? `${summary.written_off_count} parcelas pela data da marcação` : undefined} />
+      <AdminMetric label="Recuperadas no mês" value={summary ? formatCents(Number(summary.recovered_cents)) : "Indisponível"} hint={summary ? `${summary.recovered_count} parcelas pela data do pagamento` : undefined} />
+    </AdminMetrics></div>    <div className="vc-loss-balance"><div><strong>Perdas ainda em aberto</strong><p className="ob-quiet">Saldo atual de todos os meses</p></div><Link className="ob-chip" href={href("saldo-perdas")}>{summary ? formatCents(Number(summary.open_cents)) : "Saldo indisponível"} · Consultar parcelas</Link></div>
     <p className="ob-quiet">O relatório considera as parcelas que ainda têm marca de perda. A dívida segue em cobrança enquanto estiver em aberto.</p>
     {view && <section aria-labelledby="lista-recuperacao" className="vc-recovery-list">
       <div className="ob-head"><div><h3 id="lista-recuperacao">{RECOVERY_VIEWS[view].label}</h3><p>{view === "saldo-perdas" ? "Posição atual, de todos os meses" : formatMonth(period.from)} · {count === null ? "contagem indisponível" : `${count} parcela(s)`}</p></div>
         <Link className="ob-btn" href={href()}>Fechar detalhes</Link></div>
       {error ? <ErrorNote retry>Não foi possível carregar as parcelas deste recorte.</ErrorNote> : rows.length === 0 && page === 1 ? <p className="ob-ghost">Nenhuma parcela neste recorte.</p> : null}
-      {rows.length > 0 && <TableScroll label={RECOVERY_VIEWS[view].label} className="vc-scroll"><table className="vc-table" aria-label={RECOVERY_VIEWS[view].label}>
+      {rows.length > 0 && <div className="oo-table-frame"><AdminTable label={RECOVERY_VIEWS[view].label}>
         <thead><tr><th scope="col">Cliente e loja</th><th scope="col">Parcela</th><th scope="col">Marcada como perda</th>{view === "recuperadas" && <th scope="col">Pago em</th>}<th scope="col">Valor {view === "recuperadas" ? "recebido" : "original"}</th><th scope="col"><span className="screen-reader-only">Consultar venda</span></th></tr></thead>
         <tbody>{rows.map((row) => {
           const sale = sales?.get(row.sale_id);
@@ -52,9 +51,9 @@ export async function RecoveryPanel({ client, period, view, page, today }: {
             <td>{sale && <Link className="ob-chip" href={`/operador/solicitacoes/${sale.applicationId}?aba=venda#venda`}>Consultar venda</Link>}</td>
           </tr>;
         })}</tbody>
-      </table></TableScroll>}
+      </AdminTable></div>}
       {error?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href={href(view)}>Voltar à primeira página</Link>}
-      {!error && count !== null && <ListPagination page={page} count={count} pageSize={RECOVERY_PAGE_SIZE} href={(next) => href(view, next)} label="Páginas das parcelas em recuperação" />}
+      {!error && count !== null && <AdminPagination page={page} count={count} pageSize={RECOVERY_PAGE_SIZE} href={(next) => href(view, next)} label="Páginas das parcelas em recuperação" />}
     </section>}
   </section>;
 }

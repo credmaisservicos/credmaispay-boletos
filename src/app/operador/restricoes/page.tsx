@@ -1,19 +1,21 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
-import { OperatorRelatedNav } from "@/components/operator/related-nav";
-import { ModalAction } from "@/components/modal-action";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
 import type { CSSProperties } from "react";
 import { removeCpfRestriction } from "@/app/actions/operations";
 import { addCpfRestrictionDetailed, editCpfRestriction } from "@/app/actions/credit-lists";
-import { CsvButton } from "@/components/operator/csv-button";
+import { AdminCsvButton } from "@/components/operator/admin-csv-button";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { RESTRICTION_CATEGORIES } from "@/lib/operator/restriction-csv.mjs";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { RestrictionImport } from "./restriction-import";
-import "./restricoes.css";
+import "./operator-restrictions.css";
+
+function RestrictionDisclosure({ label, title, children }: { label: string; title: string; children: React.ReactNode }) {
+  return <details className="ors-disclosure"><summary>{label}</summary><div><h3>{title}</h3>{children}</div></details>;
+}
 
 const MESSAGES: Record<string, string> = {
   dados: "Informe um CPF com 11 dígitos, o motivo (5 a 500 caracteres) e, se houver, uma validade futura.",
@@ -33,7 +35,7 @@ const clock = () => Date.now();
 
 /** Internal list of restricted CPFs: only a warning in the analysis; the decision stays human. */
 export default async function CpfRestrictionsPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; removido?: string; editado?: string; q?: string; f?: string; cat?: string; ref?: string }> }) {
-  const { client, membership } = await requireOperatorPermission("credit");
+  const { client } = await requireOperatorPermission("credit");
   const params = await searchParams;
   const { term, ref } = searchTerm(params);
   const q = term.replace(/\D/g, "").slice(0, 11);
@@ -96,89 +98,75 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
     const gone = Boolean(row.removed_at);
     const expired = row.removed_reason === "Restrição temporária vencida" || (!gone && Boolean(row.expires_on && row.expires_on < today));
     const ends = row.expires_on && !gone && !expired && Date.parse(`${row.expires_on}T12:00:00-03:00`) - clock() < 14 * 86_400_000;
-    return <li key={row.id} className={`rs-card${open.length ? " is-hot" : ""}${gone ? " is-gone" : ""}`} style={{ borderLeftColor: SHADE[row.category] ?? SHADE.outro }}>
+    return <li key={row.id} className={`ors-card${open.length ? " is-hot" : ""}${gone ? " is-gone" : ""}`} style={{ borderLeftColor: SHADE[row.category] ?? SHADE.outro }}>
       <code>{mask(row.cpf)}</code>
-      <span className="ob-chip">{expired ? "Vencida" : gone ? "Retirada" : row.expires_on ? "Temporária" : "Permanente"}</span>
-      <span className="ob-chip">{RESTRICTION_CATEGORIES[row.category as keyof typeof RESTRICTION_CATEGORIES] ?? row.category}</span>
+      <AdminBadge tone={expired || gone ? "neutral" : ends ? "warning" : "info"}>{expired ? "Vencida" : gone ? "Retirada" : row.expires_on ? "Temporária" : "Permanente"}</AdminBadge>
+      <AdminBadge>{RESTRICTION_CATEGORIES[row.category as keyof typeof RESTRICTION_CATEGORIES] ?? row.category}</AdminBadge>
       <p className="ob-label">{gone ? `Retirado em ${formatDateTime(row.removed_at!)}${row.removed_by ? ` por ${who.get(row.removed_by) ?? "equipe"}` : ""}` : `por ${row.created_by ? who.get(row.created_by) ?? "equipe" : "sistema"} · ${formatDateTime(row.created_at)}`} · {row.expires_on && !gone ? <span className={ends ? "rs-ends" : undefined}>até {shortDay(row.expires_on)}</span> : gone ? row.removed_reason : "permanente"}</p>
-      <p className="rs-reason">{row.reason}</p>
-      {open.map((item) => <Link key={item.id} className="ob-chip is-on" href={`/operador/solicitacoes/${item.id}`}>Ficha aberta {item.protocol} · {item.store}</Link>)}
-      <div className="rs-acts">
-        {!gone && open[0] && <Link className="ob-chip" href={`/operador/solicitacoes/${open[0].id}`}>Abrir ficha</Link>}
-        <Link className="ob-chip" href={cpfHref(row.cpf)}>Histórico do CPF</Link>
-        {!gone && <ModalAction label="Editar" title="Editar restrição" triggerClassName="ob-chip">
-          <form action={editCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
+      <p className="ors-reason">{row.reason}</p>
+      {open.map((item) => <Link key={item.id} className="a2-button is-danger" href={`/operador/solicitacoes/${item.id}`}>Ficha aberta {item.protocol} · {item.store}</Link>)}
+      <div className="ors-card-actions">
+        {!gone && open[0] && <Link className="a2-button" href={`/operador/solicitacoes/${open[0].id}`}>Abrir ficha</Link>}
+        <Link className="a2-button" href={cpfHref(row.cpf)}>Histórico do CPF</Link>
+        {!gone && <RestrictionDisclosure label="Editar" title="Editar restrição">
+          <form action={editCpfRestriction} className="ors-form"><input type="hidden" name="id" value={row.id} />
             <label>Categoria<select name="category" defaultValue={row.category}>{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
             <label>Motivo<textarea name="reason" rows={3} required minLength={5} maxLength={500} defaultValue={row.reason} /></label>
             <label>Validade (vazio = permanente)<input name="expires_on" type="date" min={today} defaultValue={row.expires_on ?? ""} /></label>
-            <button className="button-primary" type="submit">Salvar</button>
-          </form></ModalAction>}
-        {!gone && <ModalAction label="Retirar…" title="Retirar CPF da lista" tone="danger" triggerClassName="ob-chip">
-          <form action={removeCpfRestriction} className="boleto-form"><input type="hidden" name="id" value={row.id} />
+            <button className="a2-button is-primary" type="submit">Salvar</button>
+          </form></RestrictionDisclosure>}
+        {!gone && <RestrictionDisclosure label="Retirar…" title="Retirar CPF da lista">
+          <form action={removeCpfRestriction} className="ors-form"><input type="hidden" name="id" value={row.id} />
             <label>Motivo da retirada<input name="reason" required minLength={5} maxLength={500} /></label>
-            <button className="button-secondary" type="submit">Retirar da lista</button>
-          </form></ModalAction>}
+            <button className="a2-button" type="submit">Retirar da lista</button>
+          </form></RestrictionDisclosure>}
       </div>
     </li>;
   };
 
-  return <div className="page-content ob-page rs-page">
-    <header className="ob-hello">
-      <div><p>Avisam o analista; nunca recusam sozinhas. As lojas não veem esta lista.</p><h1>Restrições de CPF</h1></div>
-      <a className="ob-btn is-dark" href="#rs-incluir">+ Incluir CPF</a>
-    </header>
-    <OperatorRelatedNav current="restricoes" role={membership.operator_role} />
-    {params.salvo && <div className="info-banner" role="status">CPF incluído na lista.</div>}
-    {params.editado && <div className="info-banner" role="status">Restrição atualizada.</div>}
-    {params.removido && <div className="info-banner" role="status">CPF retirado da lista. O histórico fica guardado.</div>}
-    {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</div>}
+  return <AdminScreen><div className="ors-page">
+    <AdminHeading eyebrow="Crédito · Uso interno" title="Restrições de CPF" description="A lista sinaliza o analista durante a conferência. Não recusa nem bloqueia uma ficha." actions={<a className="a2-button is-primary" href="#rs-incluir">Incluir CPF</a>} />
+    {params.salvo && <AdminAlert tone="success">CPF incluído na lista.</AdminAlert>}
+    {params.editado && <AdminAlert tone="success">Restrição atualizada.</AdminAlert>}
+    {params.removido && <AdminAlert tone="success">CPF retirado da lista. O histórico fica guardado.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</AdminAlert>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
-    <div className="rs-ticker om-ticker ob-dark" aria-label="Alertas de fichas abertas">
-      {withOpen.length ? <div>{withOpen.flatMap((row) => (openByCpf.get(row.cpf) ?? []).map((item) => <Link key={`${row.id}-${item.id}`} href={`/operador/solicitacoes/${item.id}`}>⚠ {mask(row.cpf)} tem ficha aberta na {item.store}</Link>))}</div>
-        : <p className="ob-quiet">Nenhum CPF da lista com ficha aberta agora. Se um deles enviar uma ficha, o alerta passa por aqui.</p>}
-    </div>
-    <div className="ob-card rs-bar">
-      <ListToolbar action="/operador/restricoes" label="Buscar CPF" sealedSearch hidden={{ f: filter ?? "" }}
-        search={{ name: "q", value: q, maxLength: 14, placeholder: "Buscar por CPF", id: "restriction-search" }}
-        filterCount={category ? 1 : 0}
-        filters={<label>Categoria<select name="cat" defaultValue={category ?? ""}><option value="">Todas as categorias</option>{counts.map((item) => <option key={item.key} value={item.key}>{item.label} ({item.total})</option>)}</select></label>}
-        active={category ? [{ label: counts.find((item) => item.key === category)?.label ?? category, removeHref: hrefFor({ cat: null }) }] : []}
-        clearHref={q || ref || category ? (filter ? `/operador/restricoes?f=${filter}` : "/operador/restricoes") : undefined}
-        tabs={[{ label: "Ativas", href: hrefFor({ f: null }), count: active.length, current: !filter }, ...(Object.keys(FILTERS) as FilterKey[]).map((key) => ({ label: FILTERS[key], href: hrefFor({ f: key }), count: key === "aberta" ? withOpen.length : key === "retirados" ? removed.length : expiring.length, current: filter === key }))]} tabsLabel="Situação" />
-      <CsvButton filename="restricoes.csv" label="Exportar CSV" rows={[["CPF", "Categoria", "Motivo", "Validade", "Incluído em"], ...active.map((row) => [row.cpf, row.category, row.reason, row.expires_on ?? "", row.created_at.slice(0, 10)])]} />
-      <details className="rs-import-box"><summary className="ob-btn">Importar lista (CSV)</summary><RestrictionImport /></details>
-    </div>
-    <div className="rs-grid">
-      <div className="rs-main"><section className="ob-card" aria-labelledby="rs-list"><div className="ob-head"><div><h2 id="rs-list">{filter ? FILTERS[filter] : "Lista de atenção"}</h2><p>{active.length === 300 ? "Mostrando os 300 últimos; busque pelo CPF para achar os mais antigos" : `${active.length} em vigor · mais recentes primeiro`}</p></div><span className="ob-chip">{shown.length}</span></div>
-        {shown.length ? <ul className="rs-cards om-stagger">{shown.map(cardOf)}</ul>
-          : <div className="ob-ghost">{active.length || removed.length ? "Nenhum CPF neste filtro." : `Nenhum CPF na lista${q ? " para esta busca" : ""}. Inclua um CPF com motivo; quem incluiu e quando ficam registrados.`}</div>}
-      </section>
-      <section className="ob-card" id="rs-incluir" aria-labelledby="rs-add"><div className="ob-head"><div><h2 id="rs-add">Incluir CPF</h2><p>Para fraude confirmada, documento falso ou dívida em aberto com a CredMaisPay. Registre o motivo com fatos.</p></div></div>
-      <form action={addCpfRestrictionDetailed} className="rs-form">
-        <div className="form-field"><label htmlFor="restriction-cpf">CPF</label><input id="restriction-cpf" name="cpf" inputMode="numeric" required minLength={11} maxLength={14} autoComplete="off" /></div>
-        <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
-        <div className="form-field rs-wide"><label htmlFor="restriction-reason">Motivo</label><textarea id="restriction-reason" name="reason" rows={3} required minLength={5} maxLength={500} /></div>
-        <button className="ob-btn is-dark" type="submit">Incluir na lista</button>
-      </form>
-    </section></div>
-      <div className="rs-side">
-        <section className="ob-card" aria-labelledby="rs-donut"><details><summary id="rs-donut">Por categoria</summary>
-          <svg className="rs-donut" viewBox="0 0 100 100" role="img" aria-label={active.length ? counts.map((item) => `${item.label} ${item.total}`).join(", ") : "Nenhum CPF em vigor"}>
-            <circle cx="50" cy="50" r="38" fill="none" stroke="var(--surface-soft)" strokeWidth="22" />
-            {arcs.map((arc) => <circle key={arc.key} className="om-draw" cx="50" cy="50" r="38" fill="none" strokeWidth="22" stroke={SHADE[arc.key]} pathLength="1000" style={{ strokeDasharray: `${Math.max(1, arc.length - 6)} 1000`, "--om-to": -arc.offset } as CSSProperties} />)}
-            <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="rs-donut-n">{active.length}</text>
+    {withOpen.length > 0 && <AdminAlert tone="warning">{withOpen.length} CPF(s) da lista têm ficha aberta agora: {withOpen.flatMap((row) => (openByCpf.get(row.cpf) ?? []).map((item) => <Link key={`${row.id}-${item.id}`} href={`/operador/solicitacoes/${item.id}`}>{mask(row.cpf)} · {item.store}</Link>))}</AdminAlert>}
+    <AdminMetrics><AdminMetric label="Ativas" value={active.length} /><AdminMetric label="Com ficha aberta" value={withOpen.length} /><AdminMetric label="Vencem em 14 dias" value={expiring.length} /><AdminMetric label="Retiradas" value={removed.length} /></AdminMetrics>
+    <AdminPanel className="ors-filter" title="Lista de restrições">
+      <nav className="ors-tabs" aria-label="Situação">{[{ key: "", label: "Ativas", value: active.length }, ...Object.entries(FILTERS).map(([key, label]) => ({ key, label, value: key === "aberta" ? withOpen.length : key === "retirados" ? removed.length : expiring.length }))].map(item => <Link key={item.key || "active"} href={hrefFor({ f: item.key ? item.key as FilterKey : null })} aria-current={(filter ?? "") === item.key ? "page" : undefined}>{item.label}<span>{item.value}</span></Link>)}</nav>
+      <form className="ors-filter-form" action="/operador/restricoes" method="get">{filter && <input type="hidden" name="f" value={filter} />}<label>Buscar CPF<input name="q" value={q} maxLength={14} placeholder="CPF com ou sem pontuação" /></label><label>Categoria<select name="cat" defaultValue={category ?? ""}><option value="">Todas</option>{counts.map((item) => <option key={item.key} value={item.key}>{item.label} ({item.total})</option>)}</select></label><button className="a2-button is-primary" type="submit">Aplicar</button>{(q || ref || category) && <Link className="a2-button" href={hrefFor({ cat: null })}>Limpar</Link>}</form>
+      <div className="ors-tools"><AdminCsvButton filename="restricoes.csv" label="Exportar CSV" rows={[["CPF", "Categoria", "Motivo", "Validade", "Incluído em"], ...active.map((row) => [row.cpf, row.category, row.reason, row.expires_on ?? "", row.created_at.slice(0, 10)])]} /><RestrictionDisclosure label="Importar CSV" title="Importar lista de restrições"><RestrictionImport /></RestrictionDisclosure></div>
+    </AdminPanel>
+    <div className="ors-layout">
+      <div className="ors-main"><AdminPanel title={filter ? FILTERS[filter] : "Lista ativa"} description={active.length === 300 ? "Mostrando os 300 mais recentes. Busque pelo CPF para localizar registros antigos." : `${shown.length} registro(s) neste recorte.`}>
+        {shown.length ? <ul className="ors-cards">{shown.map(cardOf)}</ul> : <AdminEmpty title={active.length || removed.length ? "Nenhum CPF neste filtro" : "A lista está vazia"} description={`Inclua o CPF e registre o motivo. A autoria e a data ficam no histórico.${q ? " Nenhum resultado para esta busca." : ""}`} />}
+      </AdminPanel>
+      <div id="rs-incluir"><AdminPanel title="Incluir CPF" description="Registre fatos que justifiquem o alerta. A loja não tem acesso a esta lista.">
+        <form action={addCpfRestrictionDetailed} className="ors-add-form">
+          <label>CPF<input name="cpf" inputMode="numeric" required minLength={11} maxLength={14} autoComplete="off" /></label>
+          <label>Categoria<select name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+          <label>Validade (opcional)<input name="expires_on" type="date" min={todayInBrazil(1)} /></label>
+          <label className="ors-wide">Motivo<textarea name="reason" rows={3} required minLength={5} maxLength={500} /></label>
+          <button className="a2-button is-primary" type="submit">Incluir na lista</button>
+        </form>
+      </AdminPanel></div></div>
+      <aside className="ors-side">
+        <AdminPanel title="Por categoria" description="Distribuição dos registros ativos.">
+          <svg className="ors-donut" viewBox="0 0 100 100" role="img" aria-label={active.length ? counts.map((item) => `${item.label} ${item.total}`).join(", ") : "Nenhum CPF em vigor"}>
+            <circle cx="50" cy="50" r="38" fill="none" stroke="#edf0f3" strokeWidth="22" />
+            {arcs.map((arc) => <circle key={arc.key} cx="50" cy="50" r="38" fill="none" strokeWidth="22" stroke={SHADE[arc.key]} pathLength="1000" style={{ strokeDasharray: `${Math.max(1, arc.length - 6)} 1000`, "--om-to": -arc.offset } as CSSProperties} />)}
+            <text x="50" y="50" textAnchor="middle" dominantBaseline="central">{active.length}</text>
           </svg>
-          <ul className="rs-legend">{counts.map((item) => <li key={item.key}><i style={{ background: SHADE[item.key] }} />{item.label}<b>{item.total}</b></li>)}</ul></details></section>
-        <section className="ob-card" aria-labelledby="rs-links"><h2 id="rs-links">CPFs ligados</h2>
-          <p className="ob-quiet">Mesmo telefone ou endereço de um CPF da lista. Serve para conferir; nada é bloqueado.</p>
-          {links.length ? <ul className="ob-list">{links.map((item) => <li key={`${item.cpf}-${item.linked_to}`}><Link href={cpfHref(item.cpf)}><span className="ob-txt"><strong>{mask(item.cpf)}</strong><small>mesmo {item.via} de {mask(item.linked_to)}{item.last_application_at ? ` · ficha ${formatDateTime(item.last_application_at)}` : ""}</small></span></Link></li>)}</ul>
-            : <div className="ob-ghost">Nenhum CPF ligado a um CPF da lista.</div>}</section>
-        <section className="ob-card" aria-labelledby="rs-time"><details><summary id="rs-time">Linha do tempo</summary>
-          {timeline.length ? <ol className="rs-timeline">{timeline.map((item, index) => <li key={`${item.row.id}-${item.kind}-${index}`}><b>{item.kind}</b> {mask(item.row.cpf)} · {item.note}<small>{item.by ? who.get(item.by) ?? "Equipe" : "Sistema"} · {formatDateTime(item.at)}</small></li>)}</ol>
-            : <div className="ob-ghost">Inclusões e retiradas aparecem aqui, com quem fez e quando.</div>}</details></section>
-      </div>
+          <ul className="ors-legend">{counts.map((item) => <li key={item.key}><i style={{ background: SHADE[item.key] }} />{item.label}<b>{item.total}</b></li>)}</ul>
+        </AdminPanel>
+        <AdminPanel title="CPFs relacionados" description="Mesmo telefone ou endereço. Use apenas como pista para conferência.">
+          {links.length ? <ul className="ors-related">{links.map((item) => <li key={`${item.cpf}-${item.linked_to}`}><Link href={cpfHref(item.cpf)}><strong>{mask(item.cpf)}</strong><small>Mesmo {item.via} de {mask(item.linked_to)}{item.last_application_at ? ` · ficha ${formatDateTime(item.last_application_at)}` : ""}</small></Link></li>)}</ul> : <AdminEmpty title="Nenhum CPF relacionado" />}
+        </AdminPanel>
+        <AdminPanel title="Atividade recente" description="Últimas inclusões e retiradas.">
+          {timeline.length ? <ol className="ors-timeline">{timeline.map((item, index) => <li key={`${item.row.id}-${item.kind}-${index}`}><b>{item.kind}</b> {mask(item.row.cpf)} · {item.note}<small>{item.by ? who.get(item.by) ?? "Equipe" : "Sistema"} · {formatDateTime(item.at)}</small></li>)}</ol> : <AdminEmpty title="Sem atividade registrada" />}
+        </AdminPanel>
+      </aside>
     </div>
-    
-  </div>;
+  </div></AdminScreen>;
 }

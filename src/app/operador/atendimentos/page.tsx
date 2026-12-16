@@ -1,32 +1,24 @@
 import { cpfHref, documentTerm, searchTerm } from "@/lib/security/document-ref.mjs";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
 import { caseFocusedItems } from "@/lib/case-followup.mjs";
 import Link from "next/link";
-import { ReplyDraftGuard } from "@/components/operator/reply-draft-guard";
-import { BulkReplySubmit } from "@/components/operator/bulk-reply-submit";
 import { BULK_REPLY_LIMIT } from "@/lib/operator/bulk-reply";
-import { ArrowUpRight, Headset } from "lucide-react";
 import { z } from "zod";
 import { answerCustomerRequest, answerSelectedRequests, updateCustomerRequest } from "@/app/actions/customer-requests";
-import { AttachmentUpload, InternalNotes, TeamAssign, UPLOAD_FLAGS, type InternalNote, type TeamOperator } from "@/components/operator/service-panels";
+import { addInternalNote } from "@/app/actions/operations";
 import { contactLinks, slaStatus } from "@/lib/operator/service-rules.mjs";
-import { ErrorNote } from "@/components/ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { formatCpf, formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { maskCpfLastTwo } from "@/lib/ui/masks";
-import { QuickReplies } from "@/components/operator/quick-replies";
-import { ActionMenu } from "@/components/action-menu";
-import { ConfirmAction } from "@/components/confirm-action";
-import { CustomerRequestHistory } from "@/components/customer-request-history";
-import { PendingSubmit } from "@/components/pending-submit";
 import type { RequestEvent } from "@/lib/customer/request-details";
 import { manageOperatorCustomerRequest } from "@/app/actions/request-management";
-import { ListPagination, positivePage } from "@/components/list-pagination";
-import "./service.css";
+import { AdminAlert, AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
+import { AdminBulkReplySubmit, AdminQuickReplies, AdminReplyDraftGuard, AdminSearchForm } from "./operator-service-controls";
+import { queueFilters, queueHref } from "@/lib/operator/task-queue.mjs";
+import "./operator-customer-service.css";
 
 type CustomerRequestRow = { id: string; cpf: string; customer_name: string; store_id: string | null; sale_id: string | null; kind: string; message: string; status: string; response: string | null; created_at: string; responded_at: string | null };
 
@@ -36,8 +28,11 @@ type CustomerRequestInbox = {
   selected: CustomerRequestRow | null;
   contacts: { id: string; phone: string | null }[];
 };
+type InternalNote = { id: string; body: string; created_at: string; author_id: string };
+type TeamOperator = { user_id: string; display_name: string | null };
 
 const clock = () => Date.now();
+const positivePage = (value?: string) => { const page = Number(value); return Number.isSafeInteger(page) && page > 0 ? Math.min(page, 1_000_000) : 1; };
 const metricCount = z.int().nonnegative();
 const inboxMetrics = z.object({
   days: z.array(z.object({ day: z.iso.date(), count: metricCount })).length(14),
@@ -48,6 +43,7 @@ const inboxMetrics = z.object({
   average_rating: z.number().min(1).max(5).nullable(),
 });
 const KINDS:Record<string, string> = { renegociacao: "Renegociação", segunda_via: "Segunda via", atualizar_dados: "Atualizar dados", duvida: "Dúvida", outro: "Outro", mudar_vencimento: "Mudar vencimento", cancelamento: "Cancelamento", comprovante: "Comprovante", golpe: "Possível golpe", nao_reconheco: "Não reconhece a compra" };
+const UPLOAD_FLAGS: Record<string, string> = { tipo: "Arquivo não aceito. Envie PDF, JPG ou PNG.", tamanho: "O arquivo passa de 10 MB.", erro: "Não foi possível enviar o arquivo. Tente de novo." };
 
 /** Requests sent by customers from the customer app; the answer goes to them by WhatsApp/e-mail. */
 export default async function CustomerRequestsPage({ searchParams }: { searchParams: Promise<{ filtro?: string; respondido?: string; erro?: string; atualizado?: string; q?: string; pagina?: string; loja?: string; historico?: string; eventos?: string; pedido?: string; anexo?: string; lote?: string; falhas?: string; sem_aviso?: string; equipe?: string; nota?: string; ref?: string }> }) {
@@ -121,105 +117,51 @@ export default async function CustomerRequestsPage({ searchParams }: { searchPar
   const operators = (operatorRes.data ?? []) as TeamOperator[];
   const authors = new Map(operators.map((item) => [item.user_id, item.display_name || "Operador"]));
   const contactRows = result?.contacts ?? [];
-  const customerContact = contactRows.map((row) => contactLinks(row.phone, active?.customer_name ?? "")).find(Boolean) ?? null;
   const financialFile = contactRows[0] ? `/operador/cpf/r/${contactRows[0].id}` : null;
   const openHref = (id: string) => { const search = new URLSearchParams(listHref(page).split("?")[1]); search.set("pedido", id); return `/operador/atendimentos?${search}#detalhe`; };
   const statusLabel = (status: string) => status === "open" ? "Aguardando" : status === "answered" ? "Respondido" : status === "cancelled" ? "Cancelado" : "Encerrado";
-  // key: the reply box, selects and notes are uncontrolled, so each request needs its own instance or A's draft would follow the click to B.
-  const detail = (row: CustomerRequestRow) => <section key={row.id} id="detalhe" style={{ scrollMarginTop: 110 }} className={`detail-card desk-detail ${row.kind === "nao_reconheco" ? "action-card" : ""}`}>
-    <div className="desk-detail-head">
-      <div><p className="eyebrow">{KINDS[row.kind] ?? row.kind}</p><h2>{row.customer_name}</h2>
-        <p className="text-muted">CPF {canSeeCpf ? formatCpf(row.cpf) : maskCpfLastTwo(row.cpf)} · aberto {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p><p className="form-microcopy break-all">Protocolo #{row.id.toUpperCase()}{row.responded_at ? ` · última resposta ${formatDateTime(row.responded_at)}` : ""}</p></div>
-      <span className="inline-actions !gap-1">{row.status === "open" && (() => { const sla = slaStatus(row.created_at, now); return <span className={`svc-sla${sla.late ? " is-late" : ""}`}>Prazo: {sla.text}</span>; })()}{row.kind === "nao_reconheco" && <span className="status-pill status-declined">Não reconhece a compra</span>}<span className={`status-pill ${row.status === "open" ? "status-pending" : "status-approved"}`}>{statusLabel(row.status)}</span></span>
-    </div>
-    <div className="desk-shortcuts">{canSeeCpf ? <Link className="button-secondary" href={cpfHref(row.cpf)}>Ficha do cliente</Link> : financialFile && <Link className="button-secondary" href={financialFile}>Ficha do cliente</Link>}{row.sale_id && appOfSale.get(row.sale_id) && <Link className="button-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir a venda</Link>}{structuredIds.has(row.id) && <Link className="button-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar proposta de renegociação</Link>}</div>
-    <div className="svc-stack">
-      <section className="svc-panel" aria-label="Falar com o cliente"><h3>Falar com o cliente</h3>
-        {customerContact ? <div className="svc-row"><a className="button-secondary" href={customerContact.wa} target="_blank" rel="noreferrer">WhatsApp</a><a className="button-secondary" href={customerContact.tel}>Ligar</a></div> : <p className="form-microcopy">Telefone do cliente não disponível.</p>}</section>
-      <TeamAssign action={updateCustomerRequest} legend="Equipe" hidden={{ id: row.id, voltar: listHref(page).split("?")[1] }} operators={operators} current={teamRes?.error || !teamRes ? undefined : assigneeOf.get(row.id) ?? null}>
-        <label htmlFor={`kind-${row.id}`}>Tipo do pedido<select id={`kind-${row.id}`} name="kind" defaultValue={row.kind}>{Object.entries(KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      </TeamAssign>
-    </div>
-    <div className="desk-thread">
-      <article className="desk-bubble is-customer"><small>{row.customer_name} · {formatDateTime(row.created_at)}</small><p>{row.message}</p></article>
-      {row.response && <article className="desk-bubble is-team"><small>CredMaisPay · {formatDateTime(row.responded_at!)}</small><p>{row.response}</p></article>}
-    </div>
-    {attachments.filter((file) => file.request_id === row.id).length > 0 && <div className="request-attachments"><strong>Anexos e versões</strong>{attachments.filter((file) => file.request_id === row.id).map((file, index) => <article key={file.id}>{file.storage_removed_at ? <span className="status-explainer">Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}</span> : <a className="button-secondary" href={`/api/operador/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.mime_type === "application/pdf" ? "PDF" : "Foto"} {index + 1} · {file.superseded_by ? "Versão anterior" : "Atual"}</a>}<small className="block mt-2">Enviado em {formatDateTime(file.created_at)}</small></article>)}</div>}
-    {(row.status === "open" || row.status === "answered") && <AttachmentUpload action="/api/operador/atendimentos/anexo" field="request_id" id={row.id} label="Anexar arquivo à resposta (o cliente vê no app)" />}
-    {(row.status === "open" || row.status === "answered") && <form action={answerCustomerRequest} className="decision-form desk-reply">
-      <input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
-      <div className="form-field"><label htmlFor={`resp-${row.id}`}>Resposta para {row.customer_name}</label><QuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={4} required minLength={2} maxLength={2000} placeholder="Escreva a resposta. Ela chega ao cliente pelo app e por WhatsApp ou e-mail." /></div>
-      <div className="inline-actions"><PendingSubmit className="button-primary" pendingLabel="Respondendo…">Responder</PendingSubmit><PendingSubmit className="button-secondary" name="close" value="1" pendingLabel="Respondendo…">Responder e encerrar</PendingSubmit></div>
-    </form>}
-    <InternalNotes entity="customer_request" entityId={row.id} notes={noteRes?.error || !noteRes ? null : (noteRes.data ?? []) as InternalNote[]} authors={authors} hidden={{ voltar: listHref(page).split("?")[1] }} />
-    <CustomerRequestHistory events={history[row.id]?.items ?? []} total={history[row.id]?.count ?? 0} open={focusedHistory === row.id}>
-      <ListPagination page={focusedHistory === row.id ? historyPage : 1} count={history[row.id]?.count ?? 0} pageSize={20} href={eventPage => `${listHref(page)}&historico=${row.id}&eventos=${eventPage}#detalhe`} label={`Histórico do pedido de ${row.customer_name}`} olderLabel="Mais antigas" newerLabel="Mais recentes" />
-    </CustomerRequestHistory>
-    <div className="desk-detail-foot"><ProtocolTaskLinks kind="atendimento" id={row.id}/>
-      <ActionMenu title="Ações do atendimento"><ConfirmAction action={manageOperatorCustomerRequest} hidden={{ id: row.id, operation: row.status === "closed" || row.status === "cancelled" ? "reopen" : "close", voltar: listHref(page).split("?")[1] }} label={row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar sem nova resposta"} warning="As mensagens e os anexos serão preservados. O motivo ficará no histórico do atendimento." confirmLabel="Confirmo a alteração da situação"><label>Motivo<textarea name="reason" minLength={3} maxLength={300} required /></label></ConfirmAction></ActionMenu></div>
-  </section>;
   const canReplyInBulk = rows.some((row) => row.status === "open") && (replies ?? []).length > 0;
-  return <div className="page-content ob-page desk-page">
-    <header className="ob-hello"><h1>Atendimento ao cliente</h1></header>
-    {documentSearchUnavailable && <p className="info-banner" role="status">Busque o atendimento por nome, loja ou protocolo.</p>}
-    {params.respondido && <div className="info-banner" role="status">{params.respondido === "app" ? "Resposta salva. Ela aparece no app do cliente, mas não foi possível avisar por WhatsApp ou e-mail." : "Resposta enviada ao cliente."}</div>}
-    {params.lote && <div className="info-banner" role="status">{params.lote} resposta(s) salva(s) no app do cliente{Number(params.sem_aviso) > 0 ? `; em ${params.sem_aviso} o aviso por WhatsApp ou e-mail não foi enviado (a resposta já aparece no app; avise o cliente por outro canal)` : ""}{Number(params.falhas) > 0 ? `; ${params.falhas} não puderam ser respondidas (já respondidas, encerradas ou com dados da resposta pronta faltando)` : ""}.</div>}
-    {params.equipe && <div className="info-banner" role="status">Responsável e tipo do pedido salvos.</div>}
-    {params.nota === "1" && <div className="info-banner" role="status">Nota interna salva. Só a equipe vê.</div>}
-    {params.nota === "erro" && <div className="form-error" role="alert">Não foi possível salvar a nota.</div>}
-    {params.anexo === "1" ? <div className="info-banner" role="status">Arquivo enviado. O cliente o vê no app.</div> : params.anexo && <div className="form-error" role="alert">{UPLOAD_FLAGS[params.anexo] ?? UPLOAD_FLAGS.erro}</div>}
-    {params.atualizado && <div className="info-banner" role="status">Situação do atendimento atualizada. O motivo foi registrado no histórico.</div>}
-    {historyError && <ErrorNote retry>Não foi possível carregar o histórico completo das respostas.</ErrorNote>}
-    {params.erro && <div className="form-error" role="alert">{params.erro === "lote_limite" ? `Marque no máximo ${BULK_REPLY_LIMIT} pedidos por vez. Nenhuma resposta foi enviada.` : params.erro === "lote" ? "Marque pedidos abertos e escolha uma resposta pronta sem campos pendentes (como {protocolo})." : params.erro === "salvar" ? "Não foi possível salvar. O pedido pode já ter sido encerrado ou a alteração não foi permitida; atualize a página." : "Escreva a resposta (2 a 2000 caracteres)."}</div>}
-    {requestedId && !selected && <ErrorNote>Não foi possível abrir o atendimento selecionado.</ErrorNote>}
-    {error && <ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote>}
-    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
-    {!metrics && <ErrorNote retry>Não foi possível carregar os indicadores de atendimento.</ErrorNote>}
-      <section className="ob-card ob-split at-split" aria-label="Pedidos e resposta">
-      <aside className="desk-list" aria-label="Pedidos">
-        <ListToolbar key={listHref(1)} action="/operador/atendimentos" label="Filtrar atendimentos" sealedSearch hidden={{ filtro: filter }}
-          search={{ name: "q", value: term, maxLength: 100, placeholder: canSeeCpf ? "Nome, CPF, loja ou protocolo" : "Nome, loja ou protocolo" }}
-          filterCount={storeId ? 1 : 0}
-          filters={<label htmlFor="request-store">Loja<select id="request-store" name="loja" defaultValue={storeId}><option value="">Todas as lojas</option>{(storeOptions ?? []).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
-          active={[
-            ...(term || ref ? [{ label: ref && !canSeeCpf ? "Busca informada" : `Busca: ${term}`, removeHref: (() => { const next = new URL(listHref(1), "http://x"); next.searchParams.delete("q"); next.searchParams.delete("ref"); return next.pathname + next.search; })() }] : []),
-            ...(storeId ? [{ label: `Loja: ${(storeOptions ?? []).find((store) => store.id === storeId)?.name ?? "selecionada"}`, removeHref: (() => { const next = new URL(listHref(1), "http://x"); next.searchParams.delete("loja"); return next.pathname + next.search; })() }] : []),
-          ]}
-          tabs={[["abertos", "Aguardando"], ["respondidos", "Respondidos"], ["encerrados", "Encerrados"], ["nao-reconhece", "Não reconhece"], ["todos", "Todos"]].map(([value, label]) => ({ label, href: listHref(1, value), current: filter === value }))} tabsLabel="Situação" />
-        {canReplyInBulk && <form id="bulk-reply" action={answerSelectedRequests} className="svc-bulk">
-          <input type="hidden" name="voltar" value={listHref(page).split("?")[1]} />
-          <label className="screen-reader-only" htmlFor="bulk-template">Resposta pronta para os pedidos marcados</label>
-          <select id="bulk-template" name="template" required defaultValue=""><option value="" disabled>Resposta pronta para vários…</option>{(replies ?? []).map((reply) => <option key={reply.id} value={reply.id}>{reply.title}</option>)}</select>
-          <BulkReplySubmit formId="bulk-reply" />
-          <small className="form-microcopy">Marque pedidos abertos na lista. Cada cliente recebe a resposta com o próprio nome.</small>
-        </form>}
-        {result && !error && <p className="desk-count">{result.count} {result.count === 1 ? "pedido" : "pedidos"} no filtro</p>}
-        {!error && rows.length === 0 ? <div className="ob-ghost"><span><strong>{filter === "abertos" ? "Ninguém esperando resposta" : "Nenhum pedido neste filtro"}</strong><br />Quando um cliente pedir ajuda pelo app, o pedido aparece aqui, por ordem de chegada.</span></div>
-          : <ul className="desk-items">{rows.map((row) => <li key={row.id}><div className="svc-pick">{canReplyInBulk && row.status === "open" ? <label><span className="screen-reader-only">Selecionar o pedido de {row.customer_name}</span><input type="checkbox" form="bulk-reply" name="ids" value={row.id} /></label> : null}<Link href={openHref(row.id)} aria-current={active?.id === row.id ? "true" : undefined} className={`desk-item is-${row.status}${row.kind === "nao_reconheco" ? " is-alert" : ""}`}>
-            <span className="desk-avatar" aria-hidden="true">{row.customer_name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "?"}</span>
-            <span className="desk-item-copy"><strong>{row.customer_name}</strong><small>{KINDS[row.kind] ?? row.kind}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</small><em>{row.message}</em></span>
-            <span className="desk-item-meta"><time dateTime={row.created_at}>{waitLabel(row.created_at)}</time><i>{statusLabel(row.status)}</i>{row.status === "open" && (() => { const sla = slaStatus(row.created_at, now); return <i className={`svc-sla${sla.late ? " is-late" : ""}`}>{sla.text}</i>; })()}</span>
-          </Link></div></li>)}</ul>}
-        {!error && <ListPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas de atendimento ao cliente" />}
-      </aside>
-      <div className="desk-main"><ReplyDraftGuard />{active ? detail(active) : <div className="ob-pane-empty"><Headset size={30} aria-hidden="true" /><h2>Escolha um pedido</h2><p className="ob-quiet">O pedido mostra a mensagem do cliente, os anexos, o histórico e o campo de resposta.</p></div>}</div>
-      </section>
-    <details className="ob-card ob-fold">
-      <summary>Indicadores e respostas prontas</summary>
-    <div className="ob-grid at-grid">
-      <article className="ob-card at-open"><span className="ob-label">Abertos</span><div className="ob-kpi"><div><span className="ob-big">{shown(openCount, openError)}</span><small>aguardando resposta</small></div></div></article>
-      <article className="ob-card at-late"><span className="ob-label">Sem resposta há +24 h</span><div className="ob-kpi"><div><span className="ob-big">{shown(lateCount, lateError)}</span><small>entre os abertos</small></div></div></article>
-      <article className="ob-card at-avg"><span className="ob-label">Tempo médio de resposta</span><div className="ob-kpi"><div><span className="ob-big">{avgLabel}</span><small>últimos 30 dias</small></div></div></article>
-      <article className="ob-card at-done"><span className="ob-label">Respondidos</span><div className="ob-kpi"><div><span className="ob-big">{metrics?.responded_count ?? "—"}</span><small>últimos 30 dias</small></div></div></article>
-      <article className="ob-card at-rate"><span className="ob-label">Avaliação dos clientes</span><div className="ob-kpi"><div><span className="ob-big">{avgStars === null ? "—" : avgStars.toFixed(1).replace(".", ",")}</span><small>{metrics?.rating_count ?? "—"} avaliação(ões) em 30 dias · nota de 1 a 5</small></div></div></article>
-      <article className="ob-card at-tpl"><div className="ob-head"><h2>Respostas prontas</h2><Link className="ob-arrow" href="/operador/respostas" aria-label="Gerenciar respostas prontas"><ArrowUpRight size={16} aria-hidden="true" /></Link></div>
-        {(replies ?? []).length === 0 ? <div className="ob-ghost">Nenhuma resposta pronta cadastrada. Elas aparecem aqui e no campo de resposta.</div> : (replies ?? []).slice(0, 3).map((reply) => <div key={reply.id} className="ob-tpl"><strong>{reply.title}</strong><span>{reply.body.length > 90 ? `${reply.body.slice(0, 90)}…` : reply.body}</span></div>)}
-        <Link className="ob-btn" href="/operador/respostas">Gerenciar respostas</Link></article>
-      {metrics && <><details className="ob-card at-days"><summary className="disclosure-button">Pedidos por dia · 14 dias</summary>
-        <ol className="ob-hist" aria-label="Pedidos por dia nos últimos 14 dias">{metrics.days.map(({ day, count }, index) => <li key={day} className={index === 13 ? "is-current" : count ? "is-on" : ""} title={`${count} pedido(s)`}><i style={{ height: 4 + Math.round(count / dayMax * 64) }} />{day.slice(8)}<span className="screen-reader-only"> {count} pedido(s)</span></li>)}</ol></details>
-      <details className="ob-card at-kinds"><summary className="disclosure-button">Tipos mais pedidos · 30 dias</summary>
-        <ul className="ob-bars">{metrics.kinds.map(({ kind, count }) => <li key={kind}><div><span>{KINDS[kind] ?? kind}</span><span className="ob-track"><i style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></span><b>{count}</b></div></li>)}</ul></details></>}
-    </div>
-    </details>
-  </div>;
+  const returnQuery = listHref(page).split("?")[1] ?? "";
+  const taskHref = (id: string, create = false) => {
+    const href = queueHref(queueFilters({ protocolo_tipo: "atendimento", protocolo: id, escopo: "participating" }));
+    return create ? `${href}&nova=1#nova-tarefa` : `${href}#tarefas-protocolo`;
+  };
+  const historyLabels: Record<string, string> = { message: "Mensagem do cliente", answer: "Resposta da equipe", closed: "Atendimento encerrado", reopened: "Atendimento reaberto", cancelled: "Pedido cancelado" };
+  const detail = (row: CustomerRequestRow) => {
+    const rowAttachments = attachments.filter((file) => file.request_id === row.id);
+    const events = [...(history[row.id]?.items ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+    const rowContact = contactRows.map((item) => contactLinks(item.phone, row.customer_name)).find(Boolean);
+    const isOpen = row.status === "open" || row.status === "answered";
+    const back = listHref(page).split("?")[1] ?? "";
+    const sla = row.status === "open" ? slaStatus(row.created_at, now) : null;
+    const uploadParams = new URLSearchParams({ request_id: row.id });
+    if (back) uploadParams.set("retorno", back);
+    return <AdminPanel key={row.id} className={`a2-service-detail${row.kind === "nao_reconheco" ? " is-urgent" : ""}`}>
+      <div className="a2-service-detail-heading"><div><p className="a2-eyebrow">{KINDS[row.kind] ?? row.kind}</p><h2>{row.customer_name}</h2><p>CPF {canSeeCpf ? formatCpf(row.cpf) : maskCpfLastTwo(row.cpf)} · recebido {formatDateTime(row.created_at)}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</p><small>Protocolo #{row.id.toUpperCase()}{row.responded_at ? ` · respondido ${formatDateTime(row.responded_at)}` : ""}</small></div><div className="a2-service-state">{sla && <AdminBadge tone={sla.late ? "danger" : "warning"}>Prazo: {sla.text}</AdminBadge>}{row.kind === "nao_reconheco" && <AdminBadge tone="danger">Compra não reconhecida</AdminBadge>}<AdminBadge tone={row.status === "open" ? "warning" : row.status === "answered" ? "success" : "neutral"}>{statusLabel(row.status)}</AdminBadge></div></div>
+      <nav className="a2-service-related" aria-label="Ações relacionadas">{canSeeCpf ? <Link className="a2-button is-secondary" href={cpfHref(row.cpf)}>Ficha do cliente</Link> : financialFile && <Link className="a2-button is-secondary" href={financialFile}>Ficha do cliente</Link>}{row.sale_id && appOfSale.get(row.sale_id) && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${appOfSale.get(row.sale_id)}`}>Abrir venda</Link>}{structuredIds.has(row.id) && <Link className="a2-button is-primary" href={`/operador/renegociacoes/${row.id}`}>Analisar renegociação</Link>}<Link className="a2-button is-secondary" href={taskHref(row.id, true)}>Criar pendência</Link><Link className="a2-button is-secondary" href={taskHref(row.id)}>Ver pendências</Link></nav>
+      <div className="a2-service-contact"><div><h3>Contato</h3>{rowContact ? <><a className="a2-button is-secondary" href={rowContact.wa} target="_blank" rel="noreferrer">WhatsApp</a> <a className="a2-button is-secondary" href={rowContact.tel}>Ligar</a></> : <p>Telefone não disponível.</p>}</div>
+        <form action={updateCustomerRequest} className="a2-service-assignment"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltar" value={back} /><label className="a2-field">Responsável<select className="a2-select" name="assignee" defaultValue={teamRes?.error || !teamRes ? "__unavailable" : assigneeOf.get(row.id) ?? ""} disabled={Boolean(teamRes?.error || !teamRes)}><option value="">Sem responsável</option>{teamRes?.error || !teamRes ? <option value="__unavailable">Indisponível</option> : operators.map((item) => <option key={item.user_id} value={item.user_id}>{item.display_name || "Operador"}</option>)}</select></label><label className="a2-field">Tipo do pedido<select className="a2-select" name="kind" defaultValue={row.kind}>{Object.entries(KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><div><AdminSubmit className="is-secondary">Salvar</AdminSubmit> <AdminSubmit className="is-primary" name="mine" value="1">Pegar para mim</AdminSubmit></div></form>
+      </div>
+      <div className="a2-service-thread"><article><small>{row.customer_name} · {formatDateTime(row.created_at)}</small><p>{row.message}</p></article>{row.response && <article className="is-team"><small>CredMaisPay · {formatDateTime(row.responded_at!)}</small><p>{row.response}</p></article>}</div>
+      {rowAttachments.length > 0 && <section className="a2-service-files"><h3>Anexos</h3>{rowAttachments.map((file, index) => <div key={file.id}>{file.storage_removed_at ? <span>Arquivo removido pela política de retenção em {formatDateTime(file.storage_removed_at)}</span> : <a className="a2-button is-secondary" href={`/api/operador/anexo/${file.id}`} target="_blank" rel="noreferrer">{file.mime_type === "application/pdf" ? "PDF" : "Foto"} {index + 1} · {file.superseded_by ? "versão anterior" : "atual"}</a>} <small>Enviado em {formatDateTime(file.created_at)}</small></div>)}</section>}
+      {isOpen && <form action={`/api/operador/atendimentos/anexo?${uploadParams}`} method="post" encType="multipart/form-data" className="a2-service-upload"><input type="hidden" name="request_id" value={row.id} /><label className="a2-field">Anexar arquivo à resposta (visível no app)<input name="file" type="file" required accept="application/pdf,image/png,image/jpeg" /></label><small>PDF, JPG ou PNG, até 10 MB.</small><AdminSubmit className="is-secondary" pendingLabel="Enviando…">Enviar arquivo</AdminSubmit></form>}
+      {isOpen && <form action={answerCustomerRequest} className="a2-service-reply"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltar" value={back} /><div className="a2-field"><label htmlFor={`resp-${row.id}`}>Resposta para {row.customer_name}</label><AdminQuickReplies target={`resp-${row.id}`} replies={replies ?? []} vars={{ nome: row.customer_name, loja: row.store_id ? storeName.get(row.store_id) : undefined }} /><textarea id={`resp-${row.id}`} name="response" rows={4} required minLength={2} maxLength={2000} placeholder="A resposta chega ao cliente pelo app e por WhatsApp ou e-mail." /></div><div><AdminSubmit className="is-primary" pendingLabel="Respondendo…">Responder</AdminSubmit> <AdminSubmit className="is-secondary" name="close" value="1" pendingLabel="Respondendo…">Responder e encerrar</AdminSubmit></div></form>}
+      <AdminPanel title="Notas internas" description="Visíveis apenas para a equipe CredMaisPay." className="a2-service-notes">{noteRes?.error || !noteRes ? <p>Notas indisponíveis no momento.</p> : <>{((noteRes.data ?? []) as InternalNote[]).map((note) => <article key={note.id}><small>{authors.get(note.author_id) ?? "Equipe"} · {formatDateTime(note.created_at)}</small><p>{note.body}</p></article>)}<form action={addInternalNote}><input type="hidden" name="entity" value="customer_request" /><input type="hidden" name="entity_id" value={row.id} /><input type="hidden" name="voltar" value={back} /><label className="a2-field">Nova nota interna<textarea name="body" rows={3} required maxLength={2000} /></label><AdminSubmit className="is-secondary" pendingLabel="Salvando…">Salvar nota</AdminSubmit></form></>}</AdminPanel>
+      {(history[row.id]?.count ?? 0) > 0 && <details className="a2-service-history" open={focusedHistory === row.id || undefined}><summary>Histórico · {history[row.id]?.count} eventos</summary><AdminPagination page={focusedHistory === row.id ? historyPage : 1} count={history[row.id]?.count ?? 0} pageSize={20} href={(eventPage) => `${listHref(page)}&historico=${row.id}&eventos=${eventPage}#detalhe`} label={`Histórico de ${row.customer_name}`} /><ol>{events.map((event) => <li key={event.id}><strong>{historyLabels[event.event_type] ?? "Atualização"}</strong><small>{event.actor_kind === "customer" ? "Cliente" : event.actor_kind === "operator" ? "CredMaisPay" : "Sistema"} · {formatDateTime(event.created_at)}</small>{event.body && <p>{event.body}</p>}</li>)}</ol></details>}
+      <details className="a2-service-manage"><summary>{row.status === "closed" || row.status === "cancelled" ? "Reabrir atendimento" : "Encerrar atendimento"}</summary><form action={manageOperatorCustomerRequest}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="operation" value={row.status === "closed" || row.status === "cancelled" ? "reopen" : "close"} /><input type="hidden" name="voltar" value={back} /><label className="a2-field">Motivo (registrado no histórico)<textarea name="reason" minLength={3} maxLength={300} required /></label><label className="a2-service-confirm"><input type="checkbox" required /> Confirmo a alteração da situação; mensagens e anexos serão preservados.</label><AdminSubmit className="is-secondary">Confirmar alteração</AdminSubmit></form></details>
+    </AdminPanel>;
+  };
+  return <AdminScreen>
+    <AdminHeading eyebrow="Relacionamento com clientes" title="Atendimento" description="Responda pedidos recebidos pelo app, acompanhe prazos e registre o histórico." actions={<Link className="a2-button is-secondary" href="/operador/respostas">Gerenciar respostas prontas</Link>} />
+    <AdminMetrics><AdminMetric label="Aguardando resposta" value={shown(openCount, openError)} /><AdminMetric label="Abertos há mais de 24 h" value={shown(lateCount, lateError)} /><AdminMetric label="Tempo médio · 30 dias" value={avgLabel} /><AdminMetric label="Respondidos · 30 dias" value={metrics?.responded_count ?? "—"} /><AdminMetric label="Avaliação · 30 dias" value={avgStars === null ? "—" : `${avgStars.toFixed(1).replace(".", ",")} / 5`} hint={`${metrics?.rating_count ?? "—"} avaliações`} /></AdminMetrics>
+    <div className="a2-service-alerts">{documentSearchUnavailable && <AdminAlert>Busque por nome, loja ou protocolo.</AdminAlert>}{params.respondido && <AdminAlert tone="success">{params.respondido === "app" ? "Resposta salva no app; o aviso externo não foi enviado." : "Resposta enviada ao cliente."}</AdminAlert>}{params.lote && <AdminAlert tone="success">{params.lote} respostas salvas no app{Number(params.sem_aviso) > 0 ? `; ${params.sem_aviso} sem aviso externo` : ""}{Number(params.falhas) > 0 ? `; ${params.falhas} não puderam ser respondidas` : ""}.</AdminAlert>}{params.equipe && <AdminAlert tone="success">Responsável e tipo atualizados.</AdminAlert>}{params.nota === "1" && <AdminAlert tone="success">Nota interna salva.</AdminAlert>}{params.nota === "erro" && <AdminAlert tone="danger">Não foi possível salvar a nota.</AdminAlert>}{params.anexo === "1" ? <AdminAlert tone="success">Arquivo enviado. O cliente pode ver o anexo no app.</AdminAlert> : params.anexo && <AdminAlert tone="danger">{UPLOAD_FLAGS[params.anexo] ?? UPLOAD_FLAGS.erro}</AdminAlert>}{params.atualizado && <AdminAlert tone="success">Situação atualizada e motivo registrado no histórico.</AdminAlert>}{historyError && <AdminAlert tone="warning">Não foi possível carregar todo o histórico.</AdminAlert>}{params.erro && <AdminAlert tone="danger">{params.erro === "lote_limite" ? `Marque no máximo ${BULK_REPLY_LIMIT} pedidos por vez.` : params.erro === "lote" ? "Escolha pedidos abertos e uma resposta pronta sem campos pendentes." : params.erro === "salvar" ? "Não foi possível salvar. Atualize a página e tente novamente." : "Escreva uma resposta de 2 a 2000 caracteres."}</AdminAlert>}{requestedId && !selected && <AdminAlert tone="warning">Não foi possível abrir o atendimento selecionado.</AdminAlert>}{error && <AdminAlert tone="danger">Não foi possível carregar os pedidos.</AdminAlert>}{storesError && <AdminAlert tone="warning">Não foi possível carregar as lojas.</AdminAlert>}{!metrics && <AdminAlert tone="warning">Indicadores temporariamente indisponíveis.</AdminAlert>}</div>
+    <div className="a2-service-workspace"><AdminPanel title="Pedidos" description={`${result?.count ?? 0} no filtro`} className="a2-service-list">
+      <AdminSearchForm to="/operador/atendimentos" className="a2-service-search"><input type="hidden" name="filtro" value={filter} /><label className="a2-field">Buscar<input name="q" maxLength={100} defaultValue={term} placeholder={canSeeCpf ? "Nome, CPF ou protocolo" : "Nome ou protocolo"} /></label><label className="a2-field">Loja<select className="a2-select" name="loja" defaultValue={storeId}><option value="">Todas</option>{(storeOptions ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label><AdminSubmit className="is-secondary">Buscar</AdminSubmit></AdminSearchForm>
+      <nav className="a2-service-tabs" aria-label="Filtrar por situação">{[["abertos", "Aguardando"], ["respondidos", "Respondidos"], ["encerrados", "Encerrados"], ["nao-reconhece", "Não reconhece"], ["todos", "Todos"]].map(([value, label]) => <Link key={value} href={listHref(1, value)} aria-current={filter === value ? "page" : undefined}>{label}</Link>)}</nav>
+      {canReplyInBulk && <form id="bulk-reply" action={answerSelectedRequests} className="a2-service-bulk"><input type="hidden" name="voltar" value={returnQuery} /><label className="a2-field">Resposta para os pedidos selecionados<select className="a2-select" name="template" required defaultValue=""><option value="" disabled>Escolher resposta pronta</option>{(replies ?? []).map((reply) => <option key={reply.id} value={reply.id}>{reply.title}</option>)}</select></label><AdminBulkReplySubmit formId="bulk-reply" /></form>}
+      {!error && rows.length === 0 ? <div className="a2-empty"><strong>{filter === "abertos" ? "Nenhum pedido aguardando" : "Nenhum pedido encontrado"}</strong><p>Pedidos enviados pelo app aparecerão aqui.</p></div> : <ul className="a2-service-items">{rows.map((row) => { const sla = row.status === "open" ? slaStatus(row.created_at, now) : null; return <li key={row.id}><div>{canReplyInBulk && row.status === "open" && <label className="screen-reader-only">Selecionar pedido de {row.customer_name}<input type="checkbox" form="bulk-reply" name="ids" value={row.id} /></label>}<Link href={openHref(row.id)} aria-current={active?.id === row.id ? "true" : undefined} className={active?.id === row.id ? "is-active" : ""}><span className="a2-service-avatar" aria-hidden="true">{row.customer_name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "?"}</span><span><strong>{row.customer_name}</strong><small>{KINDS[row.kind] ?? row.kind}{row.store_id ? ` · ${storeName.get(row.store_id) ?? ""}` : ""}</small><span>{row.message}</span></span><span><time>{waitLabel(row.created_at)}</time><AdminBadge tone={row.status === "open" ? "warning" : row.status === "answered" ? "success" : "neutral"}>{statusLabel(row.status)}</AdminBadge>{sla && <small>{sla.text}</small>}</span></Link></div></li>; })}</ul>}
+      {!error && <AdminPagination page={page} count={result?.count ?? 0} pageSize={pageSize} href={listHref} label="Páginas de atendimentos" />}
+    </AdminPanel><div className="a2-service-detail-column"><AdminReplyDraftGuard />{active ? detail(active) : <AdminPanel title="Selecione um pedido"><p>As mensagens, anexos, histórico e ações aparecem aqui.</p></AdminPanel>}</div></div>
+    <details className="a2-service-insights"><summary>Indicadores detalhados e respostas prontas</summary><div className="a2-service-insight-grid"><AdminPanel title="Respostas prontas" description="Aparecem também no campo de resposta.">{(replies ?? []).length === 0 ? <p>Nenhuma resposta pronta cadastrada.</p> : (replies ?? []).slice(0, 3).map((reply) => <article key={reply.id}><strong>{reply.title}</strong><p>{reply.body.length > 90 ? `${reply.body.slice(0, 90)}…` : reply.body}</p></article>)}<Link className="a2-button is-secondary" href="/operador/respostas">Gerenciar respostas</Link></AdminPanel>{metrics && <><AdminPanel title="Pedidos por dia · 14 dias"><ol className="a2-service-days" aria-label="Pedidos por dia nos últimos 14 dias">{metrics.days.map(({ day, count }) => <li key={day} title={`${count} pedido(s)`}><i style={{ height: 4 + Math.round(count / dayMax * 64) }} /><span>{day.slice(8)}</span><small>{count}</small></li>)}</ol></AdminPanel><AdminPanel title="Tipos de pedido · 30 dias"><ul className="a2-service-kinds">{metrics.kinds.map(({ kind, count }) => <li key={kind}><span>{KINDS[kind] ?? kind}</span><i><b style={{ width: `${Math.round(count / kindMax * 100)}%` }} /></i><strong>{count}</strong></li>)}</ul></AdminPanel></>}</div></details>
+  </AdminScreen>;
 }
