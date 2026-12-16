@@ -86,7 +86,7 @@ test("open invites show the true count and allow reaching the 101st invite", asy
   assert.match(html, /Links enviados \(101\)/);
   assert.match(html, />Convite QA 1<\/strong>/);
   assert.doesNotMatch(html, />Convite QA (2|102|103|104)<\/strong>/);
-  assert.match(html, /P\u00c3\u00a1gina 3 de 3/);
+  assert.match(html, /P\u00e1gina 3 de 3/);
   const lookup = queries.find(query => query.table === "store_signup_invites");
   assert.deepEqual(lookup.bounds, [100, 149]);
   assert.deepEqual(lookup.orders, [["created_at", false], ["id", false]]);
@@ -100,7 +100,7 @@ test("paging the matrix invitations keeps its scope and safe return link", async
   assert.match(html, /Convites abertos da matriz/);
   assert.match(html, />Convite QA 1<\/strong>/);
   assert.doesNotMatch(html, /Convite de outra matriz/);
-  assert.match(html, /P\u00c3\u00a1gina 2 de 2/);
+  assert.match(html, /P\u00e1gina 2 de 2/);
   assert.ok(html.includes(`ver=links&amp;matriz=${matrixId}&amp;voltar=filtro%3Datencao%26pagina%3D3#convites-abertos`));
   assert.deepEqual(queries.find(query => query.table === "store_signup_requests").bounds, [0, 49]);
 });

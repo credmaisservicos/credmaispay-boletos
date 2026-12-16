@@ -80,7 +80,7 @@ async function setup() {
 test("the filtered gallery reaches the 201st matching old material and retains literal search", async () => {
   const { queries, render } = await setup();
   const html = await render({ ...filter, pagina: "5" });
-  assert.match(html, /P\u00c3\u00a1gina 5 de 5/);
+  assert.match(html, /P\u00e1gina 5 de 5/);
   assert.match(html, /<strong>Cartaz Ótica 100%_\* \[X\] #201<\/strong>/);
   assert.match(html, /<strong>Cartaz Ótica 100%_\* \[X\] #205<\/strong>/);
   assert.doesNotMatch(html, /literal-decoy|ativo<\/strong>|#200<\/strong>/);
@@ -109,6 +109,6 @@ test("a missing gallery page links to its filtered first page and unsupported fi
   assert.match(html, /tipo=cartaz&amp;situacao=desativados/);
   assert.match(html, />Voltar/);
   const defaults = await render({ tipo: "constructor", situacao: "invalid" });
-  assert.match(defaults, /P\u00c3\u00a1gina 1 de 9/);
+  assert.match(defaults, /P\u00e1gina 1 de 9/);
   assert.doesNotMatch(defaults, /tipo=constructor|situacao=invalid/);
 });
