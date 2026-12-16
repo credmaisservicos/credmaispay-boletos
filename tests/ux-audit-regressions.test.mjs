@@ -18,7 +18,8 @@ test("dark theme and operator shell retain readable status colors and responsive
   assert.ok(contrast("#795300", "#fff3d9") >= 4.5);
   assert.match(admin, /\.a2-queue-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(250px, 310px\);/);
   assert.match(admin, /\.a2-queue-layout \{ grid-template-columns: minmax\(0, 1fr\);/);
-  assert.match(read("src/app/operador/analise/operator-analysis.css"), /\.a2-analysis-signals/);
+  assert.match(read("src/app/operador/analise/operator-analysis.css"), /\.credit-analysis-signals/);
+  assert.match(read("src/app/operador/fila/operator-queue.css"), /\.credit-queue-page \.a2-queue-layout/);
 });
 test("UnitGuard never releases a page of another unit: only a matching unit unblocks it, a failure offers retry or choice", () => {
   const guard = read("src/components/store/unit-guard.tsx");
