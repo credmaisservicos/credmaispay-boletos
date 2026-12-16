@@ -19,6 +19,8 @@ function loadPage(area, authorization) {
   const imports = {
     "react/jsx-runtime": jsx,
     "next/link": { __esModule: true, default: "Link" },
+    "./operator-finance.css": {},
+    "@/components/operator/admin-ui": new Proxy({}, { get: (_target, key) => String(key) }),
     "@/lib/store/daily-cash": { financePeriod },
     "@/components/finance-workspace": { FinanceHeading: "FinanceHeading", FinanceSummary: "FinanceSummary", FinanceTools: "FinanceTools" },
     "@/components/operator/related-nav": { OperatorRelatedNav: "OperatorRelatedNav" },
@@ -40,6 +42,7 @@ function loadPage(area, authorization) {
 function find(tree, type) {
   if (!tree) return [];
   if (Array.isArray(tree)) return tree.flatMap((item) => find(item, type));
+  if (typeof tree.type === "function") return find(tree.type(tree.props), type);
   return [...(tree.type === type ? [tree.props] : []), ...find(tree.props?.children, type)];
 }
 
@@ -54,11 +57,11 @@ test("the operator workspace keeps open exceptions, approvals and failed sends d
     }) },
   }));
   const tree = await page();
-  const metrics = find(tree, "FinanceSummary")[0].metrics;
+  const metrics = find(tree, "AdminMetric");
   assert.deepEqual(metrics.map((metric) => metric.value), [7, 4, 2, 1, 3]);
-  assert.ok(metrics.some((metric) => metric.href === "/operador/repasses?filtro=autorizadas#historico"));
-  const links = find(tree, "FinanceTools").flatMap(({ items }) => items.map((item) => item.href));
+  const links = find(tree, "Link").map(({ href }) => href);
   assert.ok(links.includes("/operador/conciliacao"));
+  assert.ok(links.includes("/operador/repasses?filtro=autorizadas#historico"));
   assert.ok(!links.includes("/operador/tesouraria") && !links.includes("/operador/custos") && !links.includes("/operador/cobrancas/lote"));
 });
 
@@ -79,7 +82,7 @@ test("an authorized operator can return to their most recent financial review", 
       return query;
     } },
   }));
-  const links = find(await page(), "FinanceTools").flatMap(({ items }) => items.map((item) => item.href));
+  const links = find(await page(), "Link").map(({ href }) => href);
   assert.deepEqual(calls, [["reviewed_by", "operator-qa"]]);
   assert.ok(links.includes("/operador/conciliacao?historico=1&tipo=payment_problem&ref=event-qa"));
 });

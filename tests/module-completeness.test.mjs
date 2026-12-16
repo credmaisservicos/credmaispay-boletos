@@ -20,7 +20,7 @@ function load(path, imports) {
     if (name === "react/jsx-runtime" || name === "node:crypto") return require(name);
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
-    if (name === "./goal-form") return components;
+    if (name === "./goal-form" || name === "./operator-reconciliation-actions") return components;
     if (name.endsWith(".css")) return {};
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts", {});
     throw Error(`Unexpected import ${name}`);
@@ -44,7 +44,7 @@ test("reconciliation uses a database page and its filtered total, including the 
   }).default;
   const tree = await page({ searchParams: Promise.resolve({ tipo: "unknown_charge", pagina: "3" }) });
   assert.ok(calls.some(call => call.name === "operator_reconciliation_page" && call.params.p_page === 3 && call.params.p_kind === "unknown_charge"));
-  const pager = nodes(tree, node => node.type === "ListPagination")[0];
+  const pager = nodes(tree, node => node.type === "AdminPagination")[0];
   assert.ok(pager);
   assert.equal(pager.props.count, 225);
   assert.equal(pager.props.page, 3);
@@ -78,7 +78,7 @@ test("reconciliation review history keeps the exact reference and filters throug
   assert.ok(calls.some(call => call.join("|") === "eq|resolution_type|reprocessed"));
   assert.ok(calls.some(call => call.join("|") === "not|reopened_at|is|"));
   assert.ok(calls.some(call => call.join("|") === "range|100|199"));
-  const pager = nodes(tree, node => node.type === "ListPagination")[0];
+  const pager = nodes(tree, node => node.type === "AdminPagination")[0];
   const params = new URL(pager.props.href(3), "https://test").searchParams;
   assert.equal(params.get("referencia"), reference);
   assert.equal(params.get("natureza"), "payment");

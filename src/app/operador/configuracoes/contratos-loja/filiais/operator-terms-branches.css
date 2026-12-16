@@ -1,0 +1,7 @@
+.a2-terms-branches { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.a2-terms-branches li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px; border: 1px solid var(--admin-line); border-radius: 10px; }
+.a2-terms-branches li > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.a2-terms-branches small { color: var(--admin-muted); font-size: 11px; }
+.a2-terms-branches form { flex: none; }
+.a2-terms-branch-state { display: grid; justify-items: end; gap: 4px; text-align: right; }
+@media (max-width: 520px) { .a2-terms-branches li { align-items: flex-start; flex-direction: column; } .a2-terms-branch-state { justify-items: start; text-align: left; } }

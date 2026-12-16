@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { OperatorRelatedNav } from "@/components/operator/related-nav";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TaskCard } from "@/components/operator/task-card";
 import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { ErrorNote } from "@/components/ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDateTime } from "@/lib/ui/labels";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
-import "./reminders.css";
+import "./operator-tasks.css";
 
 type Task = { id: string; title: string; due_at: string; application_id: string | null; done_at: string | null; updated_at: string; customer_request_id:string|null; aftersale_event_id:string|null; repeat_rule: string | null; store_id: string | null; customer_id: string | null };
 const nowIso = () => new Date().toISOString();
@@ -62,41 +62,43 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const card = (task: Task) => <TaskCard key={`${task.id}:${task.updated_at}`} stores={stores} task={{ ...task, customerHref: customerHref(task.customer_id), dueLocal: brDateTime(task.due_at), dueLabel: formatDateTime(task.due_at), doneLabel: task.done_at ? formatDateTime(task.done_at) : null, overdue: !task.done_at && Date.parse(task.due_at) <= now }} />;
   const list = (items: Task[]) => <ul className="reminders-list">{items.map(card)}</ul>;
 
-  return <div className="page-content ob-page reminders-page">
-    <div className="ob-hello"><div><h1>Meus lembretes</h1></div>
-      <div className="ob-acts"><nav className="ob-chips" aria-label="Filtros"><Link className="ob-chip" href="/operador/tarefas" aria-current={done ? undefined : "page"}>Agenda</Link><Link className="ob-chip" href="/operador/tarefas?filtro=feitas" aria-current={done ? "page" : undefined}>Concluídos</Link></nav></div></div>
-    <OperatorRelatedNav current="tarefas" />
-    {params.tarefa && <div className="info-banner" role="status">Lembrete criado.</div>}
-    {params.editada && <div className="info-banner" role="status">Lembrete atualizado.</div>}
-    {params.feita && <div className="info-banner reminders-feedback" role="status"><span>Lembrete concluído.{params.repetido && <> O próximo já foi criado. <Link className="table-link" href="/operador/tarefas#rem-next-title">Consultar a agenda</Link></>}{params.repetir && " Não foi possível criar o próximo da repetição."}</span><Link className="button-secondary" href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></div>}
-    {params.reaberta && <div className="info-banner" role="status">Lembrete reaberto. Ele voltou para a agenda e receberá um novo aviso no horário agendado.</div>}
-    {params.excluida && <div className="info-banner" role="status">Lembrete excluído.</div>}
-    {params.erro && <ErrorNote>{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : params.erro === "cpf" ? "Não encontramos um cliente com este CPF. Confira o número ou deixe o campo em branco." : params.erro === "salvar" || params.erro === "excluir" ? "Não foi possível alterar este lembrete. Atualize a página e tente de novo; só quem criou o lembrete pode mudá-lo." : "Não foi possível criar o lembrete. Informe o que fazer e quando."}</ErrorNote>}
-    {error && <ErrorNote retry>Não foi possível carregar os lembretes.</ErrorNote>}
-    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
-    {!done && <section className="ob-card rem-new" aria-label="Criar lembrete">
-      <TaskQuickAdd key={params.erro ?? "create"} back="/operador/tarefas" initialOpen={params.erro === "tarefa" || params.erro === "cpf"} stores={stores} />
-    </section>}
-    {done ? <section className="ob-card" aria-labelledby="rem-done-title"><div className="ob-head"><h2 id="rem-done-title">Concluídos</h2><span className="ob-chip">{visibleTasks.length}</span></div>
-        {visibleTasks.length ? list(visibleTasks) : <p className="ob-ghost">Os lembretes que você concluir aparecem aqui, com a data da conclusão, e podem ser reabertos.</p>}
-        {visibleTasks.length === 300 && <p className="form-microcopy">Mostrando os 300 concluídos mais recentes.</p>}</section> : <>
-      <div className="reminders-grid">
-        <section className="ob-card" aria-labelledby="rem-now-title">
-          <div className="ob-head"><h2 id="rem-now-title">Lembretes pendentes</h2></div>
-          {late.length > 0 && <div className="rem-group" id="dia-atrasados"><div className="ob-head"><h3>Vencidos</h3><span className="ob-chip">{late.length}</span></div>{list(late)}</div>}
-          <div className="rem-group" id={'dia-' + week[0].key}>
-            <div className="ob-head"><h3>Hoje</h3><span className="ob-chip">{today.length}</span></div>
-            {today.length ? list(today) : <p className="ob-ghost">Nenhum lembrete para hoje.</p>}
-          </div>
-        </section>
-        <section className="ob-card" aria-labelledby="rem-next-title"><div className="ob-head"><h2 id="rem-next-title">Próximos dias</h2></div>
-          {next.length ? next.map((group) => <div key={group.key} id={`dia-${group.key}`} className="rem-group"><div className="ob-head"><h3>{group.label}</h3><span className="ob-chip">{group.tasks.length}</span></div>{list(group.tasks)}</div>) : <p className="ob-ghost">Nenhum lembrete agendado depois de hoje.</p>}
-          {tasks.length === 300 && <p className="form-microcopy">Mostrando os 300 lembretes mais próximos.</p>}</section>
-      </div>
-      <details className="ob-card ob-fold rem-week">
-        <summary className="disclosure-button">Calendário da semana</summary>
-        <ol className="ob-week" aria-label="Próximos 7 dias">{week.map((day, index) => { const count = byDay(day.key).length; const inner = <><span>{day.weekday}</span><b>{count}</b><span>{day.date}</span></>; return <li key={day.key} className={index === 0 ? "is-today" : undefined} aria-current={index === 0 ? "date" : undefined}>{count > 0 ? <a href={`#dia-${day.key}`}>{inner}</a> : <div>{inner}</div>}</li>; })}</ol>
-      </details>
-    </>}
-  </div>;
+  return <AdminScreen>
+    <div className="ot-page">
+      <AdminHeading eyebrow="Rotina" title="Meus lembretes" description="Organize retornos, ligações e tarefas por prazo."
+        actions={<nav className="ot-view-tabs" aria-label="Visualização de lembretes"><Link className="a2-button is-secondary" href="/operador/tarefas" aria-current={done ? undefined : "page"}>Agenda</Link><Link className="a2-button is-secondary" href="/operador/tarefas?filtro=feitas" aria-current={done ? "page" : undefined}>Concluídos</Link></nav>} />
+      {params.tarefa && <AdminAlert tone="success">Lembrete criado.</AdminAlert>}
+      {params.editada && <AdminAlert tone="success">Lembrete atualizado.</AdminAlert>}
+      {params.feita && <AdminAlert tone="success"><span>Lembrete concluído.{params.repetido && <> O próximo já foi criado. <Link href="/operador/tarefas#rem-next-title">Consultar a agenda</Link></>}{params.repetir && " Não foi possível criar o próximo da repetição."}</span> <Link href="/operador/tarefas?filtro=feitas">Ver concluídos</Link></AdminAlert>}
+      {params.reaberta && <AdminAlert tone="success">Lembrete reaberto. Ele voltou para a agenda e receberá um novo aviso no horário agendado.</AdminAlert>}
+      {params.excluida && <AdminAlert tone="success">Lembrete excluído.</AdminAlert>}
+      {params.erro && <AdminAlert tone="danger">{params.erro === "editar" ? "Não foi possível salvar o lembrete. Informe o que fazer (2 a 200 caracteres) e quando." : params.erro === "cpf" ? "Não encontramos um cliente com este CPF. Confira o número ou deixe o campo em branco." : params.erro === "salvar" || params.erro === "excluir" ? "Não foi possível alterar este lembrete. Atualize a página e tente de novo; só quem criou o lembrete pode mudá-lo." : "Não foi possível criar o lembrete. Informe o que fazer e quando."}</AdminAlert>}
+      {error && <ErrorNote retry>Não foi possível carregar os lembretes.</ErrorNote>}
+      {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
+      {!done && <AdminPanel title="Novo lembrete" description="Crie um aviso pessoal com data e horário definidos." className="ot-create"><TaskQuickAdd key={params.erro ?? "create"} back="/operador/tarefas" initialOpen={params.erro === "tarefa" || params.erro === "cpf"} stores={stores} /></AdminPanel>}
+      {done ? <AdminPanel title="Concluídos" description="Lembretes finalizados que podem ser reabertos." actions={<AdminBadge>{visibleTasks.length}</AdminBadge>}>
+        {visibleTasks.length ? list(visibleTasks) : <AdminEmpty title="Nenhum lembrete concluído" description="Os lembretes finalizados aparecerão aqui." />}
+        {visibleTasks.length === 300 && <p className="ot-limit-note">Mostrando os 300 concluídos mais recentes.</p>}
+      </AdminPanel> : <>
+        <AdminMetrics>
+          <AdminMetric label="Vencidos" value={late.length} hint="Precisam de atenção" />
+          <AdminMetric label="Hoje" value={today.length} hint="Agendados para hoje" />
+          <AdminMetric label="Próximos" value={upcoming.length} hint="Depois de hoje" />
+        </AdminMetrics>
+        <div className="ot-schedule">
+          <AdminPanel title="Pendentes" description="Tarefas que ainda precisam de ação">
+            {late.length > 0 && <div className="ot-group" id="dia-atrasados"><h3>Vencidos <AdminBadge tone="danger">{late.length}</AdminBadge></h3>{list(late)}</div>}
+            <div className="ot-group" id={'dia-' + week[0].key}><h3 id="rem-today-title">Hoje <AdminBadge>{today.length}</AdminBadge></h3>{today.length ? list(today) : <AdminEmpty title="Dia livre" description="Nenhum lembrete para hoje." />}</div>
+          </AdminPanel>
+          <AdminPanel title="Próximos dias" description="Agenda futura organizada por data">
+            {next.length ? next.map((group) => <div key={group.key} id={`dia-${group.key}`} className="ot-group"><h3>{group.label} <AdminBadge>{group.tasks.length}</AdminBadge></h3>{list(group.tasks)}</div>) : <AdminEmpty title="Sem próximos lembretes" description="Não há tarefas agendadas depois de hoje." />}
+            {tasks.length === 300 && <p className="ot-limit-note">Mostrando os 300 lembretes mais próximos.</p>}
+          </AdminPanel>
+        </div>
+        <details className="a2-panel ot-week">
+          <summary>Calendário da semana</summary>
+          <ol aria-label="Próximos 7 dias">{week.map((day, index) => { const count = byDay(day.key).length; const inner = <><span>{day.weekday}</span><b>{count}</b><span>{day.date}</span></>; return <li key={day.key} className={index === 0 ? "is-today" : undefined} aria-current={index === 0 ? "date" : undefined}>{count > 0 ? <a href={`#dia-${day.key}`}>{inner}</a> : <div>{inner}</div>}</li>; })}</ol>
+        </details>
+      </>}
+    </div>
+  </AdminScreen>;
 }

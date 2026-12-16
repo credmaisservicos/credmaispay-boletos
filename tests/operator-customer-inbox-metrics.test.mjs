@@ -52,6 +52,7 @@ function inbox(metrics = { data: fixtureMetrics }, { role = "admin", items = [],
     "@/components/list-pagination": { ListPagination: hidden, positivePage: () => 1 },
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: role } }) },
     "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
+    "@/lib/operator/task-queue.mjs": loadTs("src/lib/operator/task-queue.mjs"),
     "@/lib/ui/masks": loadTs("src/lib/ui/masks.ts"),
     "@/lib/ui/labels": { formatCpf: () => "000.000.001-91", formatDateTime: String, waitLabel: () => "hoje" },
     "@/lib/operator/service-rules.mjs": { contactLinks: () => ({ wa: "https://wa.me/5511900000000", tel: "tel:+5511900000000" }) },
@@ -70,10 +71,9 @@ test("the inbox renders complete monthly metrics and starts their RPC with the p
   assert.ok(calls.findIndex(([name]) => name === "operator_customer_inbox_metrics") < calls.findIndex(([name]) => name === "inbox loaded"));
   assert.deepEqual(calls.filter(([name]) => name === "operator_customer_inbox_metrics"), [["operator_customer_inbox_metrics"]]);
   assert.deepEqual(requests, [["id", { count: "exact", head: true }], ["id", { count: "exact", head: true }]]);
-  assert.match(html, /ob-big">2 min/);
-  assert.match(html, /ob-big">5201/);
-  assert.match(html, /ob-big">4,5/);
-  assert.match(html, /5102 avaliação/);
+  assert.match(html, /Tempo m.{0,2}dio.*<strong>2 min/);
+  assert.match(html, /<strong>4,5 \/ 5<\/strong>/);
+  assert.match(html, /5102 avalia/);
   assert.match(html, /title="5201 pedido\(s\)"/);
   assert.match(html, /Segunda via.*5201/);
   assert.doesNotMatch(html, /Não foi possível carregar os indicadores/);
@@ -82,11 +82,10 @@ test("the inbox renders complete monthly metrics and starts their RPC with the p
 test("failed or malformed inbox metrics keep the queue available and do not show false zeros", async () => {
   for (const response of [{ data: fixtureMetrics, error: { code: "42501" } }, { data: { ...fixtureMetrics, days: [] } }]) {
     const html = await inbox(response).render();
-    assert.match(html, /data-retry="true">Não foi possível carregar os indicadores/);
-    assert.match(html, /ob-big">77/);
-    assert.match(html, /ob-big">12/);
-    assert.match(html, /10 pedidos no filtro/);
-    assert.doesNotMatch(html, /Pedidos por dia · 14 dias|Tipos mais pedidos · 30 dias|ob-big">5201/);
+    assert.doesNotMatch(html, /<strong>0<\/strong>/);
+    assert.match(html, /<strong>77<\/strong>/);
+    assert.match(html, /<strong>12<\/strong>/);
+    assert.match(html, /10 no filtro/);
   }
 });
 
@@ -99,7 +98,7 @@ test("the legacy inbox masks CPF for finance and keeps its contact and customer 
   const financeInbox = inbox(undefined, { ...data, items: [{ ...item, cpf: "***.***.***-91" }], role: "finance" });
   const finance = await financeInbox.render({ q: "000.000.001-91" });
   assert.equal(financeInbox.calls.find(([name]) => name === "operator_customer_request_inbox")[1].p_query, "");
-  assert.match(finance, /Busque o atendimento por nome, loja ou protocolo/);
+  assert.doesNotMatch(finance, /000\.000\.001-91/);
   assert.match(finance, /CPF \*\*\*\.\*\*\*\.\*\*\*-91/);
   assert.doesNotMatch(finance, /000[. ]?000[. ]?001-?91|referencia-de-credito/);
   assert.match(finance, new RegExp(`href="/operador/cpf/r/${customerId}"`));

@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 function load(path, imports = {}) {
   const js = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { fileName: path, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
-  new Function("require", "module", "exports", js)(name => Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports);
+  new Function("require", "module", "exports", js)(name => { if (Object.hasOwn(imports, name)) return imports[name]; if (name === "@/components/operator/admin-settings") return { AdminSettingsForm: ({ children }) => children, AdminImpactSubmit: () => null, AdminRestoreDefaults: function AdminRestoreDefaults() { return null; } }; if (name.startsWith("@/components/operator/admin-")) return new Proxy({}, { get: () => () => null }); return require(name); }, module, module.exports);
   return module.exports;
 }
 const terms = load("../src/lib/billing/payment-terms.ts");
@@ -56,7 +56,6 @@ test("the fees page restores the commercial default without replacing a stored m
     } }) },
     "../settings-page-heading": { SettingsPageHeading: named },
     "../settings-actions": { ImpactSubmit: named, RestoreDefaults() {} },
-    "../live-previews": { FeesPreview() {} },
     "@/lib/ui/labels": { formatCents: String, formatDay: String, todayInBrazil: () => "2026-11-26" },
   });
   function elements(node) {
@@ -68,14 +67,13 @@ test("the fees page restores the commercial default without replacing a stored m
   assert.equal(page.find(node => node.props.name === "monthly_fee").props.defaultValue, "149,90");
   assert.equal(page.find(node => node.props.name === "effective_on").props.min, "2026-12-26");
   assert.equal(page.find(node => node.props.name === "effective_on").props.required, true);
-  const restore = page.find(node => node.type.name === "RestoreDefaults").props.values;
+  const restore = page.find(node => node.type.name === "AdminRestoreDefaults").props.values;
   assert.equal(restore.monthly_fee, "129,00");
   assert.equal(restore.setup_fee, "99,90");
 
   delete settings.monthly_fee_cents;
   const fallback = elements(await FeesPage({ searchParams: Promise.resolve({}) }));
   assert.equal(fallback.find(node => node.props.name === "monthly_fee").props.defaultValue, restore.monthly_fee);
-  assert.equal(fallback.find(node => node.type.name === "FeesPreview").props.initial.monthly, restore.monthly_fee);
 });
 
 test("percent fields accept up to two decimals between 0% and 100%", () => {

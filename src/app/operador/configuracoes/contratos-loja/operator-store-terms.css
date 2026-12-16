@@ -1,0 +1,26 @@
+.a2-terms-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.a2-terms-form { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(220px, 1fr) auto; align-items: end; gap: 10px; }
+.a2-terms-form input { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 12px; }
+.a2-terms-form .a2-settings-savebar { grid-column: 1 / -1; }
+.a2-terms-history, .a2-terms-closures ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.a2-terms-history > li, .a2-terms-closures li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid var(--admin-line); border-radius: 7px; }
+.a2-terms-history li > div, .a2-terms-closures li > div:first-child { display: grid; gap: 4px; }
+.a2-terms-history strong, .a2-terms-closures li strong { font-size: 11px; }
+.a2-terms-history small, .a2-terms-closures li small { color: var(--admin-muted); font-size: 10px; }
+.a2-terms-closures { display: grid; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--admin-line); }
+.a2-terms-closures > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.a2-terms-closures h3, .a2-terms-units h3 { margin: 0; font-size: 13px; }
+.a2-terms-documents { display: grid; gap: 7px; margin-top: 14px; }
+.a2-terms-documents > details, .a2-terms-units > details { padding: 10px; border: 1px solid var(--admin-line); border-radius: 7px; }
+.a2-terms-documents > details > summary, .a2-terms-units > details > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 650; cursor: pointer; }
+.a2-terms-documents > details[open] > div { margin-top: 12px; }
+.a2-terms-documents h4 { margin: 0 0 6px; font-size: 10px; }
+.a2-terms-documents pre, .a2-terms-units pre { max-height: 560px; overflow: auto; margin: 0; padding: 10px; border-radius: 6px; background: var(--admin-canvas); font: inherit; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.a2-terms-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.a2-terms-units { display: grid; gap: 8px; margin-top: 14px; }
+.a2-terms-units > header p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
+.a2-terms-units > details[open] > p { margin: 8px 0; color: #9d4f00; font-size: 10px; }
+.a2-terms-units > details[open] > pre { margin-top: 9px; }
+.a2-terms-decision { display: grid; gap: 9px; margin-top: 14px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-canvas); }
+.a2-terms-decision > p { margin: 0; color: var(--admin-muted); font-size: 10px; }
+@media (max-width: 760px) { .a2-terms-form { grid-template-columns: minmax(0, 1fr); } .a2-terms-compare { grid-template-columns: minmax(0, 1fr); } }

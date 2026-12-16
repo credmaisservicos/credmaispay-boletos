@@ -1,23 +1,24 @@
-import { OperatorDeadlineAlerts } from "@/components/operator/deadline-alerts";
 import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
-import { InstallApp } from "@/app/cliente/install-app";
-import { AppShell } from "@/components/app-shell";
-import { TopbarTools } from "@/components/shell/topbar-tools";
+import { AdminShell, type AdminNavGroup } from "@/components/operator/admin-shell";
+import { AdminDisplayPreferences } from "@/components/operator/admin-display-preferences";
+import { AdminPreviewNotice } from "@/components/operator/admin-preview-notice";
+import { AdminDeadlineNotice } from "@/components/operator/admin-deadline-notice";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
-import { PreviewStrip } from "@/components/preview-strip";
 import { loadPlatformNotice } from "@/lib/notice";
 import { loadOperatorAccess, requireOperator } from "@/lib/operator/context";
 import { OPERATOR_FUNCTION_HOME, OPERATOR_FUNCTION_LABELS } from "@/lib/operator/function-roles";
 import { loadOperatorCounts } from "@/lib/nav-counts";
 import { operatorCan } from "@/lib/operator/permissions";
+import { operatorNavigation } from "@/lib/operator/navigation";
 import "@/styles/operador-wave.css";
 import "@/styles/operator-bento.css";
 import "@/styles/operator-motion.css";
 import "@/styles/shadcn.css";
 import "@/styles/operator-typography.css";
+import "@/styles/operator-admin-v2.css";
 
 export const metadata: Metadata = {
   title: "CredMaisPay Boletos",
@@ -28,8 +29,8 @@ export const metadata: Metadata = {
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const access = await loadOperatorAccess();
   if (access?.operatorFunction) return <>
-    <header className="page-content ob-hello"><Link className="ob-chip" href={OPERATOR_FUNCTION_HOME}>{OPERATOR_FUNCTION_LABELS[access.operatorFunction]}</Link>
-      <form action={signOut}><button className="ob-btn" type="submit">Sair</button></form>
+    <header className="operator-function-header"><Link className="a2-button is-secondary" href={OPERATOR_FUNCTION_HOME}>{OPERATOR_FUNCTION_LABELS[access.operatorFunction]}</Link>
+      <form action={signOut}><button className="a2-button is-secondary" type="submit">Sair</button></form>
     </header>
     <main>{children}</main>
   </>;
@@ -37,11 +38,15 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   const operatorRole = context.membership?.operator_role;
   const counts = loadOperatorCounts(context.client, context.user.id, operatorRole === "admin", operatorCan(operatorRole, "credit")).catch(() => ({}));
   const notice = await loadPlatformNotice(context.client, context.membership);
-  return <AppShell area="operator" navigationScope={context.user.id} role="operator" operatorRole={operatorRole} notice={notice} counts={counts}
-    operatorTools={<><InstallApp variant="compact" /><TopbarTools /></>}>
+  const groups: AdminNavGroup[] = operatorNavigation(operatorRole).map((group) => ({
+    ...group,
+    items: group.items.map(({ icon: Icon, ...item }) => ({ ...item, icon: <Icon size={16} aria-hidden="true" /> })),
+  }));
+  const roleLabel = ({ admin: "Administrador", analyst: "Analista de crédito", finance: "Financeiro", support: "Atendimento", operator: "Operador" } as Record<string, string>)[operatorRole ?? ""] ?? "Operador";
+  return <AdminShell groups={groups} roleLabel={roleLabel} notice={notice} counts={counts} tools={<AdminDisplayPreferences />}>
     <RegisterServiceWorker area="panel" />
-    <PreviewStrip area="operator" />
-    <OperatorDeadlineAlerts />
+    <AdminPreviewNotice />
+    <AdminDeadlineNotice />
     {children}
-  </AppShell>;
+  </AdminShell>;
 }

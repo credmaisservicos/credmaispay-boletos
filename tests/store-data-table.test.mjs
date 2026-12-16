@@ -57,8 +57,10 @@ test("each native table declares an enclosing scroll wrapper rather than relying
         while (parent && !ts.isJsxElement(parent)) parent = parent.parent;
         const wrapper = parent?.openingElement;
         const attributes = wrapper?.attributes.getText() ?? "";
+        const isSharedAdminTable = wrapper?.tagName.getText() === "AdminTable";
+        const isAdminTableFrame = attributes.includes('className="a2-table-frame"');
         const isOverviewScroll = path === join(root, "app/loja/page.tsx") && /className="overview-table-scroll" role="region" tabIndex=\{0\}/.test(attributes);
-        if (wrapper?.tagName.getText() !== "TableScroll" && !attributes.includes("overflow-x-auto") && !isOverviewScroll) {
+        if (wrapper?.tagName.getText() !== "TableScroll" && !attributes.includes("overflow-x-auto") && !isOverviewScroll && !isSharedAdminTable && !isAdminTableFrame) {
           missing.push(`${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
         }
       }

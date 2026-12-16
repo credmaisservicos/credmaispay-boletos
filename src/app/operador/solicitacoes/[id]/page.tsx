@@ -7,7 +7,7 @@ import { ApplicationManagementMenu } from "@/components/application-management-m
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Clock3, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
+import { ArrowLeft, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { writeOffInstallment } from "@/app/actions/compliance";
@@ -42,7 +42,7 @@ import { assignApplication, confirmCreditSecondReview } from "@/app/actions/impr
 import { PendingSubmit } from "@/components/pending-submit";
 import { setApplicationPriorityOnSheet } from "@/app/actions/application-detail";
 import { DetailNavigation } from "./tab-hash-redirect";
-import "./ficha-solicitacao.css";
+import "./operator-application-detail.css";
 import { ApplicationChat, type ApplicationMessage } from "@/components/application-chat";
 import { sendCollectionNow } from "@/app/actions/collection-send";
 import { confirmAgreementProposal, notifyStoreAboutLateCustomer } from "@/app/actions/wave2";
@@ -58,6 +58,7 @@ import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { NextStepCard } from "@/components/store/next-step-card";
 import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, waitLabel } from "@/lib/ui/labels";
+import { AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 const REQUESTED_DOCUMENT_LABELS: Record<string, string> = { ...DOCUMENT_LABELS, bank_statement: "Extratos bancários", income: "Comprovante de renda", other: "Outro documento" };
@@ -164,50 +165,47 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   </ul>;
 
   return <DetailNavigation current={tab} available={tabs.map(([name]) => name)} queueReturn={queueReturn}>
-    <div className="ob-acts sd-back"><Link href={queueReturn} className="ob-btn"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="ob-btn">Todas as solicitações</Link>}</div>
+    <AdminScreen>
+    <div className="osd-page">
+    <div className="sd-action-row sd-back"><Link href={queueReturn} className="a2-button is-secondary"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="a2-button is-secondary">Todas as solicitações</Link>}</div>
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
     {canCredit && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/>}
 
-    <header className="ob-card ob-dark sd-head om-rise">
-      <div className="sd-id">
-        <div>
-          <p className="ob-label">{application.protocol}</p>
-          <h1>{company?.legal_name ?? customer.full_name}</h1>
-          <p className="ob-label">{store ? <Link href={`/operador/lojas/${store.id}`}>{store.name}</Link> : "Loja"} · <Clock3 size={12} className="mr-1 inline" aria-hidden="true" />recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</p>
-        </div>
-        <div className="ob-chips">
-          <ApplicationStatus status={application.status} />
-          {application.customer_waiting && application.status === "submitted" && <span className="ob-chip">Cliente aguardando na loja</span>}
-          {prioritized && <span className="ob-chip is-on">Prioridade</span>}
-          {assignment && <span className="ob-chip">{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</span>}
-        </div>
-        <div className="ob-acts sd-quick-actions">{nextId && <Link href={analysisHref} className="ob-btn">Próxima da fila →</Link>}{!company && canCredit && <Link href={cpfHref(customer.cpf)} className="ob-btn">Visão do CPF</Link>}</div>
-      </div>
-      <section className="sd-offer" aria-label="Resumo da proposta">
-        <div><span>{application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"}</span><strong>{formatCents(application.proposed_sale_amount_cents)}</strong></div>
-        <div><span>Entrada</span><strong>{Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"}</strong></div>
-        <div className="sd-offer-installments"><span>Prazo</span><strong>{application.proposed_installment_count} × {formatCents(application.proposed_installment_cents)}</strong><small>{frequencyLabel(application.proposed_payment_frequency)} · 1ª em {formatDay(application.proposed_first_due_on)}</small></div>
-      </section>
-    </header>
+    <AdminHeading eyebrow={application.protocol} title={company?.legal_name ?? customer.full_name}
+      description={`${store?.name ?? "Loja"} · recebida ${formatDateTime(receivedAt)} (${waitLabel(receivedAt)})`}
+      actions={<div className="osd-statuses"><ApplicationStatus status={application.status} />
+        {application.customer_waiting && application.status === "submitted" && <AdminBadge tone="warning">Cliente na loja</AdminBadge>}
+        {prioritized && <AdminBadge tone="info">Prioridade</AdminBadge>}
+        {assignment && <AdminBadge tone={assignment.user_id === user.id ? "success" : "neutral"}>{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</AdminBadge>}
+        {nextId && <Link className="a2-button is-primary" href={analysisHref}>Próxima da fila</Link>}
+        {!company && canCredit && <Link className="a2-button is-secondary" href={cpfHref(customer.cpf)}>Visão do CPF</Link>}
+      </div>} />
+    <AdminPanel title="Proposta recebida" className="osd-offer-panel">
+      <AdminMetrics>
+        <AdminMetric label={application.proposed_cash_price_cents != null ? "Preço no crediário" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
+        <AdminMetric label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
+        <AdminMetric label="Parcelamento" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)}`} hint={`${frequencyLabel(application.proposed_payment_frequency)} · 1ª em ${formatDay(application.proposed_first_due_on)}`} />
+      </AdminMetrics>
+    </AdminPanel>
     <div className="sd-bar">
-      <nav className="ob-chips" aria-label="Seções da solicitação">
-        {tabs.map(([name, label]) => <Link key={name} className="ob-chip" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
+      <nav className="sd-tabs" aria-label="Seções da solicitação">
+        {tabs.map(([name, label]) => <Link key={name} className="a2-button is-secondary" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
       </nav>
-      <div className="ob-acts sd-actions">
-        {(inReview || waitingStore) && <Link className="ob-btn is-dark" href={analysisAnchor(waitingStore ? "pendencia" : "documentos")}>{waitingStore ? "Ver pendência" : "Conferir documentos"}</Link>}
-        {canDecide && <Link className="ob-btn" href={`${tabHref("analise")}&pedir=documentos#analise`}>Pedir documentos</Link>}
-        {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit">Assumir análise</button></form>}
+      <div className="sd-action-row sd-actions">
+        {(inReview || waitingStore) && <Link className="a2-button is-primary" href={analysisAnchor(waitingStore ? "pendencia" : "documentos")}>{waitingStore ? "Ver pendência" : "Conferir documentos"}</Link>}
+        {canDecide && <Link className="a2-button is-secondary" href={`${tabHref("analise")}&pedir=documentos#analise`}>Pedir documentos</Link>}
+        {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="a2-button is-secondary" type="submit">Assumir análise</button></form>}
         {(application.status !== "draft" || storeLine) && <details className="sd-options">
-          <summary className="ob-btn">Mais ações <span aria-hidden="true">▾</span></summary>
-          <div className="ob-acts">
-            {canCredit && inReview && <Link className="ob-btn" href={sequenceHref}>Analisar em sequência</Link>}
-            {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && <form action={assignApplication}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="user_id" value={user.id}>Atribuir a mim</button></form>}
-            {canCredit && application.status === "submitted" && <form action={setApplicationPriorityOnSheet}><input type="hidden" name="application_id" value={application.id} /><button className="ob-btn" type="submit" name="priority" value={prioritized ? "0" : "1"}>{prioritized ? "Tirar prioridade" : "Marcar prioridade"}</button></form>}
-            {application.status !== "draft" && <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Abrir conversa</Link>}
-            {storeLine && <a className="ob-btn" href={storeLine.tel}><Phone size={14} aria-hidden="true" />Ligar para a loja</a>}
+          <summary className="a2-button is-secondary">Mais ações <span aria-hidden="true">▾</span></summary>
+          <div className="sd-action-row">
+            {canCredit && inReview && <Link className="a2-button is-secondary" href={sequenceHref}>Analisar em sequência</Link>}
+            {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && <form action={assignApplication}><input type="hidden" name="application_id" value={application.id} /><button className="a2-button is-secondary" type="submit" name="user_id" value={user.id}>Atribuir a mim</button></form>}
+            {canCredit && application.status === "submitted" && <form action={setApplicationPriorityOnSheet}><input type="hidden" name="application_id" value={application.id} /><button className="a2-button is-secondary" type="submit" name="priority" value={prioritized ? "0" : "1"}>{prioritized ? "Tirar prioridade" : "Marcar prioridade"}</button></form>}
+            {application.status !== "draft" && <Link className="a2-button is-secondary" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Abrir conversa</Link>}
+            {storeLine && <a className="a2-button is-secondary" href={storeLine.tel}><Phone size={14} aria-hidden="true" />Ligar para a loja</a>}
           </div>
         </details>}
       </div>
@@ -217,14 +215,14 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {erro === "prioridade" && <div className="form-error mb-4" role="alert">Não foi possível mudar a prioridade. Atualize a página e confira o status.</div>}
     {restriction && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF na lista interna de restrição</strong> desde {formatDateTime(restriction.created_at)}: {restriction.reason}. É um aviso para a análise; a decisão continua sua. <Link className="table-link action-control" href="/operador/restricoes">Ver lista</Link></div>}
     {linkedLate.length > 0 && <div className="form-error mb-4" role="alert"><ShieldAlert size={14} className="mr-1 inline" /><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`${cpfHref(customer.cpf)}#mesma-pessoa`}>Ver vínculos</Link></div>}
-    {similarity?.error && <p className="ob-quiet" role="status">Sinais de cadastros parecidos indisponíveis.</p>}
+    {similarity?.error && <p className="sd-muted" role="status">Sinais de cadastros parecidos indisponíveis.</p>}
     {similarityGroups.length > 0 && <aside className="info-banner" aria-label="Cadastro parecido">
       <strong>Cadastro parecido</strong><p>Confira os documentos dos cadastros indicados antes de decidir.</p>
       <ul className="flex flex-wrap gap-2">{similarityGroups.map(group => <li key={group.group_id}>
-        <Link className="ob-chip" href={customerComparisonHref(group.group_id, application.id)}>{SIMILARITY_LABELS[group.reason]}</Link>
+        <Link className="a2-button is-secondary" href={customerComparisonHref(group.group_id, application.id)}>{SIMILARITY_LABELS[group.reason]}</Link>
       </li>)}</ul>
     </aside>}
-    {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">{waitingStore ? "Pedido enviado. A ficha fica aguardando a loja." : "Decisão registrada e enviada à loja."}{nextId && <Link href={analysisHref} className="button-primary">Analisar a próxima</Link>}</div>}
+    {query.decidida && <div className="info-banner flex flex-wrap items-center justify-between gap-2" role="status">{waitingStore ? "Pedido enviado. A ficha fica aguardando a loja." : "Decisão registrada e enviada à loja."}{nextId && <Link href={analysisHref} className="a2-button is-primary">Analisar a próxima</Link>}</div>}
     {query.contato && <div className="info-banner" role="status">Contato de cobrança registrado.</div>}
     {query.perda && <div className="info-banner" role="status">{query.perda === "desfeita" ? "Baixa como perda desfeita. A parcela voltou à carteira normal." : "Parcela baixada como perda. A dívida continua em aberto e pode ser cobrada; um pagamento depois conta como perda recuperada."}</div>}
     {erro === "perda" && <div className="form-error mb-4" role="alert">Não foi possível baixar como perda. Informe o motivo e confira se a parcela está em aberto há 90 dias ou mais.</div>}
@@ -272,7 +270,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       {requestedDocuments.length > 0 ? <ul className="sd-requested-documents" aria-label="Documentos solicitados">
         {requestedDocuments.map((type) => <li key={type}>{requestedLabel(type)}</li>)}
       </ul> : null}
-      <Link className="ob-btn" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Acompanhar conversa</Link>
+      <Link className="a2-button is-secondary" href={`${tabHref("conversa")}#conversa`}><MessageSquare size={14} aria-hidden="true" />Acompanhar conversa</Link>
     </section>}
     <div className="sd-analysis-layout">
       <section className="sd-analysis-group" aria-labelledby="sd-analysis-summary-title">
@@ -325,7 +323,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 {canCredit && <details className="boleto-details"><summary className="row-subtle-link">{flag ? "Alterar marcação" : "Marcar problema"}<span className="screen-reader-only"> em {label}</span></summary>
                   <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
                     <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
-                    <button className="button-secondary" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}
+                    <button className="a2-button is-secondary" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}
               </li>;
             })}
           </ul> : <p className="text-xs text-muted">Nenhum documento ativo.</p>}
@@ -366,7 +364,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           </div>}
           {decision.action === "approved" && <p className="status-explainer !mt-0 mb-2">Em relação à proposta: valor {Number(decision.approved_sale_amount_cents) === Number(application.proposed_sale_amount_cents) ? "igual" : `${formatCents(Number(decision.approved_sale_amount_cents))} (proposta ${formatCents(Number(application.proposed_sale_amount_cents))})`} · entrada {Number(decision.approved_entry_cents) === Number(application.proposed_entry_cents) ? "igual" : `${formatCents(Number(decision.approved_entry_cents))} (proposta ${formatCents(Number(application.proposed_entry_cents))})`} · parcelas {decision.approved_installment_count === application.proposed_installment_count ? "iguais" : `${decision.approved_installment_count}x (proposta ${application.proposed_installment_count}x)`}.</p>}
           <div className="decision-reason">{decision.reason || (decision.action === "approved" ? "Proposta aprovada." : "Sem observação adicional.")}</div>
-          {sale && <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
+          {sale && <Link href={`/crediario/carnes/${sale.id}`} className="a2-button is-secondary mt-3"><ReceiptText size={14} /> Abrir carnê da venda</Link>}
         </section>}
         {canCredit && (secondReview || (!preview && secondReviewError) || query.erro === "revisao2") && <section className="detail-card" id="revisao2">
           <h2>Segunda revisão de crédito</h2>
@@ -376,7 +374,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {secondReview?.confirmed_at
             ? <p>Conferência registrada em {formatDateTime(secondReview.confirmed_at)}.</p>
             : secondReview && <p>Conferência pendente de outro analista. Limite aplicável: {formatCents(secondReview.threshold_cents)}.</p>}
-          {secondReview?.can_confirm && !preview && <form action={confirmCreditSecondReview} className="decision-form">
+          {secondReview?.can_confirm && !preview && <form action={confirmCreditSecondReview} className="sd-form">
             <input type="hidden" name="application_id" value={application.id} />
             <input type="hidden" name="decision_id" value={secondReview.decision_id} />
             {query.queue_return && <input type="hidden" name="queue_return" value={queueReturn} />}
@@ -384,7 +382,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               <label htmlFor="second-review-note">Observação (opcional)</label>
               <textarea id="second-review-note" name="note" maxLength={500} rows={2} />
             </div>
-            <PendingSubmit className="button-primary" pendingLabel="Registrando…">Confirmar segunda revisão</PendingSubmit>
+            <PendingSubmit className="a2-button is-primary" pendingLabel="Registrando…">Confirmar segunda revisão</PendingSubmit>
           </form>}
         </section>}
         {!company && ["submitted", "in_review", "needs_information"].includes(application.status) && <AnalysisInsights commitment={commitment as Commitment | null} signals={(signals ?? []) as Signal[]} />}
@@ -429,8 +427,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
                 <td>{item.installment_number}/{sale.installment_count}</td>
                 <td>{formatDay(item.due_on)}</td>
                 <td className="font-bold">{formatCents(item.amount_cents)}</td>
-                <td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{item.written_off_at && <span className="status-pill status-declined ml-1" title={`Em ${formatDateTime(item.written_off_at)}`}>baixada como perda</span>}</td>
-                <td>{href ? <><a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a>{canFinance && !["paid", "cancelled"].includes(item.status) && <AsaasBoletoForm kind="installment" id={item.id} reissue />}</> : item.status === "scheduled" ? <>{canFinance && <AsaasBoletoForm kind="installment" id={item.id} />}<ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="button-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction></> : <span className="text-muted">—</span>}</td>
+                <td>{item.agreement_id ? <span className="sd-status is-review">Renegociada</span> : <span className={`sd-status ${display.tone.replace("status-", "is-")}`}>{display.label}</span>}{item.written_off_at && <span className="sd-status is-danger ml-1" title={`Em ${formatDateTime(item.written_off_at)}`}>baixada como perda</span>}</td>
+                <td>{href ? <><a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a>{canFinance && !["paid", "cancelled"].includes(item.status) && <AsaasBoletoForm kind="installment" id={item.id} reissue />}</> : item.status === "scheduled" ? <>{canFinance && <AsaasBoletoForm kind="installment" id={item.id} />}<ModalAction label="Registrar boleto" title="Registrar boleto"><form action={registerInstallmentBoleto} className="boleto-form"><input type="hidden" name="installment_id" value={item.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} /><label>Link HTTPS do boleto<input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required /></label><label>Linha digitável (opcional)<input name="digitable_line" maxLength={120} inputMode="numeric" /></label><button className="a2-button is-primary !min-h-9" type="submit">Salvar boleto</button></form></ModalAction></> : <span className="text-muted">—</span>}</td>
                 <td>{item.status === "paid" ? <div className="grid gap-1"><span className="text-muted">Pago{item.paid_method === "manual" ? " (baixa manual)" : ""}</span>{canFinance && item.paid_method === "manual" && sale.status !== "cancelled" && <ReversePaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} />}</div> : item.status === "cancelled" ? <span className="text-muted">Cancelada</span> : <div className="grid gap-1"><ManualPaymentForm kind="installment" id={item.id} returnTo={`/operador/solicitacoes/${application.id}`} today={today} title={`Parcela ${item.installment_number}/${sale.installment_count} · ${formatCents(Number(item.amount_cents))}`} /><CancelForm action={cancelInstallment} hidden={{ installment_id: item.id, application_id: application.id }} summary="Cancelar parcela" warning="A parcela deixa de ser cobrada e seus lembretes são cancelados e o boleto aberto no Asaas é cancelado automaticamente." button="Cancelar parcela" />{canFinance && !item.written_off_at && item.due_on <= writeOffCutoff && <CancelForm action={writeOffInstallment} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} summary="Baixar como perda" warning="Marca contábil para parcela vencida há 90 dias ou mais. A dívida não é perdoada: continua em aberto e pode ser cobrada." button="Baixar como perda" />}{canFinance && item.written_off_at && <ConfirmAction action={reverseWriteOff} hidden={{ installment_id: item.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Desfazer perda" warning="Tira a marca contábil de perda (ex.: baixa feita por engano). A parcela continua em aberto na cobrança." confirmLabel="Confirmo desfazer a perda"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction>}</div>}</td>
               </tr>;
             })}
@@ -463,8 +461,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <p>Acompanhe no histórico o pagamento da CredMaisPay à loja.</p>
       {advanceError && <p className="panel-error" role="alert">Não foi possível consultar a referência da transferência.</p>}
       <div className="inline-actions">
-        <Link className="button-secondary" href={`/operador/repasses?${new URLSearchParams({ loja: application.store_id, q: application.protocol })}#historico`}>Ver antecipação no histórico</Link>
-        {advance?.provider_transfer_id && <Link className="button-secondary" href={`/operador/conciliacao?${new URLSearchParams({ historico: "1", tipo: "payout_event", ref: advance.provider_transfer_id })}`}>Buscar conferências da transferência</Link>}
+        <Link className="a2-button is-secondary" href={`/operador/repasses?${new URLSearchParams({ loja: application.store_id, q: application.protocol })}#historico`}>Ver antecipação no histórico</Link>
+        {advance?.provider_transfer_id && <Link className="a2-button is-secondary" href={`/operador/conciliacao?${new URLSearchParams({ historico: "1", tipo: "payout_event", ref: advance.provider_transfer_id })}`}>Buscar conferências da transferência</Link>}
       </div>
     </section>}
 
@@ -482,15 +480,15 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
           {(proposals ?? []).filter((row) => ["pending", "accepted"].includes(row.status)).map((row) => <div key={row.id} className="status-explainer">
             Proposta {row.status === "accepted" ? <strong>aceita pelo cliente</strong> : "aguardando o cliente"}: {row.entry_cents > 0 ? `entrada ${formatCents(Number(row.entry_cents))} + ` : ""}{row.installment_count}x {formatCents(Number(row.part_cents))} · total {formatCents(Number(row.total_cents))} · 1ª em {formatDay(row.first_due_on)}
             {row.status === "pending" && canFinance && <div className="mt-1"><ConfirmAction action={withdrawAgreementProposal} hidden={{ id: row.id, return_to: `/operador/solicitacoes/${application.id}` }} label="Retirar proposta" warning="O cliente não consegue mais aceitar esta proposta. Fica registrado na auditoria." confirmLabel="Confirmo a retirada da proposta"><label>Motivo (obrigatório)<input name="reason" required minLength={3} maxLength={300} /></label></ConfirmAction></div>}
-            {row.status === "accepted" && <form action={confirmAgreementProposal} className="mt-1"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="back" value={`/operador/solicitacoes/${application.id}`} /><button className="button-primary" type="submit">Criar o acordo aceito</button></form>}
+            {row.status === "accepted" && <form action={confirmAgreementProposal} className="mt-1"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="back" value={`/operador/solicitacoes/${application.id}`} /><button className="a2-button is-primary" type="submit">Criar o acordo aceito</button></form>}
           </div>)}
           {sale.status === "active" && <form action={sendCollectionNow} className="inline-actions mb-3">
             <input type="hidden" name="sale_id" value={sale.id} /><input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}#cobranca`} />
-            <button className="button-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
-            <button className="button-secondary" type="submit" name="channel" value="email">Cobrar por e-mail</button>
+            <button className="a2-button is-primary" type="submit" name="channel" value="whatsapp">Cobrar agora no WhatsApp</button>
+            <button className="a2-button is-secondary" type="submit" name="channel" value="email">Cobrar por e-mail</button>
             {canFinance && <>
-              <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
-              <a className="button-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
+              <a className="a2-button is-secondary" href={`/operador/cobranca/carta?venda=${sale.id}`}>Carta (PDF)</a>
+              <a className="a2-button is-secondary" href={`/operador/cobranca/carta?venda=${sale.id}&tipo=notificacao`}>Notificação extrajudicial</a>
             </>}
           </form>}
           {sale.status === "active" && <form action={notifyStoreAboutLateCustomer} className="mb-3"><input type="hidden" name="application_id" value={application.id} /><button className="table-link" type="submit">Avisar a loja sobre o atraso (mensagem na conversa)</button></form>}
@@ -510,7 +508,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {application.status === "draft" && <section className="detail-card" id="conversa"><h2>Conversa com a loja</h2><p className="status-explainer">A conversa abre quando a loja envia a solicitação.</p></section>}
       </div>
       <aside className="sd-col">
-        <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
+        <Link href={`/operador/suporte?solicitacao=${application.id}#novo`} className="a2-button is-secondary"><LifeBuoy size={14} /> Abrir chamado com a loja sobre esta solicitação</Link>
         {store && <Link href={`/operador/lojas/${store.id}`} className="panel-more !border-0">Ver cadastro da loja {store.name}</Link>}
         <TaskQuickAdd applicationId={application.id} saleId={sale?.id} back={`/operador/solicitacoes/${application.id}?aba=conversa`} />
       </aside>
@@ -535,6 +533,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         </section>
       </aside>
     </div>}
+    </div>
+    </AdminScreen>
   </DetailNavigation>;
 }
 

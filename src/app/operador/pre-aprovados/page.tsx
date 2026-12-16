@@ -1,20 +1,18 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import type { CSSProperties } from "react";
 import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals";
 import { editPreapproval, extendPreapprovals, remindStoreAboutOffers, revokePreapprovals } from "@/app/actions/credit-lists";
-import { ConfirmAction } from "@/components/confirm-action";
-import { ModalAction } from "@/components/modal-action";
-import { CountUp } from "@/components/operator/count-up";
-import { CsvButton } from "@/components/operator/csv-button";
+import { AdminConfirmAction } from "@/components/operator/admin-confirm-action";
+import { AdminCsvButton } from "@/components/operator/admin-csv-button";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
-import { ListPagination, positivePage } from "@/components/list-pagination";
+import { positivePage } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatCpf, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { CopyMessage } from "./copy-message";
-import "./pre-aprovados.css";
+import { OperatorPreapprovalDisclosure } from "./operator-preapproval-disclosure";
+import "./operator-preapprovals.css";
 
 const PAGE_SIZE = 50;
 const FILTERS = { active: "Em vigor", expiring: "Vencem em 7 dias", history: "Vencidas e revogadas" } as const;
@@ -81,91 +79,83 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
   const storeName = new Map(storeRows.map((row) => [row.id, row.name]));
   const suggestions = (candidates ?? []) as { id: string; cpf: string; full_name: string; store_name: string }[];
 
-  const grantForm = (cpf = "") => <form action={grantPreapproval} className="boleto-form">
+  const grantForm = (cpf = "") => <form action={grantPreapproval} className="opa-form">
     <input type="hidden" name="return_to" value={self} />
     <label>CPF<input name="cpf" required inputMode="numeric" autoComplete="off" pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="CPF com 11 números" defaultValue={cpf} /></label>
     <label>Valor (R$)<input name="amount" required inputMode="decimal" placeholder="3.000,00" /></label>
     <label>Parcelas no máximo (opcional)<input name="max_installments" inputMode="numeric" pattern="\d{1,2}" /></label>
     <label>Válida até<input name="valid_until" type="date" required min={today} /></label>
     <label>Observação (opcional)<input name="note" maxLength={300} /></label>
-    <button className="button-primary" type="submit">Conceder pré-aprovado</button>
+    <button className="a2-button is-primary" type="submit">Conceder pré-aprovado</button>
   </form>;
 
-  return <div className="page-content ob-page pa-page">
-    <header className="ob-hello">
-      <div><p>Crédito liberado para a próxima compra. Nada é aprovado sozinho: cada compra passa pela análise.</p><h1>Crédito pré-aprovado</h1></div>
-    </header>
-    {params.preaprovado && <div className="info-banner" role="status">{({ revogado: "Pré-aprovação revogada.", prorrogado: "Validade prorrogada em 30 dias.", editado: "Pré-aprovação atualizada." } as Record<string, string>)[params.preaprovado] ?? "Pré-aprovação concedida."}{params.n && /^\d+$/.test(params.n) ? ` (${params.n})` : ""}</div>}
-    {params.erro && <div className="form-error" role="alert">{MESSAGES[params.erro] ?? MESSAGES.preaprovado}</div>}
+  return <AdminScreen><div className="opa-page">
+    <AdminHeading eyebrow="Crédito" title="Pré-aprovados" description="Ofertas válidas para a próxima compra. Cada solicitação continua passando por análise humana." actions={<OperatorPreapprovalDisclosure label="Conceder pré-aprovado" title="Nova oferta">{grantForm()}</OperatorPreapprovalDisclosure>} />
+    {params.preaprovado && <AdminAlert tone="success">{({ revogado: "Pré-aprovação revogada.", prorrogado: "Validade prorrogada em 30 dias.", editado: "Pré-aprovação atualizada." } as Record<string, string>)[params.preaprovado] ?? "Pré-aprovação concedida."}{params.n && /^\d+$/.test(params.n) ? ` (${params.n})` : ""}</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">{MESSAGES[params.erro] ?? MESSAGES.preaprovado}</AdminAlert>}
     {error && <ErrorNote retry>Não foi possível carregar a lista.</ErrorNote>}
-    <div className="ob-card pa-bar" role="toolbar" aria-label="Ações de pré-aprovados">
-      <ModalAction label="+ Conceder pré-aprovado" title="Conceder pré-aprovado" triggerClassName="ob-btn is-dark">{grantForm()}</ModalAction>
-      <Link className="ob-btn" href={href({ sugeridos: !withSuggestions })}>{withSuggestions ? "Ocultar sugeridos" : "Sugeridos pelo histórico"}</Link>
-      <span className="pa-sep" aria-hidden="true" />
+    <AdminPanel className="opa-actions" title="Ações em lote" description="Selecione ofertas em vigor abaixo para aplicar uma alteração.">
+      <div className="opa-action-buttons" role="toolbar" aria-label="Ações de pré-aprovados">
+      <Link className="a2-button" href={href({ sugeridos: !withSuggestions })}>{withSuggestions ? "Ocultar sugestões" : "Ver sugestões"}</Link>
       <input type="hidden" form="pa-bulk" name="return_to" value={self} />
-      <button className="ob-btn" type="submit" form="pa-bulk" formAction={extendPreapprovals}>Prorrogar selecionados por 30 dias</button>
-      <button className="ob-btn" type="submit" form="pa-bulk" formAction={revokePreapprovals}>Revogar selecionados</button>
-      <CsvButton filename="pre-aprovados.csv" label="Exportar" rows={[["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"], ...rows.map((row) => [row.full_name ?? "", row.cpf, (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","), row.max_installments ? String(row.max_installments) : "", row.valid_until, row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida"])]} />
-    </div>
-    <ListToolbar action="/operador/pre-aprovados" label="Buscar por nome ou CPF" sealedSearch hidden={{ filtro: filter !== "active" ? filter : "" }}
-      search={{ name: "q", value: q, maxLength: 100, placeholder: "Nome ou CPF", id: "preapproval-search" }}
-      clearHref={q || ref ? `/operador/pre-aprovados${filter !== "active" ? `?filtro=${filter}` : ""}` : undefined}
-      tabs={(Object.keys(FILTERS) as Filter[]).map((key) => ({ label: FILTERS[key], href: href({ filtro: key }), current: key === filter }))} tabsLabel="Situação" />
-    {!error && (rows.length > 0 || page === 1) && <p className="ob-quiet">{total} pré-aprovação(ões) · página {page} de {totalPages}</p>}
+      <button className="a2-button" type="submit" form="pa-bulk" formAction={extendPreapprovals}>Prorrogar 30 dias</button>
+      <button className="a2-button is-danger" type="submit" form="pa-bulk" formAction={revokePreapprovals}>Revogar selecionados</button>
+      <AdminCsvButton filename="pre-aprovados.csv" label="Exportar CSV" rows={[["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"], ...rows.map((row) => [row.full_name ?? "", row.cpf, (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","), row.max_installments ? String(row.max_installments) : "", row.valid_until, row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida"])]} />
+      </div>
+    </AdminPanel>
+    <AdminPanel className="opa-filter-panel" title="Ofertas" description={`${total} registro(s) · página ${page} de ${totalPages}`}>
+      <nav className="opa-tabs" aria-label="Situação das ofertas">{(Object.keys(FILTERS) as Filter[]).map(key => <Link key={key} href={href({ filtro: key })} aria-current={filter === key ? "page" : undefined}>{FILTERS[key]}</Link>)}</nav>
+      <form className="opa-search" action="/operador/pre-aprovados" method="get">{filter !== "active" && <input type="hidden" name="filtro" value={filter} />}<label>Buscar por nome ou CPF<input name="q" value={q} maxLength={100} placeholder="Digite um nome ou CPF" /></label><button className="a2-button is-primary" type="submit">Buscar</button>{(q || ref) && <Link className="a2-button" href={`/operador/pre-aprovados${filter !== "active" ? `?filtro=${filter}` : ""}`}>Limpar</Link>}</form>
+    </AdminPanel>
     <form id="pa-bulk" />
-    {!error && rows.length === 0 ? <div className="ob-card"><div className="ob-ghost">{page > 1 ? "Esta página não tem pré-aprovações." : `Nenhum registro neste filtro${q ? " para esta busca" : ""}.`}</div></div>
-      : <ul className="pa-coupons om-stagger">{rows.map((row) => {
+    {!error && rows.length === 0 ? <AdminEmpty title={page > 1 ? "Esta página não tem ofertas" : `Nenhuma oferta neste filtro${q ? " para esta busca" : ""}`} />
+      : <ul className="opa-coupons">{rows.map((row) => {
         const active = !row.revoked_at && row.valid_until >= today;
         const span = Math.max(1, (Date.parse(`${row.valid_until}T23:59:59-03:00`) - Date.parse(row.created_at)) / 86_400_000);
         const left = Math.max(0, Math.ceil((Date.parse(`${row.valid_until}T23:59:59-03:00`) - Date.parse(`${today}T12:00:00-03:00`)) / 86_400_000));
         const person = personOf.get(row.cpf);
-        return <li key={row.id} className={`pa-coupon om-lift${active ? "" : " is-off"}${active && left <= 7 ? " is-soon" : ""}`}>
-          <div className="pa-coupon-main">
-            <div className="pa-coupon-top"><small>{person ? storeName.get(person.store_id) ?? "Loja" : "Sem cadastro em loja"}</small>{active && <label className="pa-pick"><input type="checkbox" form="pa-bulk" name="selection" value={`${row.id}:${row.valid_until}`} aria-label={`Selecionar ${row.full_name ?? row.cpf}`} /></label>}</div>
-            <strong className="pa-amount">{formatCents(Number(row.amount_cents))}</strong>
-            <Link className="row-title" href={`${cpfHref(row.cpf)}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
-            <small className="text-muted">CPF {formatCpf(row.cpf)} · {row.max_installments ? `em até ${row.max_installments}x` : "parcelas pela regra da loja"}{row.note ? ` · ${row.note}` : ""}</small>
-            <span className="pa-life" role="img" aria-label={active ? `${left} dia(s) de validade` : "Fora da validade"}><i className="om-grow" style={{ width: `${active ? Math.min(100, left / span * 100) : 0}%` }} /></span>
-            <small className="text-muted">{row.revoked_at ? "Revogada" : active ? `Vence em ${left} dia(s) · ${formatDay(row.valid_until)}` : `Venceu em ${formatDay(row.valid_until)}`}{remindedOn.has(row.id) ? ` · lembrete enviado em ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(remindedOn.get(row.id)!))}` : ""}</small>
+        return <li key={row.id} className={`opa-coupon${active ? "" : " is-off"}${active && left <= 7 ? " is-soon" : ""}`}>
+          <div className="opa-coupon-main">
+            <div className="opa-coupon-top"><small>{person ? storeName.get(person.store_id) ?? "Loja" : "Sem cadastro em loja"}</small>{active && <label><input type="checkbox" form="pa-bulk" name="selection" value={`${row.id}:${row.valid_until}`} aria-label={`Selecionar ${row.full_name ?? row.cpf}`} /></label>}</div>
+            <strong className="opa-amount">{formatCents(Number(row.amount_cents))}</strong>
+            <Link className="opa-name" href={`${cpfHref(row.cpf)}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
+            <small className="opa-muted">CPF {formatCpf(row.cpf)} · {row.max_installments ? `em até ${row.max_installments}x` : "parcelas pela regra da loja"}{row.note ? ` · ${row.note}` : ""}</small>
+            <span className="opa-life" role="img" aria-label={active ? `${left} dia(s) de validade` : "Fora da validade"}><i style={{ width: `${active ? Math.min(100, left / span * 100) : 0}%` }} /></span>
+            <small className="opa-muted">{row.revoked_at ? "Revogada" : active ? `Vence em ${left} dia(s) · ${formatDay(row.valid_until)}` : `Venceu em ${formatDay(row.valid_until)}`}{remindedOn.has(row.id) ? ` · lembrete enviado em ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(remindedOn.get(row.id)!))}` : ""}</small>
           </div>
-          <div className="pa-coupon-stub"><b>{row.revoked_at ? "—" : active ? left : 0}</b>dias</div>
-          <div className="pa-coupon-acts">
-            {active && <form action={extendPreapprovals}><input type="hidden" name="selection" value={`${row.id}:${row.valid_until}`} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit">Prorrogar 30 dias</button></form>}
-            {active && <ModalAction label="Editar limite" title="Editar limite" triggerClassName="ob-chip">
-              <form action={editPreapproval} className="boleto-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="return_to" value={self} />
+          <div className="opa-coupon-stub"><b>{row.revoked_at ? "—" : active ? left : 0}</b>dias</div>
+          <div className="opa-coupon-actions">
+            {active && <form action={extendPreapprovals}><input type="hidden" name="selection" value={`${row.id}:${row.valid_until}`} /><input type="hidden" name="return_to" value={self} /><button className="a2-button" type="submit">Prorrogar 30 dias</button></form>}
+            {active && <OperatorPreapprovalDisclosure label="Editar limite" title="Editar limite">
+              <form action={editPreapproval} className="opa-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="return_to" value={self} />
                 <label>Valor (R$)<input name="amount" required inputMode="decimal" defaultValue={(Number(row.amount_cents) / 100).toFixed(2).replace(".", ",")} /></label>
                 <label>Parcelas no máximo (opcional)<input name="max_installments" inputMode="numeric" pattern="\d{1,2}" defaultValue={row.max_installments ?? ""} /></label>
                 <label>Válida até<input name="valid_until" type="date" required min={today} defaultValue={row.valid_until} /></label>
-                <button className="button-primary" type="submit">Salvar</button></form></ModalAction>}
-            {active && person && <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={person.store_id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit">Avisar a loja</button></form>}
-            <Link className="ob-chip" href={`${cpfHref(row.cpf)}#pre-aprovado`}>Ver cliente</Link>
-            {active && <ConfirmAction action={revokePreapproval} hidden={{ id: row.id, return_to: self }} label="Revogar" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" />}
+                <button className="a2-button is-primary" type="submit">Salvar</button></form></OperatorPreapprovalDisclosure>}
+            {active && person && <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={person.store_id} /><input type="hidden" name="return_to" value={self} /><button className="a2-button" type="submit">Avisar a loja</button></form>}
+            <Link className="a2-button" href={`${cpfHref(row.cpf)}#pre-aprovado`}>Ver cliente</Link>
+            {active && <AdminConfirmAction action={revokePreapproval} hidden={{ id: row.id, return_to: self }} label="Revogar" warning="A loja e o cliente deixam de ver a oferta." confirmLabel="Confirmo a revogação" />}
           </div>
         </li>;
       })}</ul>}
-    {!error && (rows.length || page === 1 ? <ListPagination page={page} count={total} pageSize={PAGE_SIZE} href={(n) => href({ pagina: n })} label="Paginação" /> : <Link className="ob-btn" href={href({ pagina: 1 })}>Primeira página</Link>)}
-    {summary ? <div className="pa-top">
-      <section className="ob-card ob-dark om-rise" aria-labelledby="pa-big"><span className="ob-label" id="pa-big">Valor liberado</span>
-        <span className="pa-bignum"><CountUp value={totalCents} format="brl" /></span>
-        <p className="ob-quiet">em {activeCount} cliente(s){expiringSoon ? ` · ${expiringSoon} vencem em 7 dias` : ""}</p>
-        <dl className="pa-hero-facts"><div><dt>Média por cliente</dt><dd>{activeCount ? formatCents(Math.round(totalCents / activeCount)) : "—"}</dd></div><div><dt>Maior limite</dt><dd>{summary.largest_cents === null ? "—" : formatCents(summary.largest_cents)}</dd></div><div><dt>Vencem em 7 dias</dt><dd>{expiringSoon}</dd></div></dl></section>
-      <section className="ob-card om-rise" aria-labelledby="pa-ring"><h2 id="pa-ring">Viraram compra (90 dias)</h2>
-        <div className="pa-ring-row"><div className="ob-ring" style={{ "--v": rate } as CSSProperties} role="img" aria-label={`${rate}% de conversão`}><span>{rate}%</span></div>
-          <p className="ob-label">{usedCount} de {recentCount} pré-aprovados concedidos nos últimos 90 dias tiveram uma venda concluída depois da oferta.</p></div></section>
-      <details className="ob-card om-rise pa-campaign"><summary>Campanha de recompra</summary><p className="ob-quiet">Ofertas e lista de ligação das 12 lojas com mais pré-aprovados ativos.</p>
-        {storeStats.length === 0 ? <div className="ob-ghost">Quando houver pré-aprovados ativos, cada loja aparece aqui com a lista para baixar e a conversão.</div>
+    {!error && (rows.length || page === 1 ? <AdminPagination page={page} count={total} pageSize={PAGE_SIZE} href={(n) => href({ pagina: n })} label="Paginação" /> : <Link className="a2-button" href={href({ pagina: 1 })}>Primeira página</Link>)}
+    {summary ? <>
+      <AdminMetrics><AdminMetric label="Valor em ofertas ativas" value={formatCents(totalCents)} hint={`${activeCount} cliente(s)`} /><AdminMetric label="Média por cliente" value={activeCount ? formatCents(Math.round(totalCents / activeCount)) : "—"} /><AdminMetric label="Maior limite" value={summary.largest_cents === null ? "—" : formatCents(summary.largest_cents)} /><AdminMetric label="Vencem em 7 dias" value={expiringSoon} /><AdminMetric label="Conversão em 90 dias" value={`${rate}%`} hint={`${usedCount} de ${recentCount} ofertas viraram venda`} /></AdminMetrics>
+      <AdminPanel title="Campanha de recompra" description="Lojas com mais ofertas ativas e conversão das ofertas em vendas.">
+        {storeStats.length === 0 ? <AdminEmpty title="Ainda não há ofertas ativas" description="Quando houver ofertas em vigor, as lojas e sua conversão aparecerão aqui." />
           : <ul className="pa-stores">{storeStats.map((store) => <li key={store.store_id}>
             <span className="pa-store-name"><b>{store.name}</b><small>{store.active} ativo(s) · {store.used}/{store.offered} usados</small></span>
-            <span className="ob-track" role="img" aria-label={`Conversão de ${store.name}: ${store.rate}%`}><i className="om-grow" style={{ width: `${store.rate}%` }} /></span><b>{store.rate}%</b>
+            <span className="opa-track" role="img" aria-label={`Conversão de ${store.name}: ${store.rate}%`}><i style={{ width: `${store.rate}%` }} /></span><b>{store.rate}%</b>
             <span className="pa-store-acts">
-              {store.active > 0 && <a className="ob-chip" href={`/operador/pre-aprovados/campanha?loja=${store.store_id}`}>Baixar lista</a>}
-              <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={store.store_id} /><input type="hidden" name="return_to" value={self} /><button className="ob-chip" type="submit" disabled={!store.active}>Lembrar a loja</button></form>
+              {store.active > 0 && <a className="a2-button" href={`/operador/pre-aprovados/campanha?loja=${store.store_id}`}>Baixar lista</a>}
+              <form action={remindStoreAboutOffers}><input type="hidden" name="store_id" value={store.store_id} /><input type="hidden" name="return_to" value={self} /><button className="a2-button" type="submit" disabled={!store.active}>Lembrar a loja</button></form>
             </span></li>)}</ul>}
-        <CopyMessage text={WHATSAPP} /></details>
-    </div> : <ErrorNote retry>Não foi possível carregar os totais de pré-aprovações.</ErrorNote>}
-    {withSuggestions && <section className="ob-card" aria-labelledby="pa-sug"><div className="ob-head"><div><h2 id="pa-sug">Candidatos sem oferta vigente</h2><p>Clientes com 3 ou mais parcelas pagas e nenhuma em atraso, sem pré-aprovado em vigor. É só sugestão: a concessão é sua.</p></div><span className="ob-chip">{suggestions.length}</span></div>
-      {suggestionsError ? <ErrorNote retry>Não foi possível carregar os candidatos.</ErrorNote> : suggestions.length ? <ul className="ob-list">{suggestions.map((person) => <li key={person.id}><div><span className="ob-txt"><strong>{person.full_name}</strong><small>CPF {formatCpf(person.cpf)} · {person.store_name}</small></span>
-        <ModalAction label="Conceder" title={`Conceder a ${person.full_name}`} triggerClassName="ob-chip">{grantForm(person.cpf)}</ModalAction></div></li>)}</ul>
-        : <div className="ob-ghost">Nenhum cliente com esse histórico sem oferta em vigor agora.</div>}</section>}
-  </div>;
+        <CopyMessage text={WHATSAPP} />
+      </AdminPanel>
+    </> : <ErrorNote retry>Não foi possível carregar os totais de pré-aprovações.</ErrorNote>}
+    {withSuggestions && <AdminPanel title="Candidatos sem oferta" description="Clientes com 3 ou mais parcelas pagas e nenhuma em atraso. A concessão continua sendo uma decisão sua.">
+      {suggestionsError ? <ErrorNote retry>Não foi possível carregar os candidatos.</ErrorNote> : suggestions.length ? <ul className="opa-suggestions">{suggestions.map((person) => <li key={person.id}><div><span className="opa-person"><strong>{person.full_name}</strong><small>CPF {formatCpf(person.cpf)} · {person.store_name}</small></span>
+        <OperatorPreapprovalDisclosure label="Conceder" title={`Conceder a ${person.full_name}`}>{grantForm(person.cpf)}</OperatorPreapprovalDisclosure></div></li>)}</ul>
+        : <AdminEmpty title="Nenhum cliente elegível agora" description="Novas sugestões aparecem quando o histórico atender aos critérios." />}</AdminPanel>}
+  </div></AdminScreen>;
 }

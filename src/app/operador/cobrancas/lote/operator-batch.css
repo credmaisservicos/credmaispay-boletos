@@ -1,0 +1,23 @@
+.a2-batch-layout { display: grid; gap: 16px; }
+.a2-batch-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.a2-batch-options a { display: flex; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--admin-line); border-radius: 12px; color: var(--admin-ink); text-decoration: none; }
+.a2-batch-options a[aria-current="page"] { border-color: var(--admin-ink); background: var(--admin-soft); }
+.a2-batch-options span { display: grid; gap: 4px; }
+.a2-batch-options small, .a2-batch-columns { color: var(--admin-muted); }
+.a2-batch-columns { margin: 0; font-size: 13px; }
+.a2-batch-columns strong { color: var(--ink); }
+.a2-batch-rules { padding: 14px 16px; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--admin-surface); }
+.a2-batch-rules summary { cursor: pointer; font-weight: 600; }
+.a2-batch-rules ul { display: grid; gap: 8px; margin: 12px 0 0; padding-left: 20px; color: var(--admin-muted); font-size: 13px; }
+.a2-batch-related { display: flex; gap: 16px; font-size: 13px; }
+.a2-batch-import { display: grid; gap: 14px; }
+.a2-batch-drop { display: flex; align-items: center; gap: 12px; padding: 18px; border: 1px dashed var(--admin-line); border-radius: 12px; cursor: pointer; }
+.a2-batch-drop span { display: grid; gap: 3px; }
+.a2-batch-drop small { color: var(--admin-muted); }
+.a2-batch-drop input { max-width: 220px; margin-left: auto; }
+.a2-batch-url { max-width: 260px; overflow-wrap: anywhere; }
+.a2-batch-confirm { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.a2-batch-import .is-success, .a2-batch-import .is-error { display: inline-flex; align-items: center; gap: 5px; }
+.a2-batch-import .is-success { color: #17603c; }
+.a2-batch-import .is-error { color: #9a2c28; }
+@media (max-width: 720px) { .a2-batch-options { grid-template-columns: minmax(0, 1fr); } .a2-batch-drop { align-items: flex-start; flex-wrap: wrap; } .a2-batch-drop input { width: 100%; max-width: none; margin: 0; } }

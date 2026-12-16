@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { AdminAlert } from "@/components/operator/admin-ui";
 import type { ContractDocumentOcrState } from "@/lib/identity/contract-document-ocr";
 import { readContractIdentityDocument } from "./actions";
 
@@ -13,10 +14,9 @@ const RESULTS = {
 
 export function DocumentOcrForm({ id }: { id: string }) {
   const [state, runOcr, pending] = useActionState<ContractDocumentOcrState, FormData>(readContractIdentityDocument, { status: "idle" });
-  return <form action={runOcr} className="inline-actions">
+  return <form action={runOcr} className="a2-identity-ocr">
     <input type="hidden" name="id" value={id} />
-    {state.status === "idle"
-      ? <button className="button-secondary" type="submit" disabled={pending}>{pending ? "Lendo o documento…" : "Conferir CPF com OpenAI"}</button>
-      : <p className="status-explainer" role="status">{RESULTS[state.status]}</p>}
+    {state.status === "idle" ? <button className="a2-button" type="submit" disabled={pending}>{pending ? "Lendo documento…" : "Leitura assistida do CPF"}</button>
+      : <AdminAlert tone={state.status === "cpf_found" ? "success" : state.status === "unavailable" ? "danger" : "warning"}>{RESULTS[state.status]}</AdminAlert>}
   </form>;
 }

@@ -1,25 +1,20 @@
-import { PendingSubmit } from "@/components/pending-submit";
 import { cpfHref, sealDocument } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowRight, CheckCircle2, Clock3, ExternalLink, Eye, Store } from "lucide-react";
-import { AnalysisShortcuts, ViewHeartbeat } from "@/components/operator/analysis-shortcuts";
+import { OperatorAnalysisControls, OperatorViewHeartbeat } from "./operator-analysis-controls";
 import { queueReturnHref, queueReturnLabel } from "@/app/operador/queue-context";
-import type { Commitment, Signal } from "@/components/operator/analysis-insights";
-import { BureauCard } from "@/components/operator/bureau-card";
-import { CapacityCard } from "@/components/operator/capacity-card";
-import { AiReviewCard, type AiReview } from "@/components/operator/ai-review-card";
-import { CHECKLIST_ITEMS, COMPANY_CHECKLIST_ITEMS } from "@/components/operator/analysis-tools";
-import { CountUp } from "@/components/operator/count-up";
-import { CreditDecision } from "@/components/operator/credit-decision";
-import { COMPANY_REPRESENTATION_LABEL, CompanyCreditContext, type ApprovalCompany } from "@/components/operator/company-approval";
-import { CreditViewer, type CreditDocument } from "@/components/operator/credit-viewer";
+import type { Commitment, Signal } from "@/lib/operator/analysis-insights";
+import { OperatorCapacityPanel } from "./operator-capacity-panel";
+import { OperatorAiSummary } from "./operator-ai-summary";
+import { CHECKLIST_ITEMS, COMPANY_CHECKLIST_ITEMS } from "@/lib/operator/analysis-checklist";
+import { OperatorCreditDecision } from "./operator-credit-decision";
+import { COMPANY_REPRESENTATION_LABEL, type ApprovalCompany } from "@/lib/operator/company-approval";
+import { OperatorDocumentViewer, type AnalysisDocument } from "./operator-document-viewer";
 import { isPreviewMode } from "@/lib/preview/client";
-import { ModalAction } from "@/components/modal-action";
-import { ConfirmAction } from "@/components/confirm-action";
 import { aiRequestDraft } from "@/lib/ai/findings";
-import { FieldAgentNote } from "@/components/operator/field-agent-note";
-import { ApplicationStatus, ErrorNote } from "@/components/ui";
+import { OperatorFieldAgentNote } from "./operator-field-agent-note";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { addApplicationInternalNote, saveChecklistInSequence } from "@/app/actions/credit-queue";
 import { setCreditLimit } from "@/app/actions/improvements";
 import { addCpfRestrictionDetailed } from "@/app/actions/credit-lists";
@@ -33,13 +28,14 @@ import { selectByIds } from "@/lib/queries/batch";
 import { maskCpfLastTwo } from "@/lib/ui/masks";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 import { nextAnalysis, parseSeen } from "@/lib/operator/analysis-next";
-import "./workspace.css";
+import "./operator-analysis.css";
 
 const clock = () => Date.now();
 /** "Viewing" ping window: the same 3 minutes the board uses. */
 const VIEWER_WINDOW_MS = 3 * 60_000;
 /** Document type to the requested-document group of the decision form. */
 const DOCUMENT_GROUP: Record<string, string> = { identity: "identity", address: "address", bank_statement: "bank_statement", payslip: "income", other_income: "income" };
+type AnalysisAiReview = { recommendation: string; summary: string; points: unknown; auto_result: string | null; documents_ok?: boolean; document_findings?: unknown };
 
 /** Analysis mode: facts on the left, the document large in the center, the human decision on the right; "next" goes down the queue. */
 export default async function AnalysisModePage({ searchParams }: { searchParams: Promise<{ id?: string; feito?: string; bureau?: string; capacidade?: string; queue_return?: string; limite?: string; seen?: string; erro?: string; restricao?: string }> }) {
@@ -60,10 +56,11 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const queue = (queueRows ?? []) as { id: string; status: string; customer_waiting: boolean; submitted_at: string | null; operator_priority: boolean | null }[];
   const requested = params.id && /^[0-9a-f-]{36}$/i.test(params.id) ? params.id : null;
   const { data: assignments, error: assignmentError } = await selectByIds<{ application_id: string; user_id: string }>(client, "application_assignments", "application_id, user_id", requested ? [...queue.map((row) => row.id), requested] : queue.map((row) => row.id), "application_id");
-  if (queueError || assignmentError) return <div className="page-content ob-page">
-    <h1>Análise em sequência</h1><ErrorNote retry>Não foi possível conferir a fila e seus responsáveis.</ErrorNote>
-    <Link href={queueReturn} className="ob-btn">{returnLabel}</Link>
-  </div>;
+  if (queueError || assignmentError) return <AdminScreen width="readable">
+    <AdminHeading eyebrow="Análise de crédito" title="Fila indisponível" description="Não foi possível conferir a fila e os responsáveis por cada solicitação." />
+    <AdminAlert tone="danger">Atualize a página. Se o problema continuar, consulte a fila principal.</AdminAlert>
+    <Link className="a2-button is-secondary" href={queueReturn}>{returnLabel}</Link>
+  </AdminScreen>;
   const assignee = new Map(assignments.map((row) => [row.application_id, row.user_id]));
   const rank = (row: { status: string; customer_waiting: boolean; operator_priority: boolean | null }) => row.status === "in_review" ? 0 : row.operator_priority ? 1 : row.customer_waiting ? 2 : 3;
   const ordered = queue.filter((row) => !assignee.has(row.id) || assignee.get(row.id) === user.id)
@@ -84,41 +81,31 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     const avg = stats?.avg_minutes_week != null ? Number(stats.avg_minutes_week) : null;
     const decisionLabel: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de ajuste" };
     // Empty queue: a resting workspace with the analyst's numbers, what to do meanwhile and the keyboard map.
-    return <div className="page-content ob-page aw-empty">
-      <div className="ob-hello"><div><p>Analisar em sequência</p><h1>Nenhuma ficha disponível para você</h1></div><div className="ob-acts"><Link className="ob-btn is-dark" href={queueReturn}>{returnLabel} <ArrowRight size={16} aria-hidden="true" /></Link></div></div>
-      {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada.</div>}
-      <div className="aw-empty-grid om-stagger">
-        <section className="ob-card ob-dark aw-empty-hero" aria-labelledby="aw-empty-title">
-          <svg viewBox="0 0 120 120" className="aw-empty-check" aria-hidden="true"><circle cx="60" cy="60" r="52" pathLength="1000" className="om-draw" /><path d="M38 62 l15 15 l30 -32" pathLength="1000" className="om-draw" style={{ animationDelay: ".5s" }} /></svg>
-          <div><h2 id="aw-empty-title" className="ob-dark-title">Aguardando ficha para análise</h2><p>Consulte a fila para acompanhar fichas atribuídas à equipe. A sequência inclui as fichas disponíveis para você.</p></div>
-          <span className="aw-empty-live"><span className="om-live" aria-hidden="true" /> Esperando novas fichas</span>
-        </section>
-        <section className="ob-card aw-empty-stat"><span className="ob-label">Suas decisões hoje</span><CountUp className="ob-big" value={today} /><span className="ob-quiet">{week} nos últimos 7 dias</span></section>
-        <section className="ob-card aw-empty-stat"><span className="ob-label">Tempo médio por ficha</span><span className="ob-big">{avg === null ? "—" : `${avg} min`}</span><span className="ob-quiet">da abertura à decisão, 7 dias</span></section>
-        <section className="ob-card aw-empty-next" aria-labelledby="aw-next-title">
-          <h2 id="aw-next-title">Enquanto isso</h2>
-          <ul className="ob-list">
-            <li><Link href="/operador/fila?filtro=informacao"><span className="ob-ico">{waitingStore ?? 0}</span><span className="ob-txt"><strong>Aguardando a loja</strong><small>fichas com pedido de documento ou ajuste</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
-            {canCredit && <li><Link href="/operador/restricoes"><span className="ob-ico">{openRestricted ?? 0}</span><span className="ob-txt"><strong>Restrições de CPF</strong><small>lista de atenção em vigor</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>}
-            <li><Link href="/operador/solicitacoes"><span className="ob-ico">≡</span><span className="ob-txt"><strong>Todas as solicitações</strong><small>funil e histórico</small></span><ArrowRight size={15} aria-hidden="true" /></Link></li>
-          </ul>
-        </section>
-        <section className="ob-card aw-empty-recent" aria-labelledby="aw-recent-title">
-          <h2 id="aw-recent-title">Suas últimas decisões</h2>
-          {(recentDecisions ?? []).length === 0 ? <p className="ob-ghost">Suas decisões aparecem aqui, com o link para reabrir a ficha.</p>
-            : <ol className="aw-empty-timeline">{(recentDecisions ?? []).map((row) => <li key={`${row.application_id}-${row.created_at}`}><Link href={`/operador/solicitacoes/${row.application_id}`}><strong>{decisionLabel[row.action] ?? row.action}</strong><small>{formatDateTime(row.created_at)}</small></Link></li>)}</ol>}
-        </section>
-        <section className="ob-card aw-empty-keys" aria-labelledby="aw-keys-title">
-          <h2 id="aw-keys-title">Atalhos da sequência</h2>
-          <dl className="aw-keymap"><div><dt><kbd>A</kbd></dt><dd>Aprovar</dd></div><div><dt><kbd>J</kbd></dt><dd>Pedir ajuste</dd></div><div><dt><kbd>R</kbd></dt><dd>Recusar</dd></div><div><dt><kbd>N</kbd></dt><dd>Próxima ficha</dd></div><div><dt><kbd>D</kbd></dt><dd>Documentos</dd></div></dl>
-          <p className="ob-quiet">As teclas só escolhem a opção; a decisão é sempre confirmada por você.</p>
-        </section>
+    return <AdminScreen>
+      <AdminHeading eyebrow="Análise em sequência" title="Nenhuma ficha disponível" description="As solicitações atribuídas a você aparecerão aqui." actions={<Link className="a2-button is-secondary" href={queueReturn}>{returnLabel}</Link>} />
+      {params.feito && <AdminAlert tone="success">Decisão registrada.</AdminAlert>}
+      <AdminMetrics>
+        <AdminMetric label="Decisões hoje" value={today.toLocaleString("pt-BR")} hint={`${week.toLocaleString("pt-BR")} nos últimos 7 dias`} />
+        <AdminMetric label="Tempo médio por ficha" value={avg === null ? "—" : `${avg} min`} hint="Últimos 7 dias, da abertura à decisão" />
+        <AdminMetric label="Aguardando a loja" value={(waitingStore ?? 0).toLocaleString("pt-BR")} hint="Solicitações com pedido de documento ou ajuste" />
+        {canCredit && <AdminMetric label="Restrições de CPF ativas" value={(openRestricted ?? 0).toLocaleString("pt-BR")} hint="Avisos para apoiar a análise" />}
+      </AdminMetrics>
+      <div className="a2-analysis-empty-grid">
+        <AdminPanel title="Enquanto isso" description="Acesse outra parte do trabalho da equipe.">
+          <nav className="a2-analysis-links"><Link href="/operador/fila?filtro=informacao">Solicitações aguardando a loja <span>→</span></Link>{canCredit && <Link href="/operador/restricoes">Restrições de CPF <span>→</span></Link>}<Link href="/operador/solicitacoes">Todas as solicitações <span>→</span></Link></nav>
+        </AdminPanel>
+        <AdminPanel title="Últimas decisões" description="Decisões registradas por você">
+          {(recentDecisions ?? []).length ? <ol className="a2-analysis-recent">{recentDecisions!.map((row) => <li key={`${row.application_id}-${row.created_at}`}><Link href={`/operador/solicitacoes/${row.application_id}`}><strong>{decisionLabel[row.action] ?? row.action}</strong><time>{formatDateTime(row.created_at)}</time><span>Reabrir ficha →</span></Link></li>)}</ol> : <AdminEmpty title="Sem decisões recentes" description="As decisões concluídas aparecerão aqui." />}
+        </AdminPanel>
       </div>
-    </div>;
+      <AdminPanel title="Atalhos da sequência" description="As teclas apenas selecionam a opção; nenhuma envia uma decisão.">
+        <ul className="a2-shortcuts"><li><kbd>A</kbd> Aprovar</li><li><kbd>J</kbd> Pedir ajuste</li><li><kbd>R</kbd> Recusar</li><li><kbd>N</kbd> Próxima ficha</li><li><kbd>D</kbd> Documentos</li></ul>
+      </AdminPanel>
+    </AdminScreen>;
   }
 
   const { data: application } = await client.from("applications").select("id, protocol, status, store_id, customer_id, customer_waiting, submitted_at, created_at, proposed_sale_amount_cents, proposed_cash_price_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, store_notes").eq("id", currentId).maybeSingle();
-  if (!application) return <div className="page-content"><p className="empty-state">Solicitação não encontrada.</p><Link href={`/operador/analise?${queueContext}`} className="button-secondary">Próxima da fila</Link><Link href={queueReturn} className="button-secondary">{returnLabel}</Link></div>;
+  if (!application) return <AdminScreen width="readable"><AdminHeading title="Solicitação não encontrada" description="A ficha pode ter sido removida da fila ou você não tem acesso a ela." /><div className="a2-heading-actions"><Link className="a2-button is-primary" href={`/operador/analise?${queueContext}`}>Próxima ficha</Link><Link className="a2-button is-secondary" href={queueReturn}>{returnLabel}</Link></div></AdminScreen>;
   const company = application.buyer_company as ApprovalCompany | null;
   const companyRef = company ? sealDocument(company.cnpj) : null;
   const [{ data: customer }, { data: store }, { data: documents }, { data: flags }, { data: settings }, { data: commitment }, { data: signals }, { data: lastDecision }, { data: aiReview }, { data: checklist }, { data: events }, { data: noteRows }, { data: viewerRows }, { data: team }] = await Promise.all([
@@ -161,8 +148,9 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const docLabel = (document: NonNullable<typeof documents>[number]) => `${company && document.document_type === "other_income" ? COMPANY_REPRESENTATION_LABEL : DOCUMENT_LABELS[document.document_type] ?? document.document_type}${document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}`;
   const precheckLines = (documents ?? []).flatMap((document) => { const row = precheckOf.get(document.id); return row ? [{
     type: document.document_type, label: docLabel(document), status: row.status, summary: row.summary, findings: strings(row.findings) }] : []; });
-  const aiRequest = aiRequestDraft(strings((aiReview as AiReview | null)?.document_findings), precheckLines.filter((line) => line.status === "attention"));
-  const viewerDocuments: CreditDocument[] = (documents ?? []).map((document) => { const precheck = precheckOf.get(document.id); return {
+  const review = aiReview as AnalysisAiReview | null;
+  const aiRequest = aiRequestDraft(strings(review?.document_findings), precheckLines.filter((line) => line.status === "attention"));
+  const viewerDocuments: AnalysisDocument[] = (documents ?? []).map((document) => { const precheck = precheckOf.get(document.id); return {
     id: document.id, mime: document.mime_type, label: docLabel(document), group: DOCUMENT_GROUP[document.document_type] ?? "other", flagged: flagOf.get(document.id) ?? null,
     precheck: precheck ? { status: precheck.status, summary: precheck.summary, findings: strings(precheck.findings), matchesForm: precheck.matches_form } : null,
   }; });
@@ -179,133 +167,61 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const back = `/operador/analise?id=${application.id}&${queueContext}`;
   const today = todayInBrazil();
 
-  return <div className="page-content ob-page analysis-mode">
-    <ViewHeartbeat applicationId={application.id} />
-    <div className="ob-hello">
-      <div><p>{position ? `Analisar em sequência · ficha ${position} de ${ordered.length}` : "Ficha aberta diretamente"} · {application.protocol}</p><h1>{company?.legal_name ?? customer?.full_name ?? "Cliente"}</h1>
-        <p className="aw-meta"><ApplicationStatus status={application.status} /><span><Store size={13} className="inline" /> {store?.name}</span>{application.submitted_at && <span><Clock3 size={13} className="inline" /> {waitLabel(application.submitted_at)}</span>}{application.customer_waiting && application.status === "submitted" && <span className="aw-chip is-hot">Cliente aguardando na loja</span>}</p></div>
-      <div className="ob-acts">
-        <Link className="ob-btn" href={queueReturn}>{returnLabel}</Link>
-        <Link className="ob-btn" href={`/operador/solicitacoes/${application.id}?${queueContext}`}><ExternalLink size={14} /> Ficha completa</Link>
-        {nextHref && <Link className="ob-btn" href={nextHref}>Pular para a próxima <ArrowRight size={14} aria-hidden="true" /></Link>}
-      </div>
-    </div>
-    {params.feito && <div className="info-banner" role="status"><CheckCircle2 size={14} className="mr-1 inline" /> Decisão registrada. Esta é a próxima da fila.</div>}
-    {params.limite && <div className="info-banner" role="status">Limite do CPF salvo.</div>}
-    {params.restricao === "ok" && <div className="info-banner" role="status">CPF incluído na lista de restrição. Segue como aviso; a decisão é sua.</div>}
-    {params.restricao && params.restricao !== "ok" && <div className="form-error" role="alert">{params.restricao === "duplicado" ? "Este CPF já está na lista de restrição." : "Não foi possível incluir a restrição. Confira o motivo (5 a 500 caracteres) e a validade."}</div>}
-    {params.erro === "limite" && <div className="form-error" role="alert">Não foi possível salvar o limite. Confira o valor.</div>}
-    {viewers.length > 0 && <div className="info-banner" role="status"><Eye size={14} className="mr-1 inline" /> {viewers.join(", ")} também {viewers.length > 1 ? "estão" : "está"} com esta ficha aberta agora.</div>}
-    {restriction && <div className="form-error" role="alert"><strong>CPF na lista de restrição da CredMaisPay:</strong> {restriction.reason}. É um aviso; a decisão é sua.</div>}
-    {creditLimit && <div className="info-banner" role="status">Limite manual deste CPF: <strong>{formatCents(Number(creditLimit.limit_cents))}</strong>{creditLimit.reason ? ` · ${creditLimit.reason}` : ""}.</div>}
-    {takenByOther && <div className="info-banner" role="status">Outra pessoa da equipe assumiu esta solicitação. Só ela (ou um administrador) pode decidir.</div>}
-    {linkedLate.length > 0 && <div className="form-error" role="alert"><strong>CPF vinculado a outro CPF da mesma pessoa com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. É um aviso; a decisão é sua. <Link className="table-link action-control" href={`${cpfHref(customer!.cpf)}#mesma-pessoa`}>Ver vínculos</Link></div>}
+  return <AdminScreen>
+    <OperatorViewHeartbeat applicationId={application.id} />
+    <AdminHeading eyebrow={`Análise em sequência · ${position ? `ficha ${position} de ${ordered.length}` : "ficha aberta diretamente"} · ${application.protocol}`} title={company?.legal_name ?? customer?.full_name ?? "Cliente"} description={`${store?.name ?? "Loja não identificada"}${application.submitted_at ? ` · recebida ${waitLabel(application.submitted_at)}` : ""}${application.customer_waiting && application.status === "submitted" ? " · cliente aguardando na loja" : ""}`} actions={<><AdminBadge tone={application.status === "approved" || application.status === "sale_completed" ? "success" : application.status === "rejected" ? "danger" : application.customer_waiting ? "warning" : "neutral"}>{APPLICATION_STATUS_LABELS[application.status] ?? application.status}</AdminBadge><Link className="a2-button is-secondary" href={queueReturn}>{returnLabel}</Link><Link className="a2-button is-secondary" href={`/operador/solicitacoes/${application.id}?${queueContext}`}>Ficha completa</Link>{nextHref && <Link className="a2-button is-primary" href={nextHref}>Próxima ficha</Link>}</>} />
+    {params.feito && <AdminAlert tone="success">Decisão registrada. A próxima ficha da sequência está aberta.</AdminAlert>}
+    {params.limite && <AdminAlert tone="success">Limite do CPF salvo.</AdminAlert>}
+    {params.restricao === "ok" && <AdminAlert tone="success">CPF incluído na lista de restrição. É um aviso para a análise; não decide o crédito.</AdminAlert>}
+    {params.restricao && params.restricao !== "ok" && <AdminAlert tone="danger">{params.restricao === "duplicado" ? "Este CPF já está na lista de restrição." : "Não foi possível incluir a restrição. Confira o motivo e a validade."}</AdminAlert>}
+    {params.erro === "limite" && <AdminAlert tone="danger">Não foi possível salvar o limite. Confira o valor.</AdminAlert>}
+    {params.capacidade && <AdminAlert tone={params.capacidade === "ok" ? "success" : "warning"}>{params.capacidade === "ok" ? "Ajuste de capacidade registrado." : "Confira o ajuste de capacidade e tente novamente."}</AdminAlert>}
+    {viewers.length > 0 && <AdminAlert tone="info">{viewers.join(", ")} também {viewers.length > 1 ? "estão" : "está"} com esta ficha aberta.</AdminAlert>}
+    {restriction && <AdminAlert tone="warning"><strong>CPF na lista de restrição interna:</strong> {restriction.reason}. É um aviso; a decisão é sua.</AdminAlert>}
+    {creditLimit && <AdminAlert tone="info">Limite manual deste CPF: <strong>{formatCents(Number(creditLimit.limit_cents))}</strong>{creditLimit.reason ? ` · ${creditLimit.reason}` : ""}.</AdminAlert>}
+    {takenByOther && <AdminAlert tone="warning">Outra pessoa da equipe assumiu esta solicitação. Só ela ou um administrador pode decidir.</AdminAlert>}
+    {linkedLate.length > 0 && <AdminAlert tone="warning"><strong>CPF vinculado a outro CPF com valor vencido:</strong> {linkedLate.map((link) => `${formatCpf(link.other)} (${formatCents(link.overdue)} vencido)`).join(" · ")}. <Link href={`${cpfHref(customer!.cpf)}#mesma-pessoa`}>Ver vínculos</Link></AdminAlert>}
 
-    <ol className="aw-stepper" aria-label={`Checklist da análise: ${checkedCount} de ${checklistItems.length} conferidos`}>{checklistItems.map((item, step) =>
-      <li key={item.key} className={checked.has(item.key) ? "is-done" : step === currentStep ? "is-current" : undefined} title={item.label}><i className={step === currentStep ? "om-breathe" : undefined} /><span>{item.label}</span></li>)}</ol>
-
-    <div className="aw-bar" role="toolbar" aria-label="Ações da análise">
-      <AnalysisShortcuts nextHref={nextHref} canDecide={canDecide} />
-      {canDecide && <span className="aw-sep" aria-hidden="true" />}
-      {!company && customer && personalRef && <Link className="aw-btn" href={`/operador/consultas?ref=${personalRef}`}>Consultar bureau</Link>}
-      {!company && customer && canCredit && <details className="aw-cpf-actions">
-        <summary className="aw-btn">Ações do CPF</summary>
-        <div className="aw-cpf-buttons">
-        <ModalAction label="Incluir restrição" title="Incluir CPF na lista de restrição" subtitle="Só avisa o analista; nunca recusa sozinha." triggerClassName="aw-btn"><form action={addCpfRestrictionDetailed} className="decision-form">
-        <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="back" value={back} />
-        <div className="form-field"><label htmlFor="restriction-category">Categoria</label><select id="restriction-category" name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="restriction-reason">Motivo (de 5 a 500 caracteres)</label><textarea id="restriction-reason" name="reason" rows={3} minLength={5} maxLength={500} required /></div>
-        <div className="form-field"><label htmlFor="restriction-until">Validade (opcional)</label><input id="restriction-until" name="expires_on" type="date" min={todayInBrazil(1)} /></div>
-        <p className="form-microcopy">Depois de salvar, você continua nesta ficha.</p>
-        <div><PendingSubmit className="button-primary">Incluir restrição</PendingSubmit></div></form></ModalAction>
-        <ModalAction label="Definir limite do CPF" title="Limite de crédito do CPF" triggerClassName="aw-btn"><form action={setCreditLimit} className="decision-form">
-        <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} />
-        <div className="form-field"><label htmlFor="limit">Limite (R$)</label><input id="limit" name="limit" inputMode="decimal" defaultValue={creditLimit ? (Number(creditLimit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></div>
-        <div className="form-field"><label htmlFor="limit-reason">Motivo (opcional)</label><input id="limit-reason" name="reason" maxLength={300} defaultValue={creditLimit?.reason ?? ""} /></div>
-        <div className="inline-actions"><PendingSubmit className="button-primary">Salvar limite</PendingSubmit></div></form>
-        {creditLimit && <div className="mt-2"><ConfirmAction action={setCreditLimit} hidden={{ cpf: customer.cpf, return_to: back, remove: "1" }} label="Remover limite" warning="O CPF fica sem limite manual: a análise deixa de avisar quando a proposta passa do valor." confirmLabel="Confirmo a remoção do limite" /></div>}</ModalAction>
-        <ModalAction label="Conceder pré-aprovado" title="Pré-aprovação" subtitle="Uma oferta: cada compra ainda passa pela análise." triggerClassName="aw-btn" wide><form action={grantPreapproval} className="decision-form">
-        <input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} />
-        <div className="form-field"><label htmlFor="pre-amount">Valor pré-aprovado (R$)</label><input id="pre-amount" name="amount" inputMode="decimal" required placeholder="Ex.: 1.500,00" /></div>
-        <div className="form-field"><label htmlFor="pre-installments">Máximo de parcelas (opcional)</label><input id="pre-installments" name="max_installments" type="number" min={1} max={24} /></div>
-        <div className="form-field"><label htmlFor="pre-until">Válido até</label><input id="pre-until" name="valid_until" type="date" required min={today} max={todayInBrazil(366)} /></div>
-        <div className="form-field"><label htmlFor="pre-note">Observação interna (opcional)</label><input id="pre-note" name="note" maxLength={300} /></div>
-        <div><PendingSubmit className="button-primary">Conceder pré-aprovação</PendingSubmit></div></form></ModalAction>
-        </div>
-      </details>}
-      <span className="aw-sep" aria-hidden="true" />
-      {!company && <ModalAction label={`Compras anteriores (${earlier.length})`} title="Fichas anteriores deste CPF" subtitle="Em todas as lojas." triggerClassName="aw-btn">
-        {earlier.length ? <ul className="ob-list">{earlier.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes/${row.id}`}><span className="ob-txt"><strong>{formatCents(row.proposed_sale_amount_cents)} · {APPLICATION_STATUS_LABELS[row.status] ?? row.status}</strong><small>{earlierStoreName.get(row.store_id) ?? "Loja"} · {row.protocol} · {formatDay(row.created_at.slice(0, 10))}</small></span></Link></li>)}</ul> : <p className="ob-label">Nenhuma ficha anterior deste CPF.</p>}
-        {canCredit && customer && <p><Link className="table-link action-control" href={cpfHref(customer.cpf)}>Histórico completo do CPF</Link></p>}
-      </ModalAction>}
-      <a className="aw-btn" href="#analysis-note">Nota interna</a>
+    <div className="a2-analysis-toolbar">
+      <OperatorAnalysisControls nextHref={nextHref} canDecide={canDecide} />
+      {personalRef && canCredit && <Link className="a2-button is-secondary" href={`/operador/consultas?ref=${personalRef}`}>Consultar bureau</Link>}
+      {!company && <details className="a2-action-disclosure"><summary>Compras anteriores · {earlier.length}</summary><div>{earlier.length ? <ul className="a2-analysis-history-list">{earlier.map((row) => <li key={row.id}><Link href={`/operador/solicitacoes/${row.id}`}><strong>{formatCents(row.proposed_sale_amount_cents)} · {APPLICATION_STATUS_LABELS[row.status] ?? row.status}</strong><small>{earlierStoreName.get(row.store_id) ?? "Loja"} · {row.protocol} · {formatDay(row.created_at.slice(0, 10))}</small></Link></li>)}</ul> : <p>Nenhuma ficha anterior deste CPF.</p>}{canCredit && customer && <Link href={cpfHref(customer.cpf)}>Histórico completo do CPF</Link>}</div></details>}
+      {!company && customer && canCredit && <details className="a2-action-disclosure"><summary>Ações do CPF</summary><div className="a2-cpf-tools">
+        <details><summary>Incluir na lista de restrição</summary><form action={addCpfRestrictionDetailed}><input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="back" value={back} /><label className="a2-field">Categoria<select name="category" defaultValue="outro">{Object.entries(RESTRICTION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label className="a2-field">Motivo (5 a 500 caracteres)<textarea name="reason" rows={3} minLength={5} maxLength={500} required /></label><label className="a2-field">Validade (opcional)<input name="expires_on" type="date" min={todayInBrazil(1)} /></label><p>É um aviso para o analista; não recusa a solicitação.</p><AdminSubmit className="is-primary">Incluir restrição</AdminSubmit></form></details>
+        <details><summary>Definir limite do CPF</summary><form action={setCreditLimit}><input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} /><label className="a2-field">Limite (R$)<input name="limit" inputMode="decimal" defaultValue={creditLimit ? (Number(creditLimit.limit_cents) / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 2.000,00" /></label><label className="a2-field">Motivo (opcional)<input name="reason" maxLength={300} defaultValue={creditLimit?.reason ?? ""} /></label><AdminSubmit className="is-primary">Salvar limite</AdminSubmit></form>
+          {creditLimit && <details><summary>Remover limite manual</summary><form action={setCreditLimit}><input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} /><input type="hidden" name="remove" value="1" /><label><input type="checkbox" required /> Confirmo remover o limite; a análise deixará de avisar quando a proposta ultrapassá-lo.</label><AdminSubmit className="is-secondary">Remover limite</AdminSubmit></form></details>}
+        </details>
+        <details><summary>Conceder pré-aprovado</summary><form action={grantPreapproval}><input type="hidden" name="cpf" value={customer.cpf} /><input type="hidden" name="return_to" value={back} /><label className="a2-field">Valor pré-aprovado (R$)<input name="amount" inputMode="decimal" required placeholder="Ex.: 1.500,00" /></label><label className="a2-field">Máximo de parcelas (opcional)<input name="max_installments" type="number" min={1} max={24} /></label><label className="a2-field">Válido até<input name="valid_until" type="date" required min={today} max={todayInBrazil(366)} /></label><label className="a2-field">Observação interna (opcional)<input name="note" maxLength={300} /></label><p>Cada compra do cliente ainda passa pela análise.</p><AdminSubmit className="is-primary">Conceder pré-aprovação</AdminSubmit></form></details>
+      </div></details>}
+      <a className="a2-button is-secondary" href="#analysis-note">Nota interna</a>
     </div>
 
-    <div className="aw-ws" key={application.id}>
-      <div className="aw-facts om-stagger">
-        <section className="ob-card aw-fact"><span className="ob-label">{company ? "Representante da empresa" : "Cliente"}</span><strong>{customer?.full_name ?? "—"}</strong>
-          <span className="ob-label">{age !== null ? `${age} anos · ` : ""}{!company && `${customer?.occupation ?? "profissão não informada"} · `}{customer?.city ? `${customer.city}/${customer.state ?? ""}` : "cidade não informada"}</span>
-          <span className="ob-label">CPF {customer ? (canCredit ? formatCpf(customer.cpf) : maskCpfLastTwo(customer.cpf)) : "—"}{!company && ` · ${earlier.length} ficha(s) anterior(es)`}</span></section>
-        <section className="ob-card aw-fact"><span className="ob-label">Proposta</span><strong><CountUp value={application.proposed_sale_amount_cents} format="brl" /></strong>
-          <span className="ob-label">{application.proposed_installment_count}× {formatCents(application.proposed_installment_cents)} · {frequencyLabel(application.proposed_payment_frequency).toLowerCase()} · entrada {formatCents(application.proposed_entry_cents)}</span>
-          <span className="ob-label">1º vencimento {formatDay(application.proposed_first_due_on)}</span>
-          {application.sale_description && <span className="ob-label">Produto: {application.sale_description}</span>}
-          {application.store_notes && <span className="ob-label">Nota da loja: {application.store_notes}</span>}
-          {lastDecision && <span className="ob-label">Última decisão: {({ approved: "aprovada", rejected: "recusada", needs_information: "pedido de informações" } as Record<string, string>)[lastDecision.action] ?? lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</span>}</section>
-        {!company && <section className="ob-card aw-fact"><span className="ob-label">Comprometimento da renda</span>
-          <strong>{ratio === null ? "—" : <CountUp value={Math.round(ratio * 100)} format="percent" />}</strong>
-          <span className="ob-label">{commit ? `${formatCents(Number(commit.proposed_monthly_cents))} desta proposta${Number(commit.other_monthly_cents) ? ` + ${formatCents(Number(commit.other_monthly_cents))} de ${commit.other_sales} outra(s) compra(s) ativa(s)` : ""}${commit.income_cents ? ` · renda ${formatCents(Number(commit.income_cents))}` : " · renda não informada"}` : "Sem dados de renda."}</span>
-          {ratio !== null && <div className="aw-track" role="img" aria-label={`${Math.round(ratio * 100)}% da renda`}><i className="om-grow" style={{ width: `${Math.min(100, Math.round(ratio * 100))}%` }} /></div>}</section>}
-        <section className="ob-card aw-fact"><span className="ob-label">Documento × ficha (leitura automática, só sugestão)</span>
-          {viewerDocuments.length === 0 ? <span className="ob-label">Nenhum documento ativo.</span> : viewerDocuments.map((document) => <div key={document.id} className="aw-match"><span>{document.label}</span><b className={document.flagged || document.precheck?.matchesForm === false ? "is-bad" : undefined}>{document.flagged ? "problema" : document.precheck === null ? "—" : document.precheck.status === "pending" ? "lendo" : document.precheck.matchesForm === false ? "confira" : document.precheck.matchesForm ? "confere" : "—"}</b></div>)}</section>
-        <section className="ob-card aw-fact"><span className="ob-label">Sinais para conferir</span>
-          {(signals as Signal[] | null ?? []).length === 0 && !restriction && linkedLate.length === 0 ? <div className="aw-signal is-ok">Nenhum sinal encontrado.</div> : null}
-          {restriction && <div className="aw-signal">CPF na lista de restrição interna.</div>}
-          {linkedLate.length > 0 && <div className="aw-signal">CPF vinculado com valor vencido.</div>}
-          {((signals ?? []) as Signal[]).map((signal) => <div key={signal.kind} className="aw-signal">{signal.text}</div>)}
-          <span className="ob-label">Apoio à análise. A decisão é sua; nada aqui aprova, recusa ou bloqueia.</span></section>
-        <FieldAgentNote client={client} applicationId={application.id} />
-        {!company && <AiReviewCard review={aiReview as AiReview | null} prechecks={precheckLines} />}
-        {!company && <CapacityCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.capacidade} />}
-        {company && <CompanyCreditContext company={company} representative={customer?.full_name ?? "Não identificado"} queryRef={canCredit ? companyRef : null} />}
-        {!company && <BureauCard client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.bureau} />}
-      </div>
-
-      <div className="aw-center">
-        <section className="ob-card om-rise aw-viewer" id="analysis-documents" aria-labelledby="analysis-documents-title" tabIndex={-1}>
-          <h2 id="analysis-documents-title">Documentos da solicitação</h2>
-          <CreditViewer key={application.id} documents={viewerDocuments} canCredit={canCredit} preview={await isPreviewMode()} />
-        </section>
-        <section className="ob-card" aria-labelledby="timeline-title"><h2 id="timeline-title">Histórico da ficha</h2>
-          {(events ?? []).length ? <details className="aw-history"><summary>Ver {events!.length} eventos recentes</summary><ol className="aw-timeline">{(events ?? []).map((event) => <li key={event.id}><b>{formatDateTime(event.created_at)}</b> {AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}{event.actor_id === user.id ? " · você" : event.actor_id && operatorName.has(event.actor_id) ? ` · ${operatorName.get(event.actor_id)}` : ""}</li>)}</ol></details> : <p className="ob-label">Nenhum evento registrado ainda.</p>}</section>
-        <section className="ob-card" id="analysis-note" tabIndex={-1} aria-labelledby="note-title"><h2 id="note-title">Nota interna</h2><p className="ob-label">Visível só para a equipe CredMaisPay; a loja nunca vê.</p>
-          {(noteRows ?? []).length > 0 && <ol className="aw-timeline">{((noteRows ?? []) as { id: string; body: string; created_at: string; author_id: string }[]).map((note) => <li key={note.id}><b>{note.author_id === user.id ? "Você" : operatorName.get(note.author_id) ?? "Operador"} · {formatDateTime(note.created_at)}</b> {note.body}</li>)}</ol>}
-          <form action={addApplicationInternalNote} className="aw-note"><input type="hidden" name="application_id" value={application.id} />
-            <label className="screen-reader-only" htmlFor="note-body">Nova nota</label><textarea id="note-body" name="body" rows={2} maxLength={2000} required placeholder="Ex.: liguei para a loja, cliente confirmou a renda." />
-            <PendingSubmit className="ob-btn">Adicionar nota</PendingSubmit></form></section>
-      </div>
-
-      <aside className="ob-card ob-dark om-rise aw-decide" aria-label="Decisão">
-        {canDecide && <>
-          <p className="aw-who"><strong>{customer?.full_name ?? "Cliente"}</strong><span>{store?.name} · {application.protocol}</span></p>
-          <section className="aw-decision-context" aria-label="Conferência registrada">
-            <strong>{checkedCount} de {checklistItems.length} itens conferidos</strong>
-            {currentStep >= 0 && <small>Falta conferir: {checklistItems[currentStep].label}</small>}
-            <small>{nextHref ? "Há outra ficha na sequência." : "Última ficha disponível na sequência."} <Link className="table-link" href={queueReturn}>{returnLabel}</Link></small>
-          </section>
-          <CreditDecision key={application.id} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
-          <details className="aw-check-details"><summary>Checklist · {checkedCount}/{checklistItems.length} conferidos</summary>
-            <form action={saveChecklistInSequence} className="aw-check"><input type="hidden" name="application_id" value={application.id} />
-              <fieldset><legend>Itens de conferência</legend>{checklistItems.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} /> {item.label}</label>)}</fieldset>
-              <PendingSubmit className="ob-white-btn">Salvar checklist</PendingSubmit></form>
-          </details>
-        </>}
-        {application.status === "submitted" && !takenByOther && !canCredit && <p>A análise de crédito é feita por analistas ou administradores.</p>}
-        {canDecide && application.status === "submitted" && <p>Ao registrar a decisão, a solicitação fica com você.</p>}
-        {!["submitted", "in_review"].includes(application.status) && <p>Esta solicitação não está na fila de análise.</p>}
-        {takenByOther && <p>Outra pessoa da equipe assumiu esta solicitação.</p>}
-        <p className="aw-keys">Atalhos: <kbd>A</kbd> aprovar · <kbd>J</kbd> ajuste · <kbd>R</kbd> recusar · <kbd>N</kbd> próxima · <kbd>D</kbd> documentos. Nenhum atalho envia a decisão.</p>
-      </aside>
+    <ol className="a2-analysis-checklist" aria-label={`Checklist: ${checkedCount} de ${checklistItems.length} itens conferidos`}>{checklistItems.map((item) => <li key={item.key} data-done={checked.has(item.key)}>{item.label}</li>)}</ol>
+    <div className="a2-analysis-facts">
+      <AdminPanel title={company ? "Representante" : "Cliente"}><strong>{customer?.full_name ?? "—"}</strong><p>{age !== null ? `${age} anos · ` : ""}{!company && `${customer?.occupation ?? "Profissão não informada"} · `}{customer?.city ? `${customer.city}/${customer.state ?? ""}` : "Cidade não informada"}</p><p>CPF {customer ? canCredit ? formatCpf(customer.cpf) : maskCpfLastTwo(customer.cpf) : "—"}{!company && ` · ${earlier.length} ficha(s) anterior(es)`}</p></AdminPanel>
+      <AdminPanel title="Proposta"><strong className="a2-analysis-amount">{formatCents(application.proposed_sale_amount_cents)}</strong><p>{application.proposed_installment_count}× {formatCents(application.proposed_installment_cents)} · {frequencyLabel(application.proposed_payment_frequency).toLowerCase()} · entrada {formatCents(application.proposed_entry_cents)}</p><p>1º vencimento: {formatDay(application.proposed_first_due_on)}</p>{application.sale_description && <p>Produto: {application.sale_description}</p>}{application.store_notes && <p>Nota da loja: {application.store_notes}</p>}{lastDecision && <p>Última decisão: {({ approved: "aprovada", rejected: "recusada", needs_information: "pedido de informações" } as Record<string, string>)[lastDecision.action] ?? lastDecision.action}{lastDecision.reason ? ` · ${lastDecision.reason}` : ""}</p>}</AdminPanel>
+      {!company && <AdminPanel title="Comprometimento de renda" description="Sinal de apoio, sem decisão automática."><strong className="a2-analysis-amount">{ratio === null ? "—" : `${Math.round(ratio * 100)}%`}</strong><p>{commit ? `${formatCents(Number(commit.proposed_monthly_cents))} desta proposta${Number(commit.other_monthly_cents) ? ` + ${formatCents(Number(commit.other_monthly_cents))} de ${commit.other_sales} compra(s) ativa(s)` : ""}${commit.income_cents ? ` · renda ${formatCents(Number(commit.income_cents))}` : " · renda não informada"}` : "Sem dados de renda."}</p>{ratio !== null && <progress max="100" value={Math.min(100, Math.round(ratio * 100))} aria-label={`${Math.round(ratio * 100)}% da renda`} />}</AdminPanel>}
+      <AdminPanel title="Documento e ficha" description="A leitura automática é sugestão; confirme no arquivo.">{viewerDocuments.length ? <ul className="a2-analysis-doc-status">{viewerDocuments.map((document) => <li key={document.id}><span>{document.label}</span><AdminBadge tone={document.flagged || document.precheck?.matchesForm === false ? "warning" : document.precheck?.matchesForm ? "success" : "neutral"}>{document.flagged ? "Problema marcado" : document.precheck === null ? "Sem leitura" : document.precheck.status === "pending" ? "Em leitura" : document.precheck.matchesForm === false ? "Conferir" : document.precheck.matchesForm ? "Parece conferir" : "Inconclusivo"}</AdminBadge></li>)}</ul> : <p>Nenhum documento ativo.</p>}</AdminPanel>
+      {!company && <AdminPanel title="Sinais para conferir"><div className="a2-analysis-signals">{(signals as Signal[] | null ?? []).length === 0 && !restriction && linkedLate.length === 0 && <AdminBadge tone="success">Nenhum sinal encontrado</AdminBadge>}{restriction && <AdminBadge tone="warning">CPF na lista de restrição interna</AdminBadge>}{linkedLate.length > 0 && <AdminBadge tone="warning">CPF vinculado com valor vencido</AdminBadge>}{((signals ?? []) as Signal[]).map((signal) => <AdminAlert key={signal.kind} tone="warning">{signal.text}</AdminAlert>)}</div><p className="a2-muted-copy">A decisão é sua; nenhum sinal aprova, recusa ou bloqueia.</p></AdminPanel>}
+      <OperatorFieldAgentNote client={client} applicationId={application.id} />
+      {company && <AdminPanel title="Crédito da empresa" description="Confira a titularidade dos extratos e os poderes de representação."><strong>{company.legal_name}</strong><p>CNPJ {company.cnpj} · Representante: {customer?.full_name ?? "Não identificado"}</p>{canCredit && companyRef && <Link className="a2-button is-secondary" href={`/operador/consultas?ref=${companyRef}`}>Consultar CNPJ</Link>}</AdminPanel>}
     </div>
-  </div>;
+    <AdminPanel title="Documentos da solicitação" description="Aberturas são auditadas. Setas trocam arquivos; + e − ajustam o zoom." className="a2-analysis-document-panel"><OperatorDocumentViewer key={application.id} documents={viewerDocuments} canCredit={canCredit} preview={await isPreviewMode()} /></AdminPanel>
+    <div className="a2-analysis-columns"><div className="a2-analysis-support">
+      {!company && <OperatorAiSummary review={review} prechecks={precheckLines} />}
+      {!company && <OperatorCapacityPanel client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.capacidade} />}
+      {!company && customer && personalRef && <AdminPanel title="Consulta de crédito" description="O resultado fica restrito à equipe e não é enviado à IA."><p>O bureau usa o CPF salvo na ficha e respeita os limites de custo.</p><Link className="a2-button is-secondary" href={`/operador/consultas?ref=${personalRef}`}>Abrir consultas do CPF</Link></AdminPanel>}
+      <AdminPanel title="Histórico da ficha" description="Eventos recentes, sem as aberturas auditadas de documentos.">{(events ?? []).length ? <details className="a2-analysis-details"><summary>Ver {events!.length} eventos</summary><ol>{(events ?? []).map((event) => <li key={event.id}><time>{formatDateTime(event.created_at)}</time> · {AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}{event.actor_id === user.id ? " · você" : event.actor_id && operatorName.has(event.actor_id) ? ` · ${operatorName.get(event.actor_id)}` : ""}</li>)}</ol></details> : <p>Nenhum evento registrado ainda.</p>}</AdminPanel>
+      <AdminPanel title="Nota interna" description="Visível apenas à equipe CredMaisPay; a loja não recebe estas notas." className="a2-analysis-note">
+        {(noteRows ?? []).length > 0 && <ol className="a2-analysis-notes">{((noteRows ?? []) as { id: string; body: string; created_at: string; author_id: string }[]).map((note) => <li key={note.id}><strong>{note.author_id === user.id ? "Você" : operatorName.get(note.author_id) ?? "Operador"} · {formatDateTime(note.created_at)}</strong><p>{note.body}</p></li>)}</ol>}
+        <form action={addApplicationInternalNote}><input type="hidden" name="application_id" value={application.id} /><label className="a2-field"><span className="screen-reader-only">Nova nota</span><textarea name="body" rows={3} maxLength={2000} required placeholder="Registre um contato ou informação útil para a equipe." /></label><AdminSubmit className="is-secondary">Adicionar nota</AdminSubmit></form>
+      </AdminPanel>
+    </div>
+    <aside className="a2-analysis-decision" aria-label="Decisão de crédito"><AdminPanel title="Registrar decisão" description="A decisão é humana. Após confirmar, você pode desfazer por 8 segundos.">
+      {canDecide ? <><p className="a2-decision-context"><strong>{checkedCount} de {checklistItems.length} itens conferidos</strong>{currentStep >= 0 && <span>Próximo: {checklistItems[currentStep].label}</span>}<span>{nextHref ? "Há outra ficha na sequência." : "Última ficha disponível."} <Link href={queueReturn}>{returnLabel}</Link></span></p><OperatorCreditDecision key={application.id} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} /></> : <AdminAlert tone={takenByOther ? "warning" : "info"}>{takenByOther ? "Outra pessoa assumiu esta ficha." : application.status === "submitted" ? "A decisão está disponível apenas para analistas e administradores." : "Esta solicitação não está na fila de análise."}</AdminAlert>}
+      {canDecide && application.status === "submitted" && <p className="a2-muted-copy">Ao decidir, esta solicitação ficará atribuída a você.</p>}
+      <details className="a2-checklist-editor"><summary>Checklist · {checkedCount}/{checklistItems.length} conferidos</summary><form action={saveChecklistInSequence}><input type="hidden" name="application_id" value={application.id} /><fieldset><legend>Itens de conferência</legend>{checklistItems.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} />{item.label}</label>)}</fieldset><AdminSubmit className="is-secondary">Salvar checklist</AdminSubmit></form></details>
+      <p className="a2-muted-copy">Atalhos: A aprovar · J pedir ajuste · R recusar · N próxima · D documentos. Nenhum atalho envia a decisão.</p>
+    </AdminPanel></aside></div>
+  </AdminScreen>;
 }

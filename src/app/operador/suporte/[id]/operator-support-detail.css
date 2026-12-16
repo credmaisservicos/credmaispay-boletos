@@ -1,0 +1,35 @@
+.osp-page { min-width: 0; padding-bottom: 32px; }
+.osp-page .support-conversation { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: 14px; align-items: start; min-width: 0; }
+.osp-page .support-conversation > :not(.support-messages, .support-thread-tools) { grid-column: 1 / -1; }
+.osp-page .support-thread-heading, .osp-page .support-messages, .osp-page .support-thread-tools > * { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-card, 16px); background: var(--surface); }
+.osp-page .support-thread-heading { display: grid; justify-items: start; gap: 8px; }
+.osp-page .support-thread-heading h1 { margin: 0; font-size: clamp(22px, 2vw, 30px); line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.osp-page .support-thread-heading > p { margin: 0; color: var(--muted); font-size: 13px; }
+.osp-page .support-thread-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.osp-page .support-thread-heading > a:not(.support-back) { color: var(--ink); font-size: 13px; }
+.osp-page .support-back { min-height: 40px; }
+.osp-page .support-messages { display: grid; align-content: start; gap: 12px; scroll-margin-top: 80px; }
+.osp-page .support-message-stack { display: grid; gap: 9px; max-height: min(62dvh, 680px); overflow-y: auto; padding: 4px; }
+.osp-page .support-message { max-width: min(92%, 680px); padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.osp-page .support-message.is-mine { justify-self: end; background: var(--ink); color: var(--surface); }
+.osp-page .support-message.is-mine :is(small, p) { color: var(--surface); }
+.osp-page .support-message small { color: var(--muted); font-size: 11px; }
+.osp-page .support-message p { margin: 5px 0 0; font-size: 14px; line-height: 1.5; }
+.osp-page .support-reply { display: grid; gap: 10px; margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.osp-page .support-thread-tools { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.osp-page .support-thread-tools > * { display: grid; gap: 10px; }
+.osp-page .support-conversation details > summary { min-height: 42px; align-content: center; font-weight: 650; cursor: pointer; }
+.osp-page .support-tools[open] { padding-bottom: 14px; }
+.osp-page .support-tools :is(input:not([type=checkbox]), select, button), .osp-page .support-reply :is(textarea, input, button) { min-height: 42px; }
+.osp-page .support-control-actions { display: grid; justify-items: start; gap: 7px; }
+.osp-page .svc-stack { display: grid; gap: 12px; }
+.osp-page .support-activity { display: grid; gap: 8px; margin: 0; padding-left: 18px; }
+.osp-page .support-activity li > * { display: block; }
+.osp-page .support-activity time { color: var(--muted); font-size: 12px; }
+.osp-page :is(.info-banner, .form-error) { grid-column: 1 / -1; }
+.osp-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 900px) { .osp-page .support-conversation { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 550px) {
+  .osp-page .support-thread-heading, .osp-page .support-messages, .osp-page .support-thread-tools > * { padding: 14px; }
+  .osp-page .support-message { max-width: 96%; }
+}

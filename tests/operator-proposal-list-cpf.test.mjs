@@ -9,8 +9,7 @@ const runtime = { jsx, jsxs: jsx };
 const customerCpf = "00000000042";
 const phone = "(11) 90000-0042";
 const labels = loadTs("src/lib/ui/labels.ts", { "../format.ts": format });
-// ListToolbar keeps the less used fields in `filters` and its search settings in props.
-const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree?.props ? [tree, ...nodes(tree.props.children), ...nodes(tree.props.filters)] : [];
+const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree?.props ? [tree, ...Object.values(tree.props).flatMap(nodes)] : [];
 
 async function proposalList(role, query, cpf = customerCpf) {
   const queryCalls = [];
@@ -31,8 +30,8 @@ async function proposalList(role, query, cpf = customerCpf) {
     "@/lib/ui/masks": loadTs("src/lib/ui/masks.ts"),
     "@/lib/billing/payment-terms": { frequencyLabel: () => "Mensal" },
     "@/components/list-pagination": { positivePage: () => 1 },
-    "./applications-table": { ApplicationsTable: "applications-table" },
-    "@/components/ui/list-toolbar": { ListToolbar: "ListToolbar" },
+    "./operator-application-table": { OperatorApplicationTable: "applications-table" },
+    "@/components/search-form": { SearchForm: "search-form" },
     "@/lib/queries/applications": {
       APPLICATION_PAGE_SIZE: 50,
       requestGroupCount: () => 0,
@@ -57,7 +56,8 @@ test("Financeiro receives only the final two digits in the proposal drawer, for 
     const { tree, queryCalls } = await proposalList("finance", { q: phone }, cpf);
     assert.equal(queryCalls[0].p_query, phone);
     assert.equal(tree.find(node => node.type === "applications-table").props.rows[0].cpf, "***.***.***-42");
-    assert.equal(tree.find(node => node.type === "ListToolbar").props.search.placeholder, "Cliente, telefone, protocolo ou loja");
+    assert.equal(tree.find(node => node.type === "search-form").props["aria-label"], "Buscar solicitações");
+    assert.equal(tree.find(node => node.type === "input" && node.props.type === "search").props.placeholder, "Cliente, telefone ou protocolo");
     assert.equal(tree.some(node => node.type === "a" && node.props.href.includes("/exportar")), false);
   }
 });
@@ -66,9 +66,9 @@ test("a sealed search remains in links without exposing its value to Financeiro"
   const ref = documents.sealDocument(customerCpf);
   const { tree, queryCalls } = await proposalList("finance", { ref });
   assert.equal(queryCalls[0].p_query, customerCpf);
-  const toolbar = tree.find(node => node.type === "ListToolbar");
-  assert.equal(toolbar.props.search.value, "");
-  assert.equal(JSON.stringify(toolbar.props.active).includes(customerCpf), false, "the active filter never echoes the sealed CPF");
+  const search = tree.find(node => node.type === "input" && node.props.type === "search");
+  assert.equal(search.props.defaultValue, "");
+  assert.equal(JSON.stringify(tree).includes(customerCpf), false, "the active filter never echoes the sealed CPF");
   assert.match(tree.find(node => node.type === "applications-table").props.returnTo, /\?ref=/);
   assert.equal(tree.find(node => node.type === "applications-table").props.returnTo.includes(customerCpf), false);
 });
@@ -110,7 +110,7 @@ test("store customer search and financial profile use the customer ID without se
   const { tree, calls } = await storeCustomers(false, { term: "Cliente QA", ref: "" });
   assert.doesNotMatch(calls[0][1], /\bcpf\b/);
   assert.deepEqual(calls.slice(1), [["eq", "store_id", storeId], ["ilike", "full_name", "%Cliente QA%"], ["range"]]);
-  assert.equal(tree.find(node => node.props.className === "row-title").props.href, "/operador/cpf/r/" + customerId);
+  assert.equal(tree.find(node => node.props.className === "osd-customer-name").props.href, "/operador/cpf/r/" + customerId);
 
   for (const term of [customerCpf, customerCpf.slice(0, 4)]) {
     const rejected = await storeCustomers(false, { term, ref: documents.sealDocument(term) });
@@ -122,7 +122,7 @@ test("store customer search and financial profile use the customer ID without se
   const credit = await storeCustomers(true, { term: customerCpf, ref: documents.sealDocument(customerCpf) });
   assert.match(credit.calls[0][1], /\bcpf\b/);
   assert.deepEqual(credit.calls[2], ["eq", "cpf", customerCpf]);
-  assert.equal(documents.openDocument(credit.tree.find(node => node.props.className === "row-title").props.href.split("/").at(-1)), customerCpf);
+  assert.equal(documents.openDocument(credit.tree.find(node => node.props.className === "osd-customer-name").props.href.split("/").at(-1)), customerCpf);
 });
 
 async function reminders(role) {

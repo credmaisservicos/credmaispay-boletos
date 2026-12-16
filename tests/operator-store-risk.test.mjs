@@ -96,7 +96,7 @@ test("the authenticated store detail loads risk only on the overview and keeps c
   const page = readFileSync(new URL("../src/app/operador/lojas/[id]/page.tsx", import.meta.url), "utf8");
   assert.match(page, /await requireOperator\(\)[\s\S]*await loadOperatorStore\(context, id, searchParams\)/);
   assert.match(page, /<StoreRiskOverview[^\n]*settingsHref=\{canAdmin \?/);
-  assert.match(page, /\{canAdmin && <section className="detail-card" id="carteira">[\s\S]*?<form action=\{saveStoreCreditPortfolio\}/);
+  assert.match(page, /canAdmin[\s\S]*?<form action=\{saveStoreCreditPortfolio\}/);
 });
 
 test("the store loader keeps risk, contract records and signup invitations scoped to the right tab and role", async () => {

@@ -1,0 +1,18 @@
+.a2-health-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.a2-health-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.a2-health-list > li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border, #e4e4e7); }
+.a2-health-list > li:last-child { border-bottom: 0; }
+.a2-health-list > li > span:last-child { display: grid; gap: 4px; }
+.a2-health-list small, .a2-health-job small { color: var(--muted-foreground, #71717a); font-size: 12px; }
+.a2-health-jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.a2-health-job { min-width: 0; padding: 14px; border: 1px solid var(--border, #e4e4e7); border-radius: 10px; }
+.a2-health-job > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.a2-health-job dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 14px 0 8px; }
+.a2-health-job dl div { min-width: 0; }
+.a2-health-job dt { color: var(--muted-foreground, #71717a); font-size: 12px; }
+.a2-health-job dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.a2-health-job details { margin-top: 10px; color: var(--muted-foreground, #71717a); font-size: 12px; }
+.a2-health-job details summary { cursor: pointer; color: var(--foreground, #171717); font-weight: 600; }
+.a2-health-job details ul { max-height: 240px; overflow: auto; padding-left: 18px; }
+.a2-health-job details li { padding: 4px 0; }
+@media (max-width: 820px) { .a2-health-grid { grid-template-columns: 1fr; } }

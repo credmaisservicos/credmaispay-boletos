@@ -1,0 +1,43 @@
+.osi-page { display: grid; gap: 18px; min-width: 0; padding-bottom: 32px; }
+.osi-page > * { min-width: 0; }
+.osi-page .a2-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.osi-panel { display: grid; gap: 16px; }
+.osi-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.osi-tabs a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 7px 10px; border: 1px solid transparent; border-radius: var(--radius-control, 10px); color: var(--muted); font-size: 13px; text-decoration: none; }
+.osi-tabs a[aria-current="page"] { border-color: var(--line); background: var(--surface-soft); color: var(--ink); font-weight: 650; }
+.osi-tabs span { min-width: 22px; padding: 2px 6px; border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: 11px; text-align: center; }
+.osi-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.osi-search > label { flex: 1 1 280px; }
+.osi-search input[type="search"] { width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-control, 10px); background: var(--surface); color: var(--ink); }
+.osi-filter { position: relative; }
+.osi-filter > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.osi-filter > summary::-webkit-details-marker { display: none; }
+.osi-filter-grid { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 10px; width: min(520px, 90vw); padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card, 14px); background: var(--surface); box-shadow: 0 12px 30px rgb(0 0 0 / 12%); }
+.osi-filter-grid label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
+.osi-filter-grid select { min-height: 40px; padding: 6px 9px; border: 1px solid var(--line); border-radius: var(--radius-control, 9px); background: var(--surface); color: var(--ink); }
+.osi-filter > button { margin-top: 8px; }
+.osi-clear { padding-inline: 6px; color: var(--ink); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.osi-count { margin: 0; color: var(--muted); font-size: 13px; }
+.osi-panel .a2-table-frame { max-height: min(72vh, 780px); overflow: auto; }
+.osi-panel .a2-table { min-width: 840px; }
+.osi-panel .a2-table th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.osi-panel .a2-table td { vertical-align: middle; }
+.osi-panel .a2-table td small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+.osi-subject { display: grid; gap: 3px; color: var(--ink); text-decoration: none; }
+.osi-subject:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.osi-status-stack { display: grid; justify-items: start; gap: 5px; }
+.osi-muted { color: var(--muted); font-size: 12px; }
+.osi-late { color: var(--bad); font-size: 12px; font-weight: 650; }
+.osi-new-ticket { max-width: 760px; }
+.osi-link-context { padding: 10px 12px; border-radius: var(--radius-control, 10px); background: var(--surface-soft); }
+.osi-new-ticket .support-ticket-form { display: grid; gap: 12px; }
+.osi-new-ticket .support-ticket-form > label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+.osi-new-ticket .support-ticket-form :is(input:not([type=file]), select, textarea) { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid var(--line); border-radius: var(--radius-control, 9px); background: var(--surface); color: var(--ink); }
+.osi-new-ticket .support-ticket-form textarea { min-height: 120px; resize: vertical; }
+.osi-new-ticket .support-ticket-form > button { justify-self: start; }
+@media (max-width: 760px) {
+  .osi-page .a2-heading-actions { justify-content: flex-start; }
+  .osi-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .osi-tabs a { flex: 0 0 auto; }
+  .osi-filter-grid { position: fixed; top: auto; right: 5vw; left: 5vw; grid-template-columns: minmax(0, 1fr); width: auto; }
+}

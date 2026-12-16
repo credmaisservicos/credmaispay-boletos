@@ -1,0 +1,17 @@
+.osc-create-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); align-items: start; gap: 14px; }
+.osc-create-layout main, .osc-create-aside { min-width: 0; }
+.osc-create-aside { position: sticky; top: 68px; display: grid; gap: 12px; }
+.osc-create-aside p { margin: 0; color: var(--admin-muted); font-size: 11px; line-height: 1.55; }
+.osc-create-aside a { color: var(--admin-ink); font-weight: 600; }
+.osc-create-checklist, .osc-create-segments { display: grid; gap: 8px; margin: 0; padding-left: 18px; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
+.osc-create-segments strong { color: var(--admin-ink); font-weight: 550; }
+.osc-form { display: grid; gap: 12px; }
+.osc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.osc-field { display: grid; align-content: start; gap: 5px; min-width: 0; color: var(--admin-muted); font-size: 11px; }
+.osc-field > span b { color: var(--admin-danger); }
+.osc-field input, .osc-field select { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 12px; }
+.osc-field input[aria-invalid="true"], .osc-field select[aria-invalid="true"] { border-color: var(--admin-danger); }
+.osc-field small { color: var(--admin-danger); font-size: 10px; line-height: 1.4; }
+.osc-submit { display: flex; justify-content: flex-end; }
+@media (max-width: 1000px) { .osc-create-layout { grid-template-columns: minmax(0, 1fr); } .osc-create-aside { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } .osc-create-aside > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 620px) { .osc-grid, .osc-create-aside { grid-template-columns: minmax(0, 1fr); } .osc-create-aside > :last-child { grid-column: auto; } .osc-submit .a2-button { width: 100%; } }

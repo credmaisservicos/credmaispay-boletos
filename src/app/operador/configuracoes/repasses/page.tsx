@@ -1,66 +1,44 @@
-import { FinanceSummary, FinanceTools } from "@/components/finance-workspace";
-import { formatCents } from "@/lib/ui/labels";
-import { SettingsForm, SettingsSubmitButton } from "@/components/operator/settings-form";
-import { Save, Banknote } from "lucide-react";
+import Link from "next/link";
 import { saveDualApprovalLimit, savePayoutAutoLimit, savePayoutBatching } from "@/app/actions/ux-payments";
+import { AdminAlert, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminImpactSubmit, AdminRestoreDefaults, AdminSettingsForm } from "@/components/operator/admin-settings";
+import { AdminSettingsHeading } from "@/components/operator/admin-settings-history";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
-import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
-import { ImpactSubmit, RestoreDefaults } from "../settings-actions";
-import { PayoutPreview } from "../live-previews";
+import { formatCents } from "@/lib/ui/labels";
+import type { SettingsSearchParams } from "../settings-page-heading";
 
-export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
-  const settings = await readPrivatePlatformSettings("payouts");
-  const params = await searchParams;
-  return <>
-    <SettingsPageHeading section="repasses" />
-    {params.repasse && <div className="info-banner" role="status">Envio agrupado salvo. Vale a partir da próxima rodada de envios.</div>}
-    {params.erro === "repasse" && <div className="form-error" role="alert">Informe um valor mínimo de R$ 0,00 a R$ 100.000,00.</div>}
-    {params.limite && <div className="info-banner" role="status">Limite de segunda aprovação salvo.</div>}
-    {params.erro === "limite-aprovacao" && <div className="form-error" role="alert">Não foi possível salvar o limite. Confira o valor e a confirmação de segurança.</div>}
-    {params.automatico && <div className="info-banner" role="status">Limite de repasse automático salvo.</div>}
-    {params.erro === "repasse-automatico" && <div className="form-error" role="alert">Confira o valor e a confirmação de seguran?a para salvar o limite.</div>}
-    <FinanceSummary label="Configuração salva de antecipações" metrics={[
-      { label: "Modo de envio", value: settings.payout_daily_batch ? "Diário agrupado" : "Por antecipação" },
-      { label: "Mínimo por loja", value: settings.payout_daily_batch ? formatCents(Number(settings.payout_batch_min_cents)) : "Inativo", detail: "Aplicado quando o agrupamento está ligado" },
-    ]} />
-    <div className="settings-section-body">
-    <section className="detail-card" id="repasse">
-      <div className="form-panel-heading"><span className="form-step"><Banknote size={15} aria-hidden="true" /></span><div><h2>Envio diário agrupado das antecipações</h2><p>A aprovação do financeiro libera cada antecipação. Com o agrupamento ligado, o Asaas recebe uma transferência por loja com as antecipações aprovadas que alcançarem o mínimo diário.</p></div></div>
-      <SettingsForm formKey="savePayoutBatching" action={savePayoutBatching} className="decision-form">
-        <label className="cancel-confirm"><input type="checkbox" name="enabled" defaultChecked={settings?.payout_daily_batch ?? false} /> Agrupar as antecipações de cada loja em uma transferência por dia</label>
-        <div className="form-field"><label htmlFor="batch-min">Valor mínimo da transferência (R$)</label><input id="batch-min" name="min_reais" inputMode="decimal" defaultValue={(Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",")} aria-describedby="batch-min-help" /><small className="form-microcopy" id="batch-min-help">Quando o total da loja fica abaixo do mínimo, o valor aprovado permanece para somar no próximo dia de envio. R$ 0,00 deixa o envio agrupado sem mínimo.</small></div>
-        <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="Isto muda quando o dinheiro das antecipações chega às lojas. Vale a partir da próxima rodada de envios." fields={{ enabled: "Agrupar em uma transferência por dia", min_reais: "Valor mínimo (R$)" }}><Save size={14} /> Salvar envio agrupado</ImpactSubmit><RestoreDefaults values={{ enabled: false, min_reais: "0,00" }} /></div>
-      </SettingsForm>
-    </section>
-    <details className="detail-card"><summary className="disclosure-button">Simular agrupamento</summary><PayoutPreview initial={{ enabled: settings?.payout_daily_batch ?? false, min: (Number(settings?.payout_batch_min_cents ?? 0) / 100).toFixed(2).replace(".", ",") }} /></details>
-    <section className="detail-card">
-      <h2>Repasse automático ap?s o aceite</h2>
-      <SettingsForm formKey="payoutAutoLimit" action={savePayoutAutoLimit} className="decision-form">
-        <div className="form-field">
-          <label htmlFor="payout-auto-limit">Valor m?ximo por antecipação automática (R$)</label>
-          <input id="payout-auto-limit" name="payout_auto_limit" inputMode="decimal" maxLength={18} aria-describedby="payout-auto-limit-help"
-            defaultValue={settings.payout_auto_limit_cents == null ? "" : (settings.payout_auto_limit_cents / 100).toFixed(2).replace(".", ",")} />
-          <small className="form-microcopy" id="payout-auto-limit-help">Em branco, o Financeiro aprova cada antecipação. O envio aguarda 24 horas do aceite e a confirmação da entrada quando exigida. A aprovação automática funciona no envio individual. Ela exige saldo, chave Pix validada e respeita o limite de segunda aprovação.</small>
-        </div>
-        <div><SettingsSubmitButton className="button-primary">Salvar limite automático</SettingsSubmitButton></div>
-      </SettingsForm>
-    </section>
-    <section className="detail-card">
-      <h2>Segunda aprovação de operações financeiras</h2>
-      <SettingsForm formKey="dualApprovalLimit" action={saveDualApprovalLimit} className="decision-form">
-        <div className="form-field">
-          <label htmlFor="approval-limit">Exigir segunda aprovação acima de (R$)</label>
-          <input id="approval-limit" name="approval_limit" inputMode="decimal" maxLength={18} aria-describedby="approval-limit-help"
-            defaultValue={settings.dual_approval_limit_cents == null ? "" : (settings.dual_approval_limit_cents / 100).toFixed(2).replace(".", ",")} />
-          <small className="form-microcopy" id="approval-limit-help">Vale para antecipações, baixas por perda e mensalidades registradas manualmente. R$ 0,00 exige um segundo aval em todas essas operações. Em branco, a regra fica desativada para novos pedidos.</small>
-        </div>
-        <div><SettingsSubmitButton className="button-primary">Salvar limite</SettingsSubmitButton></div>
-      </SettingsForm>
-    </section>
-    </div>
-    <FinanceTools title="Acompanhamento" items={[
-      { label: "Antecipações", description: "Confira aprovações, fila de envio e Pix confirmados.", href: "/operador/repasses" },
-      { label: "Financeiro", description: "Volte às ferramentas de conferência, cobrança e fechamento.", href: "/operador/financeiro" },
-    ]} />
-  </>;
+const reais = (cents: number | null) => cents == null ? "Sem limite" : formatCents(cents);
+const fieldValue = (cents: number | null) => cents == null ? "" : (cents / 100).toFixed(2).replace(".", ",");
+
+export default async function PayoutSettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
+  const [settings, params] = await Promise.all([readPrivatePlatformSettings("payouts"), searchParams]);
+  return <AdminScreen width="readable">
+    <AdminSettingsHeading section="repasses" />
+    {params.repasse && <AdminAlert tone="success">Agrupamento salvo e válido a partir da próxima rodada.</AdminAlert>}
+    {params.limite && <AdminAlert tone="success">Limite de segunda aprovação salvo.</AdminAlert>}
+    {params.automatico && <AdminAlert tone="success">Limite de repasse automático salvo.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">Confira o valor informado. A autenticação em duas etapas pode ser solicitada para salvar os limites financeiros.</AdminAlert>}
+    <AdminMetrics><AdminMetric label="Envio atual" value={settings.payout_daily_batch ? "Agrupado por dia" : "Por antecipação"} /><AdminMetric label="Mínimo diário" value={settings.payout_daily_batch ? formatCents(Number(settings.payout_batch_min_cents)) : "Desativado"} /><AdminMetric label="Limite automático" value={reais(settings.payout_auto_limit_cents)} /></AdminMetrics>
+    <AdminPanel title="Transferências agrupadas" description="O financeiro continua aprovando cada antecipação. Quando o total diário atingir o mínimo, o Asaas envia um Pix por loja.">
+      <AdminSettingsForm formKey="payout-batching" action={savePayoutBatching} className="a2-form">
+        <label className="a2-check-row"><input type="checkbox" name="enabled" defaultChecked={settings.payout_daily_batch ?? false} /><span><strong>Agrupar em uma transferência diária por loja</strong><small>Antecipações abaixo do mínimo permanecem para somar no próximo dia de envio.</small></span></label>
+        <label className="a2-field">Valor mínimo por transferência<input name="min_reais" inputMode="decimal" defaultValue={fieldValue(Number(settings.payout_batch_min_cents ?? 0))} /><small>R$ 0,00 não aplica mínimo.</small></label>
+        <div className="a2-form-actions"><AdminImpactSubmit fields={{ enabled: "Agrupamento diário", min_reais: "Mínimo por transferência" }} impact="Isso altera quando as antecipações aprovadas chegam às lojas. A mudança vale na próxima rodada de envio.">Salvar agrupamento</AdminImpactSubmit><AdminRestoreDefaults values={{ enabled: false, min_reais: "0,00" }} /></div>
+      </AdminSettingsForm>
+    </AdminPanel>
+    <AdminPanel title="Repasse automático após o aceite" description="O financeiro pode aprovar cada antecipação individualmente. O envio automático ainda aguarda 24 horas e a confirmação da entrada, quando exigida.">
+      <AdminSettingsForm formKey="payout-auto-limit" action={savePayoutAutoLimit} className="a2-form">
+        <label className="a2-field">Valor máximo para aprovação automática<input name="payout_auto_limit" inputMode="decimal" maxLength={18} defaultValue={fieldValue(settings.payout_auto_limit_cents)} placeholder="Em branco: aprovação manual" /><small>Exige saldo e chave Pix validada, e respeita o limite de segunda aprovação. A regra só vale para envio individual.</small></label>
+        <AdminImpactSubmit fields={{ payout_auto_limit: "Limite de repasse automático" }} impact="Limites financeiros exigem autenticação recente em duas etapas.">Salvar limite automático</AdminImpactSubmit>
+      </AdminSettingsForm>
+    </AdminPanel>
+    <AdminPanel title="Segunda aprovação financeira" description="Exige uma segunda pessoa em antecipações, baixas por perda e mensalidades registradas manualmente.">
+      <AdminSettingsForm formKey="dual-approval-limit" action={saveDualApprovalLimit} className="a2-form">
+        <label className="a2-field">Exigir segundo aval acima de<input name="approval_limit" inputMode="decimal" maxLength={18} defaultValue={fieldValue(settings.dual_approval_limit_cents)} placeholder="Em branco: regra desativada" /><small>R$ 0,00 exige segundo aval em todas as operações. Campo vazio desativa a regra para novos pedidos.</small></label>
+        <AdminSubmit>Salvar limite</AdminSubmit>
+      </AdminSettingsForm>
+    </AdminPanel>
+    <AdminPanel title="Acompanhar repasses"><div className="a2-link-list"><Link href="/operador/repasses">Fila de antecipações e Pix</Link><Link href="/operador/financeiro">Financeiro</Link></div></AdminPanel>
+  </AdminScreen>;
 }

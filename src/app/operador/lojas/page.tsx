@@ -1,11 +1,10 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { ArrowRight, ClipboardList, MessageCircle, Phone, Store } from "lucide-react";
+import { ArrowRight, MessageCircle, Phone, Store } from "lucide-react";
 import { z } from "zod";
 import { ErrorNote } from "@/components/ui";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { ListPagination, positivePage } from "@/components/list-pagination";
+import { positivePage } from "@/components/list-pagination";
+import { AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
 import { selectAllPages } from "@/lib/queries/batch";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
@@ -16,7 +15,7 @@ import { loadOperatorListFilters, STORE_FILTER_LABELS } from "@/lib/operator/sav
 import { groupStoreDirectory, normalizeStoreDirectorySearch, operatorStoreHref, operatorStoreRegistrationHref, storeDirectoryHref, STORE_DIRECTORY_ORDER } from "@/lib/operator/store-directory.mjs";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
-import "./lojas.css";
+import "./operator-store-directory.css";
 
 type DirectoryStore = Partial<StoreRegistrationRow> & {
   id: string; name: string; created_at: string; active: boolean; payout_method: string | null; parent_store_id: string | null;
@@ -149,63 +148,48 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
       <Link className="lj-row-main lj-preview-link" href={storeDirectoryHref(returnQuery, store.id)} scroll={false} aria-current={selected?.id === store.id ? "true" : undefined}>{rowTitle}</Link>
       <Link className="lj-row-mobile" href={operatorStoreHref(store.id, { voltar: returnQuery })}>{rowTitle}<ArrowRight size={16} aria-hidden="true" /></Link>
       {!contextOnly && <div className="lj-state">
-        {!store.active ? <StatusBadge tone="declined" label="Inativa" />
-          : unknownBillingIds.has(store.id) ? <StatusBadge tone="review" label="Situação financeira indisponível" />
-          : blocked ? <StatusBadge tone="declined" label="Bloqueada por atraso na adesão" />
-          : <StatusBadge tone="approved" label="Ativa" />}
+        {!store.active ? <AdminBadge tone="danger">Inativa</AdminBadge>
+          : unknownBillingIds.has(store.id) ? <AdminBadge tone="warning">Financeiro indisponível</AdminBadge>
+          : blocked ? <AdminBadge tone="danger">Bloqueada por atraso na adesão</AdminBadge>
+          : <AdminBadge tone="success">Ativa</AdminBadge>}
         {firstAlert && <small className={firstAlert.tone === "bad" ? "lj-warning" : undefined}>{firstAlert.label}{otherAlerts > 0 && ` · +${otherAlerts} ${otherAlerts === 1 ? "alerta" : "alertas"}`}</small>}
       </div>}
       {!contextOnly && comparison && <small className="lj-compare">{comparison}</small>}
     </div>;
   };
 
-  return <div className="page-content ob-page lj-page">
-    <header className="ob-hello">
-      <h1>Lojas</h1>
-      <div className="ob-acts">
-        {canReviewSignups && <details className="lj-more">
-          <summary className="ob-btn">Mais ações</summary>
-          <div className="ob-card lj-more-menu">
-            <a className="ob-btn" href="/operador/exportar-lojas">Exportar CSV</a>
-            <Link href="/operador/lojas/cadastros?ver=links#novo-link" className="ob-btn">Gerar link de cadastro</Link>
-          </div>
-        </details>}
-        {canReviewSignups && <Link href="/operador/lojas/nova" className="ob-btn is-dark"><span className="ob-btn-icon"><Store size={14} aria-hidden="true" /></span>Cadastrar loja</Link>}
-      </div>
-    </header>
+  return <AdminScreen><div className="ossd-page">
+    <AdminHeading eyebrow="Rede CredMaisPay" title="Lojas" description="Encontre uma unidade, confira pendências e acesse a ficha." actions={<div className="ossd-heading-actions">{canReviewSignups && <><Link className="a2-button is-secondary" href="/operador/exportar-lojas">Exportar CSV</Link><Link className="a2-button is-secondary" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link</Link><Link className="a2-button is-primary" href="/operador/lojas/nova"><Store size={15} aria-hidden="true" /> Cadastrar loja</Link></>}</div>} />
     {params.erro && <div className="form-error" role="alert">{Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : "Não foi possível concluir a ação."}</div>}
     {performanceError && <ErrorNote retry>Não foi possível carregar todos os indicadores da rede. Atualize a página para recuperar os filtros e indicadores financeiros.</ErrorNote>}
 
-    <div className="lj-summary" aria-label="Resumo da rede" role="group">
-      {!error && <span className="ob-label"><b>{activeCount}</b> {activeCount === 1 ? "loja ativa" : "lojas ativas"}</span>}
-      {!error && !performanceError && attentionCount > 0 && <Link className="ob-chip" href={storeDirectoryHref("filtro=atencao")} aria-current={!rawQuery && filter.key === "atencao" ? "page" : undefined}>{attentionCount} {attentionCount === 1 ? "loja precisa" : "lojas precisam"} de atenção</Link>}
-      {canReviewSignups && <Link href="/operador/lojas/cadastros#pendentes" className="ob-chip"><ClipboardList size={15} aria-hidden="true" />
-        {signups.error || typeof signups.count !== "number" ? "Ver fila de cadastros" : `${signups.count} ${signups.count === 1 ? "cadastro em análise" : "cadastros em análise"}`}<ArrowRight size={14} aria-hidden="true" /></Link>}
-    </div>
+    <AdminMetrics>
+      <AdminMetric label="Lojas ativas" value={error ? "—" : activeCount} hint={`${stores.length} unidades cadastradas`} />
+      <AdminMetric label="Precisam de atenção" value={performanceError ? "—" : attentionCount} hint="Pendências operacionais ou financeiras" />
+      {canReviewSignups && <AdminMetric label="Cadastros pendentes" value={<Link href="/operador/lojas/cadastros#pendentes">{signups.error || typeof signups.count !== "number" ? "Abrir fila" : signups.count}</Link>} hint="Acessar fila de análise" />}
+    </AdminMetrics>
 
     <div className="lj-main">
-      <section className="ob-card lj-list" aria-labelledby="lj-list-title">
+      <section className="lj-list" aria-labelledby="lj-list-title">
         <div className="lj-list-heading">
           <h2 id="lj-list-title">Lojas cadastradas</h2>
           <div className="lj-list-meta">
-            {!error && <span className="ob-label">{visible.length} {visible.length === 1 ? "loja" : "lojas"}</span>}
+            {!error && <span className="lj-meta">{visible.length} {visible.length === 1 ? "loja" : "lojas"}</span>}
             {(activeFilter || rawQuery) && <Link className="lj-clear" href="/operador/lojas" aria-label="Limpar busca e filtros">Limpar</Link>}
           </div>
         </div>
-        <ListToolbar key={returnQuery} action="/operador/lojas" label="Filtrar lojas" hidden={{ filtro: filter.key === "todas" ? "" : filter.key }}
-          search={{ name: "q", value: rawQuery, maxLength: 100, placeholder: "Nome, cidade ou endereço" }}
-          sort={{ name: "ordem", value: order, options: Object.entries(STORE_DIRECTORY_ORDER).map(([value, label]) => ({ value, label })) }}
-          active={rawQuery ? [{ label: `Busca: ${rawQuery}`, removeHref: storeDirectoryHref(new URLSearchParams([...listQuery].filter(([key]) => key !== "q" && key !== "pagina")).toString()) }] : []}
-          clearHref={listQuery.size ? "/operador/lojas" : undefined}
-          tabs={filters.map((item) => {
-            const query = new URLSearchParams([...listQuery].filter(([key]) => key !== "filtro" && key !== "pagina"));
-            if (item.key !== "todas") query.set("filtro", item.key);
-            return { label: STORE_FILTER_LABELS[item.key], href: storeDirectoryHref(query.toString()), count: searched.filter(item.test).length, current: item.key === filter.key };
-          })} tabsLabel="Situação" />
+        <form action="/operador/lojas" method="get" className="ossd-toolbar">
+          <label className="ossd-search"><span className="sr-only">Buscar lojas</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Nome, cidade ou endereço" /></label>
+          <label><span className="sr-only">Situação</span><select name="filtro" defaultValue={filter.key}>{filters.map(item => <option key={item.key} value={item.key}>{STORE_FILTER_LABELS[item.key]}</option>)}</select></label>
+          <label><span className="sr-only">Ordenação</span><select name="ordem" defaultValue={order}>{Object.entries(STORE_DIRECTORY_ORDER).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <button className="a2-button is-primary" type="submit">Aplicar</button>
+          {returnQuery && <Link className="a2-button is-secondary" href="/operador/lojas">Limpar</Link>}
+        </form>
+        <nav className="ossd-filter-links" aria-label="Filtrar por situação">{filters.map(item => { const query = new URLSearchParams([...listQuery].filter(([key]) => key !== "filtro" && key !== "pagina")); if (item.key !== "todas") query.set("filtro", item.key); return <Link key={item.key} aria-current={item.key === filter.key ? "page" : undefined} href={storeDirectoryHref(query.toString())}>{STORE_FILTER_LABELS[item.key]} <span>{searched.filter(item.test).length}</span></Link>; })}</nav>
         <OperatorListSavedFilters scope="lojas" current={savedSelection.toString()} saved={saved} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
         {error && <p className="panel-error">Não foi possível carregar as lojas.</p>}
-        {!error && stores?.length === 0 && <div className="ob-ghost lj-empty"><p>Nenhuma loja ainda. Cadastre a primeira ou envie um link para a loja preencher os próprios dados.</p>{canReviewSignups && <div className="ob-acts"><Link className="ob-btn is-dark" href="/operador/lojas/nova">Cadastrar loja</Link><Link className="ob-btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link></div>}</div>}
-        {!error && Boolean(stores?.length) && visible.length === 0 && <div className="ob-ghost lj-empty"><p>{rawQuery ? `Nenhuma loja encontrada para “${rawQuery}”.` : "Nenhuma loja neste filtro."}</p></div>}
+        {!error && stores?.length === 0 && <div className="lj-empty"><p>Nenhuma loja ainda. Cadastre a primeira ou envie um link para a loja preencher os próprios dados.</p>{canReviewSignups && <div className="ossd-empty-actions"><Link className="a2-button is-primary" href="/operador/lojas/nova">Cadastrar loja</Link><Link className="a2-button is-secondary" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link></div>}</div>}
+        {!error && Boolean(stores?.length) && visible.length === 0 && <div className="lj-empty"><p>{rawQuery ? `Nenhuma loja encontrada para “${rawQuery}”.` : "Nenhuma loja neste filtro."}</p></div>}
         <ul className="lj-rows">
           {!error && pageGroups.map(({ root, rootMatches, branchCount, branches }) => {
             const count = branches.length === branchCount ? String(branchCount) : `${branches.length} de ${branchCount}`;
@@ -218,7 +202,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
             </li>;
           })}
         </ul>
-        {!error && <ListPagination page={page} count={visible.length} pageSize={pageSize} href={pageHref} label="Páginas de lojas" />}
+        {!error && <AdminPagination page={page} count={visible.length} pageSize={pageSize} href={pageHref} label="Páginas de lojas" />}
       </section>
 
       {!error && selected && <aside className="lj-side" aria-label="Prévia da loja">
@@ -236,39 +220,39 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
           };
           const priority = alerts.find((alert) => next[alert.key]);
           const primary = priority ? next[priority.key] : undefined;
-          return <div className={`ob-card lj-preview is-${level}`}>
+          return <div className={`lj-preview is-${level}`}>
             <div className="lj-preview-head">
               <span className="lj-initials is-big" aria-hidden="true">{initials(selected.name)}</span>
               <div className="min-w-0">
                 <h2>{selected.name}</h2>
-                {selectedParent ? <p className="ob-label">Filial de <Link className="table-link" href={operatorStoreHref(selectedParent.id, { voltar: returnQuery })}>{selectedParent.name}</Link></p>
-                  : Boolean(selectedGroup?.branchCount) && <p className="ob-label">Matriz da rede</p>}
-                {(addressOf(selected) || locationOf(selected)) && <p className="ob-label">{[addressOf(selected), locationOf(selected)].filter(Boolean).join(" · ")}</p>}
+                {selectedParent ? <p className="lj-meta">Filial de <Link className="table-link" href={operatorStoreHref(selectedParent.id, { voltar: returnQuery })}>{selectedParent.name}</Link></p>
+                  : Boolean(selectedGroup?.branchCount) && <p className="lj-meta">Matriz da rede</p>}
+                {(addressOf(selected) || locationOf(selected)) && <p className="lj-meta">{[addressOf(selected), locationOf(selected)].filter(Boolean).join(" · ")}</p>}
               </div>
             </div>
-            {alerts.length === 0 ? <p className="ob-quiet">Nenhum alerta registrado para esta loja.</p> : <ul className="lj-alerts">{alerts.map((alert) => {
+            {alerts.length === 0 ? <p className="lj-meta">Nenhum alerta registrado para esta loja.</p> : <ul className="lj-alerts">{alerts.map((alert) => {
               const action = alert === priority ? undefined : next[alert.key];
               return <li key={alert.key} className={`is-${alert.tone}`}><span>{alert.label}</span>{action && <Link href={action[0]}>{action[1]}</Link>}</li>;
             })}</ul>}
             {!performanceError && <dl className="lj-preview-nums"><div><dt>Vendido em 30 dias</dt><dd>{formatCents(p.sold)}</dd></div><div><dt>Carteira em aberto</dt><dd>{formatCents(p.open)}</dd></div><div><dt>Vencido</dt><dd>{formatCents(p.overdue)}</dd></div></dl>}
             <nav className="lj-actions" aria-label={`Ações da loja ${selected.name}`}>
-              {primary && <Link className="ob-btn is-dark" href={primary[0]}>{primary[1]}</Link>}
-              <Link className={primary ? "ob-chip" : "ob-btn is-dark"} href={operatorStoreHref(id, { voltar: returnQuery })}>Abrir ficha</Link>
+              {primary && <Link className="a2-button is-primary" href={primary[0]}>{primary[1]}</Link>}
+              <Link className={`a2-button ${primary ? "is-secondary" : "is-primary"}`} href={operatorStoreHref(id, { voltar: returnQuery })}>Abrir ficha</Link>
             </nav>
             <details className="lj-preview-links">
-              <summary className="ob-btn">Contato e atalhos</summary>
-              <p className="ob-label">{selected.responsible_name ?? "Responsável não informado"}</p>
-              <div className="ob-chips">
-                {phone && <><a className="ob-chip" href={`tel:+${phone}`}><Phone size={14} aria-hidden="true" />Ligar</a><a className="ob-chip" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" />WhatsApp</a></>}
-                <Link className="ob-chip" href={operatorStoreHref(id, { aba: "clientes", voltar: returnQuery })}>Clientes</Link>
-                <Link className="ob-chip" href={`/operador/suporte?loja=${id}#novo`}>Abrir chamado</Link>
-                <Link className="ob-chip" href={`/operador/mensalidades?loja=${id}&filtro=todas`}>Mensalidade</Link>
-                <Link className="ob-chip" href={`/operador/solicitacoes?loja=${id}`}>Solicitações</Link>
+              <summary className="a2-button is-secondary">Contato e atalhos</summary>
+              <p className="lj-meta">{selected.responsible_name ?? "Responsável não informado"}</p>
+              <div className="ossd-actions-list">
+                {phone && <><a className="a2-button is-secondary" href={`tel:+${phone}`}><Phone size={14} aria-hidden="true" />Ligar</a><a className="a2-button is-secondary" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" />WhatsApp</a></>}
+                <Link className="a2-button is-secondary" href={operatorStoreHref(id, { aba: "clientes", voltar: returnQuery })}>Clientes</Link>
+                <Link className="a2-button is-secondary" href={`/operador/suporte?loja=${id}#novo`}>Abrir chamado</Link>
+                <Link className="a2-button is-secondary" href={`/operador/mensalidades?loja=${id}&filtro=todas`}>Mensalidade</Link>
+                <Link className="a2-button is-secondary" href={`/operador/solicitacoes?loja=${id}`}>Solicitações</Link>
               </div>
             </details>
           </div>;
         })()}
       </aside>}
     </div>
-  </div>;
+  </div></AdminScreen>;
 }

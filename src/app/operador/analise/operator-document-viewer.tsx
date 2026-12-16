@@ -1,0 +1,112 @@
+"use client";
+
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { Check, Download, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
+import { setDocumentProblem } from "@/app/actions/credit-queue";
+import { documentSrc } from "@/lib/preview/document-src.mjs";
+
+export type AnalysisDocument = {
+  id: string;
+  label: string;
+  mime: string;
+  group: string;
+  flagged: string | null;
+  precheck: { status: string; summary: string | null; findings: string[]; matchesForm: boolean | null } | null;
+};
+
+export const REQUEST_DOCUMENT_EVENT = "credit:request-document";
+export const DECISION_HOLD_EVENT = "credit:decision-hold";
+
+export function OperatorDocumentViewer({ documents, canCredit, preview = false }: { documents: AnalysisDocument[]; canCredit: boolean; preview?: boolean }) {
+  const viewerId = useId();
+  const [index, setIndex] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const [checked, setChecked] = useState<string[]>([]);
+  const [flagging, setFlagging] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [otherId, setOtherId] = useState("");
+  const [holding, setHolding] = useState(false);
+
+  useEffect(() => {
+    const onHold = (event: Event) => setHolding((event as CustomEvent<boolean>).detail === true);
+    window.addEventListener(DECISION_HOLD_EVENT, onHold);
+    return () => window.removeEventListener(DECISION_HOLD_EVENT, onHold);
+  }, []);
+
+  const choose = (value: number) => { setIndex(value); setZoom(1); setRotation(0); setFlagging(false); };
+  const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!documents.length) return;
+    const next = event.key === "ArrowRight" ? (index + 1) % documents.length
+      : event.key === "ArrowLeft" ? (index - 1 + documents.length) % documents.length
+        : event.key === "Home" ? 0 : event.key === "End" ? documents.length - 1 : null;
+    if (next === null) return;
+    event.preventDefault();
+    choose(next);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>("button[role=tab]")[next]?.focus();
+  };
+
+  useEffect(() => {
+    if (!documents.length) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.ctrlKey || event.metaKey || event.altKey || (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable || target.closest(".a2-doc-tabs")))) return;
+      if (["ArrowRight", "ArrowLeft", "+", "=", "-"].includes(event.key)) event.preventDefault();
+      if (event.key === "ArrowRight") setIndex((value) => Math.min(documents.length - 1, value + 1));
+      if (event.key === "ArrowLeft") setIndex((value) => Math.max(0, value - 1));
+      if (event.key === "+" || event.key === "=") setZoom((value) => Math.min(4, value + 0.25));
+      if (event.key === "-") setZoom((value) => Math.max(0.5, value - 0.25));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [documents.length]);
+
+  if (!documents.length) return <div className="a2-empty"><strong>Nenhum documento ativo</strong><p>Se faltar um arquivo, solicite o reenvio na decisão.</p></div>;
+  const current = documents[Math.min(index, documents.length - 1)];
+  const image = current.mime.startsWith("image/");
+  const others = documents.filter((document) => document.id !== current.id);
+  const other = others.find((document) => document.id === otherId) ?? others[0] ?? null;
+  const done = checked.includes(current.id);
+  const renderFile = (document: AnalysisDocument, secondary = false) => document.mime.startsWith("image/")
+    // eslint-disable-next-line @next/next/no-img-element -- signed access passes through the audited document route.
+    ? <img src={documentSrc(document.id, document.mime, preview)} alt={document.label} style={secondary ? undefined : { transform: `scale(${zoom}) rotate(${rotation}deg)`, transformOrigin: "center top" }} />
+    : <object data={documentSrc(document.id, document.mime, preview)} type="application/pdf" aria-label={document.label}><a href={documentSrc(document.id, document.mime, preview)} target="_blank" rel="noreferrer">Abrir PDF em nova aba</a></object>;
+
+  return <div className="a2-doc-viewer">
+    <header className="a2-doc-heading"><div><h3>{current.label}</h3><p>Arquivo {index + 1} de {documents.length}{current.mime ? ` · ${current.mime}` : ""}</p></div>
+      {image && <div className="a2-doc-tools"><button type="button" onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))} aria-label="Diminuir zoom"><ZoomOut size={16} /></button><button type="button" onClick={() => setZoom((value) => Math.min(4, value + 0.25))} aria-label="Aumentar zoom"><ZoomIn size={16} /></button><button type="button" onClick={() => setRotation((value) => (value + 90) % 360)} aria-label="Girar imagem"><RotateCw size={16} /></button></div>}
+    </header>
+
+    {(current.flagged || current.precheck) && <div className={`a2-alert ${current.flagged || current.precheck?.status === "attention" ? "is-warning" : "is-info"}`}>
+      {current.flagged && <p><strong>Problema marcado:</strong> {current.flagged}</p>}
+      {current.precheck && current.precheck.status !== "pending" && <p><strong>Pré-checagem automática:</strong> {current.precheck.matchesForm === false ? "os dados divergem da ficha" : current.precheck.matchesForm ? "os dados parecem conferir com a ficha" : "sem leitura conclusiva"}{[current.precheck.summary, ...current.precheck.findings].filter(Boolean).length ? ` · ${[current.precheck.summary, ...current.precheck.findings].filter(Boolean).join(" · ")}` : ""}. A conferência é humana.</p>}
+    </div>}
+
+    {comparing && other && <label className="a2-field a2-doc-compare">Comparar com<select value={other.id} onChange={(event) => setOtherId(event.target.value)}>{others.map((document) => <option key={document.id} value={document.id}>{document.label}</option>)}</select></label>}
+    <div className={`a2-doc-stage${comparing && other ? " is-comparing" : ""}`}>
+      <div className="a2-doc-canvas" key={current.id} id={`${viewerId}-panel`} role="tabpanel" aria-labelledby={`${viewerId}-${current.id}`} tabIndex={0}>{renderFile(current)}</div>
+      {comparing && other && <div className="a2-doc-canvas" key={other.id} role="group" aria-label={`Comparação: ${other.label}`} tabIndex={0}>{renderFile(other, true)}</div>}
+    </div>
+
+    <div className="a2-doc-tabs" role="tablist" aria-label="Documentos enviados" onKeyDown={onTabKey}>
+      {documents.map((document, position) => <button key={document.id} id={`${viewerId}-${document.id}`} type="button" role="tab" aria-selected={position === index} aria-controls={`${viewerId}-panel`} tabIndex={position === index ? 0 : -1} onClick={() => choose(position)}>
+        <b>{position + 1}</b><span>{document.label}</span>{document.flagged ? <em>Com problema</em> : checked.includes(document.id) ? <em>Conferido nesta sessão</em> : null}
+      </button>)}
+    </div>
+
+    <div className="a2-doc-actions">
+      {canCredit && (current.flagged
+        ? <form action={setDocumentProblem}><input type="hidden" name="document_id" value={current.id} /><input type="hidden" name="issue" value="" /><button className="a2-button is-secondary" type="submit"><Check size={14} /> Remover problema</button></form>
+        : <button className="a2-button is-secondary" type="button" aria-pressed={done} onClick={() => setChecked((list) => done ? list.filter((id) => id !== current.id) : [...list, current.id])}><Check size={14} /> {done ? "Conferido nesta sessão" : "Marcar conferido"}</button>)}
+      {others.length > 0 && <button className="a2-button is-secondary" type="button" aria-pressed={comparing} onClick={() => setComparing((value) => !value)}>{comparing ? "Fechar comparação" : "Comparar arquivos"}</button>}
+      {canCredit && <button className="a2-button is-secondary" type="button" aria-expanded={flagging} onClick={() => setFlagging((value) => !value)}>{flagging ? "Cancelar marcação" : "Marcar problema"}</button>}
+      {canCredit && <button className="a2-button is-secondary" type="button" disabled={holding} onClick={() => window.dispatchEvent(new CustomEvent(REQUEST_DOCUMENT_EVENT, { detail: { group: current.group, label: current.label } }))}>Pedir reenvio</button>}
+      <a className="a2-button is-secondary" href={documentSrc(current.id, current.mime, preview)} target="_blank" rel="noreferrer"><Download size={14} /> Abrir arquivo</a>
+    </div>
+
+    {flagging && canCredit && <form className="a2-doc-flag" action={async (formData) => { await setDocumentProblem(formData); setFlagging(false); }}>
+      <input type="hidden" name="document_id" value={current.id} /><label className="a2-field">Descreva o problema<input name="issue" required maxLength={300} placeholder="Ex.: nome diferente da ficha" /></label><button className="a2-button is-primary" type="submit">Salvar</button>
+    </form>}
+    <p className="a2-doc-hint">← → troca o arquivo; + e − ajustam o zoom. “Marcar conferido” vale só nesta sessão.</p>
+  </div>;
+}

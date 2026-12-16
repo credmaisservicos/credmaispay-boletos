@@ -28,8 +28,9 @@ test("finance global search links by opaque customer ID and preserves sale and b
     "@/components/search-form": { SearchForm: ({ children }) => jsxRuntime.jsx("form", { children }) },
     "@/components/ui": { ApplicationStatus: () => null }, "./search-keys": { SearchKeys: () => null },
     "@/lib/queries/batch": { selectByIds: async () => empty },
-    "@/lib/operator/system-module": { searchType: () => null },
+    "@/lib/operator/system-module": { SEARCH_TYPES: ["clientes", "solicitacoes", "lojas"], searchType: () => null },
     "@/lib/ui/search-params.mjs": { queryText: String },
+    "@/lib/ui/labels": { formatCents: value => `R$ ${value}` },
     "@/lib/queries/search-commerce": {
       COMMERCE_LABELS: { vendas: "Vendas", boletos: "Boletos" },
       searchCommerce: async () => ({ vendas: [{ href: saleHref }], boletos: [{ href: `${saleHref}#venda` }], antecipacoes: [] }),
@@ -58,6 +59,7 @@ test("finance customer profile checks an opaque ID before rendering purchases an
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: "finance" }, user: {} }) },
     "@/lib/operator/permissions": permissions,
     "@/lib/security/document-ref.mjs": { openDocument: () => assert.fail("finance must never decode CPF refs") },
+    "@/lib/ui/labels": { formatCpf: value => value, formatCents: String, formatDateTime: String },
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [] }) },
     "@/lib/operator/sales-customers-view": { telHref: () => null },
     "@/components/customer-file": { CustomerFile: ({ customerIds, section }) => {

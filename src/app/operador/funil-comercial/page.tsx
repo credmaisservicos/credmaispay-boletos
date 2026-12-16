@@ -1,6 +1,5 @@
-import { commercialParams } from "@/lib/commercial-reporting";
+import { commercialParams, commercialPeriod, type CommercialFunnel } from "@/lib/commercial-reporting";
 import { requireOperatorPermission } from "@/lib/operator/context";
-import { commercialPeriod, type CommercialFunnel } from "@/components/commercial-reporting-funnel";
 import { OperatorFunnelView } from "./funil-view";
 export default async function FunnelPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const {client}=await requireOperatorPermission("finance");

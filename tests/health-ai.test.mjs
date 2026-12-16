@@ -32,7 +32,7 @@ test("a local-only backup is recognized as a warning for the operator alert", ()
 test("Asaas anomaly panel shows the provider payment ID needed for reconciliation", () => {
   const page = readFileSync(new URL("../src/app/operador/saude/page.tsx", import.meta.url), "utf8");
   assert.match(page, /select\("id, reason, recorded_event_type, recorded_remote_id, received_event_type, received_remote_id/);
-  assert.match(page, /Asaas: \{row\.recorded_remote_id\} → \{row\.received_remote_id\}/);
+  assert.match(page, /row\.recorded_remote_id\} \u2192 \{row\.received_remote_id/);
 });
 
 test("the offsite warning respects the decision to keep backups only on the server", () => {

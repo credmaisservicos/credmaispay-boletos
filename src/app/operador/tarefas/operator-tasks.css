@@ -1,0 +1,50 @@
+.ot-page { display: grid; gap: 18px; min-width: 0; padding-bottom: 32px; }
+.ot-page > * { min-width: 0; }
+.ot-view-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ot-page .a2-alert a { color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.ot-create { display: grid; gap: 12px; }
+.ot-create .task-create { display: grid; gap: 12px; }
+.ot-create .task-create-trigger { justify-self: start; min-height: 42px; }
+.ot-create .task-create-panel { max-width: 780px; }
+.ot-create .task-panel-heading { display: none; }
+.ot-create .task-form, .ot-page .task-form { display: grid; gap: 12px; }
+.ot-create .task-fields, .ot-page .task-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ot-create .task-field-options, .ot-page .task-field-options { grid-column: 1 / -1; }
+.ot-create .task-fields label, .ot-page .task-fields label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+.ot-create .task-fields :is(input:not([type=checkbox]), select), .ot-page .task-fields :is(input:not([type=checkbox]), select) { min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control, 9px); background: var(--surface); color: var(--ink); }
+.ot-create .task-fields details > summary, .ot-page .task-fields details > summary { min-height: 42px; align-content: center; cursor: pointer; }
+.ot-create .task-form-actions, .ot-page .task-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ot-page .ot-schedule { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.ot-page .ot-group { display: grid; gap: 9px; margin-top: 14px; scroll-margin-top: 90px; }
+.ot-page .ot-group h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 650; }
+.ot-page .reminders-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ot-page .reminder-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card, 14px); background: var(--surface); }
+.ot-page .reminder-card.is-due { border-inline-start: 3px solid var(--bad); }
+.ot-page .reminder-card-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; }
+.ot-page .reminder-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: var(--surface-soft); }
+.ot-page .reminder-copy { min-width: 0; }
+.ot-page .reminder-copy h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.ot-page .reminder-copy p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.ot-page .reminder-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.ot-page .task-more { position: relative; }
+.ot-page .task-more > summary { min-height: 38px; align-content: center; cursor: pointer; }
+.ot-page .task-more-actions { position: absolute; z-index: 4; top: calc(100% + 5px); left: 0; display: grid; gap: 5px; min-width: 180px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-card, 12px); background: var(--surface); box-shadow: 0 12px 28px rgb(0 0 0 / 12%); }
+.ot-page .task-more-actions form { display: flex; flex-wrap: wrap; gap: 5px; }
+.ot-page .task-more-actions > :is(button, a), .ot-page .task-more-actions form > button { justify-content: flex-start; min-height: 38px; }
+.ot-page .task-inline-panel { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-control, 10px); background: var(--surface-soft); }
+.ot-page .task-inline-panel[hidden] { display: none; }
+.ot-page .task-inline-panel h4, .ot-page .task-inline-panel p { margin: 0; }
+.ot-page .ot-limit-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+.ot-page .ot-week { display: grid; gap: 12px; }
+.ot-page .ot-week > summary { min-height: 42px; align-content: center; font-weight: 650; cursor: pointer; }
+.ot-page .ot-week ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ot-page .ot-week li > :is(a, div) { display: grid; min-height: 80px; align-content: center; justify-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius-control, 10px); color: var(--ink); text-decoration: none; }
+.ot-page .ot-week li.is-today > :is(a, div) { border-color: var(--ink); }
+.ot-page .ot-week li b { font-size: 18px; }
+@media (max-width: 1050px) { .ot-page .ot-schedule { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .ot-create .task-fields, .ot-page .task-fields { grid-template-columns: minmax(0, 1fr); }
+  .ot-page .ot-week ol { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ot-page .reminder-card-heading { grid-template-columns: auto minmax(0, 1fr); }
+  .ot-page .reminder-card-heading > .status-pill { grid-column: 2; justify-self: start; }
+}

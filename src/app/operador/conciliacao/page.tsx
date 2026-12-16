@@ -1,24 +1,21 @@
-import { EmptyState } from "@/components/ui/empty-state";
-import { TableScroll } from "@/components/ui/data-table";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { FinanceSummary } from "@/components/finance-workspace";
-import { ActionMenu } from "@/components/action-menu";
-import { FinancialForm } from "@/components/billing/financial-form";
-import { ReconciliationActions, RESOLUTION_LABELS, type RefundApproval } from "@/components/billing/reconciliation-actions";
-import { UncertainChargeActions } from "@/components/billing/uncertain-charge-actions";
-import { reopenReconciliation } from "@/app/actions/financial-management";
-import { CheckCircle2, Download } from "lucide-react";
-import { recoverStuckPayout } from "@/app/actions/reconciliation-resolution";
-import { ErrorNote } from "@/components/ui";
-import { ListPagination } from "@/components/list-pagination";
+import { Download } from "lucide-react";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
 import { reconciliationAge } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isAsaasRefund, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import type { Database } from "@/lib/supabase/database.types";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
-import "./conciliacao.css";
+import { OperatorReconciliationActions, OperatorRecoverStuckPayout, OperatorReopenReview, OperatorUncertainChargeActions } from "./operator-reconciliation-actions";
+import type { RefundApproval } from "./operator-reconciliation-types";
+import "./operator-reconciliation.css";
+
+const RESOLUTION_LABELS: Record<string, string> = {
+  legacy_review: "Conferência anterior", reprocessed: "Pagamento reprocessado", linked: "Pagamento vinculado e baixado",
+  external_refund: "Devolução externa informada", external_credit: "Crédito externo informado", external_adjustment: "Ajuste externo informado",
+  verified_no_movement: "Conferência sem movimentação", installment_reopened: "Parcela reaberta após estorno",
+};
 
 const clock = () => Date.now();
 function isRefundApproval(value: unknown): value is RefundApproval & { event_id: string } {
@@ -160,152 +157,96 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const others = rows.filter((row) => row !== urgent);
   const lanes = COLUMNS.map((column) => ({ ...column, items: others.filter((row) => reconciliationAge(row.happened_at, now) === column.key) }));
 
-  const comparison = selected && <div className="cc-comparison" role="group" aria-label="Comparação entre sistema e Asaas">
-    <section>
-      <h3>CredMaisPay</h3>
-      <dl>
-        {selected.kind !== "payout_event" && <div><dt>Referência interna</dt><dd><code>{selected.ref}</code></dd></div>}
-        {selected.kind === "payout_stuck" ? <div><dt>Valor da antecipação</dt><dd>{selected.amount_cents === null ? "Não informado" : formatCents(selected.amount_cents)}</dd></div>
-          : selected.kind === "payout_event" ? <div><dt>Vínculo interno</dt><dd>Antecipação não localizada</dd></div>
-          : <div><dt>Valor na emissão</dt><dd>{charge?.data ? formatCents(Number(charge.data.amount_cents)) : charge?.error ? "Consulta indisponível" : canFinance ? "Emissão não localizada" : "Consulte com a equipe financeira"}</dd></div>}
-      </dl>
-    </section>
-    <section>
-      <h3>Asaas</h3>
-      <dl>
-        <div><dt>Referência no provedor</dt><dd>{selected.kind === "payout_event" ? <code>{selected.ref}</code> : selected.charge_id ? <code>{selected.charge_id}</code> : "Não informada na ocorrência"}</dd></div>
-        {selected.kind === "payout_stuck" ? <div><dt>Confirmação</dt><dd>Aguardando retorno</dd></div>
-          : selected.kind === "payout_event" ? <div><dt>Retorno informado</dt><dd>{outcomeLabel(selected.outcome)}</dd></div>
-          : <div><dt>{isAsaasRefund(selected.outcome) ? "Valor devolvido" : "Valor recebido no evento"}</dt><dd>{selected.amount_cents === null ? "Não confirmado pelo evento" : formatCents(selected.amount_cents)}</dd></div>}
-      </dl>
-      {canFinance && selected.charge_id && canTrace(selected.charge_id) && <Link className="table-link" href={`/operador/movimentacoes?${new URLSearchParams({ tipo: selected.outcome?.startsWith("asaas:PAYMENT_") ? "revisoes" : "recebimentos", referencia: selected.charge_id, escopo: "referencia" })}`}>Ver movimentações desta cobrança</Link>}
+  const comparison = selected && <div className="a2-recon-comparison" role="group" aria-label="Comparação entre sistema e Asaas">
+    <section><h3>CredMaisPay</h3><dl>
+      {selected.kind !== "payout_event" && <div><dt>Referência interna</dt><dd><code>{selected.ref}</code></dd></div>}
+      {selected.kind === "payout_stuck" ? <div><dt>Valor da antecipação</dt><dd>{selected.amount_cents === null ? "Não informado" : formatCents(selected.amount_cents)}</dd></div>
+        : selected.kind === "payout_event" ? <div><dt>Vínculo interno</dt><dd>Antecipação não localizada</dd></div>
+        : <div><dt>Valor na emissão</dt><dd>{charge?.data ? formatCents(Number(charge.data.amount_cents)) : charge?.error ? "Consulta indisponível" : canFinance ? "Emissão não localizada" : "Consulte com a equipe financeira"}</dd></div>}
+    </dl></section>
+    <section><h3>Asaas</h3><dl>
+      <div><dt>Referência no provedor</dt><dd>{selected.kind === "payout_event" ? <code>{selected.ref}</code> : selected.charge_id ? <code>{selected.charge_id}</code> : "Não informada na ocorrência"}</dd></div>
+      {selected.kind === "payout_stuck" ? <div><dt>Confirmação</dt><dd>Aguardando retorno</dd></div>
+        : selected.kind === "payout_event" ? <div><dt>Retorno informado</dt><dd>{outcomeLabel(selected.outcome)}</dd></div>
+        : <div><dt>{isAsaasRefund(selected.outcome) ? "Valor devolvido" : "Valor recebido no evento"}</dt><dd>{selected.amount_cents === null ? "Não confirmado pelo evento" : formatCents(selected.amount_cents)}</dd></div>}
+    </dl>
+    {canFinance && selected.charge_id && canTrace(selected.charge_id) && <Link href={"/operador/movimentacoes?" + new URLSearchParams({ tipo: selected.outcome?.startsWith("asaas:PAYMENT_") ? "revisoes" : "recebimentos", referencia: selected.charge_id, escopo: "referencia" })}>Ver movimentações desta cobrança</Link>}
     </section>
   </div>;
 
-  // One item of the inbox: what it is, where it came from, how much, and the actions.
   const card = (row: ReconciliationRow) => <>
-    <div className="cc-item-top"><strong>{alertTitle(row)}</strong><small>{alertAge(row.happened_at, now)}</small></div>
-    <small>{row.happened_at ? <time dateTime={row.happened_at}>{formatDateTime(row.happened_at)}</time> : "Data da ocorrência indisponível"}</small>
-    <div className="cc-amount">{row.amount_cents != null ? formatCents(Number(row.amount_cents)) : "Valor a confirmar"}</div>
-    <small>{row.amount_cents != null ? isAsaasRefund(row.outcome) ? "Valor devolvido confirmado pelo Asaas" : "Valor informado na ocorrência" : row.outcome?.startsWith("asaas:PAYMENT_") ? "Confira o valor no extrato do Asaas." : "A origem não informou o valor."}</small>
-    <small>{row.store_id ? <Link className="row-title" href={`/operador/lojas/${row.store_id}`}>{row.store_name ?? "Loja"}</Link> : "Loja não identificada"} · <code className="recon-ref">{row.charge_id ?? row.ref}</code></small>
-    <small>{row.kind === "payout_stuck" ? (row.outcome ? `Último erro: ${row.outcome}` : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" ? " · origem sem identificador de cobrança" : ""}</small>
-    <small>Equipe indicada · Financeiro</small>
+    <header className="a2-recon-item-top"><div><strong>{alertTitle(row)}</strong><AdminBadge tone={row.kind === "payment_problem" || row.kind === "duplicate_payment" ? "danger" : "warning"}>{alertAge(row.happened_at, now)}</AdminBadge></div>
+      <time dateTime={row.happened_at ?? undefined}>{row.happened_at ? formatDateTime(row.happened_at) : "Data indisponível"}</time></header>
+    <div className="a2-recon-item-value">{row.amount_cents != null ? formatCents(Number(row.amount_cents)) : "Valor a confirmar"}</div>
+    <p>{row.amount_cents != null ? isAsaasRefund(row.outcome) ? "Valor devolvido confirmado pelo Asaas" : "Valor informado na ocorrência" : row.outcome?.startsWith("asaas:PAYMENT_") ? "Confira o valor no extrato do Asaas." : "A origem não informou o valor."}</p>
+    <p>{row.store_id ? <Link href={"/operador/lojas/" + row.store_id}>{row.store_name ?? "Loja"}</Link> : "Loja não identificada"} · <code>{row.charge_id ?? row.ref}</code></p>
+    <p>{row.kind === "payout_stuck" ? (row.outcome ? "Último erro: " + row.outcome : "Aguardando o banco") : row.outcome === "amount_below_charge" ? "Valor abaixo da cobrança emitida" : outcomeLabel(row.outcome)}{row.kind !== "payout_stuck" && !row.charge_id && row.kind !== "payout_event" ? " · origem sem identificador de cobrança" : ""}</p>
+    <small>Equipe indicada: Financeiro</small>
     {row === selected && <>
       {comparison}
-      {chargeTimeline?.error && <ErrorNote retry>Não foi possível consultar o histórico do pagamento.</ErrorNote>}
-      {timelineRows.length > 0 && <section className="detail-card">
-        <h3>Histórico do pagamento</h3>
-        <ol>{timelineRows.map((item, index) => <li key={`${item.event}-${index}`}>
-          <time dateTime={item.happened_at}>{formatDateTime(item.happened_at)}</time> · {TIMELINE_LABELS[item.event] ?? BANK_ALERT_LABELS[`asaas:${item.event}`]}
-          {item.amount_cents !== null && <> · {formatCents(item.amount_cents)}</>}
-          {item.reference && <> · <Link className="table-link" href="/operador/repasses">Ver repasses</Link></>}
-        </li>)}</ol>
-      </section>}
+      {chargeTimeline?.error && <AdminAlert tone="warning">Não foi possível consultar o histórico do pagamento.</AdminAlert>}
+      {timelineRows.length > 0 && <section className="a2-recon-timeline"><h3>Histórico do pagamento</h3><ol>{timelineRows.map((item, index) => <li key={item.event + "-" + index}>
+        <time dateTime={item.happened_at}>{formatDateTime(item.happened_at)}</time> · {TIMELINE_LABELS[item.event] ?? BANK_ALERT_LABELS["asaas:" + item.event]}
+        {item.amount_cents !== null && <> · {formatCents(item.amount_cents)}</>}
+        {item.reference && <> · <Link href="/operador/repasses">Ver repasses</Link></>}
+      </li>)}</ol></section>}
     </>}
-    <div className="cc-acts">{row === selected ? <Link className="ob-btn" href={`${pageHref(page)}#cc-inbox-title`}>Voltar ao recorte</Link> : <Link className="ob-btn" href={alertHref(row)} prefetch={false} aria-label={`${canFinance ? "Abrir conferência" : "Ver ocorrência"} de ${row.ref}`}>{canFinance ? "Abrir conferência" : "Ver ocorrência"}</Link>}
-      {row.kind === "payout_stuck"
-      ? canFinance && row === selected && <>
-        <FinancialForm action={recoverStuckPayout} hidden={{ payout_id: row.ref, mode: "link" }}
-          label="Confirmar transferência encontrada" warning="O sistema vai conferir a referência, o valor, o destino e o estado no Asaas."
-          confirmLabel="Conferi a transferência no extrato" />
-        <FinancialForm action={recoverStuckPayout} hidden={{ payout_id: row.ref, mode: "confirm_absent" }}
-          label="Confirmar que não houve transferência" warning="Uma consulta completa ao Asaas precisa confirmar a ausência. Esta ação só libera uma tentativa futura."
-          confirmLabel="Conferi o extrato e não encontrei esta transferência" />
-      </>
-      : row.kind === "asaas_operation_uncertain"
-        ? canFinance && row === selected && <UncertainChargeActions operationId={row.ref} />
-        : canFinance
-        ? <ReconciliationActions row={row} refundApproval={refundApprovals.get(row.ref)} />
-        : null}</div>
+    <div className="a2-recon-item-actions">{row === selected ? <Link className="a2-button" href={pageHref(page) + "#cc-inbox-title"}>Voltar ao recorte</Link> : <Link className="a2-button" href={alertHref(row)} prefetch={false} aria-label={(canFinance ? "Abrir conferência" : "Ver ocorrência") + " de " + row.ref}>{canFinance ? "Abrir conferência" : "Ver ocorrência"}</Link>}
+      {row.kind === "payout_stuck" ? canFinance && row === selected && <>
+        <OperatorRecoverStuckPayout payoutId={row.ref} mode="link" label="Confirmar transferência encontrada" warning="O sistema confere referência, valor, destino e estado no Asaas." confirmLabel="Conferi a transferência no extrato." />
+        <OperatorRecoverStuckPayout payoutId={row.ref} mode="confirm_absent" label="Confirmar ausência de transferência" warning="A consulta completa precisa confirmar a ausência. Esta ação libera somente uma tentativa futura." confirmLabel="Conferi o extrato e não encontrei a transferência." />
+      </> : row.kind === "asaas_operation_uncertain" ? canFinance && row === selected && <OperatorUncertainChargeActions operationId={row.ref} />
+        : canFinance && <OperatorReconciliationActions row={row} refundApproval={refundApprovals.get(row.ref)} />}
+    </div>
   </>;
 
-  return <div className="page-content ob-page cc-page">
-    <header className="ob-hello">
-      <h1>Conciliação</h1>
-      <div className="ob-acts">
-        <Link className="ob-btn" href="/operador/financeiro">Financeiro</Link>
-        <Link className="ob-btn" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link>
-        <Link className="ob-btn" href={historyHref()} aria-current={history ? "page" : undefined}>Histórico</Link>
-        {canFinance && <Link className="ob-btn" href="/operador/conciliacao/asaas">Avisos do Asaas</Link>}
-        {canFinance && !history && !unavailable && <ActionMenu label="Mais opções" title="Conciliação">
-          <a className="button-secondary" href={"/operador/conciliacao/exportar" + (kind ? "?tipo=" + kind : "")}><Download size={14} aria-hidden="true" /> Exportar exceções (CSV)</a>
-        </ActionMenu>}
-      </div>
-    </header>
-    {params.conferido && <div className="info-banner" role="status">Conferência registrada na auditoria. O item saiu da lista.</div>}
-    {params.erro && <ErrorNote>{ERRORS[params.erro] ?? ERRORS.conferir}</ErrorNote>}
-    {!history && (summaryError || unavailable) && <ErrorNote retry>Não foi possível carregar a conciliação. Atualize a página.</ErrorNote>}
-    {(approvals?.error || !parsedApprovals) && <ErrorNote retry>Não foi possível carregar os pedidos de reabertura.</ErrorNote>}
+  return <AdminScreen>
+    <AdminHeading eyebrow="Financeiro · conciliação" title="Exceções de pagamento" description="Confira diferenças entre o Asaas e os registros internos. Ações de conciliação não substituem a conferência do extrato." actions={<>
+      <Link className="a2-button" href="/operador/financeiro">Financeiro</Link><Link className="a2-button" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link><Link className="a2-button" href={historyHref()} aria-current={history ? "page" : undefined}>Histórico</Link>
+      {canFinance && <Link className="a2-button" href="/operador/conciliacao/asaas">Avisos do Asaas</Link>}
+      {canFinance && !history && !unavailable && <a className="a2-button" href={"/operador/conciliacao/exportar" + (kind ? "?tipo=" + kind : "")}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}
+    </>} />
+    {params.conferido && <AdminAlert tone="success">Conferência registrada na auditoria. O item saiu da lista.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">{ERRORS[params.erro] ?? ERRORS.conferir}</AdminAlert>}
+    {!history && (summaryError || unavailable) && <AdminAlert tone="danger">Não foi possível carregar a conciliação. Atualize a página.</AdminAlert>}
+    {(approvals?.error || !parsedApprovals) && <AdminAlert tone="warning">Não foi possível carregar os pedidos de reabertura.</AdminAlert>}
 
-    {history ? <section className="ob-card">
-      <div className="ob-head"><div><h2>Histórico de conferências</h2><p>{historyCount === null ? "Contagem indisponível" : `${historyCount} conferência(s) no recorte`} · data do registro original</p></div>{(!historyFilters.referencia || canTrace(historyFilters.referencia)) && <Link className="ob-btn" href={`/operador/auditoria?${new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", ...(canTrace(historyFilters.referencia) ? { referencia: historyFilters.referencia } : {}), ...(historyFilters.de ? { de: historyFilters.de } : {}), ...(historyFilters.ate ? { ate: historyFilters.ate } : {}) })}`}>Eventos de conciliação neste intervalo</Link>}</div>
-      <ListToolbar action="/operador/conciliacao" label="Filtrar histórico de conferências" hidden={{ historico: "1" }}
-        search={{ name: "referencia", value: historyFilters.referencia, maxLength: 120, placeholder: "Referência exata (cobrança, evento ou protocolo)" }}
-        filterCount={[historyFilters.natureza, historyFilters.resolucao, historyFilters.situacao, historyFilters.de, historyFilters.ate].filter(Boolean).length}
-        filters={<>
-          <label>Natureza<select name="natureza" defaultValue={historyFilters.natureza}><option value="">Todas</option>{Object.entries(HISTORY_DEAL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>Tratamento<select name="resolucao" defaultValue={historyFilters.resolucao}><option value="">Todos</option>{Object.entries(RESOLUTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>Situação<select name="situacao" defaultValue={historyFilters.situacao}><option value="">Todas</option>{Object.entries(HISTORY_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>Registrada de<input name="de" type="date" defaultValue={historyFilters.de} /></label>
-          <label>Registrada até<input name="ate" type="date" defaultValue={historyFilters.ate} /></label>
-        </>}
-        active={Object.entries(historyFilters).filter(([, value]) => value).map(([key, value]) => ({
-          label: key === "natureza" ? `Natureza: ${HISTORY_DEAL[value as keyof typeof HISTORY_DEAL] ?? value}` : key === "resolucao" ? `Tratamento: ${RESOLUTION_LABELS[value as keyof typeof RESOLUTION_LABELS] ?? value}`
-            : key === "situacao" ? `Situação: ${HISTORY_STATUS[value as keyof typeof HISTORY_STATUS] ?? value}` : key === "de" ? `Desde ${value.split("-").reverse().join("/")}` : key === "ate" ? `Até ${value.split("-").reverse().join("/")}` : `Referência: ${value}`,
-          removeHref: `/operador/conciliacao?${new URLSearchParams({ historico: "1", ...Object.fromEntries(Object.entries(historyFilters).filter(([name, item]) => item && name !== key)) })}`,
-        }))}
-        clearHref={Object.values(historyFilters).some(Boolean) ? "/operador/conciliacao?historico=1" : undefined} />
-      {historyError && <ErrorNote retry>Não foi possível carregar o histórico de conferências.</ErrorNote>}
-      {historyError?.code === "PGRST103" && page > 1 && <Link className="ob-btn" href={historyHref()}>Voltar à primeira página</Link>}
-      {teamError && <p className="ob-quiet">Os nomes dos responsáveis estão indisponíveis. O registro mostra o identificador.</p>}
-      {!historyError && !reviews?.length && <EmptyState>Nenhuma conferência nesta página.</EmptyState>}
-      {!!reviews?.length && <TableScroll label="Histórico de conferências" className="cc-scroll"><table className="cc-table"><thead><tr><th scope="col">Conferência</th><th scope="col">Referência</th><th scope="col">Registro</th><th scope="col">Situação</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead><tbody>
+    {history ? <AdminPanel title="Histórico de conferências" description={(historyCount === null ? "Contagem indisponível" : historyCount + " conferência(s) no recorte") + " · data do registro original"} actions={(!historyFilters.referencia || canTrace(historyFilters.referencia)) && <Link className="a2-button" href={"/operador/auditoria?" + new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", ...(canTrace(historyFilters.referencia) ? { referencia: historyFilters.referencia } : {}), ...(historyFilters.de ? { de: historyFilters.de } : {}), ...(historyFilters.ate ? { ate: historyFilters.ate } : {}) })}>Eventos no período</Link>}>
+      <form action="/operador/conciliacao" method="get" className="a2-recon-history-filters"><input type="hidden" name="historico" value="1" />
+        <label className="a2-field"><span>Referência exata</span><input name="referencia" defaultValue={historyFilters.referencia} maxLength={120} placeholder="Cobrança, evento ou protocolo" /></label>
+        <label className="a2-field"><span>Natureza</span><select name="natureza" defaultValue={historyFilters.natureza}><option value="">Todas</option>{Object.entries(HISTORY_DEAL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="a2-field"><span>Tratamento</span><select name="resolucao" defaultValue={historyFilters.resolucao}><option value="">Todos</option>{Object.entries(RESOLUTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="a2-field"><span>Situação</span><select name="situacao" defaultValue={historyFilters.situacao}><option value="">Todas</option>{Object.entries(HISTORY_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="a2-field"><span>Registrada de</span><input name="de" type="date" defaultValue={historyFilters.de} /></label><label className="a2-field"><span>Registrada até</span><input name="ate" type="date" defaultValue={historyFilters.ate} /></label>
+        <button className="a2-button is-primary" type="submit">Aplicar filtros</button>{Object.values(historyFilters).some(Boolean) && <Link className="a2-button" href="/operador/conciliacao?historico=1">Limpar</Link>}
+      </form>
+      {historyError && <AdminAlert tone="danger">Não foi possível carregar o histórico de conferências.</AdminAlert>}
+      {historyError?.code === "PGRST103" && page > 1 && <Link className="a2-button" href={historyHref()}>Voltar à primeira página</Link>}
+      {teamError && <AdminAlert tone="warning">Os nomes da equipe estão indisponíveis. O registro mostra o identificador.</AdminAlert>}
+      {!historyError && !reviews?.length && <AdminEmpty title="Nenhuma conferência neste recorte" />}
+      {!!reviews?.length && <AdminTable label="Histórico de conferências"><thead><tr><th>Conferência</th><th>Referência</th><th>Registro</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
         {reviews.map((review) => <tr key={review.id}>
           <td>{formatDateTime(review.created_at)}<small>Responsável: {who(review.reviewed_by)}</small></td>
-          <td>{review.kind === "payment" ? "Pagamento" : "Antecipação"}<small><code>{review.ref}</code></small>{canTrace(review.ref) && <Link className="table-link" href={`/operador/auditoria?${new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", referencia: review.ref })}`}>Eventos desta referência</Link>}</td>
-          <td><strong className="block">{RESOLUTION_LABELS[review.resolution_type] ?? "Conferência anterior"}</strong><small>{review.note}</small>{review.evidence && <details><summary>Evidência registrada</summary><p className="cc-evidence">{review.evidence}</p></details>}</td>
+          <td>{review.kind === "payment" ? "Pagamento" : "Antecipação"}<small><code>{review.ref}</code></small>{canTrace(review.ref) && <Link href={"/operador/auditoria?" + new URLSearchParams({ grupo: "dinheiro", foco: "conciliacao", referencia: review.ref })}>Eventos desta referência</Link>}</td>
+          <td><strong>{RESOLUTION_LABELS[review.resolution_type] ?? "Conferência anterior"}</strong><small>{review.note}</small>{review.evidence && <details><summary>Evidência registrada</summary><p>{review.evidence}</p></details>}</td>
           <td>{review.reopened_at ? <>Reaberta em {formatDateTime(review.reopened_at)}<small>{review.reopen_reason}</small><small>Responsável: {who(review.reopened_by)}</small></> : review.resolution_type === "linked" || review.resolution_type === "reprocessed" ? "Pagamento baixado" : "Conferência encerrada"}</td>
-          <td>{canFinance && !review.reopened_at && <ActionMenu><FinancialForm action={reopenReconciliation} hidden={{ id: review.id }} label="Reabrir conferência" warning="A conferência fica preservada neste histórico. A exceção volta à lista quando continuar pendente na origem. Não faz devolução, crédito nem baixa." confirmLabel="Confirmo que esta conferência foi encerrada por engano" /></ActionMenu>}</td>
+          <td>{canFinance && !review.reopened_at && <OperatorReopenReview id={review.id} />}</td>
         </tr>)}
-      </tbody></table></TableScroll>}
-      {!historyError && historyCount !== null && <ListPagination page={page} count={historyCount} pageSize={HISTORY_PAGE_SIZE} href={historyHref} label="Páginas do histórico de conferências" />}
-    </section> : <section className="ob-card" aria-labelledby="cc-inbox-title">
-      <div className="ob-head"><div><h2 id="cc-inbox-title">Exceções em aberto</h2>{!unavailable && result && <p>{result.count} {result.count === 1 ? "item" : "itens"}{!summaryError && !kind && open > 0 && " · " + formatCents(totalCents) + " em conferência"}</p>}</div></div>
-      <form className="ob-list-tools" action="/operador/conciliacao" role="search" key={kind ?? "todas"}>
-        <label className="ob-list-field" htmlFor="reconciliation-kind">Tipo de exceção
-          <select id="reconciliation-kind" name="tipo" defaultValue={kind ?? ""}>
-            <option value="">Todos os tipos{!summaryError && " (" + open + ")"}</option>
-            {RECONCILIATION_KIND_KEYS.map((key) => <option key={key} value={key}>{ALERT_LABELS[key] ?? RECONCILIATION_KINDS[key].label}{!summaryError && " (" + (totals.get(key)?.count ?? 0) + ")"}</option>)}
-          </select>
-        </label>
-        <button className="ob-btn is-dark" type="submit">Aplicar</button>
-      </form>
-      {kind && <p className="ob-quiet">{RECONCILIATION_KINDS[kind].help}</p>}
-      {!unavailable && result?.count === 0 && <div className="cc-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nada a conferir{kind ? " neste tipo" : ""}.</strong><span>{kind ? "Escolha outro tipo para conferir as demais exceções." : "Diferenças entre o banco e o sistema aparecem aqui."}</span><Link className="button-secondary" href="/operador/saude">Saúde do sistema</Link></div>}
-      {!unavailable && (result?.count ?? 0) > 1000 && <p className="ob-quiet">Escolha um tipo com até mil alertas para exportar o recorte completo.</p>}
-      {!unavailable && requestedAlert && !selected && <div className="info-banner" role="status">Esta ocorrência saiu desta página ou foi encerrada. Confira a lista atual ou o histórico de conferências.</div>}
-      {urgent && <article className="cc-urgent scroll-mt-28" id={selected ? "alerta-selecionado" : undefined} tabIndex={selected ? -1 : undefined} aria-label={selected ? "Ocorrência selecionada" : "Prioridade desta página"}>
-        <span className="ob-chip is-on">{selected ? "Ocorrência selecionada" : "Prioridade desta página"}</span>
-        {card(urgent)}
-      </article>}
-      {others.length > 0 && <div className="ob-cols cc-lanes">{lanes.filter((lane) => lane.items.length > 0).map((lane) => <section key={lane.key} className="ob-col" aria-label={lane.title}>
-        <header><span>{lane.title}</span><span>{lane.items.length}</span></header>
-        <ul className="cc-items">{lane.items.map((row) => <li key={`${row.kind}-${row.ref}`} className="cc-item">{card(row)}</li>)}</ul>
-      </section>)}</div>}
-      {!unavailable && result && <ListPagination page={page} count={result.count} pageSize={100} href={pageHref} label="Páginas dos alertas financeiros" />}
-    </section>}
-    {!history && <details className="ob-card ob-fold">
-      <summary>Resumo financeiro</summary>
-      <FinanceSummary label="Ocorrências em aberto em todas as lojas" metrics={[
-        { label: "Ocorrências para conferir", value: summaryError ? "Indisponível" : open, detail: "Todos os tipos em aberto" },
-        { label: "Valor identificado", value: summaryError ? "Indisponível" : formatCents(totalCents), detail: "Somente ocorrências com valor conhecido" },
-        { label: "Neste recorte", value: unavailable ? "Indisponível" : result?.count ?? 0, detail: kind ? RECONCILIATION_KINDS[kind].label : "Todos os tipos" },
-      ]} />
-    </details>}
-    <details className="ob-card ob-fold">
-      <summary>Orientações de conferência</summary>
-      <p className="ob-quiet">Confira a origem e o extrato. Vincular e reprocessar usam a confirmação original do banco e as regras de baixa, com proteção contra repetição. Para devoluções ou créditos efetuados fora do sistema, registre autoria, motivo e evidência. Consulte pagamentos em revisão antigos na <Link className="table-link" href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p>
-    </details>
-  </div>;
+      </tbody></AdminTable>}
+      {!historyError && historyCount !== null && <AdminPagination page={page} count={historyCount} pageSize={HISTORY_PAGE_SIZE} href={historyHref} label="Páginas do histórico" />}
+    </AdminPanel> : <>
+      <AdminMetrics><AdminMetric label="Exceções abertas" value={summaryError ? "—" : open} hint="Todos os tipos" /><AdminMetric label="Valor identificado" value={summaryError ? "—" : formatCents(totalCents)} hint="Somente eventos com valor conhecido" /><AdminMetric label="Neste filtro" value={unavailable ? "—" : result?.count ?? 0} hint={kind ? RECONCILIATION_KINDS[kind].label : "Todos os tipos"} /></AdminMetrics>
+      <AdminPanel title="Fila de conferência" description={!unavailable && result ? result.count + " ocorrência(s)" + (!summaryError && !kind && open > 0 ? " · " + formatCents(totalCents) + " identificados" : "") : "Os itens de maior risco aparecem primeiro."}>
+        <form id="cc-inbox-title" className="a2-recon-kind-filter" action="/operador/conciliacao" method="get"><label className="a2-field"><span>Tipo de exceção</span><select name="tipo" defaultValue={kind ?? ""}><option value="">Todos os tipos{!summaryError && " (" + open + ")"}</option>{RECONCILIATION_KIND_KEYS.map((key) => <option key={key} value={key}>{ALERT_LABELS[key] ?? RECONCILIATION_KINDS[key].label}{!summaryError && " (" + (totals.get(key)?.count ?? 0) + ")"}</option>)}</select></label><button className="a2-button is-primary" type="submit">Aplicar</button></form>
+        {kind && <p className="a2-recon-note">{RECONCILIATION_KINDS[kind].help}</p>}
+        {!unavailable && result?.count === 0 && <AdminEmpty title={"Nada a conferir" + (kind ? " neste tipo." : ".")} description={kind ? "Escolha outro tipo para ver as demais exceções." : "Diferenças entre o banco e o sistema aparecem aqui."} action={<Link className="a2-button" href="/operador/saude">Saúde do sistema</Link>} />}
+        {!unavailable && (result?.count ?? 0) > 1000 && <AdminAlert tone="warning">Escolha um tipo com até mil alertas para exportar o recorte completo.</AdminAlert>}
+        {!unavailable && requestedAlert && !selected && <AdminAlert tone="info">Esta ocorrência saiu da página ou foi encerrada. Confira a lista atual ou o histórico.</AdminAlert>}
+        {urgent && <article className="a2-recon-urgent" id={selected ? "alerta-selecionado" : undefined} tabIndex={selected ? -1 : undefined} aria-label={selected ? "Ocorrência selecionada" : "Prioridade desta página"}><AdminBadge tone="danger">{selected ? "Ocorrência selecionada" : "Prioridade da fila"}</AdminBadge>{card(urgent)}</article>}
+        {others.length > 0 && <div className="a2-recon-lanes">{lanes.filter((lane) => lane.items.length > 0).map((lane) => <AdminPanel key={lane.key} title={lane.title} description={lane.items.length + " ocorrência(s)"}><ul>{lane.items.map((row) => <li key={row.kind + "-" + row.ref} className="a2-recon-lane-item">{card(row)}</li>)}</ul></AdminPanel>)}</div>}
+        {!unavailable && result && <AdminPagination page={page} count={result.count} pageSize={100} href={pageHref} label="Páginas dos alertas financeiros" />}
+      </AdminPanel>
+      <details className="a2-recon-guidance"><summary>Como conferir e registrar a resolução</summary><p>Confira a origem e o extrato. Vincular e reprocessar usam a confirmação do banco e as regras de baixa, com proteção contra repetição. Para devoluções ou créditos feitos fora do sistema, registre autoria, motivo e evidência. Consulte ocorrências antigas na <Link href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p></details>
+    </>}
+  </AdminScreen>;
 }

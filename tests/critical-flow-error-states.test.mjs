@@ -9,8 +9,8 @@ test("operator health keeps failed queries distinct from empty histories and rep
   const route = source("src/app/api/cron/saude/route.ts");
   assert.match(page, /data:\s*failures,\s*error:\s*failuresError/);
   assert.match(page, /failuresError\s*\?/);
-  assert.match(page, /anomalyError\s*\?/);
-  assert.match(page, /alert\?\.last_error/);
+  assert.match(page, /anomaliesError\s*\?/);
+  assert.match(page, /last_error/);
   assert.match(route, /beatsError\s*\|\|\s*error\s*\|\|\s*appErrorsError/);
   assert.match(route, /status:\s*sent\s*\?\s*200\s*:\s*503/);
 });

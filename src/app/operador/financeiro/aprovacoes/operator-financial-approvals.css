@@ -1,0 +1,15 @@
+.a2-approval-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.a2-approval-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--admin-line); border-radius: 10px; }
+.a2-approval-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.a2-approval-card h3 { margin: 0; font-size: 14px; }
+.a2-approval-card > header p, .a2-approval-card > p { margin: 4px 0 0; color: var(--admin-muted); font-size: 12px; }
+.a2-approval-card > header > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.a2-approval-card > p a, .a2-approval-card header a { font-weight: 600; }
+.a2-approval-card > form { display: flex; justify-content: flex-start; }
+.a2-approval-diff { display: grid; gap: 7px; margin: 0; }
+.a2-approval-diff > div { display: grid; grid-template-columns: minmax(120px, .5fr) minmax(0, 1fr); gap: 10px; padding: 9px 10px; border-radius: 8px; background: var(--admin-soft); font-size: 12px; }
+.a2-approval-diff dt { color: var(--admin-muted); }
+.a2-approval-diff dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.a2-approval-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.a2-approval-pagination span { color: var(--admin-muted); font-size: 12px; }
+@media (max-width: 580px) { .a2-approval-card > header { flex-direction: column; } .a2-approval-diff > div { grid-template-columns: minmax(0, 1fr); } }

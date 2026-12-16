@@ -84,7 +84,6 @@ export function CreditDecision({ applicationId, company, exposure, storeExposure
   const overLimit = Boolean(quote && exposure && exposure.open_cents + saleCents - entryCents > exposure.limit_cents);
   const reasonRequired = action !== "approved" || overLimit;
   const invalid = (action === "approved" && (!quote || saleTooHigh || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (reasonRequired && reason.trim().length < 3);
-  const totalWithEntry = validQuote && paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents }).find(({ label }) => label === "Total com entrada");
 
   // "Pedir novo envio" in the viewer and the keys A/J/R only prepare this panel; nothing is submitted.
   useEffect(() => {
@@ -152,9 +151,8 @@ export function CreditDecision({ applicationId, company, exposure, storeExposure
           <span>Resumo da oferta</span>
           <strong>{validQuote ? formatInstallmentBreakdown(Number(count), validQuote.totalCents, brl) : "Confira os valores"}</strong>
           {validQuote && <>
-            <dl>
-              <div><dt>Total parcelado</dt><dd>{brl(validQuote.totalCents)}</dd></div>
-              {totalWithEntry && <div><dt>Total com entrada</dt><dd>{brl(totalWithEntry.cents)}</dd></div>}
+            <dl className="decision-price-composition">
+              {paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents }).map(({ label, cents }) => <div key={label}><dt>{label}</dt><dd>{brl(cents)}</dd></div>)}
               {commitment !== null && <div><dt>Comprometimento da renda</dt><dd>{commitment}%</dd></div>}
             </dl>
             <small>CET anual informado no contrato.</small>

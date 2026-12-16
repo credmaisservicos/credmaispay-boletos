@@ -120,8 +120,13 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
         ...mod("Relatórios", LineChart, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/relatorios", label: "Resultados financeiros" }, { href: "/operador/safra", label: "Safra" }, { href: "/operador/saude-lojas", label: "Saúde das lojas" }, { href: "/operador/indicadores", label: "Indicadores" }, { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/relatorios/montar", label: "Montar relatório" }),
   ];
   const first = operatorRole === "finance" ? ["Financeiro", "Cobrança"] : operatorRole === "analyst" ? ["Crédito"] : [];
+  const operationLabels = ["Caixa de entrada", "Crédito", "Cobrança", "Financeiro", "Atendimento"];
+  const networkLabels = ["Lojas", "Vendas", "Clientes"];
+  const managementLabels = ["Relatórios"];
   const groups: NavGroup[] = [
-      { label: "Dia a dia", items: [...first.flatMap((label) => daily.filter((item) => item.label === label)), ...daily.filter((item) => !first.includes(item.label))] },
+      { label: "Operação", items: [...first.flatMap((label) => daily.filter((item) => item.label === label)), ...daily.filter((item) => operationLabels.includes(item.label) && !first.includes(item.label))] },
+      { label: "Rede", items: daily.filter((item) => networkLabels.includes(item.label)) },
+      { label: "Gestão", items: daily.filter((item) => managementLabels.includes(item.label)) },
       { label: "Ajustes", collapsible: true, items: [
         ...mod("Configurações", Percent, { href: "/operador/configuracoes", label: "Visão geral", admin: true }, { href: "/operador/configuracoes/feriados", label: "Feriados" }),
         ...mod("Integrações", Mail,

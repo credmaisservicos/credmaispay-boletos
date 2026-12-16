@@ -1,50 +1,36 @@
-import { SettingsForm } from "@/components/operator/settings-form";
-import { Save, ShieldCheck } from "lucide-react";
 import { saveAutoApproval, saveCreditSecondReviewThreshold } from "@/app/actions/flow";
+import { AdminAlert, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminImpactSubmit, AdminRestoreDefaults, AdminSettingsForm } from "@/components/operator/admin-settings";
+import { AdminSettingsHeading } from "@/components/operator/admin-settings-history";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { readPrivatePlatformSettings } from "@/lib/operator/private-settings";
-import { SettingsPageHeading, type SettingsSearchParams } from "../settings-page-heading";
-import { ImpactSubmit, RestoreDefaults } from "../settings-actions";
-import { AutoApprovalPreview } from "../live-previews";
+import type { SettingsSearchParams } from "../settings-page-heading";
 
-export default async function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
-  const settings = await readPrivatePlatformSettings("approval");
-  const params = await searchParams;
-  return <>
-    <SettingsPageHeading section="aprovacao-automatica" />
-    {params.automatica && <div className="info-banner" role="status">Aprovação automática salva.</div>}
-    {params.erro === "automatica" && <div className="form-error" role="alert">Use um valor de R$ 0,00 a R$ 100.000,00 e de 1 a 100 parcelas pagas.</div>}
-    <div className="settings-section-body">
-<section className="detail-card" id="automatica">
-      <div className="form-panel-heading"><span className="form-step"><ShieldCheck size={15} /></span><div><h2>Aprovação automática por regras</h2><p>O parecer da IA é só uma sugestão. A aprovação sem analista acontece apenas quando a IA recomenda aprovar e todas as regras fixas abaixo passam. Se o parecer for diferente, estiver indisponível ou qualquer regra falhar, a proposta segue para decisão humana.</p></div></div>
-      <SettingsForm formKey="saveAutoApproval" action={saveAutoApproval} className="decision-form">
-        <label className="cancel-confirm"><input type="checkbox" name="auto_enabled" defaultChecked={settings?.auto_approve_enabled ?? false} /> Aprovar automaticamente os casos fáceis</label>
-        <div className="form-field"><label htmlFor="auto-max">Valor financiado máximo (R$, sem a entrada)</label><input id="auto-max" name="auto_max_reais" inputMode="decimal" placeholder="ex.: 500,00" defaultValue={(Number(settings?.auto_approve_max_cents ?? 50000) / 100).toFixed(2).replace(".", ",")} required /></div>
-        <div className="form-field"><label htmlFor="auto-paid">Parcelas já pagas pelo CPF, no mínimo</label><input id="auto-paid" name="auto_min_paid" type="number" min={1} max={100} step={1} defaultValue={settings?.auto_approve_min_paid ?? 3} required aria-describedby="auto-paid-help" /></div>
-        <small className="form-microcopy" id="auto-paid-help">Também precisa: extratos dos 3 meses lidos e a parcela cabendo em 30% da sobra do cliente (renda menos todas as despesas), contando o mês com mais parcelas; nenhuma parcela paga com atraso, vencida, em acordo ou baixada; nenhum sinal de atenção (restrição, renda comprometida acima de 30%, outras lojas, menor de idade); nenhum documento marcado com problema.</small>
-        <div className="settings-form-actions"><ImpactSubmit className="button-primary" impact="A aprovação sem analista só ocorre com parecer consultivo positivo e todas as regras fixas aprovadas. As demais propostas seguem para decisão humana." fields={{ auto_enabled: "Aprovar casos fáceis", auto_max_reais: "Valor máximo (R$)", auto_min_paid: "Parcelas pagas no mínimo" }}><Save size={14} /> Salvar aprovação automática</ImpactSubmit><RestoreDefaults values={{ auto_enabled: false, auto_max_reais: "500,00", auto_min_paid: "3" }} /></div>
-      </SettingsForm>
-    </section>
-    <AutoApprovalPreview initial={{ enabled: settings?.auto_approve_enabled ?? false, max: (Number(settings?.auto_approve_max_cents ?? 50000) / 100).toFixed(2).replace(".", ","), paid: String(settings?.auto_approve_min_paid ?? 3) }} />
-      <section className="detail-card" id="revisao2">
-        <div className="form-panel-heading"><span className="form-step"><ShieldCheck size={15} /></span><div>
-          <h2>Segunda revisão de crédito</h2>
-          <p>Nas decisões humanas, um segundo analista pode registrar a conferência quando o valor financiado atingir o limite abaixo. Use R$ 0,00 para desativar.</p>
-        </div></div>
-        {params.revisao2 && <p className="info-banner" role="status">Limite de segunda revisão salvo.</p>}
-        {params.erro === "revisao2" && <p className="form-error" role="alert">Não foi possível salvar. Informe um valor de R$ 0,00 a R$ 1.000.000,00 sem separador de milhar.</p>}
-        <SettingsForm formKey="saveCreditSecondReviewThreshold" action={saveCreditSecondReviewThreshold} className="decision-form">
-          <div className="form-field">
-            <label htmlFor="second-review-reais">Limite para segunda revisão (R$, sem a entrada)</label>
-            <input id="second-review-reais" name="second_review_reais" inputMode="decimal" required
-              defaultValue={(Number(settings?.credit_second_review_threshold_cents ?? 0) / 100).toFixed(2).replace(".", ",")} />
-          </div>
-          <div className="settings-form-actions">
-            <ImpactSubmit className="button-primary" impact="A ficha mostra a conferência pendente para decisões elegíveis." fields={{ second_review_reais: "Limite de segunda revisão (R$)" }}>
-              <Save size={14} /> Salvar limite
-            </ImpactSubmit>
-          </div>
-        </SettingsForm>
-      </section>
-    </div>
-  </>;
+export default async function AutomaticApprovalSettings({ searchParams }: { searchParams: SettingsSearchParams }) {
+  const [settings, params] = await Promise.all([readPrivatePlatformSettings("approval"), searchParams]);
+  const max = (Number(settings?.auto_approve_max_cents ?? 50000) / 100).toFixed(2).replace(".", ",");
+  const secondReview = (Number(settings?.credit_second_review_threshold_cents ?? 0) / 100).toFixed(2).replace(".", ",");
+  return <AdminScreen width="readable">
+    <AdminSettingsHeading section="aprovacao-automatica" />
+    {params.automatica && <AdminAlert tone="success">Regras de aprovação automática salvas.</AdminAlert>}
+    {params.revisao2 && <AdminAlert tone="success">Limite da segunda revisão salvo.</AdminAlert>}
+    {params.erro === "automatica" && <AdminAlert tone="danger">Use um valor entre R$ 0,00 e R$ 100.000,00 e de 1 a 100 parcelas pagas.</AdminAlert>}
+    {params.erro === "revisao2" && <AdminAlert tone="danger">Informe um valor de R$ 0,00 a R$ 1.000.000,00, sem separador de milhar.</AdminAlert>}
+    <AdminPanel title="Aprovação automática de casos fáceis" description="Desligada por padrão. Só aprova quando a IA sugere aprovação e todas as regras fixas abaixo passam. Qualquer dúvida ou falha segue para decisão humana.">
+      <AdminSettingsForm formKey="automatic-approval" action={saveAutoApproval} className="a2-form">
+        <label className="a2-check-row"><input type="checkbox" name="auto_enabled" defaultChecked={settings?.auto_approve_enabled ?? false} /><span><strong>Ativar aprovação automática</strong><small>O parecer da IA continua consultivo; as regras fixas também precisam ser atendidas.</small></span></label>
+        <label className="a2-field">Valor financiado máximo (sem entrada)<input name="auto_max_reais" inputMode="decimal" placeholder="500,00" defaultValue={max} required /></label>
+        <label className="a2-field">Parcelas já pagas pelo CPF, no mínimo<input name="auto_min_paid" type="number" min={1} max={100} step={1} defaultValue={settings?.auto_approve_min_paid ?? 3} required /></label>
+        <div className="a2-settings-impact"><strong>Também exige</strong><span>Extratos de três meses lidos; parcela até 30% da sobra; nenhuma parcela vencida, atrasada ou em acordo; nenhum sinal de atenção; nenhum documento marcado com problema.</span></div>
+        <div className="a2-form-actions"><AdminImpactSubmit fields={{ auto_enabled: "Aprovação automática", auto_max_reais: "Valor financiado máximo", auto_min_paid: "Parcelas pagas mínimas" }} impact="Só aprova sem analista com parecer consultivo positivo e todas as regras fixas atendidas. Os demais casos seguem para decisão humana.">Salvar regras</AdminImpactSubmit><AdminRestoreDefaults values={{ auto_enabled: false, auto_max_reais: "500,00", auto_min_paid: "3" }} /></div>
+      </AdminSettingsForm>
+    </AdminPanel>
+    <AdminPanel title="Segunda revisão de crédito" description="Um segundo analista pode registrar a conferência quando o valor financiado atingir esse limite. Use R$ 0,00 para desativar.">
+      <AdminSettingsForm formKey="second-credit-review" action={saveCreditSecondReviewThreshold} className="a2-form">
+        <label className="a2-field">Limite financiado (sem entrada)<input name="second_review_reais" inputMode="decimal" defaultValue={secondReview} required /></label>
+        <AdminAlert tone="info">A ficha mostrará uma conferência pendente nas decisões humanas elegíveis.</AdminAlert>
+        <AdminSubmit>Salvar limite</AdminSubmit>
+      </AdminSettingsForm>
+    </AdminPanel>
+  </AdminScreen>;
 }

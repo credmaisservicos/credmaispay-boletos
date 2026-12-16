@@ -1,0 +1,30 @@
+.owa-page { display: grid; gap: 18px; }
+.owa-feedback { display: grid; gap: 8px; }
+.owa-provider-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.owa-provider-state > span { color: var(--muted); font-size: 12px; }
+.owa-senders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.owa-sender { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.owa-sender > header { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.owa-sender > header h3 { margin: 3px 0 0; font-size: 16px; }
+.owa-sender .a2-eyebrow { margin: 0; font-size: 10px; }
+.owa-qr { display: grid; justify-items: center; gap: 10px; padding: 14px; border-radius: 12px; background: var(--surface-soft); text-align: center; }
+.owa-qr img { width: min(220px, 100%); height: auto; aspect-ratio: 1; object-fit: contain; background: white; }
+.owa-qr p, .owa-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.owa-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.owa-actions form { margin: 0; }
+.owa-actions .inline-actions { display: contents; }
+.owa-add { margin-block-start: 12px; }
+.owa-empty { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; }
+.owa-lower-grid { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); align-items: start; gap: 14px; }
+.owa-phone-form { display: grid; justify-items: start; gap: 10px; }
+.owa-phone-form label { display: grid; width: 100%; gap: 6px; color: var(--muted); font-size: 12px; }
+.owa-phone-form textarea { width: 100%; min-height: 120px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.owa-test { display: grid; justify-items: start; gap: 6px; margin-block-start: 12px; }
+.owa-test small { color: var(--muted); font-size: 12px; }
+.owa-lower-grid .a2-table { min-width: 460px; }
+@media (max-width: 850px) { .owa-lower-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .owa-sender > header { flex-direction: column; }
+  .owa-sender .a2-badge { align-self: start; }
+  .owa-lower-grid .a2-table { min-width: 420px; }
+}

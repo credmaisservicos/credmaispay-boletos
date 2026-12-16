@@ -1,0 +1,28 @@
+.a2-report-builder { display: grid; grid-template-columns: minmax(0, 1fr) 290px; align-items: start; gap: 14px; }
+.a2-report-steps { display: grid; gap: 12px; min-width: 0; }
+.a2-report-datasets { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.a2-report-dataset { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 8px; color: var(--admin-ink); text-decoration: none; }
+.a2-report-dataset[aria-current="page"] { border-color: var(--admin-ink); background: var(--admin-subtle); }
+.a2-report-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.a2-report-fields .a2-field { min-width: 0; }
+.a2-report-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 12px; margin: 0; padding: 0; border: 0; }
+.a2-report-columns label { display: flex; min-height: 40px; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 7px; background: var(--admin-subtle); }
+.a2-report-columns input { width: 16px; height: 16px; flex: none; }
+.a2-report-help { margin: 9px 0 0; color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
+.a2-report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.a2-report-summary { position: sticky; top: 12px; }
+.a2-report-summary h2 { margin: 0 0 12px; font-size: 15px; }
+.a2-report-summary dl { display: grid; gap: 8px; margin: 0; }
+.a2-report-summary dl > div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--admin-line); font-size: 12px; }
+.a2-report-summary dt { color: var(--admin-muted); }
+.a2-report-summary dd { margin: 0; font-weight: 650; text-align: right; }
+.a2-report-presets { margin-top: 14px; }
+.a2-report-preset-list { display: grid; }
+.a2-report-preset { display: grid; gap: 8px; padding: 11px 0; border-bottom: 1px solid var(--admin-line); }
+.a2-report-preset:last-child { border-bottom: 0; }
+.a2-report-preset > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.a2-report-preset > details > summary { min-height: 40px; display: flex; align-items: center; color: var(--admin-muted); cursor: pointer; font-size: 12px; }
+.a2-report-preset-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: start; gap: 12px; }
+.a2-report-preset-actions form { display: grid; gap: 8px; }
+@media (max-width: 1000px) { .a2-report-builder { grid-template-columns: minmax(0, 1fr); } .a2-report-summary { position: static; } }
+@media (max-width: 600px) { .a2-report-fields { grid-template-columns: minmax(0, 1fr); } .a2-report-datasets { grid-template-columns: minmax(0, 1fr); } }

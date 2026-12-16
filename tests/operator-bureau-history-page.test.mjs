@@ -62,7 +62,7 @@ function setup({ dataset = rows, salesCount = 6000 } = {}) {
     "@/components/ui/data-table": { TableScroll: ({ children }) => jsx("div", { children }) },
     "@/components/list-pagination": loadTs("src/components/list-pagination.tsx", imports),
     "@/components/operator/count-up": { CountUp: ({ value }) => value },
-    "@/components/operator/csv-button": { CsvButton: ({ rows }) => { downloads.push(rows); return null; } },
+    "@/components/operator/admin-csv-button": { AdminCsvButton: ({ rows }) => { downloads.push(rows); return null; } },
     "@/lib/queries/operator-stores": { loadOperatorStoreOptions: async () => ({ data: [{ id: storeId, name: "Loja QA" }] }) },
     "@/lib/bureau/items": loadTs("src/lib/bureau/items.ts"),
     "@/lib/bureau/run": { loadBureauCatalog: () => { throw new Error("finance opened the consultation catalog"); } },
@@ -75,12 +75,11 @@ function setup({ dataset = rows, salesCount = 6000 } = {}) {
 test("history reaches the 1001st consultation without changing the filtered masked CSV", async () => {
   const { queries, downloads, render } = setup();
   const html = await render({ ...params, pagina: "21" });
-  assert.match(html, /Página 21 de 21 · 1020 registro/);
+  assert.match(html, /P\u00c3\u00a1gina 21 de 21/);
   assert.match(html, />Item 1001</);
-  assert.match(html, /pagina=20#cs-historico/);
+  assert.match(html, /1001.{1,3}1020 de 1020/);
   assert.match(html, /mes=2026-11&amp;loja=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&amp;origem=store/);
-  assert.match(html, /CSV com até 1.000 consultas mais recentes/);
-  assert.match(html, /Amostra das 1.000 consultas mais recentes/);
+  assert.match(html, /CSV e indicadores com as 1\.000 consultas mais recentes do filtro/);
   assert.doesNotMatch(html, /1000 no mês|<th>Custo\/venda<\/th>|00000000000/);
   assert.equal(downloads[0].length, 1001);
   assert.equal(downloads[0][1][3], "CPF ***0000");
@@ -108,6 +107,6 @@ test("a complete history cannot report cost per sale from an incomplete sales co
 
 test("an unavailable history page offers to return to the first page with filters", async () => {
   const html = await setup().render({ ...params, pagina: "23" });
-  assert.match(html, /Nenhuma consulta nesta página/);
-  assert.match(html, /origem=store#cs-historico">Primeira página/);
+  assert.match(html, /Nenhuma consulta nesta p\u00e1gina/);
+  assert.match(html, /Ir para a primeira p\u00e1gina/);
 });

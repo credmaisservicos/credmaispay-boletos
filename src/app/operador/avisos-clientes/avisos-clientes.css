@@ -1,7 +1,0 @@
-/* Avisos no app do cliente: configuration with a live phone preview, then the notices grouped by state. */
-.av-compose .phone-preview { margin: 0; }
-.av-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.av-counts li { display: grid; min-width: 92px; gap: 0; padding: 8px 14px; border-radius: 16px; background: var(--surface); color: var(--muted); font-size: 12px; }
-.av-counts b { color: var(--ink); font-size: 22px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.av-empty { display: grid; justify-items: center; gap: 8px; padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px; }
-.av-empty strong { color: var(--ink); font-size: 15px; }

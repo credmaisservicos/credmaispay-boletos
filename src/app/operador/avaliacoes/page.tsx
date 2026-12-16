@@ -1,22 +1,19 @@
-import { PendingSubmit } from "@/components/pending-submit";
-import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { ErrorNote } from "@/components/ui";
-import { ModalAction } from "@/components/modal-action";
+import { MessageSquareText, Store } from "lucide-react";
 import { replyCustomerRating } from "@/app/actions/growth";
-import { CsvButton } from "@/components/operator/csv-button";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
+import { AdminCsvButton } from "@/components/operator/admin-csv-button";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
 import type { Database } from "@/lib/supabase/database.types";
 import { formatDateTime } from "@/lib/ui/labels";
-import "./avaliacoes.css";
 
-const stars = (value: number) => "★".repeat(value) + "☆".repeat(5 - value);
+const stars = (value: number) => "\u2605".repeat(value) + "\u2606".repeat(5 - value);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STAR_VALUES = [5, 4, 3, 2, 1];
 
-/** Customer satisfaction: purchase ratings (store and CredMaisPay) and feedback on answered requests. Low scores and comments come first. */
 export default async function OperatorRatingsPage({ searchParams }: { searchParams: Promise<{ loja?: string; nota?: string; comentario?: string; respondida?: string; erro?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
@@ -25,7 +22,6 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
   const onlyComments = params.comentario === "1";
   let ratingsQuery = client.from("customer_ratings").select("id, store_id, sale_id, store_stars, service_stars, comment, created_at, reply, replied_at").order("created_at", { ascending: false }).limit(300);
   if (storeFilter) ratingsQuery = ratingsQuery.eq("store_id", storeFilter);
-  // The score filter matches the store rating or the CredMaisPay rating.
   if (scoreFilter) ratingsQuery = ratingsQuery.or(`store_stars.eq.${scoreFilter},service_stars.eq.${scoreFilter}`);
   if (onlyComments) ratingsQuery = ratingsQuery.not("comment", "is", null).neq("comment", "");
   const [{ data: ratings, error }, { data: totalsData, error: totalsError }] = await Promise.all([
@@ -42,7 +38,7 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
   const isLow = (row: (typeof list)[number]) => row.store_stars <= 2 || row.service_stars <= 2;
   const low = totals?.find((row) => row.group_name === "low")?.total ?? 0;
   const ordered = [...list.filter(isLow), ...list.filter((row) => !isLow(row))];
-  const groups = [["store", "Lojas", "nas compras"], ["service", "CredMaisPay", "nas compras"], ["support", "Atendimento", "em todos os pedidos respondidos"]].map(([key, title, note]) => {
+  const groups = [["store", "Lojas", "nas compras"], ["service", "CredMaisPay", "nas compras"], ["support", "Atendimento", "nos pedidos respondidos"]].map(([key, title, note]) => {
     const rows = (totals ?? []).filter((row) => row.group_name === key);
     const buckets = STAR_VALUES.map((star) => ({ star, count: rows.find((row) => row.stars === star)?.total ?? 0 }));
     const count = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
@@ -50,47 +46,42 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
     return { title, note, buckets, count, average };
   });
   const filtered = Boolean(storeFilter || scoreFilter || onlyComments);
+  const csvRows = [["Data", "Loja", "Nota da loja", "Nota CredMaisPay", "Comentário"], ...list.map((row) => [formatDateTime(row.created_at), storeName.get(row.store_id) ?? "Loja", String(row.store_stars), String(row.service_stars), row.comment ?? ""])];
 
-  return <div className="page-content ob-page av-page">
-    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
-    <header className="ob-hello">
-      <div><p>O que os clientes acham das lojas e do atendimento da CredMaisPay.</p><h1>Avaliações</h1></div>
-      <div className="ob-acts"><CsvButton filename="avaliacoes.csv" label="Exportar CSV" rows={[["Data", "Loja", "Nota da loja", "Nota CredMaisPay", "Comentário"], ...list.map((row) => [formatDateTime(row.created_at), storeName.get(row.store_id) ?? "Loja", String(row.store_stars), String(row.service_stars), row.comment ?? ""])]} /></div>
-    </header>
-    {params.respondida && <p className="info-banner" role="status">Resposta enviada. O cliente vê no app, na compra avaliada.</p>}
-    {params.erro === "resposta" && <p className="form-error" role="alert">Não foi possível enviar a resposta. Escreva de 2 a 1.000 caracteres e tente de novo.</p>}
-    <ListToolbar action="/operador/avaliacoes" label="Filtrar avaliações"
-      filterCount={[storeFilter, scoreFilter, onlyComments].filter(Boolean).length}
-      filters={<>
-        <label htmlFor="ratings-store">Loja<select id="ratings-store" name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(allStores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-        <label htmlFor="ratings-score">Nota (loja ou CredMaisPay)<select id="ratings-score" name="nota" defaultValue={scoreFilter}><option value="">Todas as notas</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} {n === 1 ? "estrela" : "estrelas"}</option>)}</select></label>
-        <label><input type="checkbox" name="comentario" value="1" defaultChecked={onlyComments} /> Só com comentário</label>
-      </>}
-      clearHref={filtered ? "/operador/avaliacoes" : undefined} />
-    {!error && !totalsError && low > 0 && <p className="info-banner" role="status">{low} avaliação(ões) com nota 1 ou 2 (loja ou CredMaisPay) neste filtro. Na lista, as notas baixas aparecem primeiro.</p>}
+  return <AdminScreen>
+    <AdminHeading title="Avaliações" description="Notas e comentários enviados pelos clientes depois da compra." actions={<AdminCsvButton filename="avaliacoes.csv" rows={csvRows} label="Exportar CSV" />} />
+    {storesError && <AdminAlert tone="warning">Não foi possível carregar as opções de loja.</AdminAlert>}
+    {params.respondida && <AdminAlert tone="success">Resposta enviada. O cliente vê no app, junto à compra avaliada.</AdminAlert>}
+    {params.erro === "resposta" && <AdminAlert tone="danger">Não foi possível enviar a resposta. Use de 2 a 1.000 caracteres.</AdminAlert>}
+    <AdminPanel title="Filtrar avaliações">
+      <form method="get" className="a2-rating-filters">
+        <label className="a2-field">Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(allStores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
+        <label className="a2-field">Nota<select name="nota" defaultValue={scoreFilter}><option value="">Todas as notas</option>{STAR_VALUES.map((n) => <option key={n} value={n}>{n} {n === 1 ? "estrela" : "estrelas"}</option>)}</select></label>
+        <label className="a2-rating-check"><input type="checkbox" name="comentario" value="1" defaultChecked={onlyComments} /> Só com comentário</label>
+        <button className="a2-button is-secondary" type="submit">Aplicar</button>
+        {filtered && <Link className="a2-text-link" href="/operador/avaliacoes">Limpar filtros</Link>}
+      </form>
+    </AdminPanel>
 
-    {totalsError || !totals ? <ErrorNote retry>Não foi possível carregar o resumo das avaliações.</ErrorNote> : <div className="av-top om-stagger">{groups.map(({ title, note, buckets, count, average }) => <section key={title} className="ob-card av-score" aria-label={title}>
-      <div className="ob-head"><h2>{title}</h2><span className="av-stars" aria-hidden="true">{average === null ? "☆☆☆☆☆" : stars(Math.round(average))}</span></div>
-      <span className="ob-big">{average === null ? "—" : average.toFixed(1).replace(".", ",")}</span>
-      <p className="ob-quiet">{count} avaliação(ões) {note}</p>
-      <ol className="ob-bars">{buckets.map(({ star, count: bucketCount }) => <li key={star}><div><span>{star} ★</span><span className="ob-track"><i className={`om-grow${star <= 2 ? " av-low" : ""}`} style={{ width: `${count ? bucketCount / count * 100 : 0}%` }} /></span><b>{bucketCount}</b></div></li>)}</ol>
+    {!error && !totalsError && low > 0 && <AdminAlert tone="warning">{low} avaliações com nota 1 ou 2 neste filtro. Elas aparecem primeiro na lista.</AdminAlert>}
+    {totalsError || !totals ? <AdminAlert tone="warning">Não foi possível carregar o resumo das avaliações.</AdminAlert> : <div className="a2-rating-summaries">{groups.map(({ title, note, buckets, count, average }) => <section key={title}>
+      <header><div><h2>{title}</h2><small>{count} avaliações {note}</small></div><strong>{average === null ? "—" : average.toFixed(1).replace(".", ",")}</strong></header>
+      <ol>{buckets.map(({ star, count: bucketCount }) => <li key={star}><span>{star} <span aria-hidden="true">★</span></span><span className="a2-rating-bar"><i className={star <= 2 ? "is-low" : undefined} style={{ width: `${count ? bucketCount / count * 100 : 0}%` }} /></span><b>{bucketCount}</b></li>)}</ol>
     </section>)}</div>}
-
-    {error && <ErrorNote retry>Não foi possível carregar as avaliações.</ErrorNote>}
-    {!error && <section className="ob-card" aria-labelledby="av-list-title">
-      <div className="ob-head"><div><h2 id="av-list-title">Avaliações das compras</h2><p>{list.length}{totalsError || !totals ? " neste recorte" : ` de ${groups[0].count}`} · lista e CSV com até 300 avaliações recentes</p></div></div>
-      {ordered.length === 0 ? <div className="ob-ghost">{filtered ? "Nenhuma avaliação neste filtro. Tire um filtro para ver mais." : "Nenhuma avaliação ainda. Os clientes avaliam pelo app depois da compra."}</div> : <ul className="av-list om-stagger">{ordered.map((row) => <li key={row.id} className={isLow(row) ? "is-low" : undefined}>
-        <div className="av-meta"><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><small>{formatDateTime(row.created_at)}</small></div>
-        <p className="av-stars">Loja {stars(row.store_stars)} · CredMaisPay {stars(row.service_stars)}</p>
-        {row.comment && <blockquote>{row.comment}</blockquote>}
-        {row.reply && <p className="av-reply"><strong>Resposta da CredMaisPay</strong>{row.reply}{row.replied_at ? <small>{formatDateTime(row.replied_at)}</small> : null}</p>}
-        <div className="av-acts">{applicationBySale.get(row.sale_id) && <Link className="ob-chip" href={`/operador/solicitacoes/${applicationBySale.get(row.sale_id)}`}>Ver solicitação da compra</Link>}<Link className="ob-chip" href={`/operador/lojas/${row.store_id}`}>Abrir loja</Link>
-          <ModalAction label={row.reply ? "Editar resposta" : "Responder"} title="Responder à avaliação" subtitle={storeName.get(row.store_id) ?? "Loja"} triggerClassName="ob-chip">
-            <form action={replyCustomerRating} className="decision-form"><input type="hidden" name="id" value={row.id} />
-              <label htmlFor={`reply-${row.id}`}>Resposta para o cliente</label><textarea id={`reply-${row.id}`} name="reply" required minLength={2} maxLength={1000} rows={4} defaultValue={row.reply ?? ""} />
-              <PendingSubmit pendingLabel="Enviando?" className="ob-btn is-dark">Enviar resposta</PendingSubmit></form>
-          </ModalAction></div>
+    {error && <AdminAlert tone="danger">Não foi possível carregar as avaliações.</AdminAlert>}
+    {!error && <AdminPanel title="Compras avaliadas" description={`${list.length}${totalsError || !totals ? " avaliações neste recorte" : ` de ${groups[0].count}`} · até 300 avaliações recentes`}>
+      {ordered.length === 0 ? <AdminEmpty title="Nenhuma avaliação encontrada" description={filtered ? "Remova algum filtro para ver outras avaliações." : "As avaliações enviadas pelos clientes aparecerão aqui."} /> : <ul className="a2-rating-list">{ordered.map((row) => <li key={row.id} className={isLow(row) ? "is-low" : undefined}>
+        <div className="a2-rating-main"><div className="a2-rating-meta"><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time></div>
+          <div className="a2-rating-scores"><span>Loja <b>{stars(row.store_stars)}</b></span><span>CredMaisPay <b>{stars(row.service_stars)}</b></span></div>
+          {row.comment && <blockquote>{row.comment}</blockquote>}
+          {row.reply && <p className="a2-rating-reply"><strong>Resposta enviada</strong>{row.reply}{row.replied_at && <small>{formatDateTime(row.replied_at)}</small>}</p>}
+          <div className="a2-option-row">{applicationBySale.get(row.sale_id) && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${applicationBySale.get(row.sale_id)}`}>Ver compra</Link>}<Link className="a2-button is-secondary" href={`/operador/lojas/${row.store_id}`}><Store size={14} /> Abrir loja</Link></div>
+        </div>
+        <details className="a2-rating-response"><summary><MessageSquareText size={14} /> {row.reply ? "Editar resposta" : "Responder"}</summary><form action={replyCustomerRating}>
+          <input type="hidden" name="id" value={row.id} /><label className="a2-field">Resposta para o cliente<textarea name="reply" required minLength={2} maxLength={1000} rows={4} defaultValue={row.reply ?? ""} /></label>
+          <AdminSubmit pendingLabel="Enviando…">Enviar resposta</AdminSubmit>
+        </form></details>
       </li>)}</ul>}
-    </section>}
-  </div>;
+    </AdminPanel>}
+  </AdminScreen>;
 }

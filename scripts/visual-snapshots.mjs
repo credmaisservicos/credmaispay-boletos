@@ -16,7 +16,7 @@ const SCREENS = {
   store: ["/loja", "/loja/solicitacoes", "/loja/clientes", "/loja/produtos", "/loja/financeiro", "/loja/repasses", "/loja/ajuda",
     "/loja/suporte", "/loja/conta", "/loja/integracoes", "/loja/fichas", "/loja/divulgacao", "/loja/tutorial"],
   operator: ["/operador", "/operador/fila", "/operador/lojas", "/operador/cobrancas", "/operador/financeiro", "/operador/repasses",
-    "/operador/configuracoes", "/operador/suporte", "/operador/clientes", "/operador/relatorios"],
+    "/operador/configuracoes", "/operador/suporte", "/operador/clientes", "/operador/relatorios", "/operador/vendas", "/operador/whatsapp"],
 };
 const SIZES = [{ tag: "desk", width: 1920, height: 1080, mobile: false }, { tag: "mob", width: 390, height: 844, mobile: true }];
 const BASE = process.env.BASE ?? "http://localhost:3918";

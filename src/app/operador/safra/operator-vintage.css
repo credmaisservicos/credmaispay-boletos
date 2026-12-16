@@ -1,0 +1,5 @@
+.a2-vintage-filters { display: grid; grid-template-columns: repeat(3, minmax(180px, 1fr)) auto; align-items: end; gap: 12px; }
+.a2-vintage-filters label { display: grid; gap: 6px; color: var(--foreground, #171717); font-size: 13px; font-weight: 600; }
+.a2-vintage-filters select { min-height: 40px; padding: 8px 10px; background: var(--background, #fff); border: 1px solid var(--border, #d4d4d8); border-radius: 8px; font: inherit; }
+.a2-vintage-subvalue { display: block; margin-top: 4px; color: var(--muted-foreground, #71717a); font-size: 12px; font-weight: 400; }
+@media (max-width: 760px) { .a2-vintage-filters { grid-template-columns: 1fr; } .a2-vintage-filters button { justify-self: start; } }

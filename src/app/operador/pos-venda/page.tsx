@@ -1,29 +1,39 @@
-import { PublicMessagePreview } from "@/components/operator/public-message-preview";
-import { ModalAction } from "@/components/modal-action";
-import { ProtocolTaskLinks } from "@/components/operator/protocol-task-links";
-import { CountUp } from "@/components/operator/count-up";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { requireOperator } from "@/lib/operator/context";
-import { ErrorNote } from "@/components/ui";
-import { PendingSubmit } from "@/components/pending-submit";
-import { ListPagination, positivePage } from "@/components/list-pagination";
-import { caseStatus, type CasePage, type CaseAftersale, type CaseUpdate } from "@/lib/case-followup-types";
+import { queueFilters, queueHref } from "@/lib/operator/task-queue.mjs";
+import { caseFocusedItems } from "@/lib/case-followup.mjs";
+import { caseStatus, type CaseAftersale, type CasePage, type CaseUpdate } from "@/lib/case-followup-types";
 import { formatDateTime, formatDay } from "@/lib/ui/labels";
 import { recordCaseFollowup } from "@/app/actions/case-followup";
-import { caseFocusedItems } from "@/lib/case-followup.mjs";
-import "./pos-venda.css";
+import "./operator-aftersale.css";
 
+const PAGE_SIZE = 20;
 const STAGES = [{ title: "Pedido recebido", hint: "Pedidos novos aparecem aqui" }, { title: "Em acompanhamento", hint: "Nada em acompanhamento" }, { title: "Concluído", hint: "Os concluídos ficam no filtro Acompanhamento concluído" }] as const;
+const FILTERS = ["requests", "all", "sent_to_lab", "ready_for_pickup", "picked_up", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"] as const;
 const stageOf = (status: string) => ["resolved", "picked_up", "delivered"].includes(status) ? 2 : ["in_review", "sent_to_lab", "ready_for_pickup"].includes(status) ? 1 : 0;
 
-/** After-sales (exchange and return follow-up) as a board: received, in follow-up, done. Moving a card means recording the follow-up with the next status. */
+function positivePage(value?: string) {
+  const page = Number(value);
+  return Number.isSafeInteger(page) && page > 0 ? Math.min(page, 1_000_000) : 1;
+}
+
+function protocolTaskLinks(id: string) {
+  const href = queueHref(queueFilters({ protocolo_tipo: "pos-venda", protocolo: id, escopo: "participating" }));
+  return <div className="pv2-task-links">
+    <Link className="a2-button is-secondary" href={`${href}&nova=1#nova-tarefa`}>Criar pendência</Link>
+    <Link className="a2-text-link" href={`${href}#tarefas-protocolo`}>Ver minhas pendências deste protocolo</Link>
+  </div>;
+}
+
+/** After-sales (exchange and return follow-up) as a board: received, in follow-up, done. Moving a card records the next status. */
 export default async function OperatorAftersalesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; pagina?: string; evento?: string; historico?: string; salvo?: string; erro?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;
   const page = positivePage(params.pagina), historyPage = positivePage(params.historico);
-  const status = ["requests", "all", "sent_to_lab", "ready_for_pickup", "picked_up", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].includes(params.filtro ?? "") ? params.filtro! : "requests";
+  const status = FILTERS.includes(params.filtro as typeof FILTERS[number]) ? params.filtro! : "requests";
   const eventId = /^[0-9a-f-]{36}$/i.test(params.evento ?? "") ? params.evento! : null;
   const [{ data, error }, selectedResult] = await Promise.all([
     client.rpc("case_followup_aftersales", { p_page: page, p_status: status }),
@@ -37,52 +47,67 @@ export default async function OperatorAftersalesPage({ searchParams }: { searchP
   const href = (next: number) => `/operador/pos-venda?filtro=${status}&pagina=${next}`;
   const columns = STAGES.map((stage, index) => ({ ...stage, items: items.filter((item) => stageOf(item.status) === index) }));
 
-  // The same follow-up form behind "Iniciar acompanhamento", "Concluir" and "Registrar nota": only the status changes.
-  const followupForm = (item: CaseAftersale, next: "in_review" | "resolved") => <form action={recordCaseFollowup} className="mt-3 grid gap-4"><input type="hidden" name="id" value={item.id} /><input type="hidden" name="request_key" value={randomUUID()} /><input type="hidden" name="pagina" value={page} />
-    <div className="form-field"><label htmlFor={`status-${item.id}-${next}`}>Etapa que aparece para o cliente</label><select id={`status-${item.id}-${next}`} name="status" defaultValue={next}><option value="in_review">Em acompanhamento</option><option value="resolved">Acompanhamento concluído</option></select></div>
-    <div className="form-field"><label htmlFor={`notes-${item.id}-${next}`}>Nota interna da CredMaisPay</label><textarea id={`notes-${item.id}-${next}`} name="notes" required minLength={3} maxLength={1000} rows={3} /><p className="form-microcopy">Não aparece para o cliente nem para a loja.</p></div>
-    <PublicMessagePreview id={`public-${item.id}-${next}`} /><div><PendingSubmit className="button-primary" pendingLabel="Registrando…">Registrar acompanhamento</PendingSubmit></div>
+  // The same follow-up form powers starting, concluding, reopening and adding a note; only the selected status changes.
+  const followupForm = (item: CaseAftersale, next: "in_review" | "resolved") => <form action={recordCaseFollowup} className="pv2-followup-form">
+    <input type="hidden" name="id" value={item.id} />
+    <input type="hidden" name="request_key" value={randomUUID()} />
+    <input type="hidden" name="pagina" value={page} />
+    <label className="a2-field">Etapa que aparece para o cliente<select name="status" defaultValue={next}><option value="in_review">Em acompanhamento</option><option value="resolved">Acompanhamento concluído</option></select></label>
+    <fieldset className="pv2-message-fields">
+      <legend>Registro da equipe</legend>
+      <label className="a2-field">Nota interna da CredMaisPay<textarea name="notes" required minLength={3} maxLength={1000} rows={3} /><small>Visível apenas para a equipe; não aparece para o cliente nem para a loja.</small></label>
+      <label className="a2-field">Mensagem no app do cliente (opcional)<textarea name="public_message" maxLength={500} rows={3} aria-describedby={`public-help-${item.id}-${next}`} /><small id={`public-help-${item.id}-${next}`}>Escreva aqui somente o que o cliente pode ler. Deixe vazio se não houver uma atualização pública.</small></label>
+    </fieldset>
+    <AdminSubmit className="is-primary" pendingLabel="Registrando…">Registrar acompanhamento</AdminSubmit>
   </form>;
+
+  const actionDisclosure = (item: CaseAftersale, next: "in_review" | "resolved", label: string) => <details className="pv2-action-disclosure">
+    <summary className="a2-button is-secondary">{label}</summary>
+    <div className="pv2-action-panel"><header><strong>{label}</strong><span>Atualize o status e registre o contexto da ação.</span></header>{followupForm(item, next)}</div>
+  </details>;
 
   const card = (item: CaseAftersale) => {
     const stage = stageOf(item.status);
-    return <article key={item.id} id={`caso-${item.id}`} className={`pv-card scroll-mt-28${focus?.id === item.id ? " is-focus" : ""}`}>
-      <div className="pv-top"><strong>{item.customer_name}</strong><span className="status-pill status-review">{caseStatus(item.status)}</span></div>
-      <small>{caseStatus(item.kind)} · {item.product || "Compra no crediário"} · {item.store}</small>
-      <small>Compra {item.protocol} · {formatDateTime(item.created_at)}{item.scheduled_on ? ` · entrega ${formatDay(item.scheduled_on)}` : ""}</small>
-      <p className="pv-note"><b>Nota da loja:</b> {item.notes}</p>
-      {item.public_message && <p className="pv-note"><b>Mensagem pública atual:</b> {item.public_message}</p>}
-      <ProtocolTaskLinks kind="pos-venda" id={item.id} />
-      <div className="pv-acts">
-        {stage === 0 && <ModalAction label="Iniciar acompanhamento" title="Iniciar acompanhamento" triggerClassName="ob-btn is-dark">{followupForm(item, "in_review")}</ModalAction>}
-        {stage < 2 && <ModalAction label="Concluir" title="Concluir acompanhamento" triggerClassName="ob-btn">{followupForm(item, "resolved")}</ModalAction>}
-        {stage === 2 && <ModalAction label="Reabrir" title="Reabrir acompanhamento" triggerClassName="ob-btn">{followupForm(item, "in_review")}</ModalAction>}
-        <Link className="ob-btn" href={`/operador/solicitacoes/${item.application_id}`}>Abrir compra</Link>
-        <Link className="ob-btn" href={`/operador/atendimentos?filtro=todos&q=${encodeURIComponent(item.customer_name ?? "")}`}>Atendimentos</Link>
-        <Link className="ob-btn" href={`${href(page)}&evento=${item.id}#caso-${item.id}`}>Histórico</Link>
+    return <article key={item.id} id={`caso-${item.id}`} className={`pv2-card${focus?.id === item.id ? " is-focus" : ""}`}>
+      <header className="pv2-card-heading"><div><strong>{item.customer_name || "Cliente"}</strong><AdminBadge tone={stage === 2 ? "success" : stage === 1 ? "info" : "warning"}>{caseStatus(item.status)}</AdminBadge></div><small>{caseStatus(item.kind)}</small></header>
+      <p className="pv2-meta">{item.product || "Compra no crediário"} · {item.store}</p>
+      <p className="pv2-meta">Compra {item.protocol} · {formatDateTime(item.created_at)}{item.scheduled_on ? ` · entrega ${formatDay(item.scheduled_on)}` : ""}</p>
+      <p className="pv2-note"><b>Nota da loja:</b> {item.notes || "Nenhuma nota registrada."}</p>
+      {item.public_message && <p className="pv2-note"><b>Mensagem pública atual:</b> {item.public_message}</p>}
+      {protocolTaskLinks(item.id)}
+      <div className="pv2-actions">
+        {stage === 0 && actionDisclosure(item, "in_review", "Iniciar acompanhamento")}
+        {stage < 2 && actionDisclosure(item, "resolved", "Concluir")}
+        {stage === 2 && actionDisclosure(item, "in_review", "Reabrir")}
+        <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${item.application_id}`}>Abrir compra</Link>
+        <Link className="a2-button is-secondary" href={`/operador/atendimentos?filtro=todos&q=${encodeURIComponent(item.customer_name ?? "")}`}>Atendimentos</Link>
+        <Link className="a2-button is-secondary" href={`${href(page)}&evento=${item.id}#caso-${item.id}`}>Histórico</Link>
       </div>
-      {focus?.id === item.id && !result?.items.some((row) => row.id === item.id) && <p className="info-banner">Protocolo aberto pelo link, fora desta página ou filtro.</p>}
-      {focus?.id === item.id && <div className="pv-history"><h3>Histórico deste protocolo</h3>{historyResult?.error || !history ? <ErrorNote>Não foi possível carregar o histórico.</ErrorNote> : <>{history.items.length === 0 && <p className="form-microcopy">Nenhum acompanhamento registrado.</p>}{history.items.map((update) => <article key={update.id}><p><b>{caseStatus(update.status)}</b> · {formatDateTime(update.created_at)}</p><p className="whitespace-pre-wrap">Interno: {update.notes}</p>{update.public_message && <p className="whitespace-pre-wrap">Público: {update.public_message}</p>}</article>)}<ListPagination page={historyPage} count={history.count} pageSize={20} href={(next) => `${href(page)}&evento=${item.id}&historico=${next}#caso-${item.id}`} label="Histórico deste protocolo" /></>}</div>}
+      {focus?.id === item.id && !result?.items.some((row) => row.id === item.id) && <AdminAlert>Protocolo aberto pelo link, fora desta página ou filtro.</AdminAlert>}
+      {focus?.id === item.id && <AdminPanel title="Histórico deste protocolo" className="pv2-history">
+        {historyResult?.error || !history ? <AdminAlert tone="warning">Não foi possível carregar o histórico.</AdminAlert> : history.items.length === 0 ? <AdminEmpty title="Nenhum acompanhamento registrado" /> : <>
+          <div className="pv2-history-list">{history.items.map((update) => <article key={update.id}><p><AdminBadge>{caseStatus(update.status)}</AdminBadge><time dateTime={update.created_at}>{formatDateTime(update.created_at)}</time></p><p className="pv2-history-copy"><b>Interno:</b> {update.notes}</p>{update.public_message && <p className="pv2-history-copy"><b>Público:</b> {update.public_message}</p>}</article>)}</div>
+          <AdminPagination page={historyPage} count={history.count} pageSize={PAGE_SIZE} href={(next) => `${href(page)}&evento=${item.id}&historico=${next}#caso-${item.id}`} label="Histórico deste protocolo" />
+        </>}
+      </AdminPanel>}
     </article>;
   };
 
-  return <div className="page-content ob-page pv-page">
-    <header className="ob-hello">
-      <div><p>Pedidos de troca e devolução aparecem uma vez por protocolo de origem. Registre acompanhamento sem alterar dívida, estoque ou pagamentos.</p><h1>Pós-venda</h1></div>
-      <form method="get" className="pv-filter"><label htmlFor="aftersale-status">Mostrar</label><select name="filtro" id="aftersale-status" defaultValue={status}><option value="requests">Trocas e devoluções em aberto</option><option value="all">Todos os registros</option>{["sent_to_lab", "ready_for_pickup", "picked_up", "delivery_scheduled", "delivered", "exchange_requested", "return_requested", "in_review", "resolved"].map((value) => <option key={value} value={value}>{caseStatus(value)}</option>)}</select><button className="ob-btn is-dark" type="submit">Filtrar</button></form>
-    </header>
-    {params.salvo && <p className="info-banner" role="status">Acompanhamento registrado. Somente o status e a mensagem pública escolhida aparecem para o cliente.</p>}
-    {params.erro && <p className="form-error" role="alert">Não foi possível registrar. Confira os campos e tente novamente.</p>}
-    {(error || !result) && <ErrorNote retry>Não foi possível carregar os registros de pós-venda.</ErrorNote>}
-    {eventId && (!focus || selectedResult?.error) && <ErrorNote>Não foi possível abrir o protocolo selecionado. Confira o link e tente novamente.</ErrorNote>}
-
+  return <AdminScreen>
+    <AdminHeading eyebrow="Operação" title="Pós-venda" description="Acompanhe trocas, devoluções e entregas sem alterar dívida, estoque ou pagamentos." />
+    <AdminPanel title="Filtrar casos" description="Escolha o recorte que deseja acompanhar.">
+      <form method="get" className="pv2-filter-form"><label className="a2-field" htmlFor="aftersale-status">Mostrar<select name="filtro" id="aftersale-status" defaultValue={status}><option value="requests">Trocas e devoluções em aberto</option><option value="all">Todos os registros</option>{FILTERS.slice(2).map((value) => <option key={value} value={value}>{caseStatus(value)}</option>)}</select></label><button className="a2-button" type="submit">Filtrar</button></form>
+    </AdminPanel>
+    {params.salvo && <AdminAlert tone="success">Acompanhamento registrado. Somente o status e a mensagem pública escolhida aparecem para o cliente.</AdminAlert>}
+    {params.erro && <AdminAlert tone="danger">Não foi possível registrar. Confira os campos e tente novamente.</AdminAlert>}
+    {(error || !result) && <AdminAlert tone="danger">Não foi possível carregar os registros de pós-venda. Atualize a página e tente novamente.</AdminAlert>}
+    {eventId && (!focus || selectedResult?.error) && <AdminAlert tone="warning">Não foi possível abrir o protocolo selecionado. Confira o link e tente novamente.</AdminAlert>}
     {result && <>
-      <ul className="pv-counts om-stagger" aria-label="Resumo">{columns.map((column) => <li key={column.title}><b><CountUp value={column.items.length} /></b><span>{column.title}</span></li>)}<li><b><CountUp value={result.count} /></b><span>neste filtro</span></li></ul>
-      {result.items.length === 0 && !focus ? <section className="ob-card pv-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>Nenhum registro neste filtro.</strong><span>Quando uma loja registrar troca, devolução ou entrega, o card entra em Pedido recebido e anda até Concluído conforme você acompanha.</span><Link className="ob-btn is-dark" href="/operador/pos-venda?filtro=all">Ver todos os registros</Link></section> : <div className="ob-cols pv-board">{columns.map((column) => <section key={column.title} className="ob-col" aria-label={column.title}>
-        <header><span>{column.title}</span><span>{column.items.length}</span></header>
-        {column.items.length === 0 ? <p className="ob-ghost">{column.hint}</p> : column.items.map(card)}
-      </section>)}</div>}
-      <ListPagination page={page} count={result.count} pageSize={20} href={href} label="Páginas de pós-venda" />
+      <AdminMetrics>{columns.map((column) => <AdminMetric key={column.title} label={column.title} value={column.items.length} hint={column.hint} />)}<AdminMetric label="Neste filtro" value={result.count} hint="Registros encontrados" /></AdminMetrics>
+      {result.items.length === 0 && !focus ? <AdminEmpty title="Nenhum registro neste filtro" description="Quando uma loja registrar troca, devolução ou entrega, o caso entra em Pedido recebido e avança conforme você acompanha." action={<Link className="a2-button" href="/operador/pos-venda?filtro=all">Ver todos os registros</Link>} /> : <div className="pv2-board">{columns.map((column) => <AdminPanel key={column.title} title={column.title} description={column.hint} className="pv2-lane">
+        {column.items.length === 0 ? <AdminEmpty title="Nenhum caso nesta etapa" /> : <div className="pv2-card-list">{column.items.map(card)}</div>}
+      </AdminPanel>)}</div>}
+      <AdminPagination page={page} count={result.count} pageSize={PAGE_SIZE} href={href} label="Páginas de pós-venda" />
     </>}
-  </div>;
+  </AdminScreen>;
 }

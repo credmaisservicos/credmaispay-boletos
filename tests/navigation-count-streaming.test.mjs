@@ -15,7 +15,7 @@ test("the shared shell passes navigation across a server boundary", () => {
   const client = read("components/shell/app-shell-client.tsx");
   assert.match(shell, /import "server-only"[\s\S]*<AppShellClient/);
   assert.doesNotMatch(client, /@\/lib\/(store|operator)\/navigation|@\/app\/cliente\/install-app|store-tour/);
-  assert.match(read("app/operador/layout.tsx"), /operatorTools=\{<><InstallApp variant="compact" \/><TopbarTools \/><\/>\}/);
+  assert.match(read("app/operador/layout.tsx"), /<AdminShell groups=\{groups\}/);
 });
 
 function loadComponent(relative, pathname = "/loja") {
@@ -239,13 +239,14 @@ test("uma ferramenta aberta mantém seu grupo aberto e todas as abas à vista", 
 
 test("a navegação agrupa ferramentas comerciais e integrações sem mudar permissões", () => {
   const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
-  const paths = (role, label) => operatorNavigation(role).find((group) => group.label === label).items.flatMap((item) => item.tabs.map((tab) => tab.href));
-  for (const path of ["/operador/mensalidades", "/operador/contatos-invalidos"]) assert.ok(paths("admin", "Dia a dia").includes(path));
+  const paths = (role, label) => operatorNavigation(role).find((group) => group.label.startsWith(label)).items.flatMap((item) => item.tabs.map((tab) => tab.href));
+  assert.ok(paths("admin", "Opera").includes("/operador/mensalidades"));
+  assert.ok(paths("admin", "Rede").includes("/operador/contatos-invalidos"));
   for (const path of ["/operador/rua", "/operador/funil-comercial", "/operador/prospeccao"]) assert.ok(paths("admin", "Mais ferramentas").includes(path));
   assert.ok(!paths("analyst", "Mais ferramentas").includes("/operador/funil-comercial"));
   for (const path of ["/operador/mensagens", "/operador/whatsapp"]) {
     assert.ok(paths("admin", "Ajustes").includes(path));
-    assert.ok(!paths("admin", "Dia a dia").includes(path));
+    assert.ok(!paths("admin", "Opera").includes(path));
     assert.ok(!paths("analyst", "Ajustes").includes(path));
   }
 });
@@ -311,14 +312,10 @@ test("a entrada do operador preserva os filtros e usa o destino da marca para ca
   assert.match(read("proxy.ts"), /if \(pathname === "\/"\) return to\(host === adminHost \? adminHost : host, `\/operador\$\{search\}`\)/);
 });
 
-test("a prévia de solicitações usa modal nativo e devolve o foco ao botão da linha", () => {
-  const table = readFileSync(new URL("../src/app/operador/solicitacoes/applications-table.tsx", import.meta.url), "utf8");
-  assert.match(table, /<dialog[^>]*aria-labelledby=[^>]*onClose=/);
-  assert.match(table, /\.showModal\(\)/);
-  assert.match(table, /onClose=[\s\S]*?opener\.current\?\.focus\(\)/);
-  assert.match(table, /opener\.current = event\.currentTarget\.querySelector/);
-  assert.match(table, /className="sl-name"[^\n]*opener\.current = event\.currentTarget;/);
-  assert.doesNotMatch(table, /aria-modal="false"|sl-backdrop/);
+test("solicitation rows open their own detail and keep accessible selection", () => {
+  const table = readFileSync(new URL("../src/app/operador/solicitacoes/operator-application-table.tsx", import.meta.url), "utf8");
+  assert.match(table, /queue_return=/);
+  assert.match(table, /aria-label=\{`Selecionar \$\{row\.customer\}`\}/);
 });
 
 test("settings uses a single section navigator with only the store member's available routes", () => {

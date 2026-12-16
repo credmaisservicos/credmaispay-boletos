@@ -1,18 +1,13 @@
-import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import Link from "next/link";
-import { ListToolbar } from "@/components/ui/list-toolbar";
-import { Download } from "lucide-react";
-import { ErrorNote } from "@/components/ui";
-import { ListPagination } from "@/components/list-pagination";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { groupByDay } from "@/lib/operator/system-module";
 import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
-import { MonthBars } from "@/components/month-bars";
-import { RankBars } from "@/components/charts";
 import { AUDIT_FINANCIAL_SCOPES, auditFinancialTypes, auditReferenceFilter, readAuditFinancialScope, readAuditReference } from "./financial-scope";
-import "./auditoria.css";
+import "./operator-audit.css";
 
 const PAGE_SIZE = 100;
 const DETAIL_LABELS: Record<string, string> = {
@@ -78,6 +73,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   const days = Array.from({ length: 14 }, (_, index) => todayInBrazil(index - 13));
   const perDay = days.map((day) => ({ key: day, label: `${day.slice(8)}/${day.slice(5, 7)}`, value: recentRows.filter((row) => dayOf(row.created_at) === day).length, display: "" })).map((point) => ({ ...point, display: `${point.value} evento(s)` }));
   const perGroup = AUDIT_GROUPS.map((item) => { const types = item.key === "dinheiro" ? auditFinancialTypes(null) : auditGroupTypes(item.key); return { key: item.key, label: item.label, href: `/operador/auditoria?${new URLSearchParams({ grupo: item.key, de: since, ate: todayInBrazil() })}`, value: recentRows.filter((row) => types.includes(row.event_type)).length }; }).map((row) => ({ ...row, display: String(row.value) })).sort((a, b) => b.value - a.value);
+  const dayMax = Math.max(1, ...perDay.map((point) => point.value));
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
   // Store members (when a store is chosen) and the operator team, so operator actions show an e-mail too.
   const emailById = new Map([...((team ?? []) as { user_id: string; email: string }[]), ...((emails ?? []) as { user_id: string; email: string }[])].map((row) => [row.user_id, row.email]));
@@ -87,7 +83,8 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
     const search = new URLSearchParams(Object.entries({ ...filters, ...overrides }).filter(([, value]) => value));
     return search.size ? `/operador/auditoria?${search}` : "/operador/auditoria";
   };
-  const filtered = Object.values(filters).some(Boolean);
+  const groupHref = (nextGroup: string) => filterHref({ grupo: nextGroup, tipo: "", foco: nextGroup === "dinheiro" ? focus ?? "" : "", referencia: nextGroup === "dinheiro" ? reference : "" });
+  const filtered = Boolean(storeId || type || from || to || person || focus || reference || (!financial && group));
   const pageHref = (target: number) => {
     const search = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
     if (target > 1) search.set("pagina", String(target));
@@ -95,63 +92,87 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
     return value ? `/operador/auditoria?${value}` : "/operador/auditoria";
   };
   const timeline = groupByDay(events ?? [], (event) => event.created_at);
+  const exportHref = `/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`;
 
-  return <div className="page-content ob-page">
-    {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
-    <header className="ob-hello"><div><p>{financial ? "Financeiro" : "Sistema"}</p><h1>{financial ? "Histórico de alterações financeiras" : "Auditoria"}</h1></div>{financial && <Link className="ob-btn" href="/operador/financeiro">Voltar ao Financeiro</Link>}</header>
-    <p className="ob-quiet">{financial ? "Consulte quem registrou cada conferência, correção, baixa ou antecipação." : "Consulte eventos registrados pelo sistema, incluindo decisões, acessos e movimentações financeiras."}</p>
-    <section className="ob-card" aria-labelledby="aud-events">
-      <div className="ob-head"><div><h2 id="aud-events">Linha do tempo</h2><p>{error || count === null ? "Contagem indisponível" : `${count} evento(s) · página ${page} de ${totalPages}`}</p></div></div>
-      {financial && <nav className="ob-chips" aria-label="Históricos financeiros"><Link className="ob-chip" href={filterHref({ foco: "", tipo: "" })} aria-current={!focus ? "page" : undefined}>Todo o financeiro</Link>{AUDIT_FINANCIAL_SCOPES.map((item) => <Link key={item.key} className="ob-chip" href={filterHref({ foco: item.key, tipo: "" })} aria-current={focus === item.key ? "page" : undefined}>{item.label}</Link>)}</nav>}
-      <ListToolbar action="/operador/auditoria" label="Filtrar eventos" hidden={{ foco: focus ?? "", grupo: group }}
-        search={financial ? { name: "referencia", value: reference, maxLength: 120, placeholder: "Referência exata da conciliação ou antecipação" } : undefined}
-        filterCount={[storeId, type, from, to, person].filter(Boolean).length}
-        filters={<>
+  return <AdminScreen>
+    <AdminHeading
+      eyebrow={financial ? "Financeiro" : "Sistema"}
+      title={financial ? "Histórico de alterações financeiras" : "Auditoria"}
+      description={financial ? "Consulte quem registrou cada conferência, correção, baixa ou antecipação." : "Consulte eventos registrados pelo sistema, incluindo decisões, acessos e movimentações financeiras."}
+      actions={financial ? <Link className="a2-button is-secondary" href="/operador/financeiro">Voltar ao Financeiro</Link> : undefined}
+    />
+    {storesError && <AdminAlert tone="warning">Não foi possível carregar as opções de loja.</AdminAlert>}
+    <AdminPanel title="Refinar consulta" description="Combine área, período, unidade e pessoa para localizar um registro específico.">
+      {financial && <nav className="audit-scope-tabs" aria-label="Escopo financeiro">
+        <Link href={filterHref({ foco: "", tipo: "" })} aria-current={!focus ? "page" : undefined}>Todo o financeiro</Link>
+        {AUDIT_FINANCIAL_SCOPES.map((item) => <Link key={item.key} href={filterHref({ foco: item.key, tipo: "" })} aria-current={focus === item.key ? "page" : undefined}>{item.label}</Link>)}
+      </nav>}
+      <form method="get" action="/operador/auditoria" className="audit-filter-form">
+        <input type="hidden" name="grupo" value={group} />
+        {focus && <input type="hidden" name="foco" value={focus} />}
+        <div className="audit-filter-grid">
           <label>Loja<select name="loja" defaultValue={storeId}><option value="">Todas</option>{storeId && !storeName.has(storeId) && <option value={storeId}>Unidade selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
           <label>Tipo<select name="tipo" defaultValue={type}><option value="">Todos</option>{type && financialTypes && !financialTypes.has(type) && <option value={type}>{AUDIT_EVENT_LABELS[type]} · fora deste grupo</option>}{TYPE_OPTIONS.map(([area, options]) => {
-              const visible = financialTypes ? options.filter(([key]) => financialTypes.has(key)) : options;
-              return visible.length > 0 && <optgroup key={area} label={area}>{visible.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>;
-            })}</select></label>
+            const visible = financialTypes ? options.filter(([key]) => financialTypes.has(key)) : options;
+            return visible.length > 0 && <optgroup key={area} label={area}>{visible.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>;
+          })}</select></label>
           <label>De<input type="date" name="de" defaultValue={from} /></label>
           <label>Até<input type="date" name="ate" defaultValue={to} /></label>
           <label>Pessoa<select name="pessoa" defaultValue={person}><option value="">Todas</option>{person && !emailById.has(person) && <option value={person}>Usuário …{person.slice(-6)}</option>}{((team ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (operador)</option>)}{((emails ?? []) as { user_id: string; email: string }[]).map((member) => <option key={member.user_id} value={member.user_id}>{member.email} (loja)</option>)}</select></label>
-          <p className="ob-quiet">Selecione uma loja e aplique para carregar seus usuários. O tipo de evento tem prioridade sobre a área.</p>
-        </>}
-        active={[
-          ...(storeId ? [{ label: `Loja: ${storeName.get(storeId) ?? "selecionada"}`, removeHref: filterHref({ loja: "", pessoa: "" }) }] : []),
-          ...(type ? [{ label: `Tipo: ${AUDIT_EVENT_LABELS[type] ?? type}`, removeHref: filterHref({ tipo: "" }) }] : []),
-          ...(from ? [{ label: `Desde ${from.split("-").reverse().join("/")}`, removeHref: filterHref({ de: "" }) }] : []),
-          ...(to ? [{ label: `Até ${to.split("-").reverse().join("/")}`, removeHref: filterHref({ ate: "" }) }] : []),
-          ...(person ? [{ label: `Pessoa: ${emailById.get(person) ?? "selecionada"}`, removeHref: filterHref({ pessoa: "" }) }] : []),
-          ...(reference ? [{ label: `Referência: ${reference}`, removeHref: filterHref({ referencia: "" }) }] : []),
-        ]}
-        clearHref={filtered ? (financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria") : undefined}
-        tabs={[{ label: "Todas as áreas", href: filterHref({ grupo: "", tipo: "", referencia: "" }), current: !group }, ...AUDIT_GROUPS.map((item) => ({ label: item.key === "dinheiro" ? "Financeiro" : item.label, href: filterHref({ grupo: item.key, tipo: "", referencia: "" }), current: group === item.key }))]} tabsLabel="Área" />
-      {!error && operatorCan(membership.operator_role, "admin") && <div className="ob-acts"><a className="ob-btn is-dark" href={`/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`}><span className="ob-btn-icon"><Download size={14} aria-hidden="true" /></span>Exportar CSV{filtered ? " filtrado" : ""}</a><p className="ob-quiet">{(count ?? 0) > 10_000 ? "O recorte passa de 10 mil eventos. O arquivo traz os 10 mil mais recentes." : "O arquivo usa os filtros selecionados nesta consulta."}</p></div>}
-      {error && <ErrorNote retry={!invalidFinancialScope}>{invalidFinancialScope ? "Recorte financeiro inválido. Revise a referência e os filtros." : "Não foi possível carregar a auditoria. Atualize o recorte antes de exportar."}</ErrorNote>}
-      {!error && (events ?? []).length === 0 && <p className="empty-state">{filtered ? "Nenhum evento com esses filtros. " : "Nenhum evento registrado ainda. As ações do sistema aparecem aqui assim que acontecerem. "}{filtered && <Link className="table-link action-control" href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"}>Limpar filtros</Link>}</p>}
-      {timeline.map((day) => <div key={day.day} className="aud-day">
-        <h3>{formatDay(day.day)} <span>{day.rows.length} evento(s)</span></h3>
-        <ol className="aud-events">{day.rows.map((event) => <li key={event.id}>
-          <time dateTime={event.created_at} title={formatDateTime(event.created_at)}>{timeFormat.format(new Date(event.created_at))}</time>
-          <div><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong>
-            <p>{event.actor_id ? emailById.get(event.actor_id) ?? `Usuário …${String(event.actor_id).slice(-6)}` : "Sistema / banco"}{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</p>
-            {detailText(event.details) && <details><summary>Detalhes do evento</summary><p className="aud-detail">{detailText(event.details)}</p></details>}</div>
-          {event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="ob-chip">Solicitação</Link>}
-        </li>)}</ol>
-      </div>)}
-      <ListPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação" />
-    </section>
-    <details className="ob-card ob-fold">
-      <summary className="disclosure-button">Atividade dos últimos 14 dias</summary>
-      {recentError ? <ErrorNote retry>O resumo de atividade está indisponível.</ErrorNote> : <>
-        {recentCount !== null && recentCount > recentRows.length && <p className="ob-quiet">Resumo parcial dos {recentRows.length} eventos mais recentes, de {recentCount} no período.</p>}
-        <div className="ob-grid aud-band">
-          <section className="ob-card aud-chart"><MonthBars title="Eventos por dia" caption={`${recentRows.length} evento(s) em todas as lojas`} points={perDay} /></section>
-          <section className="ob-card"><RankBars title="Por área" empty="Nenhum evento no período." rows={perGroup} /></section>
+          {financial && <label className="audit-filter-reference">Referência<input name="referencia" defaultValue={reference} maxLength={120} placeholder="ID da conciliação ou antecipação" /></label>}
         </div>
-      </>}
+        <div className="audit-filter-footer">
+          <p>Selecione uma loja e aplique para carregar seus usuários. O tipo de evento tem prioridade sobre a área.</p>
+          <div className="audit-filter-actions"><button className="a2-button" type="submit">Aplicar filtros</button>{filtered && <Link className="a2-button is-secondary" href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"}>Limpar filtros</Link>}</div>
+        </div>
+      </form>
+      <nav className="audit-area-tabs" aria-label="Área da auditoria">
+        <span>Área</span>
+        <Link href={groupHref("")} aria-current={!group ? "page" : undefined}>Todas as áreas</Link>
+        {AUDIT_GROUPS.map((item) => <Link key={item.key} href={groupHref(item.key)} aria-current={group === item.key ? "page" : undefined}>{item.key === "dinheiro" ? "Financeiro" : item.label}</Link>)}
+      </nav>
+      {filtered && <div className="audit-active-filters" aria-label="Filtros aplicados">
+        {storeId && <Link href={filterHref({ loja: "", pessoa: "" })}>Loja: {storeName.get(storeId) ?? "selecionada"} ×</Link>}
+        {type && <Link href={filterHref({ tipo: "" })}>Tipo: {AUDIT_EVENT_LABELS[type] ?? type} ×</Link>}
+        {from && <Link href={filterHref({ de: "" })}>Desde {from.split("-").reverse().join("/")} ×</Link>}
+        {to && <Link href={filterHref({ ate: "" })}>Até {to.split("-").reverse().join("/")} ×</Link>}
+        {person && <Link href={filterHref({ pessoa: "" })}>Pessoa: {emailById.get(person) ?? "selecionada"} ×</Link>}
+        {reference && <Link href={filterHref({ referencia: "" })}>Referência: {reference} ×</Link>}
+      </div>}
+    </AdminPanel>
+    <AdminPanel
+      title="Linha do tempo"
+      description={error || count === null ? "Contagem indisponível" : `${count} evento(s) · página ${page} de ${totalPages}`}
+      actions={!error && operatorCan(membership.operator_role, "admin") ? <a className="a2-button is-secondary" href={exportHref}>Exportar CSV{filtered ? " filtrado" : ""}</a> : undefined}
+    >
+      {!error && operatorCan(membership.operator_role, "admin") && <p className="audit-export-note">{(count ?? 0) > 10_000 ? "O recorte passa de 10 mil eventos. O arquivo traz os 10 mil mais recentes." : "O arquivo usa os filtros selecionados nesta consulta."}</p>}
+      {error && <AdminAlert tone="danger">{invalidFinancialScope ? "Recorte financeiro inválido. Revise a referência e os filtros." : "Não foi possível carregar a auditoria. Atualize o recorte antes de exportar."}</AdminAlert>}
+      {!error && (events ?? []).length === 0 && <AdminEmpty title={filtered ? "Nenhum evento com esses filtros" : "Nenhum evento registrado ainda"} description={filtered ? "Remova algum filtro para consultar outros registros." : "As ações do sistema aparecerão aqui assim que acontecerem."} action={filtered ? <Link className="a2-button is-secondary" href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"}>Limpar filtros</Link> : undefined} />}
+      {!error && timeline.length > 0 && <div className="audit-timeline">{timeline.map((day) => <section key={day.day} className="audit-day">
+        <header><h3>{formatDay(day.day)}</h3><AdminBadge>{day.rows.length} evento(s)</AdminBadge></header>
+        <ol>{day.rows.map((event) => <li key={event.id}>
+          <time dateTime={event.created_at} title={formatDateTime(event.created_at)}>{timeFormat.format(new Date(event.created_at))}</time>
+          <div className="audit-event-copy"><div className="audit-event-title"><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong>{event.application_id && <AdminBadge tone="info">Solicitação</AdminBadge>}</div>
+            <p>{event.actor_id ? emailById.get(event.actor_id) ?? `Usuário …${String(event.actor_id).slice(-6)}` : "Sistema / banco"}{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</p>
+            {detailText(event.details) && <details><summary>Ver detalhes do evento</summary><p className="audit-detail">{detailText(event.details)}</p></details>}
+          </div>
+          {event.application_id && <Link href={`/operador/solicitacoes/${event.application_id}`} className="a2-button is-secondary audit-event-link">Abrir solicitação</Link>}
+        </li>)}</ol>
+      </section>)}</div>}
+      <AdminPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação da auditoria" />
+    </AdminPanel>
+    <details className="audit-summary-disclosure">
+      <summary>Atividade dos últimos 14 dias</summary>
+      {recentError ? <AdminAlert tone="warning">O resumo de atividade está indisponível.</AdminAlert> : <div className="audit-summary-grid">
+        <AdminPanel title="Eventos por dia" description={`${recentRows.length} evento(s) em todas as lojas`}>
+          {recentCount !== null && recentCount > recentRows.length && <p className="audit-summary-note">Resumo parcial dos {recentRows.length} eventos mais recentes, de {recentCount} no período.</p>}
+          <div className="audit-bars" aria-label="Eventos por dia">{perDay.map((point) => <div key={point.key} className="audit-bar-column"><span className="audit-bar-value">{point.value}</span><span className="audit-bar-track"><span className="audit-bar-fill" style={{ height: `${point.value ? Math.max(10, point.value / dayMax * 100) : 3}%` }} /></span><small>{point.label}</small></div>)}</div>
+        </AdminPanel>
+        <AdminPanel title="Por área" description="Distribuição dos eventos no período">
+          {perGroup.every((row) => row.value === 0) ? <AdminEmpty title="Nenhum evento no período" /> : <ol className="audit-rank-list">{perGroup.map((row) => <li key={row.key}><Link href={row.href}><span>{row.label}</span><AdminBadge>{row.value}</AdminBadge></Link></li>)}</ol>}
+        </AdminPanel>
+      </div>}
     </details>
-    <p className="ob-quiet">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
-  </div>;
+    <p className="audit-footnote">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
+  </AdminScreen>;
 }

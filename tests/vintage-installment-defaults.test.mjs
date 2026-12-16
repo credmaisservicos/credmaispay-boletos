@@ -29,7 +29,7 @@ function setup(role) {
   const calls = [];
   const { default: Page } = loadTs("src/app/operador/safra/page.tsx", {
     "react/jsx-runtime": { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
-    "@/components/ui": { ErrorNote: "ErrorNote" }, "@/components/operator/csv-button": { CsvButton: "CsvButton" },
+    "@/components/ui": { ErrorNote: "ErrorNote" }, "@/components/operator/admin-csv-button": { AdminCsvButton: "AdminCsvButton" },
     "@/components/operator/count-up": { CountUp: "CountUp" },
     "@/lib/operator/context": { requireOperator: async () => ({ membership: { operator_role: role }, client: { rpc: async (name, args) => {
       calls.push([name, args]); return { data: [row] };
@@ -44,17 +44,17 @@ function setup(role) {
 
 function descendants(node) {
   if (Array.isArray(node)) return node.flatMap(descendants);
-  return typeof node === "object" && node ? [node, ...descendants(node.props?.children)] : [];
+  return typeof node === "object" && node ? [node, ...descendants(node.props?.children), ...descendants(node.props?.actions)] : [];
 }
 
 test("selected segment and agent reach both reports and only finance exports their shared rows", async () => {
   const app = setup("finance");
   const nodes = descendants(await app.render());
   assert.deepEqual(app.calls, [["vintage_installment_defaults", { p_store_id: store, p_segment: "otica", p_agent_id: seller }]]);
-  const csv = nodes.find(node => node.type === "CsvButton").props.rows;
+  const csv = nodes.find(node => node.type === "AdminCsvButton").props.rows;
   assert.deepEqual(csv[1].slice(4), ["5,00", "2,00", "0,00", "50%", "2", "1", "0", "", "0", "0", "1"]);
   assert.ok(nodes.some(node => node.props?.children === "Sem base observada"));
-  assert.equal(descendants(await setup("analyst").render()).some(node => node.type === "CsvButton"), false);
+  assert.equal(descendants(await setup("analyst").render()).some(node => node.type === "AdminCsvButton"), false);
   const malformed = setup("admin");
   await malformed.render({ ...config, vendedor: "invalid" });
   assert.deepEqual(malformed.calls, []);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { CsvButton } from "@/components/operator/csv-button";
+import { AdminCsvButton } from "@/components/operator/admin-csv-button";
 import { CheckCircle2, FileUp, XCircle } from "lucide-react";
 import { importBoletos, importPayments, type BatchResult, type BatchRow } from "@/app/actions/operator-tools";
 
@@ -103,7 +103,7 @@ export function BatchImport({ kind }: { kind: "boletos" | "baixas" }) {
           </tr>;
         })}
       </tbody></table></div>
-      {results ? <><p className="info-banner" role="status">{ok} de {rows.length} linha(s) aplicada(s).{failedRows.length > 0 ? " Confira as falhas antes de reenviar." : ""}</p>{failedRows.length > 0 && <CsvButton filename="linhas-rejeitadas.csv" label="Baixar linhas rejeitadas" rows={retryCsv} />}</>
+      {results ? <><p className="info-banner" role="status">{ok} de {rows.length} linha(s) aplicada(s).{failedRows.length > 0 ? " Confira as falhas antes de reenviar." : ""}</p>{failedRows.length > 0 && <AdminCsvButton filename="linhas-rejeitadas.csv" label="Baixar linhas rejeitadas" rows={retryCsv} />}</>
         : !unconfirmedResult && <>
           <label className="cancel-confirm"><input type="checkbox" checked={confirmed} disabled={pending} onChange={(event) => setConfirmed(event.target.checked)} /> Conferi as parcelas e os dados da planilha.</label>
           <button className="button-primary" type="button" disabled={pending || !confirmed} aria-busy={pending} onClick={() => start(async () => {

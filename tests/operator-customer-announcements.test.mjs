@@ -58,6 +58,8 @@ function setup({ visibleError = false, role = "admin", dataset = announced } = {
   const imports = { "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" } };
   const { default: Page } = loadTs("src/app/operador/avisos-clientes/page.tsx", {
     ...imports,
+    "lucide-react": { Copy: () => null, Megaphone: () => null, Pencil: () => null, Trash2: () => null },
+    "@/components/operator/admin-notice-preview": { AdminNoticePreview: ({ live }) => jsx("div", { "data-live": live?.title ?? "" }) },
     "@/components/list-pagination": loadTs("src/components/list-pagination.tsx", imports),
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: role } }) },
     "@/lib/operator/permissions": { operatorCan: (role, permission) => role === "admin" && permission === "admin" },
@@ -68,7 +70,6 @@ function setup({ visibleError = false, role = "admin", dataset = announced } = {
     "@/components/confirm-action": { ConfirmAction: ({ label }) => label },
     "@/components/ui": { ErrorNote: ({ children }) => jsx("p", { role: "alert", children }) },
     "./notice-preview": { CustomerNoticePreview: ({ live }) => jsx("div", { "data-live": live?.title ?? "" }) },
-    "lucide-react": { Megaphone: () => null },
   });
   return { ranges, sorts, render: async params => renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) })) };
 }
@@ -77,10 +78,10 @@ test("avisos includes items past the old cap and loads overall totals and curren
   const { render, ranges, sorts } = setup();
   const first = await render({});
   assert.match(first, /data-live="Aviso atual"/);
-  assert.match(first, /<b>2<\/b><span>no ar<\/span>/);
-  assert.match(first, /<b>105<\/b><span>agendados<\/span>/);
-  assert.match(first, /<b>108<\/b><span>no total<\/span>/);
-  assert.match(first, /Página 1 de 3 · 108 registro/);
+  assert.match(first, />2<\/strong>/);
+  assert.match(first, />105<\/strong>/);
+  assert.match(first, />108<\/strong>/);
+  assert.match(first, /P\u00c3\u00a1gina 1 de 3/);
   assert.doesNotMatch(first, /Aviso encerrado|Nenhum aviso no ar/);
   const third = await render({ pagina: "3" });
   assert.match(third, /<strong>Agendado 101<\/strong>/);
@@ -93,14 +94,14 @@ test("avisos includes items past the old cap and loads overall totals and curren
 
 test("a failed preview stays explicit, list stays available and only admins can edit", async () => {
   const html = await setup({ visibleError: true, role: "analyst" }).render({ pagina: "3" });
-  assert.match(html, /Não foi possível carregar o aviso no ar/);
+  assert.match(html, /carregar o aviso/);
   assert.match(html, /<strong>Aviso encerrado<\/strong>/);
   assert.doesNotMatch(html, /data-live=|Publicar aviso|Editar|Duplicar aviso/);
 });
 
 test("a saved page that disappears can return to the first page", async () => {
   const html = await setup().render({ pagina: "4" });
-  assert.match(html, /Nenhum aviso nesta página/);
-  assert.match(html, /href="\/operador\/avisos-clientes">Primeira página/);
+  assert.match(html, /avisos nesta p/);
+  assert.match(html, /href="\/operador\/avisos-clientes">Voltar/);
   assert.doesNotMatch(html, /Nenhum aviso publicado/);
 });

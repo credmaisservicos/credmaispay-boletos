@@ -1,0 +1,17 @@
+.osc-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); align-items: start; gap: 14px; }
+.osc-layout main, .osc-aside { min-width: 0; }
+.osc-aside { position: sticky; top: 68px; }
+.osc-aside > .a2-panel { align-content: start; }
+.osc-missing { display: grid; gap: 7px; margin: 0; padding-left: 18px; color: var(--admin-warning); font-size: 11px; }
+.osc-note { margin: 0; color: var(--admin-muted); font-size: 10px; line-height: 1.55; }
+.osr-form { display: grid; gap: 12px; }
+.osr-form > .a2-alert { margin-bottom: 2px; }
+.osr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.osr-field { display: grid; align-content: start; gap: 5px; min-width: 0; color: var(--admin-muted); font-size: 11px; }
+.osr-field > span b { color: var(--admin-danger); }
+.osr-field input, .osr-field select { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 12px; }
+.osr-field input[aria-invalid="true"], .osr-field select[aria-invalid="true"] { border-color: var(--admin-danger); }
+.osr-field small { color: var(--admin-danger); font-size: 10px; line-height: 1.4; }
+.osr-submit { display: flex; justify-content: flex-end; }
+@media (max-width: 1000px) { .osc-layout { grid-template-columns: minmax(0, 1fr); } .osc-aside { position: static; } }
+@media (max-width: 620px) { .osr-grid { grid-template-columns: minmax(0, 1fr); } .osr-submit .a2-button { width: 100%; } }
