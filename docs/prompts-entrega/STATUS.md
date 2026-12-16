@@ -84,6 +84,10 @@ O build `fdbb9c3b` inclui a validação do app do cliente no navegador móvel. P
 
 A página `Crédito > Fichas online` lista os envios públicos novos e em atendimento de todas as lojas para operadores com permissão de crédito. O contador aparece na navegação. A ficha continua sendo pré-ficha: a loja completa os termos da venda e envia a solicitação formal. Sem migration ou decisão automática. Lint, typecheck e build passaram. Publicado em produção no release `d8ed7b469d21`; endpoints e saúde confirmados. [Registro do release](../release/registro/release-d8ed7b469d21.md).
 
+## Simplificação da análise de solicitações — 16/12/2026
+
+No candidato `3603a78f`, a capacidade financeira mostra os lançamentos em linhas compactas e recolhe evidências, tabelas mensais, ajustes e a explicação do teto. Sinais do comprometimento, laudos do bureau e histórico facial também ficaram mais fáceis de percorrer; os detalhes continuam disponíveis por expansão. Lint, typecheck e build de 329 rotas passaram no sandbox. A ficha fictícia foi conferida no navegador em celular. O modo de demonstração não carrega a capacidade financeira real, então esse bloco ainda não teve conferência visual com dados autenticados de QA. Sem migration ou mudança nas regras de crédito.
+
 ## Dependências para concluir a homologação
 
 - O Asaas de produção mantém os dados bancários pendentes. O estorno real depende da autorização de ação crítica no provedor. O teste da cobrança conjunta depende da liberação do QR Pix no sandbox. [Provas e estado da conta](../qa/homologacao-asaas.md)
