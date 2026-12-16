@@ -81,7 +81,7 @@ test("avisos includes items past the old cap and loads overall totals and curren
   assert.match(first, />2<\/strong>/);
   assert.match(first, />105<\/strong>/);
   assert.match(first, />108<\/strong>/);
-  assert.match(first, /P\u00c3\u00a1gina 1 de 3/);
+  assert.match(first, /P\u00e1gina 1 de 3/);
   assert.doesNotMatch(first, /Aviso encerrado|Nenhum aviso no ar/);
   const third = await render({ pagina: "3" });
   assert.match(third, /<strong>Agendado 101<\/strong>/);

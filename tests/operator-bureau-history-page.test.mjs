@@ -75,7 +75,7 @@ function setup({ dataset = rows, salesCount = 6000 } = {}) {
 test("history reaches the 1001st consultation without changing the filtered masked CSV", async () => {
   const { queries, downloads, render } = setup();
   const html = await render({ ...params, pagina: "21" });
-  assert.match(html, /P\u00c3\u00a1gina 21 de 21/);
+  assert.match(html, /P\u00e1gina 21 de 21/);
   assert.match(html, />Item 1001</);
   assert.match(html, /1001.{1,3}1020 de 1020/);
   assert.match(html, /mes=2026-11&amp;loja=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&amp;origem=store/);
