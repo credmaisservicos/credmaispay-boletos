@@ -102,7 +102,7 @@ export default async function CpfRestrictionsPage({ searchParams }: { searchPara
       <code>{mask(row.cpf)}</code>
       <AdminBadge tone={expired || gone ? "neutral" : ends ? "warning" : "info"}>{expired ? "Vencida" : gone ? "Retirada" : row.expires_on ? "Temporária" : "Permanente"}</AdminBadge>
       <AdminBadge>{RESTRICTION_CATEGORIES[row.category as keyof typeof RESTRICTION_CATEGORIES] ?? row.category}</AdminBadge>
-      <p className="ob-label">{gone ? `Retirado em ${formatDateTime(row.removed_at!)}${row.removed_by ? ` por ${who.get(row.removed_by) ?? "equipe"}` : ""}` : `por ${row.created_by ? who.get(row.created_by) ?? "equipe" : "sistema"} · ${formatDateTime(row.created_at)}`} · {row.expires_on && !gone ? <span className={ends ? "rs-ends" : undefined}>até {shortDay(row.expires_on)}</span> : gone ? row.removed_reason : "permanente"}</p>
+      <p className="ors-meta">{gone ? `Retirado em ${formatDateTime(row.removed_at!)}${row.removed_by ? ` por ${who.get(row.removed_by) ?? "equipe"}` : ""}` : `por ${row.created_by ? who.get(row.created_by) ?? "equipe" : "sistema"} · ${formatDateTime(row.created_at)}`} · {row.expires_on && !gone ? <span className={ends ? "rs-ends" : undefined}>até {shortDay(row.expires_on)}</span> : gone ? row.removed_reason : "permanente"}</p>
       <p className="ors-reason">{row.reason}</p>
       {open.map((item) => <Link key={item.id} className="a2-button is-danger" href={`/operador/solicitacoes/${item.id}`}>Ficha aberta {item.protocol} · {item.store}</Link>)}
       <div className="ors-card-actions">

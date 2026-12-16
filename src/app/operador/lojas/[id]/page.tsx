@@ -118,7 +118,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   const overdueFee = openFee && openFee.due_on < today && !(blocked === true && openFee.kind === "setup");
   const storeLocation = [registration?.segment ? (registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment) : null, registration?.city ? [registration.city, registration.state].filter(Boolean).join("/") : null].filter(Boolean).join(" · ");
   const feeCard = (
-      <section className={`ob-card${openFee ? " fc-fee-open" : ""}`} id="mensalidade">
+      <section className={`osd-card${openFee ? " fc-fee-open" : ""}`} id="mensalidade">
         <h2>Taxa de adesão e mensalidade</h2>
         {(fees ?? []).length === 0 && <p>Período grátis até {formatDay(billingStart)}. Nesse dia vencem a taxa de adesão ({formatCents(Number(billing?.setup_fee_cents ?? 9990))}) e a primeira mensalidade ({formatCents(Number(billing?.monthly_fee_cents ?? 12900))}).</p>}
         {openFeeError && <ErrorNote retry>Não foi possível consultar a mensalidade em aberto.</ErrorNote>}
@@ -129,7 +129,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             <label htmlFor="store-fee-pix">Pix copia e cola (envie à loja)</label>
             <textarea id="store-fee-pix" readOnly value={openFee.pix_copy_paste!} rows={3} />
             <div className="inline-actions"><CopyButton value={openFee.pix_copy_paste!} label="Copiar Pix" /><small className="text-muted">Válido até {formatDateTime(openFee.charge_expires_at!)}</small></div>
-          </div> : !canFinance ? <p className="status-explainer">Só o financeiro ou um administrador gera o Pix.</p> : <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={openFee.id} /><button className="button-primary w-full" type="submit">{openFee.charge_id ? "Gerar novo Pix" : "Gerar Pix da mensalidade"}</button></form>}
+          </div> : !canFinance ? <p className="osd-muted">Só o financeiro ou um administrador gera o Pix.</p> : <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={openFee.id} /><button className="a2-button is-primary w-full" type="submit">{openFee.charge_id ? "Gerar novo Pix" : "Gerar Pix da mensalidade"}</button></form>}
         </>}
         <a href={`/operador/mensalidades?loja=${store.id}&filtro=todas`} className="table-link mt-2 inline-block action-control">Ver todas as mensalidades da loja</a>
       </section>
@@ -159,32 +159,32 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.notas && <div className="info-banner" role="status">Notas internas salvas.</div>}
       {query.erro === "desbloqueio" && <div className="form-error" role="alert">Informe uma data entre hoje e 30 dias e o motivo do desbloqueio.</div>}
       {tab === "visao" && <div className="fc-overview">
-          <section className={`ob-card fc-health is-${level}`} aria-labelledby="fc-health-title">
+          <section className={`osd-card fc-health is-${level}`} aria-labelledby="fc-health-title">
             <h2 id="fc-health-title">Pendências da loja</h2>
-            {!alerts.length && !overdueFee && !openFeeError && risk?.delinquency && <p className="ob-quiet">Nenhuma pendência registrada.</p>}
+            {!alerts.length && !overdueFee && !openFeeError && risk?.delinquency && <p className="osd-muted">Nenhuma pendência registrada.</p>}
             {(alerts.length > 0 || overdueFee) && <ul className="fc-alerts">
-              {alerts.map((alert) => <li key={alert.key} className={`is-${alert.tone}`}><span><b>{alert.label}</b>{alert.key === "incomplete" && missing.length > 0 && <small>Falta: {missing.join(", ")}.</small>}{alert.key === "no_payout" && <small>As antecipações aguardam uma conta de recebimento.</small>}</span>{fix[alert.key] && <Link className="ob-chip" href={fix[alert.key]![0]}>{fix[alert.key]![1]}</Link>}</li>)}
-              {overdueFee && <li className="is-bad"><span><b>{openFee.kind === "setup" ? "Taxa de adesão em atraso" : "Mensalidade em atraso"}</b><small>{formatCents(Number(openFee.amount_cents))} · Venceu em {formatDay(openFee.due_on)}</small></span><Link className="ob-chip" href={`${tabHref("config")}#mensalidade`}>Ver fatura</Link></li>}
+              {alerts.map((alert) => <li key={alert.key} className={`is-${alert.tone}`}><span><b>{alert.label}</b>{alert.key === "incomplete" && missing.length > 0 && <small>Falta: {missing.join(", ")}.</small>}{alert.key === "no_payout" && <small>As antecipações aguardam uma conta de recebimento.</small>}</span>{fix[alert.key] && <Link className="a2-button is-secondary" href={fix[alert.key]![0]}>{fix[alert.key]![1]}</Link>}</li>)}
+              {overdueFee && <li className="is-bad"><span><b>{openFee.kind === "setup" ? "Taxa de adesão em atraso" : "Mensalidade em atraso"}</b><small>{formatCents(Number(openFee.amount_cents))} · Venceu em {formatDay(openFee.due_on)}</small></span><Link className="a2-button is-secondary" href={`${tabHref("config")}#mensalidade`}>Ver fatura</Link></li>}
             </ul>}
             {openFeeError && <ErrorNote retry>Não foi possível consultar a mensalidade em aberto.</ErrorNote>}
           </section>
           {risk && <StoreRiskOverview storeId={store.id} risk={risk} ceiling={ceiling} settingsHref={canAdmin ? `${tabHref("config")}#carteira` : undefined} />}
-          {(branchesError || Boolean(branches?.length)) && <section id="rede" className="ob-card" aria-labelledby="fc-branches-title">
-            <div className="ob-head"><h2 id="fc-branches-title">Filiais {branches?.length ? `(${branches.length})` : ""}</h2>
-              {inviteHref && <Link className="ob-btn" href={inviteHref}>Convidar filial</Link>}
+          {(branchesError || Boolean(branches?.length)) && <section id="rede" className="osd-card" aria-labelledby="fc-branches-title">
+            <div className="osd-head"><h2 id="fc-branches-title">Filiais {branches?.length ? `(${branches.length})` : ""}</h2>
+              {inviteHref && <Link className="a2-button is-secondary" href={inviteHref}>Convidar filial</Link>}
             </div>
-            {branchesError ? <ErrorNote retry>Não foi possível consultar as filiais.</ErrorNote> : <ul className="ob-list">
+            {branchesError ? <ErrorNote retry>Não foi possível consultar as filiais.</ErrorNote> : <ul className="osd-list">
               {(branches ?? []).map(branch => {
                 const address = [branch.address_line, branch.address_number].filter(Boolean).join(", ") || branch.slug;
                 const place = [branch.city, branch.state].filter(Boolean).join("/");
                 return <li key={branch.id}><Link href={operatorStoreHref(branch.id, { voltar })}>
-                  <span className="ob-txt"><strong>{branch.name}</strong><small>{[address, place].filter(Boolean).join(" · ")}</small></span>
-                  <span className={`status-pill ${branch.active ? "status-approved" : "status-declined"}`}>{branch.active ? "Ativa" : "Suspensa"}</span>
+                  <span className="osd-text"><strong>{branch.name}</strong><small>{[address, place].filter(Boolean).join(" · ")}</small></span>
+                  <span className={`osd-status-badge ${branch.active ? "is-active" : "is-inactive"}`}>{branch.active ? "Ativa" : "Suspensa"}</span>
                 </Link></li>;
               })}
             </ul>}
           </section>}
-          <details className="ob-card fc-more">
+          <details className="osd-card fc-more">
             <summary>Indicadores e gráficos</summary>
             <div className="fc-more-content">
               {moneyError && <ErrorNote retry>Não foi possível consultar o total vendido e as antecipações.</ErrorNote>}
@@ -196,23 +196,23 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <MonthBars title="Vencido por mês" caption="Parcelas em aberto, pelo mês em que venceram" points={storeMonths.map((row) => ({ key: row.key, label: row.label, value: row.overdue, display: formatCents(row.overdue) }))} />
             </div>
           </details>
-          <details className="ob-card fc-more">
+          <details className="osd-card fc-more">
             <summary>Atalhos desta loja</summary>
-            <nav className="ob-chips" aria-label="Atalhos desta loja">
-              {controls?.internal_notes?.trim() && <Link className="ob-chip" href={`${tabHref("config")}#notas`}>Ver notas internas</Link>}
-              {inviteHref && !branches?.length && !branchesError && <Link className="ob-chip" href={inviteHref}>Convidar filial</Link>}
-              {([[`/operador/solicitacoes?loja=${store.id}`, "Solicitações"], [`/operador/fila?loja=${store.id}`, "Fila de análise"], [`/operador/cobrancas?loja=${store.id}`, "Cobranças"], [`/operador/repasses?loja=${store.id}`, "Antecipações"], [`/operador/mensalidades?loja=${store.id}&filtro=todas`, "Mensalidades"]] as const).map(([href, title]) => <Link key={href} className="ob-chip" href={href}>{title}</Link>)}
+            <nav className="osd-links" aria-label="Atalhos desta loja">
+              {controls?.internal_notes?.trim() && <Link className="a2-button is-secondary" href={`${tabHref("config")}#notas`}>Ver notas internas</Link>}
+              {inviteHref && !branches?.length && !branchesError && <Link className="a2-button is-secondary" href={inviteHref}>Convidar filial</Link>}
+              {([[`/operador/solicitacoes?loja=${store.id}`, "Solicitações"], [`/operador/fila?loja=${store.id}`, "Fila de análise"], [`/operador/cobrancas?loja=${store.id}`, "Cobranças"], [`/operador/repasses?loja=${store.id}`, "Antecipações"], [`/operador/mensalidades?loja=${store.id}&filtro=todas`, "Mensalidades"]] as const).map(([href, title]) => <Link key={href} className="a2-button is-secondary" href={href}>{title}</Link>)}
             </nav>
           </details>
       </div>}
-      {tab === "clientes" && <section className="ob-card"><StoreCustomers client={client} canReadCpf={operatorCan(context.membership.operator_role, "credit")} storeId={store.id} search={searchTerm(query, "q", 80)} page={customerPage} voltar={voltar} /></section>}
+      {tab === "clientes" && <section className="osd-card"><StoreCustomers client={client} canReadCpf={operatorCan(context.membership.operator_role, "credit")} storeId={store.id} search={searchTerm(query, "q", 80)} page={customerPage} voltar={voltar} /></section>}
       {tab === "historico" && <div className="fc-grid is-even">
-        <section className="ob-card"><div className="ob-head"><div><h2>Atividade da loja</h2><p>Solicitações, vendas, acessos e alterações nesta loja, do mais recente ao mais antigo.</p></div></div>
-          {(!activity || activity.length === 0) ? <p className="ob-quiet">Nenhum evento registrado.</p>
+        <section className="osd-card"><div className="osd-head"><div><h2>Atividade da loja</h2><p>Solicitações, vendas, acessos e alterações nesta loja, do mais recente ao mais antigo.</p></div></div>
+          {(!activity || activity.length === 0) ? <p className="osd-muted">Nenhum evento registrado.</p>
             : <ol className="fc-timeline">{activity.map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}</ol>}
         </section>
-        <section className="ob-card"><div className="ob-head"><div><h2>Bloqueio e status</h2><p>Suspensões, bloqueios e mensalidades pagas, com o motivo quando houve.</p></div></div>
-          {(blockHistory ?? []).length === 0 ? <p className="ob-quiet">Nenhuma suspensão, bloqueio ou pagamento de mensalidade registrado.</p>
+        <section className="osd-card"><div className="osd-head"><div><h2>Bloqueio e status</h2><p>Suspensões, bloqueios e mensalidades pagas, com o motivo quando houve.</p></div></div>
+          {(blockHistory ?? []).length === 0 ? <p className="osd-muted">Nenhuma suspensão, bloqueio ou pagamento de mensalidade registrado.</p>
             : <ol className="fc-timeline">{(blockHistory ?? []).map((event, index) => <li key={`${event.event_type}-${index}`}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small>{typeof event.details?.reason === "string" && <span>{event.details.reason}</span>}</li>)}</ol>}
         </section>
       </div>}
@@ -225,47 +225,47 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       {query.erro === "sessoes" && <div className="form-error mb-4" role="alert">Não foi possível encerrar as sessões.</div>}
 
       {tab === "config" && <>
-      <nav className="ob-chips fc-jump" aria-label="Ir para a seção">{([["conta", "Conta de recebimento"], ["condicoes", "Condições"], ["carteira", "Teto da carteira"], ["mensalidade", "Mensalidade"], ["usuarios", "Usuários"], ["cadastro", "Dados cadastrais"], ["credenciamento", "Credenciamento"], ["filiais", "Acessos externos"], ["notas", "Notas"], ["status", "Status"]] as const).filter(([anchor]) => anchor !== "carteira" || canAdmin).map(([anchor, label]) => <a key={anchor} className="ob-chip" href={`#${anchor}`}>{label}</a>)}</nav>
+      <nav className="osd-links fc-jump" aria-label="Ir para a seção">{([["conta", "Conta de recebimento"], ["condicoes", "Condições"], ["carteira", "Teto da carteira"], ["mensalidade", "Mensalidade"], ["usuarios", "Usuários"], ["cadastro", "Dados cadastrais"], ["credenciamento", "Credenciamento"], ["filiais", "Acessos externos"], ["notas", "Notas"], ["status", "Status"]] as const).filter(([anchor]) => anchor !== "carteira" || canAdmin).map(([anchor, label]) => <a key={anchor} className="a2-button is-secondary" href={`#${anchor}`}>{label}</a>)}</nav>
       <div className="detail-main store-detail-layout fc-config">
         <div className="grid gap-3">
-          {canAdmin && (signupInviteState || signupInviteError || query.reenvio) && <section className="detail-card" id="convite-do-cadastro">
+          {canAdmin && (signupInviteState || signupInviteError || query.reenvio) && <section className="osd-card" id="convite-do-cadastro">
             <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Acesso do responsável cadastrado</h2>
               {signupInviteEmail && <p>E-mail aprovado no cadastro <strong>{signupInviteEmail}</strong></p>}</div></div>
-            {query.reenvio && Object.hasOwn(signupInviteFeedback, query.reenvio) && <p role="status" className="status-explainer">{signupInviteFeedback[query.reenvio]}</p>}
+            {query.reenvio && Object.hasOwn(signupInviteFeedback, query.reenvio) && <p role="status" className="osd-muted">{signupInviteFeedback[query.reenvio]}</p>}
             {signupInviteError ? <ErrorNote retry>Não foi possível conferir a situação do convite.</ErrorNote>
-              : signupInviteState === "pending" || signupInviteState === "link" ? <form action={resendApprovedStoreInvite} className="decision-form">
+              : signupInviteState === "pending" || signupInviteState === "link" ? <form action={resendApprovedStoreInvite} className="osd-form">
                 <input type="hidden" name="store_id" value={store.id} />
-                <SettingsSubmitButton type="submit" className="button-secondary" pendingLabel="Verificando acesso…">{signupInviteState === "link" ? "Vincular conta do responsável" : "Reenviar convite"}</SettingsSubmitButton>
-              </form> : !query.reenvio && (signupInviteState === "active" || signupInviteState === "conflict") && <p className="status-explainer">{signupInviteFeedback[signupInviteState]}</p>}
+                <SettingsSubmitButton type="submit" className="a2-button is-secondary" pendingLabel="Verificando acesso…">{signupInviteState === "link" ? "Vincular conta do responsável" : "Reenviar convite"}</SettingsSubmitButton>
+              </form> : !query.reenvio && (signupInviteState === "active" || signupInviteState === "conflict") && <p className="osd-muted">{signupInviteFeedback[signupInviteState]}</p>}
           </section>}
-          <section className="detail-card">
+          <section className="osd-card">
             <div className="form-panel-heading"><span className="form-step"><UserPlus size={15} /></span><div><h2>Convidar usuário</h2><p>Para alguém que já acessa outra loja, use “Acesso de usuários de outras lojas”.</p></div></div>
-            {!canAdmin ? <p className="status-explainer">Só administradores convidam usuários.</p> : !store.active ? <p className="decision-reason">Ative esta loja antes de convidar usuários.</p> : <form action={inviteStoreMember} className="decision-form">
+            {!canAdmin ? <p className="osd-muted">Só administradores convidam usuários.</p> : !store.active ? <p className="decision-reason">Ative esta loja antes de convidar usuários.</p> : <form action={inviteStoreMember} className="osd-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="member-email">E-mail da pessoa</label><input id="member-email" name="email" type="email" required placeholder="pessoa@sualoja.com.br" /></div>
               <div className="form-field"><label htmlFor="member-role">Acesso</label><select id="member-role" name="role" defaultValue="store_admin"><option value="store_admin">Responsável da loja</option><option value="store_staff">Funcionário</option></select></div>
-              <button className="button-primary" type="submit">Enviar convite</button>
+              <button className="a2-button is-primary" type="submit">Enviar convite</button>
             </form>}
-            <p className="status-explainer">A pessoa recebe um e-mail para criar a senha. Quem já tem conta só ganha o acesso a esta loja.</p>
+            <p className="osd-muted">A pessoa recebe um e-mail para criar a senha. Quem já tem conta só ganha o acesso a esta loja.</p>
           </section>
 
-          <section className="detail-card" id="usuarios">
+          <section className="osd-card" id="usuarios">
             <div className="panel-header !p-0 !pb-3"><div><h2>Usuários da loja</h2><p>O acesso é revogado imediatamente quando desativado.</p></div><span className="count-pill">{memberships?.length ?? 0}</span></div>
             {userLookupFailed && <p className="decision-reason mb-3">Não foi possível consultar os e-mails dos usuários agora.</p>}
             {!memberships?.length && <p className="empty-state !py-8">Ainda não há usuários vinculados.</p>}
             <div className="member-list">{(memberships ?? []).map((membership) => <div className="member-row member-row-has-actions" key={membership.user_id}>
               <span className="member-avatar">{(emailById.get(membership.user_id) ?? "U").slice(0, 1).toUpperCase()}</span>
               <span className="member-main"><strong>{emailById.get(membership.user_id) ?? membership.user_id}</strong><small>{membership.role === "store_admin" ? "Responsável da loja" : "Funcionário"}</small></span>
-              <span className={`status-pill ${membership.active ? "status-approved" : "status-declined"}`}>{membership.active ? "Ativo" : membership.network_blocked_at ? "Inativado pela matriz" : "Desativado"}</span>
+              <span className={`osd-status-badge ${membership.active ? "is-active" : membership.network_blocked_at ? "is-network-blocked" : "is-inactive"}`}>{membership.active ? "Ativo" : membership.network_blocked_at ? "Inativado pela matriz" : "Desativado"}</span>
               <div className="member-actions">
               {membership.network_blocked_at && <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Manter bloqueado" warning="O bloqueio passa a ser da CredMaisPay: a matriz não consegue mais reativar esta pessoa." confirmLabel="Confirmo manter o bloqueio" />}
-              {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="button-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
+              {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="a2-button is-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
               {canAdmin && membership.active && <ConfirmAction action={endUserSessions} hidden={{ user_id: membership.user_id, return_to: `/operador/lojas/${store.id}` }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}
               </div>
             </div>)}</div>
           </section>
-          {registration && <section className="detail-card" id="cadastro">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div>{canAdmin && <Link className="button-secondary" href={editHref}>Editar cadastro</Link>}</div>
+          {registration && <section className="osd-card" id="cadastro">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div>{canAdmin && <Link className="a2-button is-secondary" href={editHref}>Editar cadastro</Link>}</div>
             <div className="detail-data-grid mt-3">
               <Data label={registration.person_type === "pf" ? "CPF do titular" : "CNPJ"} value={registration.person_type === "pf" ? (registration.owner_cpf ? formatCpf(registration.owner_cpf) : "—") : (registration.cnpj ? fmtCnpj(registration.cnpj) : "—")} />
               <Data label={registration.person_type === "pf" ? "Titular" : "Razão social"} value={registration.legal_name ?? "—"} />
@@ -285,16 +285,16 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <Data label="CEP" value={registration.postal_code ? registration.postal_code.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "—"} />
             </div>
           </section>}
-          <section className="detail-card" id="credenciamento">
+          <section className="osd-card" id="credenciamento">
             <h2>Credenciamento</h2><p>Checklist da entrada da loja no crediário.{query.credenciamento ? " Salvo." : ""}</p>
             <StoreOnboardingProgress storeId={store.id} />
-            <form action={saveOnboarding} className="decision-form">
+            <form action={saveOnboarding} className="osd-form">
               <input type="hidden" name="store_id" value={id} />
               {([["contrato", "Contrato da loja assinado"], ["documentos", "Documentos da loja conferidos (CNPJ, sócios)"], ["dados_bancarios", "Revisão manual dos dados bancários"], ["treinamento", "Equipe treinada"], ["material", "Material de divulgação entregue"], ["visita", "Visita à loja feita"]] as const).map(([key, label]) => <label key={key} className="cancel-confirm"><input type="checkbox" name={`item_${key}`} value="yes" defaultChecked={Boolean((onboarding?.items as Record<string, boolean> | undefined)?.[key])} /> {label}</label>)}
               <textarea name="notes" rows={2} maxLength={2000} defaultValue={onboarding?.notes ?? ""} placeholder="Observações" />
-              <button className="button-secondary" type="submit">Salvar checklist</button>
+              <button className="a2-button is-secondary" type="submit">Salvar checklist</button>
             </form>
-            <p className="status-explainer">Equipe: {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo · {new Set((training ?? []).map((row) => row.user_id)).size} fizeram treinamento ({(training ?? []).length} módulo(s)).{(nps ?? []).length ? ` Satisfação (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}.` : ""}</p>
+            <p className="osd-muted">Equipe: {new Set((terms ?? []).map((row) => row.user_id)).size} aceitaram o termo · {new Set((training ?? []).map((row) => row.user_id)).size} fizeram treinamento ({(training ?? []).length} módulo(s)).{(nps ?? []).length ? ` Satisfação (0–10): ${(nps ?? []).map((row) => row.score).join(", ")}.` : ""}</p>
             {query.prova === "conferida" && <p className="info-banner" role="status">Conferência registrada.</p>}
             {query.prova === "abrir" && <ErrorNote>Abra o arquivo antes de registrar a conferência.</ErrorNote>}
             {query.prova === "motivo" && <ErrorNote>Informe o motivo da recusa.</ErrorNote>}
@@ -303,12 +303,12 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <h3>Poderes de representação</h3>
               {termProofs.data?.map(proof => <div className="mt-3" key={proof.id}>
                 <p>{proof.kind === "contrato_social" ? "Contrato social" : proof.kind === "ccmei" ? "Certificado do MEI" : "Procuração"} · {formatDateTime(proof.created_at)} · {proof.status === "pending" ? "Em conferência" : proof.status === "approved" ? "Conferido" : "Recusado"}</p>
-                <a className="button-secondary" href={`/api/operador/lojas/poderes/${proof.id}`} target="_blank" rel="noreferrer">Abrir documento</a>
-                {proof.status === "pending" && <form action={reviewStoreTermsRepresentation} className="decision-form">
+                <a className="a2-button is-secondary" href={`/api/operador/lojas/poderes/${proof.id}`} target="_blank" rel="noreferrer">Abrir documento</a>
+                {proof.status === "pending" && <form action={reviewStoreTermsRepresentation} className="osd-form">
                   <input type="hidden" name="store_id" value={id} /><input type="hidden" name="proof_id" value={proof.id} />
                   <div className="form-field"><label htmlFor={`review-proof-${proof.id}`}>Motivo, caso recuse</label><input id={`review-proof-${proof.id}`} name="review_note" maxLength={500} /></div>
-                  <div className="inline-actions"><SettingsSubmitButton name="decision" value="approve" className="button-primary">Confirmar poderes</SettingsSubmitButton>
-                    <SettingsSubmitButton name="decision" value="reject" className="button-secondary">Recusar documento</SettingsSubmitButton></div>
+                  <div className="inline-actions"><SettingsSubmitButton name="decision" value="approve" className="a2-button is-primary">Confirmar poderes</SettingsSubmitButton>
+                    <SettingsSubmitButton name="decision" value="reject" className="a2-button is-secondary">Recusar documento</SettingsSubmitButton></div>
                 </form>}
               </div>)}
             </div>}
@@ -317,12 +317,12 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <h3>Aceites recentes</h3>
               <ul className="is-list">{termAcceptances.data?.map(item => <li className="action-item" key={item.id}>
                 <div><strong>Versão {item.document_version}</strong><small>Aceita em {formatDateTime(item.accepted_at)}</small></div>
-                <a className="button-secondary" href={`/api/contratos-loja/${item.id}`} download>Baixar PDF</a>
+                <a className="a2-button is-secondary" href={`/api/contratos-loja/${item.id}`} download>Baixar PDF</a>
               </li>)}</ul>
             </div>}
           </section>
           {canAdmin && !store.parent_store_id && (networkAdmin.data || (branches ?? []).length > 0) && (
-            <section className="detail-card" id="gestao-da-rede">
+            <section className="osd-card" id="gestao-da-rede">
               <h2>Administração da matriz e filiais</h2>
               <p>Conceda à conta responsável da matriz a visão consolidada e a gestão de equipe das filiais vinculadas.</p>
               {query.rede && <p role="status" className={query.rede === "erro" ? "form-error" : "info-banner"}>
@@ -337,62 +337,62 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
                     <option value="">Escolha uma conta</option>
                     {networkCandidates.map((member) => <option key={member.user_id} value={member.user_id}>{emailById.get(member.user_id)}</option>)}
                   </select>
-                  <button className="button-secondary" type="submit">Salvar administração da rede</button>
+                  <button className="a2-button is-secondary" type="submit">Salvar administração da rede</button>
                 </form>}
                 {networkAdmin.data && <ConfirmAction action={setStoreNetworkAdmin} hidden={{ store_id: id, remove: "yes" }} label="Desativar gestão da rede"
                   warning="A conta da matriz perde a administração herdada das filiais." confirmLabel="Confirmo a desativação" />}
               </>}
             </section>
           )}
-          <section className="detail-card" id="filiais">
+          <section className="osd-card" id="filiais">
             <h2>Acesso de usuários de outras lojas</h2><p>Dono ou gerente de mais de uma loja: libere esta loja para o usuário dele. Ele troca de loja em “Minha conta”.</p>
             {query.filial && <p className={query.filial === "ok" || query.filial === "removida" ? "info-banner" : "form-error"} role="status">{BRANCH_MESSAGES[query.filial] ?? "Não foi possível salvar."}</p>}
             <ul className="action-list">{branchLinks.map((link) => <li key={link.user_id} className="action-item"><div className="min-w-0"><strong>{link.email}</strong><small>{link.role === "store_admin" ? "Responsável" : "Funcionário"} · usando agora: {link.current_store ?? "—"}</small></div>
               {canAdmin && <ConfirmAction action={revokeBranchAccess} hidden={{ store_id: id, user_id: link.user_id }} label="Remover" warning="O usuário perde o acesso a esta loja." confirmLabel="Confirmo a remoção do acesso" />}</li>)}</ul>
-            {!canAdmin ? <p className="status-explainer">Só administradores liberam ou removem acessos.</p> : <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
+            {!canAdmin ? <p className="osd-muted">Só administradores liberam ou removem acessos.</p> : <form action={grantBranchAccess} className="target-form mt-2"><input type="hidden" name="store_id" value={id} />
               <input name="email" type="email" required placeholder="E-mail do usuário de outra loja" aria-label="E-mail" />
               <select name="role" defaultValue="store_admin" aria-label="Papel nesta loja"><option value="store_admin">Responsável</option><option value="store_staff">Funcionário</option></select>
-              <button className="button-secondary" type="submit">Liberar acesso</button></form>}
+              <button className="a2-button is-secondary" type="submit">Liberar acesso</button></form>}
           </section>
-          <section className="detail-card" id="notas">
+          <section className="osd-card" id="notas">
             <h2>Notas internas</h2><p>Visíveis só para a CredMaisPay (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>
-            <form action={saveStoreNotes} className="decision-form"><input type="hidden" name="store_id" value={store.id} />
+            <form action={saveStoreNotes} className="osd-form"><input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="store-notes" className="screen-reader-only">Notas</label><textarea id="store-notes" name="notes" rows={4} maxLength={4000} defaultValue={controls?.internal_notes ?? ""} /></div>
-              <div><button className="button-secondary" type="submit">Salvar notas</button></div>
+              <div><button className="a2-button is-secondary" type="submit">Salvar notas</button></div>
             </form>
           </section>
         </div>
 
         <aside className="grid gap-3">
           {feeCard}
-          {canAdmin && <section className="detail-card" id="carteira">
+          {canAdmin && <section className="osd-card" id="carteira">
             <h2>Teto da carteira da loja</h2>
             {query.carteira && <p className="info-banner" role="status">Teto da carteira salvo.</p>}
             {query.erro === "carteira" && <ErrorNote>Não foi possível salvar o teto. Confira o valor e tente novamente.</ErrorNote>}
             <p>Compras acima do teto seguem para decisão humana.{portfolio ? ` Principal em aberto ${formatCents(portfolio.open_cents)}.` : ""}</p>
-            {ceiling?.kind === "unavailable" ? <ErrorNote retry>Não foi possível consultar o teto vigente.</ErrorNote> : <form action={saveStoreCreditPortfolio} className="decision-form">
+            {ceiling?.kind === "unavailable" ? <ErrorNote retry>Não foi possível consultar o teto vigente.</ErrorNote> : <form action={saveStoreCreditPortfolio} className="osd-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="store-credit-portfolio">Teto (R$)</label>
                 <input id="store-credit-portfolio" name="limit" inputMode="decimal" defaultValue={portfolio ? (portfolio.limit_cents / 100).toFixed(2).replace(".", ",") : ""} />
                 <small className="form-microcopy">Deixe vazio para retirar o teto desta unidade.</small>
               </div>
-              <button type="submit" className="button-primary">Salvar teto da carteira</button>
+              <button type="submit" className="a2-button is-primary">Salvar teto da carteira</button>
             </form>}
           </section>}
-          <section className="detail-card" id="condicoes">
+          <section className="osd-card" id="condicoes">
             <h2>Condições desta loja</h2>
             <p>Em uso: comissão {percentText(store.commission_rate_bps ?? billing?.commission_rate_bps ?? 0)}, mensalidade {(store.monthly_fee_cents ?? billing?.monthly_fee_cents) === 0 ? "R$ 0,00 (isenta)" : formatCents(Number(store.monthly_fee_cents ?? billing?.monthly_fee_cents ?? 0))} e setup {(store.setup_fee_cents ?? billing?.setup_fee_cents) === 0 ? "R$ 0,00 (isento)" : formatCents(Number(store.setup_fee_cents ?? billing?.setup_fee_cents ?? 0))}{store.monthly_fee_since ? ` (mensalidade desde ${formatDay(store.monthly_fee_since)})` : ""}. Padrão da plataforma: {percentText(billing?.commission_rate_bps ?? 0)}, {formatCents(Number(billing?.monthly_fee_cents ?? 0))} por mês e {formatCents(Number(billing?.setup_fee_cents ?? 0))} de setup.</p>
-            {canAdmin ? <form action={saveStoreFees} className="decision-form">
+            {canAdmin ? <form action={saveStoreFees} className="osd-form">
               <input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="store-commission">Comissão (%)</label><div className="percent-input"><input id="store-commission" name="commission_percent" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={store.commission_rate_bps == null ? "" : (store.commission_rate_bps / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.commission_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><span>%</span></div><small className="form-microcopy">Vazio = padrão da plataforma. Vale para as próximas vendas.</small></div>
               <div className="form-field"><label htmlFor="store-monthly-fee">Mensalidade (R$)</label><input id="store-monthly-fee" name="monthly_fee" inputMode="decimal" defaultValue={store.monthly_fee_cents == null ? "" : (Number(store.monthly_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.monthly_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão; 0 = isenta. Vale a partir de hoje.</small></div>
               <div className="form-field"><label htmlFor="store-setup-fee">Taxa de setup (R$)</label><input id="store-setup-fee" name="setup_fee" inputMode="decimal" defaultValue={store.setup_fee_cents == null ? "" : (Number(store.setup_fee_cents) / 100).toFixed(2).replace(".", ",")} placeholder={`Padrão: ${(Number(billing?.setup_fee_cents ?? 0) / 100).toFixed(2).replace(".", ",")}`} /><small className="form-microcopy">Vazio = padrão da plataforma; 0 = isenta.</small></div>
-              <button className="button-primary" type="submit">Salvar condições</button>
-            </form> : <p className="status-explainer">Só administradores mudam as condições da loja.</p>}
+              <button className="a2-button is-primary" type="submit">Salvar condições</button>
+            </form> : <p className="osd-muted">Só administradores mudam as condições da loja.</p>}
             <div className="mt-4">
               <h3>Comissão no preço do cliente</h3>
               {commissionInPriceError ? <ErrorNote retry>Não foi possível consultar esta opção.</ErrorNote> : <>
-                <p className="status-explainer">{commissionInPrice ? "Ligada: ao criar a solicitação, a loja pode somar a comissão ao preço do cliente e receber o preço à vista inteiro." : "Desligada: a comissão é descontada do valor que a loja recebe."}</p>
+                <p className="osd-muted">{commissionInPrice ? "Ligada: ao criar a solicitação, a loja pode somar a comissão ao preço do cliente e receber o preço à vista inteiro." : "Desligada: a comissão é descontada do valor que a loja recebe."}</p>
                 {canAdmin && <ConfirmAction action={setStoreCommissionInPrice} hidden={{ store_id: store.id, enabled: commissionInPrice ? "false" : "true" }}
                   label={commissionInPrice ? "Desligar" : "Permitir comissão no preço"}
                   warning={commissionInPrice ? "A loja deixa de poder somar a comissão ao preço nas próximas solicitações. As já enviadas não mudam." : "O cliente passa a pagar o preço com a comissão somada quando a loja marcar essa opção. O contrato mostra o valor financiado. Vale para as próximas solicitações."}
@@ -400,41 +400,41 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               </>}
             </div>
           </section>
-          <section className="detail-card" id="conta">
+          <section className="osd-card" id="conta">
             <h2>Conta de recebimento das antecipações</h2>
             {query.repasse && <div className="info-banner" role="status">Conta de recebimento salva.</div>}
             {query.erro === "repasse" && <ErrorNote>{messages.repasse}</ErrorNote>}
             {query.erro === "repasse-em-envio" && <ErrorNote>Há uma antecipação com segundo aval na fila de envio ou em processamento. Aguarde o resultado para alterar a conta.</ErrorNote>}
             <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, a partir de 24 h do aceite do contrato, com a entrada confirmada quando exigida.</p>
-            {store.parent_store_id ? <p className="status-explainer">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : payoutAccountError ? <ErrorNote retry>Não foi possível consultar a conta de recebimento.</ErrorNote> : store.payout_destination ? <div className="status-explainer">
+            {store.parent_store_id ? <p className="osd-muted">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : payoutAccountError ? <ErrorNote retry>Não foi possível consultar a conta de recebimento.</ErrorNote> : store.payout_destination ? <div className="osd-muted">
               <p>{store.payout_method === "pix" ? "Chave Pix cadastrada" : "Conta CredMaisPay cadastrada"} · ••••{store.payout_destination.slice(-4)}</p>
               <p>O responsável por administrar a loja inicia a troca no painel de antecipações da loja.</p>
               {canFinance && <Link className="table-link" href="/operador/financeiro/contas-pix">Consultar solicitações de troca</Link>}
-            </div> : !canAdmin ? <p className="status-explainer">O administrador cadastra a primeira conta de recebimento.</p> : <form action={setStorePayoutDestination} className="decision-form">
+            </div> : !canAdmin ? <p className="osd-muted">O administrador cadastra a primeira conta de recebimento.</p> : <form action={setStorePayoutDestination} className="osd-form">
               <input type="hidden" name="store_id" value={store.id} />
               {voltar !== undefined && <input type="hidden" name="voltar" value={voltar} />}
               <div className="form-field"><label htmlFor="payout-method">Forma de envio da antecipação</label><select id="payout-method" name="payout_method" defaultValue={store.payout_method ?? "transfer"}><option value="transfer">Conta Asaas vinculada (WalletId)</option><option value="pix">Pix para a chave da loja</option></select></div>
               <div className="form-field"><label htmlFor="payout-destination">WalletId Asaas ou chave Pix</label><input id="payout-destination" name="payout_destination" required minLength={2} maxLength={140} autoComplete="off" /></div>
               <div className="form-field"><label htmlFor="payout-key-type">Tipo da chave Pix</label><select id="payout-key-type" name="payout_pix_key_type" defaultValue={store.payout_pix_key_type ?? ""}><option value="">Não se aplica (transferência)</option><option value="CNPJ">CNPJ</option><option value="CPF">CPF</option><option value="EMAIL">E-mail</option><option value="PHONE">Telefone</option><option value="RANDOM">Chave aleatória</option></select><small className="form-microcopy">Obrigatório só para Pix.</small></div>
               <label className="cancel-confirm"><input type="checkbox" required /> Conferi a conta com a loja. As próximas antecipações vão para ela.</label>
-              <button className="button-primary" type="submit">Salvar conta de recebimento</button>
+              <button className="a2-button is-primary" type="submit">Salvar conta de recebimento</button>
             </form>}
           </section>
-          {(blocked === true || unblockActive) && <section className={`detail-card ${unblockActive ? "" : "action-card"}`}>
+          {(blocked === true || unblockActive) && <section className={`osd-card ${unblockActive ? "" : "action-card"}`}>
             <h2>Bloqueio por taxa de adesão em atraso</h2>
             <p>{unblockActive ? `Desbloqueada temporariamente até ${formatDay(controls!.unblocked_until!)}${controls?.unblock_reason ? ` (${controls.unblock_reason})` : ""}.` : "A loja está bloqueada e só acessa Mensalidade e Suporte."}</p>
-            {canFinance && <form action={setStoreUnblock} className="decision-form"><input type="hidden" name="store_id" value={store.id} />
+            {canFinance && <form action={setStoreUnblock} className="osd-form"><input type="hidden" name="store_id" value={store.id} />
               {!unblockActive && <><div className="form-field"><label htmlFor="unblock-until">Liberar até</label><input id="unblock-until" name="until" type="date" min={today} max={addDays(today, 30)} required /></div>
               <div className="form-field"><label htmlFor="unblock-reason">Motivo</label><input id="unblock-reason" name="reason" minLength={5} maxLength={300} required placeholder="Ex.: pagamento combinado para sexta" /></div>
-              <button className="button-primary" type="submit">Desbloquear temporariamente</button></>}
-              {unblockActive && <button className="button-secondary" type="submit" name="end" value="1">Encerrar desbloqueio agora</button>}
+              <button className="a2-button is-primary" type="submit">Desbloquear temporariamente</button></>}
+              {unblockActive && <button className="a2-button is-secondary" type="submit" name="end" value="1">Encerrar desbloqueio agora</button>}
             </form>}
           </section>}
-          <section className="detail-card" id="status">
+          <section className="osd-card" id="status">
             <h2>Status da loja</h2><p>{store.active ? "Usuários ativos podem entrar e operar esta loja." : "A loja está suspensa e seus usuários não podem entrar."}</p>
             {store.active && blocked === true && <p className="decision-reason mt-3" role="alert">Bloqueada: adesão em atraso. A loja só acessa a página de mensalidade até o pagamento ser confirmado (Pix, boleto ou baixa manual em Mensalidades).</p>}
             <div className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(store.created_at))} /></div>
-            <div className="mt-4">{!canAdmin ? <p className="status-explainer">Só administradores suspendem ou reativam lojas.</p> : store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão"><label>Motivo (fica no histórico da loja)<input name="reason" required minLength={5} maxLength={300} placeholder="Ex.: pedido do responsável, suspeita de fraude" /></label></ConfirmAction> : <form action={setStoreActive} className="decision-form"><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><div className="form-field"><label htmlFor="reactivate-reason">Motivo (opcional)</label><input id="reactivate-reason" name="reason" maxLength={300} placeholder="Ex.: pendência resolvida" /></div><div><button className="button-secondary" type="submit">Reativar loja</button></div></form>}</div>
+            <div className="mt-4">{!canAdmin ? <p className="osd-muted">Só administradores suspendem ou reativam lojas.</p> : store.active ? <ConfirmAction action={setStoreActive} hidden={{ store_id: store.id, active: "false" }} label="Suspender loja" warning="Todos os usuários da loja perdem o acesso até a reativação." confirmLabel="Confirmo a suspensão"><label>Motivo (fica no histórico da loja)<input name="reason" required minLength={5} maxLength={300} placeholder="Ex.: pedido do responsável, suspeita de fraude" /></label></ConfirmAction> : <form action={setStoreActive} className="osd-form"><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="active" value="true" /><div className="form-field"><label htmlFor="reactivate-reason">Motivo (opcional)</label><input id="reactivate-reason" name="reason" maxLength={300} placeholder="Ex.: pendência resolvida" /></div><div><button className="a2-button is-secondary" type="submit">Reativar loja</button></div></form>}</div>
           </section>
         </aside>
       </div></>}

@@ -1,5 +1,4 @@
 .ossd-page { display: grid; gap: 14px; min-width: 0; }
-.ossd-legacy-heading { display: none; }
 .ossd-heading-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .ossd-page .lj-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); align-items: start; gap: 12px; min-width: 0; }
 .ossd-page .lj-list, .ossd-page .lj-preview { min-width: 0; padding: 14px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); box-shadow: none; }
@@ -34,7 +33,7 @@
 .ossd-page .lj-preview-head { display: flex; align-items: flex-start; gap: 10px; }
 .ossd-page .lj-initials.is-big { width: 42px; height: 42px; }
 .ossd-page .lj-preview-head h2 { margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
-.ossd-page .lj-preview-head .ob-label { margin: 3px 0 0; color: var(--admin-muted); font-size: 10px; }
+.ossd-page .lj-meta { margin: 3px 0 0; color: var(--admin-muted); font-size: 10px; }
 .ossd-page .lj-alerts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .ossd-page .lj-alerts li { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px; border: 1px solid var(--admin-line); border-radius: 6px; font-size: 10px; }
 .ossd-page .lj-alerts li.is-bad { border-color: var(--admin-danger); }
@@ -43,13 +42,12 @@
 .ossd-page .lj-preview-nums > div { min-width: 0; padding: 8px; border-radius: 6px; background: var(--admin-hover); }
 .ossd-page .lj-preview-nums dt { color: var(--admin-muted); font-size: 8px; }
 .ossd-page .lj-preview-nums dd { margin: 4px 0 0; font-size: 10px; font-weight: 650; overflow-wrap: anywhere; }
-.ossd-page .lj-actions, .ossd-page .lj-preview-links .ob-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ossd-page .lj-actions, .ossd-page .ossd-actions-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .ossd-page .lj-preview-links { padding-top: 10px; border-top: 1px solid var(--admin-line); }
 .ossd-page .lj-preview-links > summary { cursor: pointer; }
 .ossd-page .lj-preview-links > p { margin: 9px 0; color: var(--admin-muted); font-size: 10px; }
 .ossd-page .lj-empty { display: grid; justify-items: start; gap: 10px; padding: 18px 0; color: var(--admin-muted); font-size: 11px; }
-.ossd-page .lj-empty .ob-acts { display: flex; flex-wrap: wrap; gap: 7px; }
-.ossd-page .lj-more { position: relative; }
-.ossd-page .lj-more-menu { position: absolute; right: 0; z-index: 6; display: grid; gap: 6px; min-width: 180px; padding: 8px; }
+.ossd-empty-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.ossd-page .lj-preview-links .a2-button { min-height: 34px; }
 @media (max-width: 1080px) { .ossd-page .lj-main { grid-template-columns: minmax(0, 1fr); } .ossd-page .lj-side { position: static; } }
 @media (max-width: 680px) { .ossd-heading-actions { width: 100%; } .ossd-heading-actions > * { flex: 1 1 auto; } .ossd-page .lj-row { grid-template-columns: minmax(0, 1fr); } .ossd-page .lj-row-main { display: none; } .ossd-page .lj-row-mobile { display: flex; justify-content: space-between; } .ossd-page .lj-state, .ossd-page .lj-compare { grid-column: 1; } .ossd-page .lj-branches { margin-left: 10px; } .ossd-toolbar > label:not(.ossd-search) { flex: 1 1 110px; } .ossd-toolbar > .a2-button { flex: 1 1 auto; } }

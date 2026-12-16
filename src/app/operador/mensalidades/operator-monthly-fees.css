@@ -22,7 +22,23 @@
 .omf-footnote { margin: 0; color: var(--a2-muted, #626b78); font-size: 13px; }
 .omf-footnote strong { color: var(--a2-ink, #151719); }
 .omf-page .mn-row { border: 1px solid var(--a2-line, #e5e7eb); border-left: 3px solid transparent; border-radius: 12px; background: white; }
+.omf-page .mn-rows { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.omf-page .mn-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(110px, .65fr) minmax(180px, .9fr); align-items: center; gap: 10px 16px; padding: 14px; }
 .omf-page .mn-row.is-late { border-left-color: #c54040; }
-.omf-page .mn-row .ob-chip { border-radius: 8px; }
+.omf-page .mn-who { min-width: 0; }
+.omf-page .mn-who .row-title { color: var(--a2-ink, #151719); font-weight: 650; text-decoration: none; }
+.omf-page .mn-who small, .omf-page .mn-due small { display: block; margin-top: 4px; color: var(--a2-muted, #626b78); font-size: 12px; line-height: 1.45; }
+.omf-page .mn-amount { font-size: 17px; white-space: nowrap; }
+.omf-page .mn-due { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.omf-page .mn-due small { flex-basis: 100%; }
+.omf-page .mn-pay, .omf-page .mn-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.omf-page .mn-pay, .omf-page .mn-acts { grid-column: 1 / -1; }
+.omf-page .mn-pay form { display: inline-flex; }
+.omf-page .mn-pay .a2-button, .omf-page .mn-acts .a2-button { min-height: 34px; border-radius: 8px; }
+.omf-page .mn-acts { grid-column: 1 / -1; padding-top: 9px; border-top: 1px solid var(--a2-line, #e5e7eb); }
+.omf-actions-menu { position: relative; }
+.omf-actions-menu > summary { cursor: pointer; list-style: none; }
+.omf-actions-menu > summary::-webkit-details-marker { display: none; }
+.omf-actions-menu > div { position: absolute; z-index: 4; right: 0; bottom: calc(100% + 6px); display: grid; gap: 8px; width: min(360px, 82vw); max-height: min(65vh, 520px); overflow: auto; padding: 10px; border: 1px solid var(--a2-line, #e5e7eb); border-radius: 10px; background: var(--a2-surface, white); box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
 @media (max-width: 900px) { .omf-history-grid { grid-template-columns: 1fr; } }
-@media (max-width: 620px) { .omf-page { padding: 16px 12px 28px; gap: 14px; } .omf-filter { align-items: stretch; } .omf-filter label, .omf-filter select { width: 100%; min-width: 0; } .omf-history > summary { padding: 15px; } .omf-history-grid { padding: 0 10px 10px; } }
+@media (max-width: 620px) { .omf-page { padding: 16px 12px 28px; gap: 14px; } .omf-filter { align-items: stretch; } .omf-filter label, .omf-filter select { width: 100%; min-width: 0; } .omf-history > summary { padding: 15px; } .omf-history-grid { padding: 0 10px 10px; } .omf-page .mn-row { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 13px; } .omf-page .mn-who, .omf-page .mn-amount, .omf-page .mn-due, .omf-page .mn-pay, .omf-page .mn-acts { grid-column: 1; grid-row: auto; } .omf-page .mn-amount { justify-self: start; font-size: 19px; } .omf-page .mn-due { justify-content: flex-start; text-align: left; } .omf-page .mn-pay > *, .omf-page .mn-acts > * { max-width: 100%; } .omf-page .mn-pay .a2-button, .omf-page .mn-acts .a2-button { white-space: normal; } }

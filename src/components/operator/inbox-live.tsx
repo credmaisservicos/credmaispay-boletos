@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { AdminBadge } from "@/components/operator/admin-ui";
 
 const SEEN_KEY = "credmais.inbox.seen";
 
@@ -43,6 +44,6 @@ export function InboxLive({ newest, arrivals }: { newest: number; arrivals: numb
 
   return <>
     <AutoRefresh seconds={60} />
-    {fresh > 0 && <span className="ob-chip is-on" role="status">{fresh} novo(s) desde a última visita</span>}
+    {fresh > 0 && <AdminBadge tone="info">{fresh} novo(s) desde a última visita</AdminBadge>}
   </>;
 }

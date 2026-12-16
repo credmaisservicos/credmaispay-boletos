@@ -29,8 +29,8 @@ export const metadata: Metadata = {
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const access = await loadOperatorAccess();
   if (access?.operatorFunction) return <>
-    <header className="page-content ob-hello"><Link className="ob-chip" href={OPERATOR_FUNCTION_HOME}>{OPERATOR_FUNCTION_LABELS[access.operatorFunction]}</Link>
-      <form action={signOut}><button className="ob-btn" type="submit">Sair</button></form>
+    <header className="operator-function-header"><Link className="a2-button is-secondary" href={OPERATOR_FUNCTION_HOME}>{OPERATOR_FUNCTION_LABELS[access.operatorFunction]}</Link>
+      <form action={signOut}><button className="a2-button is-secondary" type="submit">Sair</button></form>
     </header>
     <main>{children}</main>
   </>;

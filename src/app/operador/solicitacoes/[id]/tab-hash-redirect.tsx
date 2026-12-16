@@ -41,7 +41,7 @@ export function DetailNavigation({ current, available, queueReturn, children }: 
     router.replace(`${pathname}?${params}${window.location.hash}`, { scroll: Boolean(openTab) });
   }, [current, available, pathname, router, search]);
 
-  return <div className="page-content ob-page sd-page" onSubmitCapture={() => {
+  return <div className="sd-page" onSubmitCapture={() => {
     if (queueReturn === "/operador/fila") return;
     // Some actions omit the query and remount the page when they redirect back.
     const origin: FormReturn = { pathname, search, queueReturn, expires: Date.now() + 5 * 60_000 };

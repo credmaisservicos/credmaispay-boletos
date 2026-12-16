@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { operatorNavigation } from "@/lib/operator/navigation";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
+import "./operator-related-nav.css";
 
 const groups = [
   {
@@ -74,9 +75,9 @@ export function OperatorRelatedNav({ current, role }: { current: ViewKey; role?:
   const views = allowed.filter((view) => view.key === current || !moduleTabs.includes(view.href));
   if (views.length < 2) return null;
   return <div className="grid gap-2">
-    <nav className="ob-chips" aria-label={group.label}>
-      {views.map((view) => <Link key={view.key} className="ob-chip" href={view.href} aria-current={view.key === current ? "page" : undefined}>{view.label}</Link>)}
+    <nav className="a2-related-nav" aria-label={group.label}>
+      {views.map((view) => <Link key={view.key} href={view.href} aria-current={view.key === current ? "page" : undefined}>{view.label}</Link>)}
     </nav>
-    <p className="ob-quiet">{active.description}</p>
+    <p className="a2-related-description">{active.description}</p>
   </div>;
 }

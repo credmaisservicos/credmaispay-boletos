@@ -1,9 +1,8 @@
 import { cpfHref, documentTerm } from "@/lib/security/document-ref.mjs";
-import { SearchForm } from "@/components/search-form";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ErrorNote } from "@/components/ui";
-import { ListPagination } from "@/components/list-pagination";
+import { AdminEmpty, AdminPagination } from "@/components/operator/admin-ui";
 import { selectByIds } from "@/lib/queries/batch";
 import { operatorStoreHref } from "@/lib/operator/store-directory.mjs";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
@@ -50,26 +49,26 @@ export async function StoreCustomers({ client, canReadCpf, storeId, search, page
   }
 
   return <section aria-label="Clientes da loja">
-    <SearchForm to={`/operador/lojas/${storeId}`} className="search-form mb-3" role="search">
+    <form action={`/operador/lojas/${storeId}`} method="get" className="osd-customer-search" role="search">
       <input type="hidden" name="aba" value="clientes" />
       {voltar !== undefined && <input type="hidden" name="voltar" value={voltar} />}
       <label className="sr-only" htmlFor="store-customer-search">{searchLabel}</label>
       <input id="store-customer-search" name="q" type="search" defaultValue={query} maxLength={80} placeholder={searchLabel} />
-      <button type="submit" className="button-secondary">Buscar</button>
-    </SearchForm>
+      <button type="submit" className="a2-button is-primary">Buscar</button>
+    </form>
     {restrictedSearch ? <p className="form-microcopy mb-2">Use o nome para buscar clientes por este perfil.</p> : <p className="form-microcopy mb-2">{count ?? 0} cliente(s) cadastrados por esta loja. Compras e saldos contam só as vendas desta loja.</p>}
     {error && <ErrorNote retry>Não foi possível carregar os clientes desta loja.</ErrorNote>}
-    {!restrictedSearch && !error && customers.length === 0 && <p className="empty-state">{query ? "Nenhum cliente encontrado com essa busca." : "Esta loja ainda não cadastrou clientes."}</p>}
-    {customers.length > 0 && <div className="overflow-x-auto"><table className="data-table">
+    {!restrictedSearch && !error && customers.length === 0 && <AdminEmpty title={query ? "Nenhum cliente encontrado" : "A loja ainda não cadastrou clientes"} />}
+    {customers.length > 0 && <div className="osd-customer-table-frame"><table className="osd-customer-table">
       <thead><tr><th>Cliente</th><th>Compras</th><th>Em aberto</th><th>Vencido</th><th>Cliente desde</th></tr></thead>
       <tbody>{customers.map((customer) => { const total = totals.get(customer.id); return <tr key={customer.id}>
-        <td data-label="Cliente"><Link className="row-title" href={canReadCpf ? cpfHref(customer.cpf) : `/operador/cpf/r/${customer.id}`}>{customer.full_name}</Link><small className="block text-muted">{[customer.phone, customer.city && `${customer.city}/${customer.state ?? ""}`, customer.archived_at && "arquivado na loja"].filter(Boolean).join(" · ")}</small></td>
+        <td data-label="Cliente"><Link className="osd-customer-name" href={canReadCpf ? cpfHref(customer.cpf) : `/operador/cpf/r/${customer.id}`}>{customer.full_name}</Link><small>{[customer.phone, customer.city && `${customer.city}/${customer.state ?? ""}`, customer.archived_at && "arquivado na loja"].filter(Boolean).join(" · ")}</small></td>
         <td data-label="Compras">{total?.purchases ?? 0}</td>
         <td data-label="Em aberto">{formatCents(total?.open ?? 0)}</td>
         <td data-label="Vencido" className={total?.overdue ? "text-bad font-semibold" : undefined}>{formatCents(total?.overdue ?? 0)}</td>
         <td data-label="Cliente desde">{formatDay(customer.created_at.slice(0, 10))}</td>
       </tr>; })}</tbody>
     </table></div>}
-    {!restrictedSearch && <ListPagination page={page} count={count ?? 0} pageSize={PAGE} href={(next) => operatorStoreHref(storeId, { aba: "clientes", ...(search.ref ? { ref: search.ref } : query ? { q: query } : {}), pagina: String(next), voltar })} label="Páginas de clientes da loja" />}
+    {!restrictedSearch && <AdminPagination page={page} count={count ?? 0} pageSize={PAGE} href={(next) => operatorStoreHref(storeId, { aba: "clientes", ...(search.ref ? { ref: search.ref } : query ? { q: query } : {}), pagina: String(next), voltar })} label="Páginas de clientes da loja" />}
   </section>;
 }

@@ -1,4 +1,13 @@
 .osd-page { display: grid; gap: 16px; min-width: 0; padding-bottom: 32px; }
+.sd-page { display: contents; }
+.osd-page .sd-tabs, .osd-page .sd-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.osd-page .sd-tabs { overflow-x: auto; padding-bottom: 4px; }
+.osd-page .sd-tabs .a2-button[aria-current="page"] { color: var(--admin-ink); background: var(--admin-hover); border-color: var(--admin-ink); }
+.osd-page .sd-muted { color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
+.osd-page .sd-status { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--admin-hover); color: var(--admin-muted); font-size: 10px; font-weight: 650; }
+.osd-page .sd-status.is-approved { color: var(--admin-success); }
+.osd-page .sd-status.is-review, .osd-page .sd-status.is-pending { color: var(--admin-warning); }
+.osd-page .sd-status.is-danger { color: var(--admin-danger); }
 .osd-page > * { min-width: 0; }
 .osd-page .sd-back { gap: 8px; }
 .osd-page .a2-heading { align-items: flex-start; }
@@ -9,12 +18,12 @@
 .osd-page .osd-offer-panel .a2-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .osd-page .osd-offer-panel .a2-metric strong { font-size: 20px; }
 .osd-page .sd-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; background: var(--canvas); }
-.osd-page .sd-bar .ob-chip { min-height: 44px; }
+.osd-page .sd-bar .a2-button { min-height: 44px; }
 .osd-page .sd-actions { align-items: center; justify-content: flex-end; }
 .osd-page .sd-options > summary { list-style: none; }
 .osd-page .sd-options > summary::-webkit-details-marker { display: none; }
 .osd-page .sd-options[open] { flex-basis: 100%; }
-.osd-page .sd-options[open] > .ob-acts { margin-top: 6px; }
+.osd-page .sd-options[open] > .sd-action-row { margin-top: 6px; }
 .osd-page .sd-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 14px; align-items: start; }
 .osd-page .sd-grid.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .osd-page .sd-col { display: grid; gap: 14px; min-width: 0; align-content: start; }

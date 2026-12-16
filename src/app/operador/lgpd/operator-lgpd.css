@@ -25,10 +25,14 @@
 .lg-request-actions form { display: inline-flex; }
 .lg-request details > summary { cursor: pointer; }
 .lg-request details[open] > form { display: grid; gap: 8px; width: min(420px, 75vw); margin-top: 8px; }
-.lg-request .decision-form, .lg-form { display: grid; gap: 10px; }
-.lg-form > label, .lg-request .decision-form > label { display: grid; gap: 5px; color: var(--admin-muted); font-size: 11px; }
-.lg-form input, .lg-form select, .lg-form textarea, .lg-request .decision-form input, .lg-request .decision-form select, .lg-request .decision-form textarea { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 12px; }
-.lg-form textarea, .lg-request .decision-form textarea { min-height: 78px; resize: vertical; }
+.lg-more-actions { position: relative; }
+.lg-more-actions-content { position: absolute; z-index: 4; right: 0; bottom: calc(100% + 6px); display: grid; gap: 8px; width: min(360px, 82vw); max-height: min(65vh, 520px); overflow: auto; padding: 10px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
+.lg-more-actions-content > details { display: grid; gap: 8px; }
+.lg-more-actions-content > details[open] > form { display: grid; gap: 8px; margin-top: 8px; }
+.lg-decision-form, .lg-form { display: grid; gap: 10px; }
+.lg-form > label, .lg-decision-form > label { display: grid; gap: 5px; color: var(--admin-muted); font-size: 11px; }
+.lg-form input, .lg-form select, .lg-form textarea, .lg-decision-form input, .lg-decision-form select, .lg-decision-form textarea, .lg-more-actions-content input:not([type="checkbox"]), .lg-more-actions-content select, .lg-more-actions-content textarea { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 12px; }
+.lg-form textarea, .lg-decision-form textarea, .lg-more-actions-content textarea { min-height: 78px; resize: vertical; }
 .lg-form > button { justify-self: start; }
 .lg-closed-list { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--admin-line); }
 .lg-closed-list h3 span { margin-left: 6px; color: var(--admin-muted); }

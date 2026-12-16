@@ -13,6 +13,9 @@
   font-family: var(--font-ui, inherit);
 }
 
+.operator-function-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: min(100%, 1760px); margin-inline: auto; padding: 12px clamp(16px, 2.4vw, 36px); }
+.operator-function-header form { display: inline-flex; }
+
 .admin-skip-link {
   position: fixed;
   z-index: 100;

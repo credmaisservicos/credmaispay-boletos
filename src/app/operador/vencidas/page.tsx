@@ -178,38 +178,38 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         <OperatorListSavedFilters scope="vencidas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
-        {!error && (result?.total ?? 0) === 0 && <div className="vc-empty"><strong>{totalCount === 0 ? "Nenhuma parcela vencida" : "Nenhuma parcela neste filtro"}</strong><span>{totalCount === 0 ? "Quando uma parcela passar do vencimento sem pagamento, ela aparece aqui com os dias de atraso e o valor atualizado." : "Mude a faixa, a loja ou a busca para ver as outras parcelas."}</span>{totalCount === 0 ? <Link className="ob-btn is-dark" href="/operador/cobrancas">Ver cobranças</Link> : <Link className="ob-btn is-dark" href="/operador/vencidas">Limpar filtros</Link>}</div>}
+        {!error && (result?.total ?? 0) === 0 && <div className="vc-empty"><strong>{totalCount === 0 ? "Nenhuma parcela vencida" : "Nenhuma parcela neste filtro"}</strong><span>{totalCount === 0 ? "Quando uma parcela passar do vencimento sem pagamento, ela aparece aqui com os dias de atraso e o valor atualizado." : "Mude a faixa, a loja ou a busca para ver as outras parcelas."}</span>{totalCount === 0 ? <Link className="a2-button is-primary" href="/operador/cobrancas">Ver cobranças</Link> : <Link className="a2-button is-primary" href="/operador/vencidas">Limpar filtros</Link>}</div>}
         {pageRows.length > 0 && <div className="oo-table-frame"><AdminTable label={`Parcelas vencidas · ${bucketLabel}`}><thead>
           <tr><th scope="col">Cliente / loja</th><th scope="col">Parcela</th><th scope="col">Valor hoje</th><th scope="col">Último contato</th></tr></thead>
           <tbody>{pageRows.map(({ item, sale, late }) => {
             const last = lastContact.get(item.sale_id);
             return <tr key={item.id} className={`${late > 30 ? "is-priority" : ""}${picked?.item.id === item.id ? " is-picked" : ""}`}>
-              <td><Link href={hrefFor(bucket.key, { sel: item.id, pagina: page > 1 ? String(page) : "" }) + "#parcela-selecionada"} className="row-title" aria-current={picked?.item.id === item.id ? "true" : undefined}>{sale?.customerName ?? "Cliente"}</Link><small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
-              <td><span className="vc-late">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso{item.written_off_at ? " · baixada como perda" : ""}</small></td>
-              <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, readCollectionPolicy(settings, sale ?? null)))}<small>original {formatCents(item.amount_cents)}</small></td>
-              <td>{last ? contactSummary(last) : "Sem contato"}{last && <small>{formatDay(last.created_at.slice(0, 10))}</small>}</td>
+              <td data-label="Cliente / loja"><Link href={hrefFor(bucket.key, { sel: item.id, pagina: page > 1 ? String(page) : "" }) + "#parcela-selecionada"} className="row-title" aria-current={picked?.item.id === item.id ? "true" : undefined}>{sale?.customerName ?? "Cliente"}</Link><small>{sale?.protocol} · {storeName.get(item.store_id) ?? "Loja"}</small></td>
+              <td data-label="Parcela"><span className="vc-late">{item.installment_number}/{sale?.installmentCount ?? "—"} · {formatDay(item.due_on)}</span><small>{late} dia{late === 1 ? "" : "s"} de atraso{item.written_off_at ? " · baixada como perda" : ""}</small></td>
+              <td data-label="Valor hoje" className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, readCollectionPolicy(settings, sale ?? null)))}<small>original {formatCents(item.amount_cents)}</small></td>
+              <td data-label="Último contato">{last ? contactSummary(last) : "Sem contato"}{last && <small>{formatDay(last.created_at.slice(0, 10))}</small>}</td>
             </tr>;
           })}</tbody></AdminTable></div>}
         {!error && <AdminPagination page={page} count={result?.total ?? 0} pageSize={pageSize} href={target => pageHref(target) + "#lista-vencidas"} label="Páginas das parcelas vencidas" />}
       </AdminPanel></div>
 
       {(picked || agenda.length > 0) && <aside className="vc-side" aria-label="Cliente e ações">
-        {picked && <section className="ob-card vc-pane" id="parcela-selecionada" tabIndex={-1} aria-labelledby="vc-pick-title">
-          <div className="ob-head"><div><h2 id="vc-pick-title">{picked.sale?.customerName ?? "Cliente"}</h2><p>{picked.sale?.protocol} · {storeName.get(picked.item.store_id) ?? "Loja"}</p></div><Link className="ob-arrow" href={pageHref(page) + "#lista-vencidas"} aria-label="Fechar parcela"><X size={16} aria-hidden="true" /></Link></div>
-          <div className="vc-pane-amount"><strong className="ob-big">{formatCents(pickedUpdated)}</strong><small>hoje · original {formatCents(picked.item.amount_cents)} · parcela {picked.item.installment_number}/{picked.sale?.installmentCount ?? "—"} venceu {formatDay(picked.item.due_on)} ({picked.late} dia{picked.late === 1 ? "" : "s"})</small>{pickedSiblings > 1 && <small>Esta venda tem {pickedSiblings} parcelas vencidas.</small>}</div>
+        {picked && <section className="oo-panel vc-pane" id="parcela-selecionada" tabIndex={-1} aria-labelledby="vc-pick-title">
+          <div className="oo-head"><div><h2 id="vc-pick-title">{picked.sale?.customerName ?? "Cliente"}</h2><p>{picked.sale?.protocol} · {storeName.get(picked.item.store_id) ?? "Loja"}</p></div><Link className="oo-close" href={pageHref(page) + "#lista-vencidas"} aria-label="Fechar parcela"><X size={16} aria-hidden="true" /></Link></div>
+          <div className="vc-pane-amount"><strong className="oo-big">{formatCents(pickedUpdated)}</strong><small>hoje · original {formatCents(picked.item.amount_cents)} · parcela {picked.item.installment_number}/{picked.sale?.installmentCount ?? "—"} venceu {formatDay(picked.item.due_on)} ({picked.late} dia{picked.late === 1 ? "" : "s"})</small>{pickedSiblings > 1 && <small>Esta venda tem {pickedSiblings} parcelas vencidas.</small>}</div>
           <ul className="vc-reminders" aria-label="Lembretes de atraso">{reminderDays.map((days) => <li key={days}>{days}d: {sentLate.has(`overdue_${days}`) ? "enviado" : picked.late >= days ? "pendente" : formatDay(addDays(picked.item.due_on, days))}</li>)}</ul>
           {canFinance && <form action={sendCollectionNow} className="vc-send">
             <input type="hidden" name="sale_id" value={picked.item.sale_id} /><input type="hidden" name="return_to" value={pickedReturn} />
-            <button className="ob-btn is-dark" type="submit" name="channel" value="whatsapp" title="Envia pelo WhatsApp da CredMaisPay"><MessageCircle size={14} aria-hidden="true" /> Cobrar agora no WhatsApp</button>
-            <button className="ob-btn" type="submit" name="channel" value="email"><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</button>
+            <button className="a2-button is-primary" type="submit" name="channel" value="whatsapp" title="Envia pelo WhatsApp da CredMaisPay"><MessageCircle size={14} aria-hidden="true" /> Cobrar agora no WhatsApp</button>
+            <button className="a2-button is-secondary" type="submit" name="channel" value="email"><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</button>
           </form>}
           <details className="oo-more"><summary className="a2-button is-secondary">Mais ações</summary><div className="oo-more-items">
-            {picked.sale && <Link className="button-secondary" href={`/operador/solicitacoes/${picked.sale.applicationId}`}>Abrir ficha</Link>}
-            {canFinance && picked.sale && <Link className="button-secondary" href={`/operador/solicitacoes/${picked.sale.applicationId}#acordo`}><Handshake size={14} aria-hidden="true" /> Fazer acordo</Link>}
-            {boletoHref ? <a className="button-secondary" href={boletoHref} target="_blank" rel="noreferrer">2ª via do boleto</a> : <span className="ob-quiet">Sem boleto registrado</span>}
-            {pickedPhone && <a className="button-secondary" href={`https://wa.me/${pickedPhone}?text=${encodeURIComponent(`Olá, ${picked.sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${picked.item.installment_number} da sua compra (protocolo ${picked.sale?.protocol ?? ""}) venceu em ${formatDay(picked.item.due_on)}, no valor de ${formatCents(picked.item.amount_cents)}. Podemos ajudar com o pagamento?`)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
-            {pickedPhone && <a className="button-secondary" href={`tel:+${pickedPhone}`}><PhoneCall size={14} aria-hidden="true" /> Ligar</a>}
-            {!pickedPhone && <span className="ob-quiet">Sem telefone</span>}
+            {picked.sale && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${picked.sale.applicationId}`}>Abrir ficha</Link>}
+            {canFinance && picked.sale && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${picked.sale.applicationId}#acordo`}><Handshake size={14} aria-hidden="true" /> Fazer acordo</Link>}
+            {boletoHref ? <a className="a2-button is-secondary" href={boletoHref} target="_blank" rel="noreferrer">2ª via do boleto</a> : <span className="oo-muted">Sem boleto registrado</span>}
+            {pickedPhone && <a className="a2-button is-secondary" href={`https://wa.me/${pickedPhone}?text=${encodeURIComponent(`Olá, ${picked.sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${picked.item.installment_number} da sua compra (protocolo ${picked.sale?.protocol ?? ""}) venceu em ${formatDay(picked.item.due_on)}, no valor de ${formatCents(picked.item.amount_cents)}. Podemos ajudar com o pagamento?`)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
+            {pickedPhone && <a className="a2-button is-secondary" href={`tel:+${pickedPhone}`}><PhoneCall size={14} aria-hidden="true" /> Ligar</a>}
+            {!pickedPhone && <span className="oo-muted">Sem telefone</span>}
           </div></details>
           {canFinance && <details><summary className="disclosure-button">Registro de contato e baixas</summary><div className="vc-forms">
             <CollectionContactForm saleId={picked.item.sale_id} installmentId={picked.item.id} returnTo={pickedReturn} today={today} />
@@ -222,7 +222,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             {contactHistory.error ? <>
               <ErrorNote retry>Não foi possível carregar o histórico de contatos.</ErrorNote>
               {contactHistory.error.code === "PGRST103" && contactPage > 1 &&
-                <Link className="button-secondary" href={contactHref(1) + "#historico-contatos"}>Voltar à primeira página</Link>}
+                <Link className="a2-button is-secondary" href={contactHref(1) + "#historico-contatos"}>Voltar à primeira página</Link>}
             </> : <>
               <CollectionHistory contacts={contactHistory.data ?? []} canManage={canFinance} returnTo={contactHref(contactPage)} />
               <AdminPagination page={contactPage} count={contactHistory.count ?? 0} pageSize={CONTACT_PAGE_SIZE}
@@ -231,23 +231,23 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
           </details>
         </section>}
 
-        {agenda.length > 0 && <section className="ob-card">
-          <div className="ob-head"><div><h2>Agenda de hoje</h2><p>Promessas e retornos combinados até hoje</p></div><span className="ob-chip is-on">{promisesDue}</span></div>
-          <ul className="ob-list">{agenda.map(({ contact, sale }) => <li key={contact.id}><div className={contact.promised_on! < today ? "vc-agenda is-late" : "vc-agenda"}>
-            <span className="ob-txt"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{contactSummary(contact)}{contact.note ? ` · ${contact.note}` : ""}</small></span>
-            {sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="ob-chip">Abrir venda</Link>}
+        {agenda.length > 0 && <section className="oo-panel">
+          <div className="oo-head"><div><h2>Agenda de hoje</h2><p>Promessas e retornos combinados até hoje</p></div><span className="oo-count">{promisesDue}</span></div>
+          <ul className="oo-list">{agenda.map(({ contact, sale }) => <li key={contact.id}><div className={contact.promised_on! < today ? "vc-agenda is-late" : "vc-agenda"}>
+            <span className="oo-text"><strong>{sale?.customerName ?? "Cliente"}</strong><small>{contactSummary(contact)}{contact.note ? ` · ${contact.note}` : ""}</small></span>
+            {sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`} className="a2-button is-secondary">Abrir venda</Link>}
             {canFinance && <PromiseActions contact={contact} returnTo={pickedReturn} />}
           </div></li>)}</ul>
-          {promisesDue > agenda.length && <Link href="/operador/cobranca-hoje" className="ob-chip">Ver agenda de cobrança</Link>}
+          {promisesDue > agenda.length && <Link href="/operador/cobranca-hoje" className="a2-button is-secondary">Ver agenda de cobrança</Link>}
         </section>}
       </aside>}
     </div>
 
-    <section className="ob-card scroll-mt-28" id="acordos-vencidos" aria-labelledby="acordos-vencidos-titulo">
-      <div className="ob-head"><div><h2 id="acordos-vencidos-titulo">Parcelas de acordo vencidas</h2><p>Todas as lojas · em aberto nos acordos ativos · {agreementCount === null ? "contagem indisponível" : `${agreementCount} parcela(s)`}</p></div></div>
+    <section className="oo-panel scroll-mt-28" id="acordos-vencidos" aria-labelledby="acordos-vencidos-titulo">
+      <div className="oo-head"><div><h2 id="acordos-vencidos-titulo">Parcelas de acordo vencidas</h2><p>Todas as lojas · em aberto nos acordos ativos · {agreementCount === null ? "contagem indisponível" : `${agreementCount} parcela(s)`}</p></div></div>
       {agreementsError && <ErrorNote retry>Não foi possível carregar as parcelas de acordos.</ErrorNote>}
-      {agreementsError?.code === "PGRST103" && agreementPage > 1 && <Link className="ob-btn" href={agreementHref(1)}>Voltar à primeira página</Link>}
-      {!agreementsError && agreementCount === 0 && <p className="ob-ghost">Nenhuma parcela de acordo ativo está vencida.</p>}
+      {agreementsError?.code === "PGRST103" && agreementPage > 1 && <Link className="a2-button is-secondary" href={agreementHref(1)}>Voltar à primeira página</Link>}
+      {!agreementsError && agreementCount === 0 && <p className="oo-empty">Nenhuma parcela de acordo ativo está vencida.</p>}
       {agreementLate.length > 0 && <div className="oo-table-frame"><AdminTable label="Parcelas de acordo vencidas">
         <thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Loja</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor hoje</th><th scope="col"><span className="screen-reader-only">Ações</span></th></tr></thead>
         <tbody>{agreementLate.map((item) => {
@@ -259,21 +259,21 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
             <td>{item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`}<small>{item.boleto_url ? "Boleto registrado" : "Sem boleto"}</small></td>
             <td className="vc-late">{formatDay(item.due_on)}<small>{lateDays} dia{lateDays === 1 ? "" : "s"} de atraso</small></td>
             <td className="vc-amount">{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, readCollectionPolicy(settings, sale ?? null)))}<small>original {formatCents(item.amount_cents)}</small></td>
-            <td>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}?aba=venda#acordo`} className="ob-chip">Abrir acordo</Link>}</td>
+            <td>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}?aba=venda#acordo`} className="a2-button is-secondary">Abrir acordo</Link>}</td>
           </tr>;
         })}</tbody>
       </AdminTable></div>}
       {!agreementsError && agreementCount !== null && <AdminPagination page={agreementPage} count={agreementCount} pageSize={AGREEMENT_PAGE_SIZE} href={agreementHref} label="Páginas dos acordos vencidos" />}
     </section>
-    <p className="ob-quiet">Multa e juros seguem o contrato de cada venda. Lembretes de atraso saem pelos canais configurados.</p>
-    {!error && <details className="ob-card vc-funnel"><summary>Faixas de atraso</summary>
-        <div className="ob-head"><div><h2 id="aging-title">Envelhecimento da carteira vencida</h2><p>Valor em atraso por faixa de dias · toque para filtrar</p></div></div>
+    <p className="oo-muted">Multa e juros seguem o contrato de cada venda. Lembretes de atraso saem pelos canais configurados.</p>
+    {!error && <details className="oo-panel vc-funnel"><summary>Faixas de atraso</summary>
+        <div className="oo-head"><div><h2 id="aging-title">Envelhecimento da carteira vencida</h2><p>Valor em atraso por faixa de dias · toque para filtrar</p></div></div>
         <ol className="vc-tiles">{aging.map((range) => <li key={range.label}><Link href={hrefFor(range.bucket)} className={range.tone}>
           <small>{range.label}</small><strong>{formatCents(range.cents)}</strong><span>{range.count} parcela(s)</span>
           <i aria-hidden="true"><b className="om-grow-y" style={{ height: `${agingMax ? Math.max(range.cents ? 6 : 0, range.cents / agingMax * 100) : 0}%` }} /></i>
         </Link></li>)}</ol>
       </details>}
-    <details className="ob-card"><summary>Encargos e lembretes</summary><p className="ob-quiet">As taxas da venda são registradas no aceite. Lembretes automáticos no vencimento{reminderDays.length ? ` e com ${reminderDays.join(", ")} dia(s) de atraso` : ""}.</p></details>
+    <details className="oo-panel"><summary>Encargos e lembretes</summary><p className="oo-muted">As taxas da venda são registradas no aceite. Lembretes automáticos no vencimento{reminderDays.length ? ` e com ${reminderDays.join(", ")} dia(s) de atraso` : ""}.</p></details>
     <AdminPanel title="Resumo da carteira" description="Indicadores de atraso e acompanhamento de cobrança">
       <AdminMetrics>
         <AdminMetric label="Valor original vencido" value={totalCents === null ? "Indisponível" : formatCents(totalCents)} hint={totalCount === null ? undefined : `${totalCount} parcelas em aberto`} />
@@ -283,9 +283,9 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       </AdminMetrics>
     </AdminPanel>
     <RecoveryPanel client={client} period={recoveryPeriod} view={recoveryView} page={recoveryPage} today={today} />
-    {!error && <details className="ob-card ob-fold">
+    {!error && <details className="oo-panel oo-fold">
       <summary>Lojas com maior saldo em atraso</summary>
-      {storeRank.length === 0 ? <p className="ob-ghost">Nenhuma loja com parcela vencida.</p> : <ul className="ob-bars">{storeRank.map((store) => <li key={store.id}><Link href={hrefFor(bucket.key, { loja: storeFilter === store.id ? "" : store.id })} aria-current={storeFilter === store.id ? "page" : undefined}><span>{storeName.get(store.id) ?? "Loja"}</span><span className="ob-track"><i className="om-grow" style={{ width: `${store.cents / storeMax * 100}%` }} /></span><b>{formatCents(store.cents)}</b></Link></li>)}</ul>}
+      {storeRank.length === 0 ? <p className="oo-empty">Nenhuma loja com parcela vencida.</p> : <ul className="oo-bars">{storeRank.map((store) => <li key={store.id}><Link href={hrefFor(bucket.key, { loja: storeFilter === store.id ? "" : store.id })} aria-current={storeFilter === store.id ? "page" : undefined}><span>{storeName.get(store.id) ?? "Loja"}</span><span className="oo-track"><i className="om-grow" style={{ width: `${store.cents / storeMax * 100}%` }} /></span><b>{formatCents(store.cents)}</b></Link></li>)}</ul>}
     </details>}
     <AdminPanel title="Ferramentas de cobrança" className="oo-tools"><nav><Link href="/operador/cobranca-hoje">Cobrança de hoje</Link><Link href="/operador/cobrancas/lote?tipo=baixas">Planilha de baixas</Link><Link href="/operador/cobrancas/lembretes">Avisos automáticos</Link></nav></AdminPanel>
     </div>

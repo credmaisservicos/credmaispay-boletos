@@ -1,6 +1,5 @@
 import { cpfHref, openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 import { AdminManagementHistory, type AdminHistoryEntry } from "@/components/operator/admin-management-history";
-import { ActionMenu } from "@/components/action-menu";
 import { correctLgpdRequest } from "@/app/actions/admin-management";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import Link from "next/link";
@@ -60,13 +59,13 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     const deadline = lgpdDeadline(row.due_on, today);
     return <article key={row.id} className={`lg-request is-${row.status === "open" ? deadline.tone : "closed"}`}>
       <div className="lg-request-head"><strong>{KINDS[row.kind] ?? row.kind}</strong>
-        <span className={`status-pill ${row.status === "open" ? deadline.tone === "late" ? "status-declined" : deadline.tone === "soon" ? "status-pending" : "status-review" : row.status === "done" ? "status-approved" : "status-declined"}`}>{row.status === "open" ? deadline.label : row.status === "done" ? "Atendido" : "Negado"}</span></div>
+        <AdminBadge tone={row.status === "open" ? deadline.tone === "late" ? "danger" : deadline.tone === "soon" ? "warning" : "info" : row.status === "done" ? "success" : "danger"}>{row.status === "open" ? deadline.label : row.status === "done" ? "Atendido" : "Negado"}</AdminBadge></div>
       <p className="lg-request-meta">CPF {formatCpf(row.cpf)} · {formatDateTime(row.created_at)} · {row.source === "cliente" ? "pelo cliente (app)" : "pelo operador"}{row.channel ? ` · ${row.channel}` : ""} · prazo {formatDay(row.due_on)}</p>
       {row.note && <p className="lg-request-copy">{row.note}</p>}
       {row.resolution && <p className="lg-request-meta">Resposta: {row.resolution}</p>}
       <div className="lg-request-actions">
         {row.status === "open" && <ModalAction label="Responder" title="Responder ao titular" subtitle={`${KINDS[row.kind] ?? row.kind} · prazo ${formatDay(row.due_on)}`}>
-          <form action={resolveLgpdRequest} className="decision-form">
+          <form action={resolveLgpdRequest} className="lg-decision-form">
             <input type="hidden" name="id" value={row.id} />
             <div className="form-field"><label htmlFor={`res-${row.id}`}>Resposta dada ao titular</label><textarea id={`res-${row.id}`} name="resolution" rows={4} maxLength={2000} /></div>
             <label className="cancel-confirm"><input type="checkbox" name="confirm" value="yes" /> Para negar: confirmo que há base legal e que ela está na resposta</label>
@@ -75,12 +74,12 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
         </ModalAction>}
         {row.status === "open" && <form action={remindLgpdRequest}><input type="hidden" name="id" value={row.id} /><PendingSubmit className="a2-button is-secondary" pendingLabel="Criando…"><AlarmClock size={14} aria-hidden="true" /> Lembrar-me</PendingSubmit></form>}
         <Link className="a2-button is-secondary" href={cpfHref(row.cpf)}>Ver cliente</Link>
-        <ActionMenu title={`Pedido LGPD ${row.id}`}>
+        <details className="lg-more-actions"><summary className="a2-button is-secondary">Mais ações</summary><div className="lg-more-actions-content">
           {row.source !== "cliente" && <details><summary className="a2-button is-secondary">Corrigir registro do operador</summary><form action={correctLgpdRequest} className="boleto-form"><input type="hidden" name="id" value={row.id} /><label>CPF<input name="cpf" defaultValue={formatCpf(row.cpf)} inputMode="numeric" required /></label><label>Tipo<select name="kind" defaultValue={row.kind}>{Object.entries(KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>Canal<input name="channel" defaultValue={row.channel ?? ""} maxLength={60} /></label><label>Detalhes<textarea name="note" defaultValue={row.note ?? ""} rows={3} maxLength={2000} /></label><label>Motivo da correção<input name="reason" required minLength={3} maxLength={300} /></label><AdminSubmit className="a2-button is-secondary">Salvar correção</AdminSubmit></form></details>}
           {row.status !== "open" && <details><summary className="a2-button is-secondary">Reabrir pedido</summary><form action={correctLgpdRequest} className="boleto-form"><input type="hidden" name="id" value={row.id} /><input type="hidden" name="reopen" value="yes" /><label>Motivo<input name="reason" minLength={3} maxLength={300} required /></label><p className="form-microcopy">Mantém CPF, texto original do cliente, respostas e prazo inicial.</p><AdminSubmit className="a2-button is-secondary">Reabrir pedido</AdminSubmit></form></details>}
           <AdminManagementHistory entries={((history ?? []) as AdminHistoryEntry[]).filter(event => event.entity_id === row.id)} />
           {row.status === "open" && row.kind === "exclusao" && canAdmin && <ConfirmAction action={anonymizeCustomer} hidden={{ cpf: row.cpf, request_id: row.id }} label="Anonimizar dados" warning="A conferência exige verificar parcelas ou acordos em aberto, solicitações em andamento e o prazo de guarda. A anonimização remove nome, contatos, endereço, referências e sessões do app deste CPF em todas as lojas. Preserva o CPF e os registros financeiros obrigatórios. A operação é irreversível." confirmLabel="Confirmo a anonimização" />}
-        </ActionMenu>
+        </div></details>
       </div>
     </article>;
   };
