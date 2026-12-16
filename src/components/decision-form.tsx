@@ -72,7 +72,6 @@ export function DecisionForm({ applicationId, company, exposure, storeExposure, 
   const overLimit = Boolean(quote && exposure && exposure.open_cents + saleCents - entryCents > exposure.limit_cents);
   const reasonRequired = actionType !== "approved" || overLimit;
   const changed = saleCents !== proposedAmount || entryCents !== proposedEntry || Number(count) !== proposedInstallmentCount || rateBps !== defaultAddonRateBps;
-  const totalWithEntry = quote && paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: quote.totalCents }).find(({ label }) => label === "Total com entrada");
 
   return <section className="decision-dark-card detail-card" id="analise" tabIndex={-1} aria-labelledby="decision-title">
     <div className="form-panel-heading"><div><h2 id="decision-title">Decisão da análise</h2></div></div>
@@ -101,10 +100,7 @@ export function DecisionForm({ applicationId, company, exposure, storeExposure, 
           <small>Resumo da oferta{changed ? " · ajustada" : ""}</small>
           {quote && !entryTooHigh && !saleTooHigh ? <>
             <strong>{formatInstallmentBreakdown(Number(count), quote.totalCents, formatCents)}</strong>
-            <dl>
-              <div><dt>Total parcelado</dt><dd>{formatCents(quote.totalCents)}</dd></div>
-              {totalWithEntry && <div><dt>Total com entrada</dt><dd>{formatCents(totalWithEntry.cents)}</dd></div>}
-            </dl>
+            <dl className="decision-price-composition">{paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: quote.totalCents }).map(({ label, cents }) => <div key={label}><dt>{label}</dt><dd>{formatCents(cents)}</dd></div>)}</dl>
             <p className="form-microcopy">CET anual informado no contrato.</p>
           </> : <p>Confira valor, entrada, parcelas e taxa.</p>}
         </div>

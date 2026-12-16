@@ -48,7 +48,7 @@ export function StoreRiskOverview({ storeId, risk, ceiling, settingsHref }: {
         ? <p className="osd-muted">Nenhuma venda parcelada nos últimos 18 meses.</p>
         : <>
           <p className="osd-muted">Até três meses com vendas. O percentual mostra a parte do valor parcelado que chegou a cada faixa de atraso.</p>
-          <div className="osd-risk-table-frame"><table className="osd-risk-table">
+          <div className="osd-risk-table-frame overflow-x-auto"><table className="osd-risk-table">
             <thead><tr><th scope="col">Mês da venda</th><th scope="col">Parcelado</th><th scope="col">30+ dias</th><th scope="col">60+ dias</th><th scope="col">90+ dias</th></tr></thead>
             <tbody>{cohorts.map(row => <tr key={row.month}>
               <th scope="row">{formatMonth(row.month)}</th><td>{formatCents(row.financed_cents)}</td>

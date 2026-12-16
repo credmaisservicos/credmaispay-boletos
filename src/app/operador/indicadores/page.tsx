@@ -51,6 +51,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const sorts: Record<string, (row: StoreStat) => number> = { fichas: (row) => Number(row.forms), enviadas: (row) => Number(row.submitted), aprovacao: (row) => Number(row.approved) + Number(row.rejected) ? Number(row.approved) / (Number(row.approved) + Number(row.rejected)) : -1 };
   const order = typeof ordem === "string" && Object.hasOwn(sorts, ordem) ? ordem : "";
   const direction = direcao === "asc" ? "asc" : "desc";
+  const sortState = (key: string) => order === key ? direction === "asc" ? "ascending" : "descending" : undefined;
   const byStore = order && insights ? [...insights.by_store].sort((a, b) => (direction === "asc" ? 1 : -1) * (sorts[order](a) - sorts[order](b))) : insights?.by_store ?? [];
   const sortHref = (key: string) => `/operador/indicadores?${new URLSearchParams({ periodo: String(days), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}`;
   const monthPct = goal ? Math.round(monthCents / goal * 100) : 0;
@@ -92,7 +93,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
         </ul>}
       </AdminPanel>
       <AdminPanel title="Desempenho por loja" description="Quantidade de fichas, envios e taxa de aprovação. Selecione um cabeçalho para ordenar.">
-        {byStore.length === 0 ? <AdminEmpty title="Nenhuma ficha ou solicitação no período" /> : <AdminTable label="Indicadores por loja"><thead><tr><th>Loja</th><th><Link className="a2-text-link" href={sortHref("fichas")}>Fichas</Link></th><th><Link className="a2-text-link" href={sortHref("enviadas")}>Enviadas</Link></th><th><Link className="a2-text-link" href={sortHref("aprovacao")}>Aprovação</Link></th></tr></thead><tbody>{byStore.map((row) => <tr key={row.store_id ?? row.store}><td>{row.store_id ? <Link className="a2-text-link" href={`/operador/lojas/${row.store_id}`}>{row.store}</Link> : row.store}</td><td>{count.format(Number(row.forms))}</td><td>{count.format(Number(row.submitted))}</td><td>{Number(row.approved) + Number(row.rejected) ? pct(Number(row.approved), Number(row.approved) + Number(row.rejected)) : "—"}</td></tr>)}</tbody></AdminTable>}
+        {byStore.length === 0 ? <AdminEmpty title="Nenhuma ficha ou solicitação no período" /> : <AdminTable label="Indicadores por loja"><thead><tr><th>Loja</th><th aria-sort={sortState("fichas")}><Link className="a2-text-link" href={sortHref("fichas")}>Fichas</Link></th><th aria-sort={sortState("enviadas")}><Link className="a2-text-link" href={sortHref("enviadas")}>Enviadas</Link></th><th aria-sort={sortState("aprovacao")}><Link className="a2-text-link" href={sortHref("aprovacao")}>Aprovação</Link></th></tr></thead><tbody>{byStore.map((row) => <tr key={row.store_id ?? row.store}><td>{row.store_id ? <Link className="a2-text-link" href={`/operador/lojas/${row.store_id}`}>{row.store}</Link> : row.store}</td><td>{count.format(Number(row.forms))}</td><td>{count.format(Number(row.submitted))}</td><td>{Number(row.approved) + Number(row.rejected) ? pct(Number(row.approved), Number(row.approved) + Number(row.rejected)) : "—"}</td></tr>)}</tbody></AdminTable>}
       </AdminPanel>
       <div className="a2-two-column">
         <AdminPanel title="Horários e dias de entrada" description="Volume de solicitações por hora e dia da semana.">

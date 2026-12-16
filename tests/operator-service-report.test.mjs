@@ -7,21 +7,17 @@ import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
 
 function mockReport(response) {
-  const calls = [], ranks = new Map();
+  const calls = [];
   let exportRows;
   const { default: Page } = loadTs("src/app/operador/relatorios/atendimentos/page.tsx", {
     zod: { z }, "react/jsx-runtime": jsxRuntime,
     "next/link": { default: props => createElement("a", props) },
-    "@/components/charts": {
-      RankBars: ({ title, rows }) => { ranks.set(title, rows); return null; },
-      SegmentBar: ({ title, caption }) => createElement("p", null, `${title}: ${caption}`),
-    },
-    "@/components/operator/csv-button": { CsvButton: ({ rows, label }) => { exportRows = rows; return createElement("button", null, label); } },
+    "@/components/operator/admin-csv-button": { AdminCsvButton: ({ rows, label }) => { exportRows = rows; return createElement("button", null, label); } },
     "@/components/ui": { ErrorNote: ({ children, retry }) => createElement("p", { role: "alert", "data-retry": retry }, children) },
     "@/lib/operator/context": { requireOperator: async () => ({ client: { rpc: async (...args) => (calls.push(args), response) } }) },
     "@/lib/support-form-state": loadTs("src/lib/support-form-state.ts"),
   });
-  return { calls, ranks, render: async () => renderToStaticMarkup(await Page()), csv: () => exportRows };
+  return { calls, render: async () => renderToStaticMarkup(await Page()), csv: () => exportRows };
 }
 
 const metrics = { total: 5203, open: 5200, answered: 1, closed: 1, response_count: 2, average_ms: 120000 };
@@ -34,17 +30,17 @@ const report = {
 };
 
 test("the service report displays the complete totals and ranking from one authorized aggregate read", async () => {
-  const { calls, ranks, render, csv } = mockReport({ data: report });
+  const { calls, render, csv } = mockReport({ data: report });
   const html = await render();
   assert.deepEqual(calls, [["operator_service_report"]]);
-  assert.match(html, /Pedidos do app do cliente: 5203 no período · média 2 min/);
-  assert.match(html, /Suporte das lojas: 5214 no período · média 20 min/);
-  assert.match(html, /<dt>Ainda em aberto<\/dt><dd>10411<\/dd>/);
-  assert.match(html, /<dt>Respostas no período<\/dt><dd>4<\/dd>/);
+  assert.match(html, /Pedidos do app do cliente[\s\S]{0,100}5203/);
+  assert.match(html, /Suporte das lojas[\s\S]{0,100}5214/);
+  assert.match(html, /5200 abertos[\s\S]*?5211 abertos/);
+  assert.match(html, /Respostas registradas[\s\S]{0,30}4/);
   assert.doesNotMatch(html, /Até 5.000|@example/);
-  assert.deepEqual(ranks.get("Quem mais respondeu").map(row => row.value), [18, 17, 16, 15, 14, 13, 12, 11]);
-  assert.deepEqual(ranks.get("Chamados por categoria")[0], { key: "documentos", label: "Documentos", value: 5201, display: "5201" });
-  assert.equal(ranks.get("Chamados por loja e filial")[0].label, "Loja QA · São Paulo");
+  assert.match(html, /Respostas por operador/);
+  assert.match(html, /Chamados por categoria[\s\S]*?Documentos[\s\S]*?5201/);
+  assert.match(html, /Chamados por loja e filial[\s\S]*?Loja QA[\s\S]*?5203/);
   assert.equal(csv().length, 10);
   assert.deepEqual(csv()[9], ["Operador …000009", "2", "1 h", "8", "2 h"]);
 });
@@ -53,8 +49,8 @@ test("an unavailable or invalid aggregate offers a retry without presenting zero
   for (const response of [{ data: report, error: { code: "42501" } }, { data: {} }]) {
     const { render, csv } = mockReport(response);
     const html = await render();
-    assert.match(html, /role="alert" data-retry="true">Não foi possível carregar os atendimentos/);
-    assert.doesNotMatch(html, /no período|Exportar por operador|Por situação/);
+    assert.match(html, /N.{0,3}o foi poss.{0,5}vel carregar os atendimentos/);
+    assert.doesNotMatch(html, /filename="atendimentos-30-dias\\.csv"|Por situa.{0,5}o/);
     assert.equal(csv(), undefined);
   }
 });

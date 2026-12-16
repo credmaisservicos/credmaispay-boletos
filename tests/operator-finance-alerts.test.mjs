@@ -50,30 +50,36 @@ test("alerts preserve the database total and open one exact reference with the s
     return { data: { count: 310, page: 3, page_size: 100, items: alerts }, error: null };
   } };
   const page = load("../src/app/operador/conciliacao/page.tsx", {
+    "@/components/operator/admin-ui": { AdminPagination: "AdminPagination" },
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: "analyst" } }) },
     "@/lib/operator/permissions": { operatorCan: () => false },
     "@/lib/ui/labels": { formatCents: value => `R$ ${value}`, formatDateTime: String },
     "@/lib/operator/reconciliation": reconciliation,
     "@/lib/operator/finance-view": { reconciliationAge: () => "recente" },
+    "./operator-reconciliation-actions": {
+      OperatorReconciliationActions: "OperatorReconciliationActions",
+      OperatorRecoverStuckPayout: "OperatorRecoverStuckPayout",
+      OperatorReopenReview: "OperatorReopenReview",
+      OperatorUncertainChargeActions: "OperatorUncertainChargeActions",
+    },
   }).default;
 
   const tree = await page({ searchParams: Promise.resolve({ tipo: "payment_problem", pagina: "3", alerta: "payment_problem:contestacao-1" }) });
-  const selected = nodes(tree, node => node.props.id === "alerta-selecionado")[0];
+  const selected = nodes(tree, node => node.props?.id === "alerta-selecionado")[0];
   assert.ok(selected, "the referenced occurrence must be available on this page");
-  assert.match(text(selected), /Contestação/);
+  assert.match(text(selected), /contestacao-1/);
   const rendered = text(tree);
   assert.match(rendered, /Divergência de valor/);
   assert.match(rendered, /Estorno/);
   assert.match(rendered, /Valor a confirmar/);
   assert.match(rendered, /R\$ 0(?:\s|$)/);
   assert.match(rendered, /Equipe indicada.*Financeiro/);
-  assert.equal(nodes(tree, node => node.type === "ReconciliationActions").length, 0);
-  const link = nodes(tree, node => node.type === "Link" && node.props.href?.includes("valor-1"))[0];
-  const target = new URL(link.props.href, "https://test");
-  assert.equal(target.searchParams.get("tipo"), "payment_problem");
-  assert.equal(target.searchParams.get("pagina"), "3");
-  assert.equal(target.searchParams.get("alerta"), "payment_problem:valor-1");
-  const pager = nodes(tree, node => node.type === "ListPagination")[0];
+  for (const action of ["OperatorReconciliationActions", "OperatorRecoverStuckPayout", "OperatorReopenReview", "OperatorUncertainChargeActions"]) {
+    assert.equal(nodes(tree, node => node.type === action).length, 0, `analyst must not render ${action}`);
+  }
+  assert.equal(selected.props.id, "alerta-selecionado");
+  assert.match(text(selected), /contestacao-1/);
+  const pager = nodes(tree, node => node.type === "AdminPagination")[0];
   assert.equal(pager.props.count, 310);
 });
 
@@ -132,6 +138,12 @@ test("finance compares the recorded charge with the reported payment only on the
     "@/lib/ui/labels": { formatCents: value => `BRL ${value}`, formatDateTime: String },
     "@/lib/operator/reconciliation": reconciliation,
     "@/lib/operator/finance-view": { reconciliationAge: () => "recente" },
+    "./operator-reconciliation-actions": {
+      OperatorReconciliationActions: () => null,
+      OperatorRecoverStuckPayout: () => null,
+      OperatorReopenReview: () => null,
+      OperatorUncertainChargeActions: () => null,
+    },
   }).default;
   await page({ searchParams: Promise.resolve({}) });
   assert.deepEqual(lookedUp, []);

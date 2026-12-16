@@ -61,6 +61,7 @@ function load(path, overrides = {}) {
     if (Object.hasOwn(overrides, name)) return overrides[name];
     if (name === "react/jsx-runtime") return require(name);
     if (name === "next/link") return { __esModule: true, default: "Link" };
+    if (name === "./operator-preapproval-disclosure") return components;
     if (name === "lucide-react" || name.startsWith("@/components/")) return components;
     if (name === "@/lib/billing/payment-terms") return terms;
     if (name === "@/lib/billing/buyer-company") return load("../src/lib/billing/buyer-company.ts", { "@/lib/validation/cnpj": cnpj });
@@ -201,7 +202,7 @@ test("preapproval filters reject inherited keys before querying", async () => {
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },
     "@/components/list-pagination": { positivePage: () => 1, ListPagination: "ListPagination" },
     "./copy-message": {},
-    "./pre-aprovados.css": {},
+    "./operator-preapprovals.css": {},
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-06", formatCents: String, formatCpf: String, formatDateTime: String, formatDay: String },
     "@/lib/ui/search-params.mjs": { queryText: storeQueryText },
   }).default;
@@ -218,13 +219,14 @@ for (const fail of ["authors", "changes"]) test(`settings history keeps a recove
     "../settings-page-heading": { SettingsPageHeading: "SettingsPageHeading" },
     "@/app/actions/settings-revert": { revertSettingsChange: () => {} },
     "@/lib/operator/settings-history": { REVERTIBLE_SETTINGS: new Set() },
+    "@/lib/ui/labels": { AUDIT_EVENT_LABELS: {}, formatDateTime: String },
     "../settings-actions": { ConfirmButton: "ConfirmButton" },
     "@/components/list-pagination": { positivePage: () => 1, ListPagination: "ListPagination" },
     "@/lib/ui/search-params.mjs": { queryText: storeQueryText },
   }).default;
   const tree = await Page({ searchParams: Promise.resolve({}) });
-  assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length);
-  if (fail === "authors") assert.equal(nodes(tree, node => node.type === "li").length, 1);
+  assert.ok(nodes(tree, node => node.type === "AdminAlert" && node.props.tone === (fail === "authors" ? "warning" : "danger")).length);
+  if (fail === "authors") assert.equal(nodes(tree, node => node.type === "tr").length, 2);
 });
 
 test("settings history keeps filters when paging and does not undo a unit fee from this screen", async () => {
@@ -253,7 +255,7 @@ test("settings history keeps filters when paging and does not undo a unit fee fr
   const tree = await Page({ searchParams: Promise.resolve({ origem: "store", pessoa: actor, pagina: "2" }) });
   assert.match(JSON.stringify(tree), /Filial QA/);
   assert.equal(nodes(tree, node => node.type === "ConfirmButton").length, 0);
-  assert.equal(nodes(tree, node => node.type === "ListPagination")[0].props.href(1), `/operador/configuracoes/historico?pagina=1&origem=store&pessoa=${actor}`);
+  assert.equal(nodes(tree, node => node.type === "AdminPagination")[0].props.href(1), `/operador/configuracoes/historico?pagina=1&origem=store&pessoa=${actor}`);
 });
 
 async function newApplicationPage(failure, params = {}, tables = {}, identity = { storeId: "store-1", userId: "user-1" }) {

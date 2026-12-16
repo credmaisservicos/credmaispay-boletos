@@ -79,7 +79,6 @@ export function OperatorCreditDecision(props: Props) {
   const storeOverLimit = Boolean(quote && storeExposure && storeExposure.open_cents + saleCents - entryCents > storeExposure.limit_cents);
   const reasonRequired = action !== "approved" || cpfOverLimit;
   const invalid = (action === "approved" && (!quote || saleTooHigh || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (reasonRequired && reason.trim().length < 3);
-  const totalWithEntry = validQuote && paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents }).find(({ label }) => label === "Total com entrada");
 
   useEffect(() => {
     const onRequest = (event: Event) => {
@@ -138,7 +137,7 @@ export function OperatorCreditDecision(props: Props) {
         {entryTooHigh && <p className="a2-alert is-danger" role="alert">A entrada precisa ser menor que {cashPrice != null ? `o preço à vista de ${money(cashPrice)}` : "o valor aprovado"}.</p>}
         {saleTooHigh && <p className="a2-alert is-danger" role="alert">O valor aprovado não pode ultrapassar o valor solicitado.</p>}
         <section className="a2-offer-preview" aria-live="polite"><span>Resumo da oferta</span><strong>{validQuote ? formatInstallmentBreakdown(Number(count), validQuote.totalCents, money) : "Confira os valores"}</strong>
-          {validQuote && <dl><div><dt>Total parcelado</dt><dd>{money(validQuote.totalCents)}</dd></div>{totalWithEntry && <div><dt>Total com entrada</dt><dd>{money(totalWithEntry.cents)}</dd></div>}{commitment !== null && <div><dt>Comprometimento da renda</dt><dd>{commitment}%</dd></div>}</dl>}
+          {validQuote && <dl className="a2-price-composition">{paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents }).map(({ label, cents }) => <div key={label}><dt>{label}</dt><dd>{money(cents)}</dd></div>)}{commitment !== null && <div><dt>Comprometimento da renda</dt><dd>{commitment}%</dd></div>}</dl>}
           <small>CET anual informado no contrato.</small><div className="a2-installment-presets" role="group" aria-label="Simular parcelas">{[3, 6, 9, 12, 18, 24].filter((value) => value <= maxInstallments).map((value) => <button key={value} type="button" aria-pressed={Number(count) === value} onClick={() => setCount(String(value))}>{value}×</button>)}</div>
         </section>
         <label className="a2-field">Aprovação válida até<input name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /><small>A loja pode concluir a venda até essa data.</small></label>

@@ -132,6 +132,7 @@ test("the closing view shows matched totals and gives each missing record a scop
   }).outputText;
   const imports = {
     "react/jsx-runtime": jsx, "next/link": { default: "a" },
+    "@/components/operator/admin-ui": new Proxy({}, { get: (_target, key) => String(key) }),
     "@/components/list-pagination": { positivePage: () => 1, ListPagination: () => null },
     "@/components/ui": { ErrorNote: "div" },
     "@/components/ui/data-table": loadTs("src/components/ui/data-table.tsx", { "react/jsx-runtime": jsx }),
@@ -147,9 +148,9 @@ test("the closing view shows matched totals and gives each missing record a scop
   const module = { exports: {} };
   new Function("require", "module", "exports", output)((id) => imports[id], module, module.exports);
   const html = renderToStaticMarkup(await module.exports.ClosingReconciliation({ month: "2026-10" }));
-  assert.match(html, /Asaas nos pares comparáveis<\/dt><dd>1000/);
-  assert.match(html, /Total bruto nos recibos Asaas<\/a> · 1015/);
-  assert.match(html, /1 sem par comprovado/);
+  assert.match(html, /label="Asaas \u00b7 pares compar\u00e1veis" value="1000"/);
+  assert.match(html, /Total bruto nos recibos Asaas<\/a>: 1015/);
+  assert.match(html, /1 sem par/);
   assert.match(html, /referencia=pay_open/);
   assert.doesNotMatch(html, /pay_matched/);
 });

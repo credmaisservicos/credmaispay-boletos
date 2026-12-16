@@ -17,7 +17,7 @@ export async function PortfolioRollRate({ client, filters }: { client: SupabaseC
         <summary>{formatMonth(period.previous_month)} a {formatMonth(period.next_month)} · {period.unit_count ? `${period.unit_count} unidade(s)` : "Sem duas capturas"}</summary>
         <div className="orr-content">
           {period.unit_count === 0 ? <p className="orr-note">Este recorte ainda não tem capturas nos dois meses.</p> : period.transitions.length === 0 ? <p className="orr-note">As unidades observadas não tinham parcelas em aberto na captura de origem.</p>
-            : <><div className="orr-table-frame"><table className="a2-table">
+            : <><div className="orr-table-frame overflow-x-auto"><table className="a2-table">
               <thead><tr><th>Origem</th><th>Destino</th><th>Parcelas</th><th>% da faixa de origem</th><th>Saldo na origem</th></tr></thead>
               <tbody>{rollRateRows(period.transitions).map(row => <tr key={`${row.source_bucket}-${row.destination_bucket}`}>
                 <td>{buckets[row.source_bucket]}</td><td>{buckets[row.destination_bucket]}</td><td>{row.item_count}</td>

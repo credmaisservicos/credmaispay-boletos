@@ -726,8 +726,8 @@ test("street form: valid and empty money still go through", async () => {
 // 17 — confirmed in Next 16 (preview, Edge): the uncontrolled reply box and selects of request A followed the click to B
 test("each request detail is its own instance and a typed reply asks before being dropped", () => {
   const page = readFileSync(src("app/operador/atendimentos/page.tsx"), "utf8");
-  assert.match(page, /const detail = \(row: CustomerRequestRow\) => <section key=\{row\.id\} id="detalhe"/);
-  assert.match(page, /<ReplyDraftGuard \/>/);
+  assert.match(page, /const detail = \(row: CustomerRequestRow\) => \{[\s\S]*?return <AdminPanel key=\{row\.id\}/);
+  assert.match(page, /<AdminReplyDraftGuard \/>/);
   const guard = readFileSync(src("components/operator/reply-draft-guard.tsx"), "utf8");
   assert.match(guard, /textarea\[name=response\]/);
   assert.match(guard, /window\.confirm\(/);

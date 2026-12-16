@@ -15,6 +15,7 @@ function load(path, overrides = {}) {
     if (name.endsWith(".css")) return {};
     if (name === "react/jsx-runtime" || name === "zod") return require(name);
     if (name === "next/link") return { __esModule: true, default: "Link" };
+    if (name === "@/lib/operator/system-module") return load("../src/lib/operator/system-module.ts");
     if (name === "lucide-react" || name.startsWith("@/components/") || name.startsWith("@/app/actions/")) return components;
     throw Error(`Unexpected import ${name}`);
   }, module, module.exports);
@@ -23,7 +24,7 @@ function load(path, overrides = {}) {
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap(item => nodes(item, predicate));
   if (!tree || typeof tree !== "object") return [];
-  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
+  return [...(predicate(tree) ? [tree] : []), ...Object.values(tree.props ?? {}).flatMap(value => nodes(value, predicate))];
 }
 const text = tree => Array.isArray(tree) ? tree.map(text).join(" ") : tree && typeof tree === "object" ? text(tree.props?.children) : String(tree ?? "");
 const notifications = load("../src/lib/ui/notifications.ts");
@@ -69,12 +70,18 @@ test("invalid notification types never reach database filters", async () => {
 });
 test("notification pages forward their selected type to the shared list", async () => {
   for (const area of ["loja", "operador"]) {
+    const filtered = [];
+    const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data: [], count: 0, error: null }) : (...args) => { if (key === "in") filtered.push(args); return query; } });
     const page = load(`../src/app/${area}/notificacoes/page.tsx`, {
       "@/lib/store/context": { requireStore: async () => ({ client: {} }) },
-      "@/lib/operator/context": { requireOperator: async () => ({ client: {} }) },
+      "@/lib/operator/context": { requireOperator: async () => ({ client: { from: () => query } }) },
+      "@/lib/ui/notifications": notifications,
+      "@/lib/store/list-filters": { storeListPage },
+      "@/lib/ui/labels": { formatDay: String },
     }).default;
     const tree = await page({ searchParams: Promise.resolve({ tipo: "financeiro" }) });
-    assert.equal(nodes(tree, node => node.props?.type === "financeiro").length, 1);
+    if (area === "loja") assert.equal(nodes(tree, node => node.props?.type === "financeiro").length, 1);
+    else assert.deepEqual(filtered[0], ["event_type", notifications.NOTIFICATION_TYPES.find(item => item.key === "financeiro").events]);
   }
 });
 test("notification actions preserve validated folder, type and page without changing bulk-read scope", async () => {
@@ -121,7 +128,8 @@ for (const [route, column, other] of [["painel", "vendido", "recebido"], ["indic
     const tree = await reportPage(route, { ordem: column, direcao: "asc", q: "Loja", periodo: "90", pagina: "2" });
     const header = nodes(tree, node => node.type === "th" && node.props["aria-sort"] === "ascending")[0];
     assert.ok(header, "ascending sort must have accessible state");
-    const sortedRows = nodes(tree, node => node.type === "tbody")[0].props.children;
+    const tableLabel = route === "painel" ? "Resultados financeiros por loja" : route === "indicadores" ? "Indicadores por loja" : "Indicadores de saúde por loja";
+    const sortedRows = nodes(nodes(tree, node => node.type === "AdminTable" && node.props.label === tableLabel)[0], node => node.type === "tbody")[0].props.children;
     assert.match(text(sortedRows[0]), /Loja A/);
     const same = new URL(nodes(header, node => node.type === "Link")[0].props.href, "https://test");
     assert.equal(same.searchParams.get("direcao"), "desc");
@@ -132,37 +140,35 @@ for (const [route, column, other] of [["painel", "vendido", "recebido"], ["indic
     assert.equal(new URL(fresh.props.href, "https://test").searchParams.get("direcao"), "desc");
     const descending = await reportPage(route, { ordem: column, direcao: "invalid" });
     assert.ok(nodes(descending, node => node.type === "th" && node.props["aria-sort"] === "descending").length);
-    assert.match(text(nodes(descending, node => node.type === "tbody")[0].props.children[0]), /Loja B/);
+    const descendingTable = nodes(descending, node => node.type === "AdminTable" && node.props.label === tableLabel)[0];
+    assert.match(text(nodes(descendingTable, node => node.type === "tbody")[0].props.children[0]), /Loja B/);
   });
 }
 test("hour bars expose their values to keyboard and assistive technology", async () => {
   const tree = await reportPage("indicadores", {});
-  const bars = nodes(tree, node => node.props.className === "hour-bars is-large")[0];
-  const point = bars.props.children[0];
-  assert.equal(point.props.tabIndex, 0);
-  assert.match(point.props["aria-label"], /9h.*3/);
-  assert.equal(point.props["data-tip"], point.props["aria-label"]);
+  const hours = nodes(tree, node => node.type === "AdminTable" && node.props.label === "Solicitações por hora")[0];
+  assert.ok(hours, "hourly values remain available in a labelled table");
+  assert.match(text(hours.props.children), /09\s*:\s*00/);
+  assert.match(text(hours.props.children), /3/);
 });
 test("dashboard pagination, search and period controls retain sorting", async () => {
   const many = Array.from({ length: 25 }, (_, index) => ({ ...rows[0], store_id: String(index), store_name: `Loja ${index}`, sold_cents: index }));
   const tree = await reportPage("painel", { ordem: "vendido", direcao: "asc", q: "Loja", periodo: "90" }, many);
-  const pagination = nodes(tree, node => node.type === "ListPagination")[0];
+  const pagination = nodes(tree, node => node.type === "AdminPagination")[0];
   const next = new URL(pagination.props.href(2), "https://test");
   assert.equal(next.searchParams.get("direcao"), "asc");
   assert.equal(next.searchParams.get("q"), "Loja");
   assert.equal(next.searchParams.get("pagina"), "2");
-  const period = nodes(tree, node => node.type === "PeriodFilter")[0].props;
-  assert.equal(period.params.direcao, "asc");
-  assert.equal(period.params.q, "Loja");
-  const search = nodes(tree, node => node.props.className === "dashboard-store-search")[0];
+  const period = nodes(tree, node => node.type === "form" && node.props.className === "a2-filter-form")[0];
+  assert.equal(nodes(period, node => node.type === "input" && node.props.name === "direcao")[0].props.value, "asc");
+  assert.equal(nodes(period, node => node.type === "input" && node.props.name === "q")[0].props.value, "Loja");
+  const search = nodes(tree, node => node.type === "form" && node.props.action === "/operador/painel#lojas")[0];
   assert.equal(nodes(search, node => node.type === "input" && node.props.name === "direcao")[0].props.value, "asc");
 });
-test("dashboard keeps its primary action visible and secondary actions in a menu", async () => {
+test("dashboard keeps its primary action and export reachable in the heading", async () => {
   const tree = await reportPage("painel", {});
-  const nav = nodes(tree, node => node.type === "nav" && node.props["aria-label"] === "Atalhos do painel")[0];
-  const menu = nodes(nav, node => node.type === "ActionMenu" && node.props.label === "Mais ações")[0];
-  assert.ok(menu);
-  assert.equal(menu.props.title, "Ações do painel");
-  assert.equal(nodes(menu, node => node.type === "Link").length, 4);
-  assert.equal(nodes(nav, node => node.type === "Link" && node.props.className === "button-primary")[0].props.href, "/operador/caixa");
+  const heading = nodes(tree, node => node.type === "AdminHeading")[0];
+  const actions = nodes(heading.props.actions, node => ["Link", "a"].includes(node.type));
+  assert.ok(actions.some(node => node.props.href === "/operador/caixa"));
+  assert.ok(actions.some(node => node.props.href.startsWith("/operador/painel/exportar")));
 });

@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { findSettings, SETTINGS_SECTIONS } from "../src/app/operador/configuracoes/sections.ts";
 import { readFileSync } from "node:fs";
@@ -12,8 +12,9 @@ test("settings search ignores accents, matches keywords, and keeps every option"
 
 test("settings shows category links without requiring expansion", () => {
   const source = readFileSync(new URL("../src/app/operador/configuracoes/page.tsx", import.meta.url), "utf8");
-  const menu = readFileSync(new URL("../src/app/operador/configuracoes/settings-sidebar.tsx", import.meta.url), "utf8");
-  assert.match(source, /className="settings-overview-card"/);
-  assert.match(menu, /<ul>\{items\.map/);
-  assert.doesNotMatch(source + menu, /<details/);
+  const directory = readFileSync(new URL("../src/app/operador/configuracoes/settings-directory.tsx", import.meta.url), "utf8");
+  assert.match(source, /SettingsDirectory/);
+  assert.match(directory, /a2-settings-grid/);
+  assert.match(directory, /<Link key=\{section\.slug\}/);
+  assert.doesNotMatch(source + directory, /<details/);
 });

@@ -107,15 +107,16 @@ function nodes(tree, predicate) {
 for (const [path, component, values, props] of [
   ["custos/expense-form", "ExpenseForm", expense, { month: "2026-11", returnParams: { q: "internet", pagina: "2" } }],
   ["prospeccao/prospect-form", "ProspectForm", prospect, { owners: [{ user_id: id, email: "Admin", active: true, operator_role: "admin" }], currentUser: id, returnParams: { filtro: "encerrados" } }],
-  ["comunicados/announcement-form", "AnnouncementForm", announcement, { segments: ["moveis"], stores: [{ id, name: "Loja" }] }],
+  ["comunicados/operator-announcement-composer", "OperatorAnnouncementComposer", announcement, { segments: ["moveis"], stores: [{ id, name: "Loja" }] }],
   ["equipe/invite-form", "OperatorInviteForm", invitation, { view: "desativados" }],
 ]) {
   test(`${component} renders submitted defaults and an accessible error`, () => {
     const noop = () => {};
     const imports = {
-      react: { useActionState: () => [{ values, message: "Erro recuperável" }, noop] },
+      react: { useActionState: () => [{ values, message: "Erro recuperável" }, noop], useState: initial => [initial, noop], useEffect: noop },
       "next/navigation": { unstable_rethrow: require("next/navigation").unstable_rethrow },
       "@/components/pending-submit": { PendingSubmit: "PendingSubmit" },
+      "@/components/operator/admin-form-controls": { AdminSubmit: "AdminSubmit" }, "lucide-react": { Bell: "Bell" },
       "@/app/actions/operator-modules": { saveOperatorExpense: noop, saveOperatorProspect: noop },
       "@/app/actions/operator-tools": { createAnnouncement: noop }, "@/app/actions/operator-team": { inviteOperator: noop },
       "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: { admin: "Administrador", analyst: "Analista", finance: "Financeiro" } },
@@ -128,16 +129,17 @@ for (const [path, component, values, props] of [
       if (["id", "q", "pagina", "mes", "filtro"].includes(name)) continue;
       const input = nodes(tree, node => ["input", "select", "textarea"].includes(node.type) && node.props.name === name)[0];
       assert.ok(input, name);
-      assert.equal(name === "email" && component === "AnnouncementForm" ? input.props.defaultChecked : input.props.defaultValue, name === "email" && component === "AnnouncementForm" ? true : value);
+      assert.equal(name === "email" && component === "OperatorAnnouncementComposer" ? input.props.defaultChecked : input.props.defaultValue, name === "email" && component === "OperatorAnnouncementComposer" ? true : value);
     }
   });
   test(`${component} preserves transport-failed drafts and rethrows framework redirects`, async () => {
     let reducer;
     const offline = async () => { throw Error("offline"); };
     const imports = {
-      react: { useActionState: action => { reducer = action; return [{}, "submit"]; } },
+      react: { useActionState: action => { reducer = action; return [{}, "submit"]; }, useState: initial => [initial, () => {}], useEffect() {} },
       "next/navigation": { unstable_rethrow: require("next/navigation").unstable_rethrow },
       "@/components/pending-submit": { PendingSubmit: "PendingSubmit" },
+      "@/components/operator/admin-form-controls": { AdminSubmit: "AdminSubmit" }, "lucide-react": { Bell: "Bell" },
       "@/app/actions/operator-modules": { saveOperatorExpense: offline, saveOperatorProspect: offline },
       "@/app/actions/operator-tools": { createAnnouncement: offline }, "@/app/actions/operator-team": { inviteOperator: offline },
       "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {} },
@@ -182,6 +184,8 @@ function callerPage(route, userId, params = {}, role = "admin") {
   const imports = {
     "next/link": { __esModule: true, default: "Link" }, "lucide-react": components,
     "@/lib/operator/context": { requireOperatorPermission: context, requireOperator: context },
+    "@/lib/access-review": { loadAccessReview: async () => null },
+    "@/lib/module-exports": { moduleExportHref: () => "/operador/exportar-modulos" },
     "@/components/list-pagination": { positivePage: value => Number(value ?? 1), ListPagination: "ListPagination" },
     "@/lib/queries/batch": load("../src/lib/queries/batch.ts", { "server-only": {} }),
     "@/lib/commercial-reporting": commercial, "@/lib/operator-modules": modules, "@/lib/operator/permissions": { OPERATOR_ROLE_LABELS: {}, operatorCan: role => role === "admin" },
@@ -212,6 +216,7 @@ for (const [route, component] of [["custos", "ExpenseForm"], ["prospeccao", "Pro
     const imports = {
       react: { useActionState: () => [state, "submit"] }, "next/navigation": { unstable_rethrow() {} },
       "@/components/pending-submit": { PendingSubmit: "PendingSubmit" }, "@/app/actions/operator-modules": {},
+      "@/components/operator/admin-form-controls": { AdminSubmit: "AdminSubmit" },
       "@/lib/operator-modules": modules, "@/lib/commercial-reporting": commercial,
     };
     const render = load(`../src/app/operador/${route}/${route === "custos" ? "expense" : "prospect"}-form.tsx`, imports)[component];
@@ -223,7 +228,7 @@ for (const [route, component] of [["custos", "ExpenseForm"], ["prospeccao", "Pro
   });
 }
 test("announcement and invitation callers reset drafts across signed-in operators", async () => {
-  for (const [route, component] of [["comunicados", "AnnouncementForm"], ["equipe", "OperatorInviteForm"]]) {
+  for (const [route, component] of [["comunicados", "OperatorAnnouncementComposer"], ["equipe", "TeamInviteForm"]]) {
     const a = nodes(await callerPage(route, "operator-a"), node => node.type === component)[0];
     const b = nodes(await callerPage(route, "operator-b"), node => node.type === component)[0];
     assert.ok(a.key);
@@ -233,11 +238,11 @@ test("announcement and invitation callers reset drafts across signed-in operator
 
 test("read-only operator receives exact announcement totals and pagination without loading all store options", async () => {
   const tree = await callerPage("comunicados", "operator-a", { pagina: "3" }, "finance");
-  assert.equal(nodes(tree, node => node.type === "AnnouncementForm").length, 0);
-  const [pager] = nodes(tree, node => node.type === "ListPagination");
+  assert.equal(nodes(tree, node => node.type === "OperatorAnnouncementComposer").length, 0);
+  const [pager] = nodes(tree, node => node.type === "AdminPagination");
   assert.equal(pager.props.count, 101);
   assert.equal(pager.props.page, 3);
-  assert.equal(pager.props.href(2), "/operador/comunicados?pagina=2#comunicados-enviados");
+  assert.equal(pager.props.href(2), "/operador/comunicados?pagina=2#historico");
 });
 
 test("announcement edits and cancellations preserve the validated page and reauthorize the administrator", async () => {

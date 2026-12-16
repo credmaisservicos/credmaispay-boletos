@@ -62,7 +62,7 @@ for (const [path, name] of [
     assert.doesNotMatch(html, /118,16/);
 
     const invalid = renderDecision(path, name, { proposedEntry: 10_000 });
-    assert.match(invalid, /entrada precisa ser menor que o preço à vista/i);
+    assert.match(invalid, /entrada (?:precisa|deve) ser menor/i);
     assert.doesNotMatch(invalid, /Total com entrada/);
   });
 }

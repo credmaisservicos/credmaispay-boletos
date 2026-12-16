@@ -20,7 +20,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
   const summaries = await loadSettingsSummaries(client);
   const visibleSummaries = Object.fromEntries(SETTINGS_SECTIONS.map(({ slug }) => [slug, summaries[slug]])) as Partial<Record<SettingsSection, string>>;
   return <AdminScreen>
-    <AdminHeading title="Configura??es" description="Encontre as regras pelo assunto e abra apenas o ajuste necess?rio." />
+    <AdminHeading title="Configurações" description="Encontre as regras pelo assunto e abra apenas o ajuste necessário." />
     <SettingsDirectory summaries={visibleSummaries} />
   </AdminScreen>;
 }

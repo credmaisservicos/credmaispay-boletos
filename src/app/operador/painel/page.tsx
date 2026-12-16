@@ -80,6 +80,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const sorts: Record<string, (row: StoreRow) => number> = { vendido: (row) => row.sold_cents, recebido: (row) => row.received_cents, aberto: (row) => row.open_cents, vencido: (row) => row.overdue_cents, aprovacao: (row) => row.approved + row.rejected ? row.approved / (row.approved + row.rejected) : -1 };
   const order = typeof params.ordem === "string" && Object.hasOwn(sorts, params.ordem) ? params.ordem : "";
   const direction = params.direcao === "asc" ? "asc" : "desc";
+  const sortState = (key: string) => order === key ? direction === "asc" ? "ascending" : "descending" : undefined;
   const matched = rows.filter((row) => normalized(row.store_name).includes(normalized(search)));
   const filtered = order ? [...matched].sort((a, b) => (direction === "asc" ? 1 : -1) * (sorts[order](a) - sorts[order](b))) : matched;
   const pages = Math.max(1, Math.ceil(filtered.length / 20));
@@ -121,6 +122,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
 
     <AdminPanel title="Resultados" description={`Período: ${period.label}. Dados desde ${formatDay(since)}; consulta em ${formatDateTime(new Date().toISOString())}.`}>
       <form className="a2-filter-form" method="get">
+        {search && <input type="hidden" name="q" value={search} />}{order && <><input type="hidden" name="ordem" value={order} /><input type="hidden" name="direcao" value={direction} /></>}
         <label className="a2-field" htmlFor="dashboard-period"><span>Período</span><select id="dashboard-period" name="periodo" defaultValue={customDays ? "custom" : period.key}>{PERIODS.map((item) => <option value={item.key} key={item.key}>{item.label}</option>)}<option value="custom">Desde uma data</option></select></label>
         <label className="a2-field" htmlFor="dashboard-since"><span>Data inicial</span><input id="dashboard-since" type="date" name="desde" min={addDays(today, -730)} max={addDays(today, -1)} defaultValue={customDays ? customStart : ""} /></label>
         <button className="a2-button is-primary" type="submit">Aplicar período</button>
@@ -157,12 +159,13 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     {!error && <AdminPanel title="Resultados por loja" description={`${filtered.length} loja(s) · busca, ordenação e paginação aplicadas nesta lista.`}>
       <form className="a2-filter-form" method="get" action="/operador/painel#lojas">
         {Object.entries(periodQuery).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+        {order && <><input type="hidden" name="ordem" value={order} /><input type="hidden" name="direcao" value={direction} /></>}
         <label className="a2-field" htmlFor="dashboard-store"><span>Buscar loja</span><input id="dashboard-store" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Nome da loja" /></label>
         <button className="a2-button is-primary" type="submit">Buscar</button>{search && <Link className="a2-button" href={`/operador/painel?${new URLSearchParams(periodQuery)}#lojas`}>Limpar</Link>}
       </form>
       {rows.length >= 1000 && <AdminAlert tone="warning">A consulta atingiu o limite de 1.000 lojas; confira o recorte nos relatórios.</AdminAlert>}
       {visible.length === 0 ? <AdminEmpty title={search ? "Nenhuma loja encontrada" : "Nenhuma loja cadastrada"} /> : <AdminTable label="Resultados financeiros por loja">
-        <thead><tr><th>Loja</th><th>Solicitações</th><th><Link className="a2-text-link" href={sortHref("aprovacao")}>Aprovação</Link></th><th>Tempo médio</th><th>Vendas</th><th><Link className="a2-text-link" href={sortHref("vendido")}>Vendido</Link></th><th><Link className="a2-text-link" href={sortHref("recebido")}>Recebido</Link></th><th><Link className="a2-text-link" href={sortHref("aberto")}>Em aberto</Link></th><th><Link className="a2-text-link" href={sortHref("vencido")}>Vencido</Link></th><th>Antecipações a enviar</th></tr></thead>
+        <thead><tr><th>Loja</th><th>Solicitações</th><th aria-sort={sortState("aprovacao")}><Link className="a2-text-link" href={sortHref("aprovacao")}>Aprovação</Link></th><th>Tempo médio</th><th>Vendas</th><th aria-sort={sortState("vendido")}><Link className="a2-text-link" href={sortHref("vendido")}>Vendido</Link></th><th aria-sort={sortState("recebido")}><Link className="a2-text-link" href={sortHref("recebido")}>Recebido</Link></th><th aria-sort={sortState("aberto")}><Link className="a2-text-link" href={sortHref("aberto")}>Em aberto</Link></th><th aria-sort={sortState("vencido")}><Link className="a2-text-link" href={sortHref("vencido")}>Vencido</Link></th><th>Antecipações a enviar</th></tr></thead>
         <tbody>{visible.map((row) => <tr key={row.store_id}><td><Link className="a2-text-link" href={`/operador/lojas/${row.store_id}`}>{row.store_name}</Link>{!row.store_active && <small>Suspensa</small>}</td><td>{integer.format(row.applications)}{row.cancelled > 0 && <small>{integer.format(row.cancelled)} cancelada(s)</small>}</td><td>{percent(row.approved, row.approved + row.rejected)}<small>{row.approved} de {row.approved + row.rejected}</small></td><td>{minutes(row.avg_review_minutes)}</td><td>{integer.format(row.sales)}</td><td>{formatCents(row.sold_cents)}</td><td>{formatCents(row.received_cents)}<small>Saldo {formatCents(row.credmais_share_cents)}</small></td><td>{formatCents(row.open_cents)}</td><td>{formatCents(row.overdue_cents)}<small>{percent(row.overdue_cents, row.open_cents)}</small></td><td>{formatCents(row.payout_pending_cents)}</td></tr>)}</tbody>
       </AdminTable>}
       <AdminPagination page={page} count={filtered.length} pageSize={20} href={pageHref} label="Páginas de lojas" />

@@ -76,7 +76,7 @@ test("Treasury shows only the money of the app and keeps demo numbers out", asyn
   assert.deepEqual(filters.find(([method]) => method === "eq"), ["eq", "status", "completed"]);
   assert.doesNotMatch(page, /Disponível no Asaas/);
   assert.match(page, /Sem histórico comparável/);
-  assert.match(page, /Calendário de vencimentos futuros/);
+  assert.match(page, /vencimentos futuros|Sem vencimentos futuros/);
   assert.equal(calls.filter(name => name === "operator_treasury_horizons").length, 1);
   preview = true;
   const demo = await render();

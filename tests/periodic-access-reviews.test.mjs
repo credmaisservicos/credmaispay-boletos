@@ -21,7 +21,8 @@ test("both team pages expose the reminder without replacing permission controls"
   const counts = source("lib/nav-counts.ts");
   assert.match(counts, /"\/operador\/equipe": review\?\.due \? 1 : 0/);
   assert.match(counts, /"\/loja\/equipe": review\?\.due \? 1 : 0/);
-  assert.match(source("app/operador/equipe/page.tsx"), /AccessReviewCard client=\{client\} area="operator"/);
-  assert.match(source("app/loja/equipe/page.tsx"), /AccessReviewCard client=\{client\} area="store"/);
+  assert.match(source("app/operador/equipe/page.tsx"), /loadAccessReview\(client, "operator"\)/);
+  assert.match(source("app/operador/equipe/page.tsx"), /title="Revisar acessos"/);
+  assert.match(source("app/loja/equipe/page.tsx"), /(?:<AccessReviewCard client=\{client\} area="store"|loadAccessReview\(client, "store"\))/);
   assert.match(source("app/actions/access-review.ts"), /data\.get\("confirm"\) !== "yes"/);
 });

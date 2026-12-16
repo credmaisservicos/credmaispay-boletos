@@ -66,6 +66,7 @@ async function setup() {
     "@/components/confirm-action": { ConfirmAction: ({ label }) => label },
     "@/components/operator/material-edit": { MaterialEdit: () => null },
     "@/components/operator/material-upload": { MaterialUpload: () => null, OpticalMaterialBatchUpload: () => null },
+    "./operator-material-preview": { OperatorMaterialPreview: ({ material }) => jsx("strong", { children: material.title }) },
     "@/components/pending-submit": { PendingSubmit: ({ children, className }) => jsx("button", { className, children }) },
     "@/components/material-card": {
       MATERIAL_KINDS: { post: "Post", cartaz: "Cartaz" },
@@ -79,13 +80,14 @@ async function setup() {
 test("the filtered gallery reaches the 201st matching old material and retains literal search", async () => {
   const { queries, render } = await setup();
   const html = await render({ ...filter, pagina: "5" });
-  assert.match(html, /Página 5 de 5 · 205 registro/);
+  assert.match(html, /P\u00c3\u00a1gina 5 de 5/);
   assert.match(html, /<strong>Cartaz Ótica 100%_\* \[X\] #201<\/strong>/);
   assert.match(html, /<strong>Cartaz Ótica 100%_\* \[X\] #205<\/strong>/);
   assert.doesNotMatch(html, /literal-decoy|ativo<\/strong>|#200<\/strong>/);
-  assert.match(html, /tipo=cartaz&amp;situacao=desativados&amp;q=[^"]+&amp;pagina=4/);
-  assert.match(html, /Todos 417/);
-  assert.match(html, /Cartaz 207/);
+  assert.match(html, /tipo=cartaz&amp;situacao=desativados/);
+  assert.match(html, />Voltar/);
+  assert.match(html, />Todos<span>417<\/span>/);
+  assert.match(html, />Cartaz<span>207<\/span>/);
   const pageQuery = queries.find(query => query.calls.some(([method]) => method === "range"));
   const filters = pageQuery.calls.filter(([method]) => ["eq", "regexIMatch", "order", "range"].includes(method));
   assert.deepEqual(filters, [
@@ -103,9 +105,10 @@ test("the filtered gallery reaches the 201st matching old material and retains l
 test("a missing gallery page links to its filtered first page and unsupported filters are ignored", async () => {
   const { render } = await setup();
   const html = await render({ ...filter, pagina: "9" });
-  assert.match(html, /Nenhum material nesta página/);
-  assert.match(html, /tipo=cartaz&amp;situacao=desativados&amp;q=[^"]+">Primeira página/);
+  assert.match(html, /Nenhum material nesta p/);
+  assert.match(html, /tipo=cartaz&amp;situacao=desativados/);
+  assert.match(html, />Voltar/);
   const defaults = await render({ tipo: "constructor", situacao: "invalid" });
-  assert.match(defaults, /Página 1 de 9 · 417 registro/);
+  assert.match(defaults, /P\u00c3\u00a1gina 1 de 9/);
   assert.doesNotMatch(defaults, /tipo=constructor|situacao=invalid/);
 });

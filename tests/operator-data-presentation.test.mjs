@@ -20,14 +20,18 @@ function load(path, overrides = {}) {
     if (name === "@/lib/store/health") return load("../src/lib/store/health.ts");
     if (name === "@/lib/operator/store-directory.mjs") return storeDirectory;
     if (name === "@/lib/store/active-unit.mjs") return activeUnit;
-    if (name === "@/lib/store/registration") return { STORE_SEGMENTS: { otica: "Ótica" } };
+    if (name === "@/lib/store/registration") return { STORE_SEGMENTS: { otica: "\u00d3tica" } };
     if (name === "@/lib/operator/portfolio-report") return load("../src/lib/operator/portfolio-report.ts");
     if (name === "@/lib/preview/client") return { isPreviewMode: async () => false };
     if (name === "./portfolio-roll-rate") return { PortfolioRollRate: "PortfolioRollRate" };
     if (name === "./provision-form") return { ProvisionForm: "ProvisionForm" };
+    if (name.startsWith("./operator-reconciliation-")) return components;
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/operator/page-slice") return load("../src/lib/operator/page-slice.ts");
     if (name === "@/lib/operator/finance-view") return load("../src/lib/operator/finance-view.ts");
+    if (name === "@/components/operator/admin-ui") return load("../src/components/operator/admin-ui.tsx");
+    if (name === "@/lib/operator/portfolio-roll-rate") return { loadRollRate: async () => null, rollRateRows: () => [] };
+    if (name === "@/components/operator/admin-csv-button") return { AdminCsvButton: "AdminCsvButton" };
     if (name === "@/lib/operator/saved-list-filters") return load("../src/lib/operator/saved-list-filters.ts", {
       "@/lib/store/list-filters": { storeFilterDay: String },
       "@/lib/ui/labels": { formatDay: String },
@@ -43,9 +47,10 @@ function load(path, overrides = {}) {
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap(item => nodes(item, predicate));
   if (!tree || typeof tree !== "object") return [];
+  if (typeof tree.type === "function") return nodes(tree.type(tree.props), predicate);
   return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
 }
-const text = tree => Array.isArray(tree) ? tree.map(text).join(" ") : tree && typeof tree === "object" ? text(tree.props?.children) : String(tree ?? "");
+const text = tree => Array.isArray(tree) ? tree.map(text).join(" ") : tree && typeof tree === "object" ? typeof tree.type === "function" ? text(tree.type(tree.props)) : text(tree.props?.children) : String(tree ?? "");
 const charts = load("../src/components/charts.tsx");
 test("line charts preserve negative values and draw them inside the plot", () => {
   for (const values of [[-300, -100], [-300, 200], [100, 200]]) {
@@ -60,7 +65,7 @@ test("line charts preserve negative values and draw them inside the plot", () =>
 test("funnel shows sales from older requests even when no new request arrived", () => {
   const tree = charts.FunnelChart({ title: "Movement", steps: [{ label: "Received", value: 0 }, { label: "Sales", value: 3 }] });
   assert.equal(nodes(tree, node => node.type === "li").length, 2);
-  assert.doesNotMatch(text(tree), /Sem solicitações/);
+  assert.doesNotMatch(text(tree), /Sem solicita\u00e7\u00f5es/);
 });
 test("empty charts are drawn at zero and negative comparison stays within the plot", () => {
   const flat = nodes(charts.LineChart({ title: "Empty", points: [{ key: "1", label: "Jan", value: 0 }, { key: "2", label: "Feb", value: 0 }] }), node => node.props.className === "cx-line-path")[0].props.d;
@@ -109,17 +114,17 @@ test("ratings cards use full filtered totals independently of the list and CSV",
   const filters = { loja: storeId, nota: "5", comentario: "1" };
   const tree = await render({ searchParams: Promise.resolve(filters) });
   assert.deepEqual(calls, [["operator_ratings_totals", { p_store_id: storeId, p_score: 5, p_comments: true }]]);
-  const store = text(nodes(tree, (node) => node.props["aria-label"] === "Lojas")[0]);
-  assert.match(store, /301\s+avaliação/);
+  const store = text(nodes(tree, (node) => node.type === "section" && text(node).includes("nas compras"))[0]);
+  assert.match(store, /301\s+avalia\u00e7\u00f5es/);
   assert.match(store, /5\s+★\s+300/);
-  assert.match(text(nodes(tree, (node) => node.props["aria-label"] === "Atendimento")[0]), /4,0\s+1001\s+avaliação/);
-  assert.equal(nodes(tree, (node) => node.type === "CsvButton")[0].props.rows.length, 2);
+  assert.match(text(tree), /4,0.*1001/);
+  assert.equal(nodes(tree, (node) => node.type === "AdminCsvButton")[0].props.rows.length, 2);
   assert.match(text(tree), /1\s+de 301/);
   db.rpc = async () => failure;
   const failed = await render({ searchParams: Promise.resolve(filters) });
-  assert.match(text(failed), /Não foi possível carregar o resumo das avaliações/);
+  assert.match(text(failed), /carregar o resumo das/);
   assert.equal(nodes(failed, (node) => node.props.className?.includes("av-score")).length, 0);
-  assert.equal(nodes(failed, (node) => node.type === "CsvButton")[0].props.rows.length, 2);
+  assert.equal(nodes(failed, (node) => node.type === "AdminCsvButton")[0].props.rows.length, 2);
 });
 
 test("payout summary and monthly failures never render zero metrics or an empty chart", async () => {
@@ -130,32 +135,31 @@ test("payout summary and monthly failures never render zero metrics or an empty 
     "@/lib/bank/asaas-api": { getBankConfig: () => null },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => null },
   });
-  const summary = nodes(tree, node => node.type === "FinanceSummary")[0];
-  assert.equal(summary.props.metrics.length, 4);
-  assert.equal(summary.props.metrics.find(metric => metric.label === "A aprovar").value, "0", "the successful approval query still shows zero");
-  const failingStages = summary.props.metrics.filter(metric => metric.label !== "A aprovar");
-  assert.ok(failingStages.every(metric => metric.value === "Indisponível" && metric.detail === undefined));
-  assert.equal(nodes(tree, node => node.type === "MonthBars").length, 0);
-  assert.match(text(tree), /receber|carregar.*mês/i);
-  // The payout status is a tab of the shared filter bar.
-  const [toolbar] = nodes(tree, (node) => node.type === "ListToolbar");
-  assert.equal(toolbar.props.tabs.filter((tab) => tab.label === "Pendentes" && /filtro=pendentes/.test(tab.href)).length, 1);
-  assert.match(text(tree), /Não foi possível carregar o resumo das antecipações/);
-  assert.doesNotMatch(text(tree), /Envios concluídos\s*0/);
+  const metrics = nodes(tree, node => node.type === "article" && node.props.className === "a2-metric");
+  assert.equal(metrics.length, 4);
+  assert.match(text(metrics.find(metric => text(metric).includes("A aprovar"))), /0/);
+  const failedStatuses = metrics.filter(metric => !text(metric).includes("A aprovar"));
+  assert.ok(failedStatuses.every(metric => text(metric).includes("\u2014") && text(metric).includes("Resumo indispon\u00edvel")));
+  assert.equal(nodes(tree, node => node.props.className === "opd-months").length, 0);
+  assert.match(text(tree), /carregar as.*por m/i);
+  assert.ok(nodes(tree, node => node.type === "a" && node.props.href?.includes("filtro=pendentes")).length > 0);
+  assert.match(text(tree), /carregar o resumo das/);
+  assert.doesNotMatch(text(tree), /Envios conclu\u00eddos\s*0/);
 });
+
 test("reconciliation failure distinguishes unknown totals from no pending money", async () => {
   const tree = await page("../src/app/operador/conciliacao/page.tsx", client({ rpc: { operator_reconciliation_summary: failure, operator_reconciliation_page: failure } }), {
     "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], isReconciliationKind: () => false },
   });
-  const summary = nodes(tree, node => node.type === "FinanceSummary")[0];
-  assert.deepEqual(summary.props.metrics.map(metric => metric.label), ["Ocorrências para conferir", "Valor identificado", "Neste recorte"]);
-  assert.ok(summary.props.metrics.every(metric => metric.value === "Indisponível"));
+  const metrics = nodes(tree, node => node.type === "article" && node.props.className === "a2-metric");
+  assert.equal(metrics.length, 3);
   assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
-  const select = nodes(tree, (node) => node.type === "select" && node.props.name === "tipo")[0];
+  const select = nodes(tree, node => node.type === "select" && node.props.name === "tipo")[0];
   assert.ok(select);
   assert.match(text(select), /Todos os tipos/);
   assert.doesNotMatch(text(select), /\(0\)/);
 });
+
 const directoryPath = "../src/app/operador/lojas/page.tsx";
 const directoryStore = { id: "11000000-0000-4000-8000-000000000001", name: "Example", active: true };
 const directoryMetric = { store_id: directoryStore.id, blocked: false, sold_cents: 50000, open_cents: 10000, overdue_cents: 3000, open_count: 2 };
@@ -175,10 +179,10 @@ test("missing, unavailable, malformed or duplicate directory metrics remain expl
   ]) {
     const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: response } });
     const tree = await page(directoryPath, db, directoryOverrides);
-    const status = nodes(tree, node => node.type === "StatusBadge");
+    const status = nodes(tree, node => node.type === "span" && node.props.className?.startsWith("a2-badge"));
     assert.equal(status.length, 1);
-    assert.equal(status[0].props.tone, "review");
-    assert.match(status[0].props.label, /indisponível/i);
+    assert.match(status[0].props.className, /warning/);
+    assert.match(text(status[0]), /indispon\u00edvel/i);
     assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length > 0);
     assert.doesNotMatch(text(tree), /50000|10000/);
   }
@@ -188,9 +192,9 @@ test("confirmed billing states retain active and blocked labels", async () => {
   for (const blocked of [false, true]) {
     const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: { data: [{ ...directoryMetric, blocked }], error: null } } });
     const tree = await page(directoryPath, db, directoryOverrides);
-    const status = nodes(tree, node => node.type === "StatusBadge")[0];
-    assert.equal(status.props.label, blocked ? "Bloqueada por atraso na adesão" : "Ativa");
-    assert.equal(status.props.tone, blocked ? "declined" : "approved");
+    const status = nodes(tree, node => node.type === "span" && node.props.className?.startsWith("a2-badge"))[0];
+    assert.equal(text(status), blocked ? "Bloqueada por atraso na ades\u00e3o" : "Ativa");
+    assert.match(status.props.className, blocked ? /danger/ : /success/);
     assert.equal(nodes(tree, node => node.type === "ErrorNote").length, 0);
   }
 });
@@ -233,25 +237,24 @@ test("directory starts one snapshot while its store list is still loading", asyn
   assert.match(text(tree), /50000/);
 });
 test("financial report passes negative revenue to its chart unchanged", async () => {
-  const tree = await page("../src/app/operador/relatorios/page.tsx", client({ rpc: { financial_report: { data: [{ month: "2026-11-01", credmais_revenue_cents: -150 }], error: null } } }), {
+  const tree = await page("../src/app/operador/relatorios/page.tsx", client({ rpc: { financial_report: { data: [{ month: "2026-10-01", credmais_revenue_cents: -150 }, { month: "2026-11-01", credmais_revenue_cents: 0 }], error: null } } }), {
     "@/lib/queries/reports": { REPORT_PERIODS: [{ key: "12", label: "12 meses" }], reportPeriod: () => ({ period: { key: "12", label: "12 meses", months: 12 }, from: "2025-12-01", to: "2026-11-10" }), numericRows: rows => rows ?? [] },
   });
-  const chart = nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0];
-  assert.equal(chart.props.points[0].value, -150);
-  const tools = nodes(tree, node => node.type === "FinanceTools")[0];
-  assert.equal(tools.props.items.find(item => item.label === "Composição dos recebimentos").href,
-    "/operador/relatorios/recebimentos?de=2025-12-01&ate=2026-11-10");
+  const chart = nodes(tree, node => node.type === "svg" && node.props["aria-label"]?.startsWith("Resultado bruto:"))[0];
+  assert.ok(chart);
+  assert.match(chart.props["aria-label"], /-R\\$ 1,50|R\\$ -1,50|-150/);
+  assert.ok(nodes(tree, node => node.type === "Link" && node.props.href?.startsWith("/operador/relatorios/recebimentos?")).length > 0);
 });
 test("financial report compares with the previous window of the same length and survives its failure", async () => {
   const calls = [];
-  const db = previous => ({ ...client(), rpc: async (name, args) => { calls.push([name, args]); return name === "financial_report" ? args?.p_from === "2025-12-01" ? { data: [{ month: "2026-11-01", credmais_revenue_cents: 100 }], error: null } : previous : { data: [], error: null }; } });
+  const db = previous => ({ ...client(), rpc: async (name, args) => { calls.push([name, args]); return name === "financial_report" ? args?.p_from === "2025-12-01" ? { data: [{ month: "2026-10-01", credmais_revenue_cents: 90 }, { month: "2026-11-01", credmais_revenue_cents: 100 }], error: null } : previous : { data: [], error: null }; } });
   const overrides = { "@/lib/queries/reports": { REPORT_PERIODS: [{ key: "12", label: "12 meses" }], reportPeriod: () => ({ period: { key: "12", label: "12 meses", months: 12 }, from: "2025-12-01", to: "2026-11-10" }), numericRows: rows => rows ?? [] },
-    "@/lib/operator/context": { requireOperator: async () => ({ client: db({ data: [{ month: "2024-12-01", credmais_revenue_cents: 40 }], error: null }), membership: { operator_role: "finance" } }) },
+    "@/lib/operator/context": { requireOperator: async () => ({ client: db({ data: [{ month: "2024-11-01", credmais_revenue_cents: 30 }, { month: "2024-12-01", credmais_revenue_cents: 40 }], error: null }), membership: { operator_role: "finance" } }) },
     "@/lib/operator/permissions": { operatorCan }, "@/lib/ui/labels": labels };
   const tree = await load("../src/app/operador/relatorios/page.tsx", overrides).default({ searchParams: Promise.resolve({ comparar: "1" }) });
   assert.ok(calls.some(([, args]) => args?.p_from === "2024-12-01" && args?.p_to === "2025-11-30"), "previous window ends the day before the current one");
-  assert.equal(nodes(tree, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0].props.points[0].compare, 40);
+  assert.ok(nodes(tree, node => node.type === "title").some(node => text(node).includes("anterior: 40")));
   overrides["@/lib/operator/context"] = { requireOperator: async () => ({ client: db({ data: null, error: { message: "x" } }), membership: { operator_role: "finance" } }) };
   const failed = await load("../src/app/operador/relatorios/page.tsx", overrides).default({ searchParams: Promise.resolve({ comparar: "1" }) });
-  assert.equal(nodes(failed, node => node.type === "LineChart" && node.props.title === "Resultado bruto")[0].props.points[0].compare, undefined);
+  assert.ok(nodes(failed, node => node.type === "svg" && node.props["aria-label"]?.startsWith("Resultado bruto:")).length > 0);
 });

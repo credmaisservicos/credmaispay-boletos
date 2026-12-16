@@ -27,7 +27,8 @@ test("Asaas notices show neutral empty content only when the finance read succee
   });
   const render = async () => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
   const empty = await render();
-  assert.match(empty, /<p class="ob-ghost">Nenhum aviso nesta página\.<\/p>/);
+  assert.match(empty, /Nenhum aviso nesta página/);
+  assert.doesNotMatch(empty, /role="alert"/);
   assert.doesNotMatch(empty, /role="alert"/);
 
   response = { data: null, error: { code: "XX000" }, count: null };

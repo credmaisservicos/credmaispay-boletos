@@ -6,20 +6,20 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
 const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + .05) / (lo + .05); };
 
-test("dark theme: warning, deadline badges and skip link keep 4.5:1 with the semantic pairs", () => {
+test("dark theme and operator shell retain readable status colors and responsive queue layout", () => {
   const globals = read("src/app/globals.css");
   const tokens = read("src/styles/tokens.css");
   const dark = tokens.slice(tokens.indexOf('html[data-theme="dark"]:root')).split("}")[0];
-  const token = (name) => dark.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
+  const token = name => dark.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))[1];
   for (const [text, fill] of [["warn", "warn-soft"], ["good", "good-soft"], ["bad", "bad-soft"], ["ink", "surface"]]) assert.ok(contrast(token(text), token(fill)) >= 4.5, `${text} on ${fill}`);
-  // Skip link: ink fill with surface text, so the pair inverts with the theme (white on a light --ink was ~1:1).
   assert.match(globals, /\.skip-link \{[^}]*background: var\(--ink[^}]*color: var\(--surface/);
-  const board = read("src/app/operador/fila/queue-board.css"), workspace = read("src/app/operador/analise/workspace.css");
-  for (const state of ["is-ok", "is-near", "is-late", "is-lock"]) assert.match(board, new RegExp(String.raw`html\[data-theme="dark"\][^{]*qb-tag\.${state}`));
-  assert.match(workspace, /html\[data-theme="dark"\] :is\(\.aw-signal[^{]*\{ background: var\(--warn-soft\); color: var\(--warn\)/);
-  assert.match(workspace, /html\[data-theme="dark"\] \.aw-signal\.is-ok \{ background: var\(--good-soft\); color: var\(--good\)/);
+  const admin = read("src/styles/operator-admin-v2.css");
+  assert.match(admin, /\.a2-badge\.is-warning \{ color: #[0-9a-f]{6}; background: #[0-9a-f]{6};/);
+  assert.ok(contrast("#795300", "#fff3d9") >= 4.5);
+  assert.match(admin, /\.a2-queue-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(250px, 310px\);/);
+  assert.match(admin, /\.a2-queue-layout \{ grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(read("src/app/operador/analise/operator-analysis.css"), /\.a2-analysis-signals/);
 });
-
 test("UnitGuard never releases a page of another unit: only a matching unit unblocks it, a failure offers retry or choice", () => {
   const guard = read("src/components/store/unit-guard.tsx");
   assert.doesNotMatch(guard, /setReturning|tried\.current|give up/);
@@ -93,14 +93,13 @@ test("the queue shortcut needs Alt+Shift and ignores dialogs and fields", () => 
 test("automatic approval page keeps the AI advisory role separate from fixed rules", () => {
   const settings = read("src/app/operador/configuracoes/aprovacao-automatica/page.tsx");
   const preview = read("src/app/operador/configuracoes/live-previews.tsx");
-  assert.match(settings, /Aprovação automática por regras/);
+  assert.match(settings, /Aprova.{1,3}o autom.tica de casos f.ceis/);
   assert.match(settings, /parecer consultivo/);
-  assert.match(settings, /decisão humana/);
-  assert.doesNotMatch(settings, /Aprovação automática \(IA\)/);
+  assert.match(settings, /decis.o humana/);
+  assert.doesNotMatch(settings, /Aprova.{1,3}o autom.tica \(IA\)/);
   assert.match(preview, /Parecer consultivo da IA/);
-  assert.match(preview, /não decide sozinho/);
+  assert.match(preview, /n.o decide sozinho/);
 });
-
 test("signup moves focus to the step label and keeps the first-error focus", () => {
   const form = read("src/components/store-registration-form.tsx");
   assert.match(form, /<p ref=\{stepLabel\} tabIndex=\{-1\}>Passo \{stepIndex \+ 1\} de/);
@@ -172,14 +171,13 @@ test("mobile demo exposes selected details and gives the store a direct new-prop
   assert.match(skin, /html:root \.page-content \.panel\.detail-panel \{[^}]*background: #141414; color: #f6f7f8;/);
 });
 
-test("operator queue keeps the list in the wide column and stacks the indicators on narrower screens", () => {
-  const page = read("src/app/operador/fila/page.tsx"), board = read("src/app/operador/fila/queue-board.css");
-  const hero = page.slice(page.indexOf('className="qb-hero"'));
-  assert.ok(hero.indexOf("qb-board") < hero.indexOf('aria-label="Indicadores e controles da fila"'), "board must render before the side column");
-  assert.match(board, /\.qb-hero \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 260px\);/);
-  assert.match(board, /@media \(max-width: 1280px\)\s*\{\s*\.qb-hero, \.qb-lanes \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
+test("operator queue keeps results wide and stacks controls at narrower widths", () => {
+  const page = read("src/app/operador/fila/page.tsx"), css = read("src/styles/operator-admin-v2.css");
+  assert.ok(page.indexOf("a2-queue-layout") < page.indexOf("a2-queue-results"));
+  assert.match(css, /\.a2-queue-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(250px, 310px\);/);
+  assert.match(css, /\.a2-queue-layout \{ grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(css, /\.a2-queue-sidebar, \.a2-queue-bottom \{ grid-template-columns: minmax\(0, 1fr\);/);
 });
-
 test("side navigation groups cannot grow past the rail: their grid track is minmax(0, 1fr), so long labels ellipsize", () => {
   assert.match(read("src/app/globals.css"), /\.sidebar-nav > \.grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(read("src/app/globals.css"), /\.rail-button > span \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/);

@@ -59,7 +59,7 @@ export async function StoreCustomers({ client, canReadCpf, storeId, search, page
     {restrictedSearch ? <p className="form-microcopy mb-2">Use o nome para buscar clientes por este perfil.</p> : <p className="form-microcopy mb-2">{count ?? 0} cliente(s) cadastrados por esta loja. Compras e saldos contam só as vendas desta loja.</p>}
     {error && <ErrorNote retry>Não foi possível carregar os clientes desta loja.</ErrorNote>}
     {!restrictedSearch && !error && customers.length === 0 && <AdminEmpty title={query ? "Nenhum cliente encontrado" : "A loja ainda não cadastrou clientes"} />}
-    {customers.length > 0 && <div className="osd-customer-table-frame"><table className="osd-customer-table">
+    {customers.length > 0 && <div className="osd-customer-table-frame overflow-x-auto"><table className="osd-customer-table">
       <thead><tr><th>Cliente</th><th>Compras</th><th>Em aberto</th><th>Vencido</th><th>Cliente desde</th></tr></thead>
       <tbody>{customers.map((customer) => { const total = totals.get(customer.id); return <tr key={customer.id}>
         <td data-label="Cliente"><Link className="osd-customer-name" href={canReadCpf ? cpfHref(customer.cpf) : `/operador/cpf/r/${customer.id}`}>{customer.full_name}</Link><small>{[customer.phone, customer.city && `${customer.city}/${customer.state ?? ""}`, customer.archived_at && "arquivado na loja"].filter(Boolean).join(" · ")}</small></td>

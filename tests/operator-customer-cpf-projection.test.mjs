@@ -23,6 +23,7 @@ test("finance browser list and preview use masked CPF and an opaque customer ref
       openDocument: token => token === "sealed" ? cpf : null,
       searchTerm: () => ({ term: cpf, ref: "sealed" }),
     },
+    "./operator-customer-search": { OperatorCustomerSearch: () => jsxRuntime.jsx("form", {}) },
     "@/components/search-form": { SearchForm: ({ children }) => jsxRuntime.jsx("form", { children }) },
     "@/components/ui/list-toolbar": loadTs("src/components/ui/list-toolbar.tsx", {
       "react/jsx-runtime": jsxRuntime, "next/link": { default: ({ href, children, ...rest }) => jsxRuntime.jsx("a", { href, ...rest, children }) },
@@ -41,7 +42,7 @@ test("finance browser list and preview use masked CPF and an opaque customer ref
   const render = async ver => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ ver }) }));
   const finance = await render(id);
   assert.match(finance, /CPF \*\*\*\.\*\*\*\.\*\*\*-01/);
-  assert.match(finance, /Prévia do cliente/);
+  assert.match(finance, /Resumo do cliente/);
   assert.match(finance, new RegExp(`ver=${id}`));
   assert.doesNotMatch(finance, /19000000001|Abrir ficha|Consultar CPF|cpf_completo/);
   role = "analyst";

@@ -109,7 +109,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
         })}</ul>}
       </AdminPanel>
       <aside className="eq2-side">
-        <AdminPanel title="Adicionar operador" description="O e-mail não pode ser de usuário de loja." className="eq2-invite-panel"><TeamInviteForm view={view} /><p className="eq2-copy">Peça que cada operador ative a 2FA em Minha conta.</p></AdminPanel>
+        <AdminPanel title="Adicionar operador" description="O e-mail não pode ser de usuário de loja." className="eq2-invite-panel"><TeamInviteForm key={user.id} view={view} /><p className="eq2-copy">Peça que cada operador ative a 2FA em Minha conta.</p></AdminPanel>
         <AdminPanel title="O que cada papel faz" description="As permissões efetivas permanecem definidas no servidor." className="eq2-roles-panel"><dl className="eq2-roles">{roleEntries.map(([role, label]) => <div key={role}><dt>{label}<span>{all.filter((member) => member.active && member.operator_role === role).length} ativo(s)</span></dt><dd><ul>{ROLE_CAPABILITIES[role].can.map((item) => <li key={item} className="is-can">{item}</li>)}{ROLE_CAPABILITIES[role].cannot.map((item) => <li key={item} className="is-cannot">Não: {item.toLowerCase()}</li>)}</ul></dd></div>)}</dl></AdminPanel>
       </aside>
     </div>

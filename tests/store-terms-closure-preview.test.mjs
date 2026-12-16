@@ -37,7 +37,7 @@ function previewPage(result, { preview = false, stepUp = false } = {}) {
 
 test("the reviewed closure list links to an explicit operator preview", () => {
   const listing = readFileSync(new URL("../src/app/operador/configuracoes/contratos-loja/page.tsx", import.meta.url), "utf8");
-  assert.match(listing, /item\.reviewed_at && <Link[^>]+encerramento[^>]+>Ver prévia do encerramento<\/Link>/);
+  assert.match(listing, /item\.reviewed_at && <Link[^>]+encerramento[^>]+>[^<]*encerramento<\/Link>/);
 });
 
 test("closure preview reads counts after the administrator code and displays only an operational snapshot", async () => {
@@ -51,8 +51,8 @@ test("closure preview reads counts after the administrator code and displays onl
     ["store_terms_closure_preview", { p_publication_id: publication, p_store_id: store }],
   ]);
   assert.match(html, /Loja QA/);
-  assert.match(html, /Em análise<\/dt><dd[^>]*>3<\/dd>/);
-  assert.match(html, /Em processamento<\/dt><dd[^>]*>1<\/dd>/);
+  assert.match(html, /<td>Em an.{1,3}lise<\/td><td>3<\/td>/);
+  assert.match(html, /<td>Em processamento<\/td><td>1<\/td>/);
   assert.doesNotMatch(html, /<form|<button|R\$/);
 });
 
@@ -66,9 +66,9 @@ test("closure preview identifies the reviewed request and distinguishes a simila
   const html = await view.render();
   assert.match(html, /Loja QA/);
   assert.match(html, /Bairro QA · São Paulo\/SP/);
-  assert.match(html, /Versão aceita<\/dt><dd[^>]*>1\.0<\/dd>/);
-  assert.match(html, /Pedido registrado<\/dt><dd[^>]*>25\/11\/2026, 14:00<\/dd>/);
-  assert.match(html, /Conferência registrada<\/dt><dd[^>]*>26\/11\/2026, 16:00<\/dd>/);
+  assert.match(html, /<span>Vers[^<]*<\/span><strong>1\.0<\/strong>/);
+  assert.match(html, /<span>Pedido registrado<\/span><strong>25\/11\/2026, 14:00<\/strong>/);
+  assert.match(html, /<span>Confer[^<]*<\/span><strong>26\/11\/2026, 16:00<\/strong>/);
   assert.doesNotMatch(html, /<form|<button|R\$/);
 });
 
@@ -86,7 +86,7 @@ test("an available preview with no operations shows an empty state in every grou
     store_name: "Loja QA", pre_applications: {}, applications: {}, sales: {}, advances: {},
   }, error: null });
   const html = await view.render();
-  assert.equal(Array.from(html.matchAll(/Nenhum registro nesta unidade\./g)).length, 4);
+  assert.equal(Array.from(html.matchAll(/Nenhum registro nesta unidade/g)).length, 4);
 });
 
 test("invalid navigation and demo do not query, and the code prompt precedes the database call", async () => {

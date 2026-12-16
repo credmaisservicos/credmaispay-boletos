@@ -36,9 +36,10 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
   const sorts: Record<string, (row: (typeof rows)[number]) => number> = { vendas: (row) => Number(row.sales_cents_now), aprovacao: (row) => row.approval ?? -1, aberto: (row) => Number(row.open_cents), inadimplencia: (row) => row.overdue };
   const order = typeof ordem === "string" && Object.hasOwn(sorts, ordem) ? ordem : "";
   const direction = direcao === "asc" ? "asc" : "desc";
+  const sortState = (key: string) => order === key ? direction === "asc" ? "ascending" : "descending" : undefined;
   if (order) rows.sort((a, b) => (direction === "asc" ? 1 : -1) * (sorts[order](a) - sorts[order](b)));
   const keep = { ...(search ? { q: search } : {}), ...(segmentFilter ? { segmento: segmentFilter } : {}) };
-  const sortHref = (key: string) => `/operador/saude-lojas?${new URLSearchParams({ ...keep, periodo: String(days), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}`;
+const sortHref = (key: string) => `/operador/saude-lojas?${new URLSearchParams({ ...keep, periodo: String(days), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}`;
   const alerts = rows.filter((row) => row.worse).sort((a, b) => b.overdue - a.overdue);
   const csvRows = [["Loja", "Segmento", `Vendas ${days}d (R$)`, "Vendas (qtd)", "Vendas período anterior (R$)", "Aprovadas", "Recusadas", "Em aberto (R$)", "Vencido (R$)", "Inadimplência (%)"], ...rows.map((row) => [row.name, normalizedSegment(row.segment), csvMoney(Number(row.sales_cents_now)), String(row.sales_now), csvMoney(Number(row.sales_cents_before)), String(row.approved), String(row.rejected), csvMoney(Number(row.open_cents)), csvMoney(Number(row.overdue_cents)), pctText(row.overdue)])];
   const totalOpen = rows.reduce((sum, row) => sum + Number(row.open_cents), 0);
@@ -69,7 +70,7 @@ export default async function StoresHealthPage({ searchParams }: { searchParams:
     </AdminPanel>
 
     <AdminPanel title="Todas as lojas" description={`${rows.length} resultado(s) · ${days} dias. Ordene pela métrica desejada.`}>
-      {rows.length === 0 ? <AdminEmpty title={error ? "A lista será exibida quando os dados carregarem" : search || segmentFilter ? "Nenhuma loja corresponde aos filtros" : "Nenhuma loja disponível para comparação"} /> : <AdminTable label="Indicadores de saúde por loja"><thead><tr><th>Loja</th><th><Link className="a2-text-link" href={sortHref("vendas")}>Vendas</Link></th><th>Tendência</th><th><Link className="a2-text-link" href={sortHref("aprovacao")}>Aprovação</Link></th><th><Link className="a2-text-link" href={sortHref("aberto")}>Em aberto</Link></th><th><Link className="a2-text-link" href={sortHref("inadimplencia")}>Inadimplência</Link></th><th>Meta mensal</th></tr></thead><tbody>{rows.map((row) => {
+      {rows.length === 0 ? <AdminEmpty title={error ? "A lista será exibida quando os dados carregarem" : search || segmentFilter ? "Nenhuma loja corresponde aos filtros" : "Nenhuma loja disponível para comparação"} /> : <AdminTable label="Indicadores de saúde por loja"><thead><tr><th>Loja</th><th aria-sort={sortState("vendas")}><Link className="a2-text-link" href={sortHref("vendas")}>Vendas</Link></th><th>Tendência</th><th aria-sort={sortState("aprovacao")}><Link className="a2-text-link" href={sortHref("aprovacao")}>Aprovação</Link></th><th aria-sort={sortState("aberto")}><Link className="a2-text-link" href={sortHref("aberto")}>Em aberto</Link></th><th aria-sort={sortState("inadimplencia")}><Link className="a2-text-link" href={sortHref("inadimplencia")}>Inadimplência</Link></th><th>Meta mensal</th></tr></thead><tbody>{rows.map((row) => {
         const difference = Number(row.sales_cents_now) - Number(row.sales_cents_before);
         const goal = goals.get(row.store_id);
         const segment = segments.find((entry) => entry.key === (row.segment ?? ""));

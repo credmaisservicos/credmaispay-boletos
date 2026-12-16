@@ -41,8 +41,8 @@ test("product usage displays draft abandonment and the two counts of payoff Pix 
     "../settings-page-heading": { SettingsPageHeading: () => null }, "../sections": { settingsHref: () => "/operador/configuracoes/funcoes-em-teste" },
   });
   const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ loja: active }) }));
-  assert.match(html, /<dt>Sem envio em 24 h<\/dt><dd class="tabular-nums">2<\/dd>/);
-  assert.match(html, /<h3 class="font-semibold">Pix de quitação no app<\/h3>/);
-  assert.match(html, /<dt>Códigos Pix gerados<\/dt><dd class="tabular-nums">4<\/dd>/);
-  assert.match(html, /<dt>Pagamentos confirmados<\/dt><dd class="tabular-nums">3<\/dd>/);
+  assert.match(html, /<dt>Sem envio em 24 h<\/dt><dd>2<\/dd>/);
+  assert.match(html, /<h3>Pix de quitação no app<\/h3>/);
+  assert.match(html, /<dt>Códigos Pix gerados<\/dt><dd>4<\/dd>/);
+  assert.match(html, /<dt>Pagamentos confirmados<\/dt><dd>3<\/dd>/);
 });

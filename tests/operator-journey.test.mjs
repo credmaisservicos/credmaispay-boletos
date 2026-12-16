@@ -24,9 +24,10 @@ test("reconciliation accepts only actual operation kinds", () => {
 test("company analysis uses CNPJ context and leaves personal credit tools for individuals", () => {
   const sequence = read("app/operador/analise/page.tsx");
   const detail = read("app/operador/solicitacoes/[id]/page.tsx");
-  assert.match(sequence, /!company && customer && personalRef[\s\S]{0,200}Consultar bureau/);
-  assert.match(sequence, /!company && customer && canCredit && <details className="aw-cpf-actions"/);
-  assert.match(sequence, /<CompanyCreditContext company=\{company\}/);
+  assert.match(sequence, /!company && customer && personalRef[\s\S]{0,300}Abrir consultas do CPF/);
+  assert.match(sequence, /!company && customer && personalRef/);
+  assert.match(sequence, /Crédito da empresa/);
+  assert.match(sequence, /company\.cnpj/);
   assert.match(detail, /<CompanyCreditContext company=\{company\}/);
 });
 
