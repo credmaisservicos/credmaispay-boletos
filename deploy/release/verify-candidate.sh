@@ -186,10 +186,10 @@ docker exec -i "$preview" node - <<'JS'
 const assert = require("node:assert/strict");
 async function check() {
   for (const [path, role, marker] of [
-    ["/operador/saude", "operator", 'id="sd-providers"'],
-    ["/operador/painel", "operator", 'id="dashboard-results"'],
+    ["/operador/saude", "operator", "Monitoramento do sistema"],
+    ["/operador/painel", "operator", "Painel gerencial"],
     ["/loja", "store_admin", 'id="store-next-actions"'],
-    ["/rua", "field_agent", 'id="rua-next-title"'],
+    ["/rua", "field_agent", "Fichas enviadas"],
   ]) {
     const headers = { cookie: "cmp_preview_role=" + role + "; cmp_preview_browser=1" };
     const reply = await fetch("http://127.0.0.1:3000" + path, { headers, redirect: "manual", signal: AbortSignal.timeout(12_000) });
