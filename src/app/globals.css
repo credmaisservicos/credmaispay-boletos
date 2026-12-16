@@ -1509,8 +1509,11 @@ html:has(.capp-nav) {
 .ai-review-summary { display: -webkit-box; margin: 0 0 10px; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .ai-review-summary-full { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .capacity-more { margin-top: 10px; border-top: 1px solid var(--line); }
-.capacity-more > summary { display: flex; align-items: center; min-height: 42px; color: var(--text); font-size: 12.5px; font-weight: 650; cursor: pointer; list-style-position: inside; }
+.capacity-more > summary { display: flex; align-items: center; min-height: 42px; color: var(--ink); font-size: 12.5px; font-weight: 650; cursor: pointer; list-style-position: inside; }
 .capacity-more[open] > summary { margin-bottom: 8px; }
+.bureau-report > summary { flex-wrap: wrap; gap: 6px 8px; }
+.bureau-report > summary > span:nth-of-type(2) { flex: 1; min-width: 180px; }
+.bureau-report > summary > small { flex-basis: 100%; padding-left: 2px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .capacity-review { margin-top: 14px; }
 .capacity-review-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
 .capacity-review-heading h3 { margin: 0; font-size: 13px; font-weight: 700; }

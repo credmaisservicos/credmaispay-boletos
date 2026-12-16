@@ -22,13 +22,13 @@ export function IdentityHistory({ checks, artifacts = [], unavailable, reviewEna
     {reviewEnabled && <p><Link className="disclosure-button" href="/operador/identidade">Abrir fila de identidade no aceite</Link></p>}
     {unavailable ? <p className="status-explainer">Não foi possível carregar o histórico de verificações.</p>
       : checks.length === 0 ? <p className="status-explainer">Nenhuma captura foi pedida ao cliente. A conferência documental e humana continua normalmente.</p>
-      : <ul className="insight-list" aria-label="Histórico de verificações">{checks.map((check, index) => {
+      : <ul className="insight-list" aria-label="Histórico de verificações">{checks.map((check) => {
         const { match, quality, antispoof, reason, capture_source, thresholds_version } = check.result ?? {};
         const reasons = [...new Set([...(quality?.document?.reasons ?? []), ...(quality?.frames ?? []).flatMap((frame) => frame.reasons), ...(reason ? [reason] : [])])].map((code) => REASONS[code] ?? code);
         const alert = antispoof?.state === "suspect";
         // Old workers set `failed` for a presentation alert even when faces match.
         const status = check.status === "failed" && alert && match?.state !== "different" ? STATUS.inconclusive : STATUS[check.status] ?? check.status;
-        return <li key={check.id}><details className="cancel-details" open={index === 0}>
+        return <li key={check.id}><details className="cancel-details">
           <summary className="disclosure-button">{formatDateTime(check.created_at)} · {status} · {check.attempts} {check.attempts === 1 ? "tentativa" : "tentativas"}{check.unavailable_attempts > 0 && ` · ${check.unavailable_attempts} ${check.unavailable_attempts === 1 ? "indisponibilidade" : "indisponibilidades"}`}{alert && " · Sinal de foto ou tela"}</summary>
           {check.finished_at && <p className="status-explainer">{SOURCE[capture_source ?? "unknown"] ?? SOURCE.unknown}</p>}
           {(match || quality || antispoof || thresholds_version) && <ul className="insight-list">
