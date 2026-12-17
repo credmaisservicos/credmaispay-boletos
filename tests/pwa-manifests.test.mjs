@@ -43,7 +43,7 @@ test("installed apps retain their IDs and launch the intended panel with an in-s
   assert.equal(store.name, "CredCompras Loja");
   assert.equal(customer.name, "CredCompras Cliente");
   const operator = await panelManifest(host.ADMIN_HOST);
-  assert.equal(operator.name, "CredMaisPay Admin");
+  assert.equal(operator.name, "CredCompras Admin");
   assert.equal(operator.id, "/operador");
   assert.equal(operator.start_url, "/operador/fila");
   assert.equal(operator.scope, "/");

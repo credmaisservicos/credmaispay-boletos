@@ -7,7 +7,7 @@ export function entryIssueMessage(status: string | null | undefined) {
   switch (status) {
     case "failed": return "Ainda não foi possível emitir a cobrança da entrada. Atualize esta página em alguns minutos.";
     case "uncertain": return "A emissão da cobrança ainda está em conferência. Aguarde a confirmação antes de tentar outro meio.";
-    case "not_configured": return "A emissão da entrada está indisponível. Fale com a CredMaisPay para continuar.";
+    case "not_configured": return "A emissão da entrada está indisponível. Fale com a CredCompras para continuar.";
     default: return null;
   }
 }

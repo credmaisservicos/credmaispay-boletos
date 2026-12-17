@@ -16,7 +16,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* not JSON */ }
-  event.waitUntil(self.registration.showNotification(data.title || "CredMaisPay", {
+  event.waitUntil(self.registration.showNotification(data.title || "CredCompras", {
     body: data.body || "", icon: "/brand/credmaispay-icon.png", badge: "/brand/credmaispay-icon.png", data: { url: data.url || "/" },
   }));
 });

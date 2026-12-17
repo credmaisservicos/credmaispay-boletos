@@ -10,7 +10,7 @@ export function apiProblem(code: keyof typeof apiProblems, headers?: Record<stri
 }
 
 export function apiAuthProblem(auth: Exclude<Awaited<ReturnType<typeof authorizeStoreApi>>, { kind: "ok" }>) {
-  if (auth.kind === "unauthorized") return apiProblem("invalid_key", { "WWW-Authenticate": 'Bearer realm="CredMaisPay API"' });
+  if (auth.kind === "unauthorized") return apiProblem("invalid_key", { "WWW-Authenticate": 'Bearer realm="CredCompras API"' });
   if (auth.kind === "forbidden") return apiProblem("insufficient_scope");
   if (auth.kind === "limited") return apiProblem("rate_limit", { "Retry-After": String(auth.retryAfter) });
   return apiProblem("api_unavailable");

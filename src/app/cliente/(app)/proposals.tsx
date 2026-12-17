@@ -8,7 +8,7 @@ import { SensitiveText } from "./sensitive-text";
 
 type Proposal = { id: string; protocol: string; product: string | null; entry_cents: number; installment_count: number; part_cents: number; total_cents: number; first_due_on: string; note: string | null; expires_at: string };
 
-/** Agreement proposals sent by CredMaisPay, accepted or declined by the customer here. */
+/** Agreement proposals sent by CredCompras, accepted or declined by the customer here. */
 export async function Proposals({ token }: { token: string | null }) {
   if (!token) return null;
   const proposals = (await customerRpc<Proposal[]>("customer_agreement_proposals", { p_token: token })) ?? [];
@@ -31,6 +31,6 @@ export async function Proposals({ token }: { token: string | null }) {
       </form>
       <ConfirmAction action={answerProposal} hidden={{ id: proposal.id, accept: "false" }} label="Recusar acordo" warning="Esta oferta será encerrada e as condições atuais da compra continuam valendo." confirmLabel="Confirmo que quero recusar a proposta" />
     </div>
-    <small className="capp-muted">Ao aceitar, a CredMaisPay confirma e os boletos do acordo aparecem aqui.</small>
+    <small className="capp-muted">Ao aceitar, a CredCompras confirma e os boletos do acordo aparecem aqui.</small>
   </section>)}</>;
 }

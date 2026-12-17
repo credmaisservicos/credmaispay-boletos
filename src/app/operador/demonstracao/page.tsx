@@ -15,7 +15,7 @@ export default async function DemoLinkPage({ searchParams }: { searchParams: Pro
   const remainingSeconds = demoTokenSecondsLeft(params.link);
   const host = process.env.STORE_HOST ?? "crediario.sejacredmais.com";
   const url = remainingSeconds ? `https://${host}/previa?link=${params.link}` : null;
-  const message = url ? `Olá! Veja como funciona o crediário CredMaisPay para a sua loja. É uma demonstração com dados fictícios: ${url}` : "";
+  const message = url ? `Olá! Veja como funciona o crediário CredCompras para a sua loja. É uma demonstração com dados fictícios: ${url}` : "";
   const hoursLeft = Math.floor(remainingSeconds / 3600);
   const expires = url ? formatDateTime(new Date(Number(params.link?.split(".")[0]) * 1000).toISOString()) : null;
 

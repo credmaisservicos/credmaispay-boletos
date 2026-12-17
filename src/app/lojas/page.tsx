@@ -9,13 +9,13 @@ import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { indexPublicPage } from "@/lib/public-site";
 
-export const metadata: Metadata = { ...indexPublicPage("/lojas"), title: "Lojas parceiras · CredMaisPay" };
+export const metadata: Metadata = { ...indexPublicPage("/lojas"), title: "Lojas parceiras · CredCompras" };
 
 type Partner = { name: string; city: string | null; state: string | null; segment: string | null; slug: string };
 
 const searchText = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
 
-/** Public list of partner stores: where to buy on the CredMaisPay crediário (pre-registration entry). */
+/** Public list of partner stores: where to buy on the CredCompras crediário (pre-registration entry). */
 export default async function PublicStoresPage({ searchParams }: { searchParams: Promise<{ q?: string; segmento?: string }> }) {
   await connection();
   const params = await searchParams;
@@ -33,7 +33,7 @@ export default async function PublicStoresPage({ searchParams }: { searchParams:
     return terms.every((term) => summary.includes(term));
   });
   return <main className="capp capp-public">
-    <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /><Link className="capp-link-button" href="/cliente">Entrar</Link></header>
+    <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredCompras" width={130} height={44} className="capp-logo-small" priority /><Link className="capp-link-button" href="/cliente">Entrar</Link></header>
     <div className="capp-main">
       <section className="capp-hero"><h1 className="capp-hero-title">Lojas parceiras</h1><span>Escolha uma loja parceira, faça sua ficha pelo celular e pague no carnê.</span></section>
       {stores === null ? <ErrorNote retry>Não foi possível consultar as lojas parceiras.</ErrorNote> : stores.length === 0

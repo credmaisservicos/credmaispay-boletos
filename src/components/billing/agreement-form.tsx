@@ -55,7 +55,7 @@ export function AgreementForm({ saleId, applicationId, installments, policy, tod
           {entryCents > 0 && <div><dt>Entrada</dt><dd>{formatCents(entryCents)}</dd></div>}
           <div><dt>Parcelas</dt><dd>{parts} × {formatCents(part)}{(total - entryCents) % parts ? " (+ centavos nas primeiras)" : ""}</dd></div>
         </dl>
-        <p>A loja continua recebendo a mesma parte que receberia dessas parcelas, à medida que o acordo for pago. Desconto e encargos são da CredMaisPay.</p>
+        <p>A loja continua recebendo a mesma parte que receberia dessas parcelas, à medida que o acordo for pago. Desconto e encargos são da CredCompras.</p>
       </div>
       {state.message && <p className="decision-error" role="alert">{state.message}</p>}
       <label className="cancel-confirm"><input type="checkbox" required /> Confirmo o acordo com o cliente</label>

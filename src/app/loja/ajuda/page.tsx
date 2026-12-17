@@ -42,13 +42,13 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     { id: "vender", title: "Vender no crediário", items: [
       { q: "Como simulo as parcelas?", a: "Mostre as parcelas ao cliente antes de preencher a solicitação. A aprovação depende da análise.", href: "/loja/simulador", link: "Simular parcelas" },
       { q: "Como envio uma solicitação de crédito?", a: "Confira os dados, RG ou CNH, comprovante de endereço, extratos dos últimos três meses e comprovante de renda. Vários meses podem ir no mesmo PDF.", href: "/loja/solicitacoes/nova", link: "Nova solicitação" },
-      { q: "Quanto tempo demora a análise?", a: `A equipe CredMaisPay toma a decisão${hours ? ` (${hours.toLocaleLowerCase("pt-BR")})` : ""}. Marque "cliente aguardando" somente quando ele estiver na loja.` },
+      { q: "Quanto tempo demora a análise?", a: `A equipe CredCompras toma a decisão${hours ? ` (${hours.toLocaleLowerCase("pt-BR")})` : ""}. Marque "cliente aguardando" somente quando ele estiver na loja.` },
       { q: "Aprovou. E agora?", a: "Respeite a validade da aprovação e envie o link do contrato. O cliente confirma a identidade com documento e selfie e assina pelo celular. Depois do aceite, registre a entrega e acompanhe a antecipação.", href: "/loja/solicitacoes", link: "Acompanhar solicitações" },
     ] },
     { id: "dinheiro", title: "Dinheiro e condições", items: [
-      { q: "Quem cobra o cliente?", a: "A CredMaisPay cobra as parcelas por boleto e Pix. A loja não recebe parcelas no caixa nem emite boletos por conta própria." },
+      { q: "Quem cobra o cliente?", a: "A CredCompras cobra as parcelas por boleto e Pix. A loja não recebe parcelas no caixa nem emite boletos por conta própria." },
       { q: "Quanto e quando a loja recebe?", a: commission ? `A partir de 24 horas depois do aceite do contrato (e da entrada, quando houver), o valor da venda menos a comissão de ${commission} é enviado por Pix na chave cadastrada da loja, depois da aprovação do financeiro. Valores menores podem ser aprovados automaticamente.` : "Não foi possível conferir sua comissão agora. Consulte o suporte antes de considerar um valor.", href: "/loja/repasses", link: "Consultar antecipações" },
-      { q: "O cliente pagou a entrada em dinheiro. Como envio?", a: "Use o Pix de envio da entrada, na página da venda, para transferir o valor à CredMaisPay.", href: "/loja/solicitacoes", link: "Ver vendas" },
+      { q: "O cliente pagou a entrada em dinheiro. Como envio?", a: "Use o Pix de envio da entrada, na página da venda, para transferir o valor à CredCompras.", href: "/loja/solicitacoes", link: "Ver vendas" },
       { q: "Quais são a adesão e a mensalidade?", a: ready && monthly !== null ? `Período inicial: ${settings!.trial_days} dias. Adesão: ${formatCents(Number(settings!.setup_fee_cents))}. ${monthly > 0 ? `Mensalidade: ${formatCents(monthly)}.` : "Sem mensalidade."} Confira vencimentos e cobranças na tela de mensalidade.` : "As condições não puderam ser carregadas agora. Abra Mensalidade ou confirme com o suporte.", href: "/loja/mensalidade", link: "Ver mensalidade" },
       { q: "Um comprovante enviado pelo cliente vale como pagamento?", a: "Não. O pagamento só conta depois que o banco confirma. O painel mostra a situação de cada parcela." },
     ] },
@@ -78,7 +78,7 @@ export default async function StoreHelpPage({ searchParams }: { searchParams: Pr
     <PageHeader title="Central de ajuda" description="Encontre respostas e guias para as tarefas do painel." />
     <nav className="hc-actions" aria-label="Formas de ajuda">
       {assistant && <OpenAssistantButton className="chronicle-widget hc-action is-primary"><Sparkles size={22} aria-hidden="true" /><span><strong>Perguntar ao assistente</strong><small>Resposta na hora, a qualquer momento</small></span></OpenAssistantButton>}
-      {newTicketHref && <Link className="chronicle-widget hc-action" href={newTicketHref}><MessageCircle size={22} aria-hidden="true" /><span><strong>Abrir chamado</strong><small>Fale com a equipe CredMaisPay</small></span></Link>}
+      {newTicketHref && <Link className="chronicle-widget hc-action" href={newTicketHref}><MessageCircle size={22} aria-hidden="true" /><span><strong>Abrir chamado</strong><small>Fale com a equipe CredCompras</small></span></Link>}
       <Link className="chronicle-widget hc-action" href="/loja/tutorial"><BookOpen size={22} aria-hidden="true" /><span><strong>Tutorial</strong><small>Passo a passo de cada tela</small></span></Link>
       <Link className="chronicle-widget hc-action" href="/loja/treinamento"><GraduationCap size={22} aria-hidden="true" /><span><strong>Treinamento</strong><small>Módulos e quizzes para a equipe</small></span></Link>
     </nav>

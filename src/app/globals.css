@@ -777,7 +777,7 @@ a[aria-disabled="true"] { pointer-events: none; opacity: .5; }
   .decision-choice { grid-template-columns: 1fr; }
 }
 
-/* Carnet: CredMaisPay beneficiary plus selling store, customer and product. */
+/* Carnet: CredCompras beneficiary plus selling store, customer and product. */
 .carnet-parties { grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .9fr); }
 @media (max-width: 700px) { .carnet-parties { grid-template-columns: 1fr 1fr; } }
 @media print { .carnet-parties { grid-template-columns: .9fr 1.2fr .9fr .9fr; } }

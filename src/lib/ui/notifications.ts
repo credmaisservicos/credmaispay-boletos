@@ -47,7 +47,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "agreement.offer_requested": return `${typeof details.name === "string" ? details.name : "Um cliente"} pediu pelo app um acordo pronto (${details.count ?? ""}x, ${money(details.total_cents)}). Confirme em Cobrança do dia.`;
     case "payout.failed": return `Repasse de ${money(details.amount_cents)} com falha. Revise e reenvie.`;
     case "payment.review": return "Pagamento recebido com valor diferente do esperado. Confira na auditoria.";
-    case "agreement.created": return "A CredMaisPay fez um acordo de renegociação com um cliente desta loja.";
+    case "agreement.created": return "A CredCompras fez um acordo de renegociação com um cliente desta loja.";
     case "fee.created": return `${details.kind === "setup" ? "Setup do sistema" : "Mensalidade"} de ${money(details.amount_cents)} gerado(a). Pague em Mensalidade.`;
     case "fee.tariff_scheduled": {
       const effectiveOn = typeof details.effective_on === "string" ? details.effective_on.split("-").reverse().join("/") : "";
@@ -63,8 +63,8 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
       return [`Mudança de tarifas${typeof details.store === "string" ? ` em ${details.store}` : ""}${effectiveOn ? ` a partir de ${effectiveOn}` : ""}.`, ...changes].join(" ");
     }
     case "fee.tariff_blocked": return `A mudança de tarifas${typeof details.store === "string" ? ` em ${details.store}` : ""} foi suspensa. As condições vigentes continuam valendo.`;
-    case "sale.cancelled": return "Uma venda foi cancelada pela CredMaisPay.";
-    case "store.payout_changed": return area === "operator" ? `Conta de recebimento alterada na loja ${typeof details.store === "string" ? details.store : ""}. Confirme se foi combinada.` : "A conta de recebimento dos repasses foi alterada. Se não reconhece, fale com a CredMaisPay.";
+    case "sale.cancelled": return "Uma venda foi cancelada pela CredCompras.";
+    case "store.payout_changed": return area === "operator" ? `Conta de recebimento alterada na loja ${typeof details.store === "string" ? details.store : ""}. Confirme se foi combinada.` : "A conta de recebimento dos repasses foi alterada. Se não reconhece, fale com a CredCompras.";
     case "document.flagged": return `Documento com problema: ${typeof details.issue === "string" ? details.issue : "confira a solicitação"}. Envie de novo.`;
     case "sale.completed": return `Venda concluída pela loja: ${money(details.amount_cents)} em ${details.installments ?? ""}x. Registre os boletos de todas as parcelas para o cliente poder pagar a qualquer momento.`;
     case "contract.accepted": return "O cliente aceitou o contrato pelo link.";
@@ -72,7 +72,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "pre_application.received": return `Nova ficha online recebida${typeof details.name === "string" ? ` de ${details.name}` : ""}. Abra em Fichas recebidas.`;
     case "application.message": return `Nova mensagem${typeof details.protocol === "string" ? ` na solicitação ${details.protocol}` : ""}: ${typeof details.preview === "string" ? details.preview : ""}`;
     case "sale.cancellation_requested": return `A loja pediu ${details.kind === "devolucao" ? "a devolução" : "o cancelamento"} de uma venda. Decida em Cancelamentos.`;
-    case "sale.cancellation_decided": return `Seu pedido de ${details.kind === "devolucao" ? "devolução" : "cancelamento"} foi ${details.approved ? "aprovado: a venda foi cancelada" : "recusado pela CredMaisPay"}.`;
+    case "sale.cancellation_decided": return `Seu pedido de ${details.kind === "devolucao" ? "devolução" : "cancelamento"} foi ${details.approved ? "aprovado: a venda foi cancelada" : "recusado pela CredCompras"}.`;
     case "agreement.proposal_accepted": return `${typeof details.name === "string" ? details.name : "O cliente"} aceitou a proposta de acordo. Confirme na venda para criar o acordo.`;
     case "application.transferred": return `Uma solicitação${typeof details.protocol === "string" ? ` (${details.protocol})` : ""} foi transferida para você.`;
     case "customer.rating": return `Nova avaliação de cliente: ${"★".repeat(Number(details.stars) || 0)}.`;
@@ -81,7 +81,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "approval.expired": return `A aprovação${typeof details.protocol === "string" ? ` ${details.protocol}` : ""} expirou. Abra uma nova solicitação se o cliente quiser continuar.`;
     case "entry.pix_expired": return `O Pix da entrada${typeof details.protocol === "string" ? ` ${details.protocol}` : ""} venceu. Abra a venda para gerar um novo código.`;
     case "material.new": return `Novo material de divulgação: ${typeof details.title === "string" ? details.title : "banner ou promoção"}. Baixe em Materiais de divulgação.`;
-    case "announcement.new": return `Comunicado da CredMaisPay: ${typeof details.title === "string" ? details.title : "novo aviso"}.`;
+    case "announcement.new": return `Comunicado da CredCompras: ${typeof details.title === "string" ? details.title : "novo aviso"}.`;
     case "task.due": return `Lembrete: ${typeof details.title === "string" ? details.title : "você tem uma tarefa agora"}.`;
     case "customer.request": return `Cliente pediu atendimento pelo app${typeof details.kind === "string" ? ` (${details.kind.replace("_", " ")})` : ""}. Responda em Atendimento ao cliente.`;
     case "lgpd.request": return `Novo pedido LGPD pelo app (${LGPD_KINDS[String(details.kind)] ?? "pedido"})${typeof details.name === "string" ? ` de ${details.name}` : ""}. Responda dentro do prazo em LGPD.`;

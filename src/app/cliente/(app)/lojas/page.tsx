@@ -17,7 +17,7 @@ export default async function PartnerStoresPage({ searchParams }: { searchParams
   for (const store of stores) { const key = store.city ? `${store.city}${store.state ? `/${store.state}` : ""}` : "Outras cidades"; groups.set(key, [...(groups.get(key) ?? []), store]); }
   const cityFilter = typeof params.cidade === "string" && groups.has(params.cidade) ? params.cidade : "";
   return <>
-    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Lojas parceiras</h1><p>Encontre uma loja para comprar no crediário CredMaisPay.</p></div>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Lojas parceiras</h1><p>Encontre uma loja para comprar no crediário CredCompras.</p></div>
     {partners === null && <section className="capp-card" role="alert"><p>Não foi possível consultar as lojas parceiras.</p><ReloadButton /></section>}
     {groups.size > 1 && <form method="get" className="capp-card capp-form"><label htmlFor="store-city">Cidade</label><select id="store-city" name="cidade" defaultValue={cityFilter}><option value="">Todas as cidades</option>{[...groups.keys()].sort((a, b) => a.localeCompare(b, "pt-BR")).map((city) => <option key={city}>{city}</option>)}</select><button className="capp-button is-secondary">Filtrar lojas</button>{cityFilter && <Link href="/cliente/lojas">Limpar filtro</Link>}</form>}
     {[...groups.entries()].filter(([city]) => !cityFilter || city === cityFilter).map(([city, list]) => <section key={city} className="capp-section">

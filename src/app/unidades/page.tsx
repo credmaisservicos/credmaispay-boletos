@@ -10,7 +10,7 @@ import { REQUEST_STATUS, unitPlace, unitStatus } from "@/lib/store/units.mjs";
 import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { NetworkNavigation, networkUnitLabel, type NetworkUnit } from "./network-overview";
 
-export const metadata: Metadata = { title: "Minhas unidades · CredMaisPay" };
+export const metadata: Metadata = { title: "Minhas unidades · CredCompras" };
 
 type UnitRequest = { id: string; name: string | null; city: string | null; state: string | null; status: string; reason: string | null; submitted_at: string };
 type MonthRow = { store_id: string; sales_cents: number; sales_count: number; applications_waiting: number; advances_open_cents: number };
@@ -65,12 +65,12 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
       <PageHeader title={networkUnits.length ? "Matriz e filiais" : unit.needsChoice ? "Escolha a unidade" : "Minhas unidades"}
         description={networkUnits.length ? "Acompanhe a rede ou abra o Balcão de uma unidade." : "Escolha a unidade em que você quer trabalhar."} />
       {query.erro && ERRORS[query.erro] && <p className="form-error" role="alert">{ERRORS[query.erro]}</p>}
-      {query.solicitada === "1" && <p className="info-banner" role="status">Pedido enviado. A CredMaisPay confere os dados e avisa quando a unidade for aprovada. Nada é cobrado antes disso.</p>}
-      {query.solicitada === "filial" && <p className="info-banner" role="status">Pedido de filial enviado. A CredMaisPay confere os dados e o Pix da Matriz antes de liberar a unidade.</p>}
+      {query.solicitada === "1" && <p className="info-banner" role="status">Pedido enviado. A CredCompras confere os dados e avisa quando a unidade for aprovada. Nada é cobrado antes disso.</p>}
+      {query.solicitada === "filial" && <p className="info-banner" role="status">Pedido de filial enviado. A CredCompras confere os dados e o Pix da Matriz antes de liberar a unidade.</p>}
       {networkUnits.length > 0 && <NetworkNavigation current="unidades" />}
       {networkUnits.length > 0 && metricsReady && <section className="units-kpis" aria-label="Rede neste mês">
         <div><span>Vendas no mês</span><strong>{formatCents(totals.sales)}</strong><small>{totals.count} venda(s) em {networkUnits.length} unidade(s)</small></div>
-        <div><span>Solicitações na análise</span><strong>{totals.waiting}</strong><small>aguardando a CredMaisPay</small></div>
+        <div><span>Solicitações na análise</span><strong>{totals.waiting}</strong><small>aguardando a CredCompras</small></div>
         <Link href="/unidades/pendencias"><span>Pendências de hoje</span><strong>{totals.pending}</strong><small>ver o que está parado</small></Link>
         <Link href="/unidades/resumo"><span>Resumo da rede</span><strong>Comparar <ChevronRight size={16} aria-hidden /></strong><small>Vendas, aprovação e antecipações</small></Link>
       </section>}
@@ -113,7 +113,7 @@ export default async function UnitsPage({ searchParams }: { searchParams: Promis
           <span className={`unit-chip is-${status.tone}`}>{status.label}</span></li>; })}</ul></section>}
 
       {canAddHere && <section className="units-panel" aria-labelledby="add-title"><h2 id="add-title">Adicionar unidade</h2>
-        <p>A CredMaisPay confere o cadastro antes de liberar as vendas. A cobrança começa depois da aprovação.</p>
+        <p>A CredCompras confere o cadastro antes de liberar as vendas. A cobrança começa depois da aprovação.</p>
         <UnitFees settings={settingsError ? null : settings} failed={Boolean(settingsError)} />
         {settings && !settingsError && <div className="inline-actions">
           <Link className="button-primary" href="/unidades/nova">Adicionar unidade</Link>

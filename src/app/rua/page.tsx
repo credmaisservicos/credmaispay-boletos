@@ -88,7 +88,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
             <span className="rua-pill is-bad">{late.days} dia(s)</span>
             {late.phone && <a className="rua-icon-btn" href={`tel:${late.phone}`} aria-label={`Ligar para ${late.customer}`}><Phone size={18} aria-hidden /></a>}
           </div>)}</div>}
-        <p className="rua-empty">A cobrança oficial é feita pela CredMaisPay. Se falar com o cliente, lembre do boleto no app dele.</p>
+        <p className="rua-empty">A cobrança oficial é feita pela CredCompras. Se falar com o cliente, lembre do boleto no app dele.</p>
       </div>
     </details>
     {coordinator && <details className="ob-card ob-fold" open={Boolean(equipe)}>
@@ -113,7 +113,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
             <label htmlFor="s-name">Nome</label><input id="s-name" name="full_name" required minLength={3} maxLength={120} />
             <label htmlFor="s-email">E-mail (ele recebe o convite)</label><input id="s-email" name="email" type="email" required />
             <label htmlFor="s-phone">Celular</label><input id="s-phone" name="phone" type="tel" inputMode="tel" />
-            <p className="capp-muted">Comissão do vendedor: {percent(panel.me.seller_rate_bps)} de cada venda (definida pela CredMaisPay).</p>
+            <p className="capp-muted">Comissão do vendedor: {percent(panel.me.seller_rate_bps)} de cada venda (definida pela CredCompras).</p>
             <button className="capp-button" type="submit">Adicionar vendedor</button>
           </form>
         </details>

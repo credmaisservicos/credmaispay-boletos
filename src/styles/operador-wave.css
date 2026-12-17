@@ -45,7 +45,7 @@
 .precheck-note.is-attention > svg { color: var(--warn); }
 .precheck-note.is-pending, .precheck-note.is-unavailable { background: var(--surface-soft); color: var(--muted); }
 
-.finding-tag { display: inline-block; margin-right: 4px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.finding-tag { display: inline-block; margin-right: 4px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: 13.5px; font-weight: 700; vertical-align: 1px; }
 .finding-tag.is-identity { border-color: var(--brand); color: var(--brand); }
 .finding-tag.is-address { border-color: var(--warn); color: #8a5a06; }
 .finding-tag.is-bank_statement { border-color: var(--good); color: var(--good); }
@@ -90,7 +90,7 @@
 .period-custom { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; }
 .period-custom input[type="date"] { min-height: 36px; }
 .ranking-block { min-width: 0; }
-.ranking-title { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.ranking-title { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .data-table tfoot td { border-top: 2px solid var(--line); background: var(--surface-soft); font-weight: 700; }
 
 /* Stores: performance line under each store. */

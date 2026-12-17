@@ -16,8 +16,8 @@ export function unitStatus(unit) {
 }
 
 export const REQUEST_STATUS = {
-  pending: { label: "Aguardando análise da CredMaisPay", tone: "neutral" },
-  needs_correction: { label: "A CredMaisPay pediu correção", tone: "warn" },
+  pending: { label: "Aguardando análise da CredCompras", tone: "neutral" },
+  needs_correction: { label: "A CredCompras pediu correção", tone: "warn" },
   rejected: { label: "Não aprovada", tone: "bad" },
 };
 

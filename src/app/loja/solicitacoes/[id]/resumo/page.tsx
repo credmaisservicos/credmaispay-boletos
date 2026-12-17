@@ -58,7 +58,7 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
     { label: "Resumo pronto para consultar", status: installmentsError ? "unavailable" : "done" },
   ];
   const phone = customer.phone.replace(/\D/g, "");
-  const share = sale.status !== "cancelled" && phone.length >= 10 ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Resumo da sua compra na ${storeName} (protocolo ${application.protocol}): ${sale.installment_count}x de ${formatCents(sale.installment_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}, total parcelado ${formatCents(sale.total_installments_cents)}. Após aceitar o contrato, confira os vencimentos e os meios de pagamento disponíveis no app da CredMaisPay.`)}` : null;
+  const share = sale.status !== "cancelled" && phone.length >= 10 ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Resumo da sua compra na ${storeName} (protocolo ${application.protocol}): ${sale.installment_count}x de ${formatCents(sale.installment_cents)}${sale.entry_cents > 0 ? `, entrada de ${formatCents(sale.entry_cents)}` : ""}, total parcelado ${formatCents(sale.total_installments_cents)}. Após aceitar o contrato, confira os vencimentos e os meios de pagamento disponíveis no app da CredCompras.`)}` : null;
 
   return <div className="chronicle-page request-flow lv-page">
     <header className="chronicle-page-header request-heading task-workspace no-print"><div><StoreCrumb parent={parentLabel} href={parentHref}>Resumo</StoreCrumb><h1>{hasReceipt ? "Resumo e recibo" : "Resumo da compra"}</h1></div>
@@ -66,7 +66,7 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
     <div className="task-workspace">
       <div className="task-split request-summary-grid lv-print-block">
       <article className="sale-summary w-full min-w-0 break-words max-sm:!p-4 print:!p-0">
-        <header className="flex-wrap"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="sale-summary-logo max-w-full" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
+        <header className="flex-wrap"><Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="sale-summary-logo max-w-full" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
         <dl className="sale-summary-grid">
           <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
           <div><dt>CPF</dt><dd>{formatCpf(customer.cpf)}</dd></div>
@@ -84,7 +84,7 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
         {installmentsError ? <ErrorNote retry>Não foi possível carregar as parcelas. Tente novamente antes de entregar o resumo.</ErrorNote> : installments?.length ? <DataTable caption="Parcelas no resumo da compra" className="sale-summary-table max-sm:[&_td]:!px-1 max-sm:[&_th]:!px-1"><thead><tr><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th></tr></thead>
           <tbody>{installments.map((item) => <tr key={item.installment_number}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td><td>{item.status === "paid" ? "Paga" : item.status === "cancelled" ? "Cancelada" : "A pagar"}</td></tr>)}</tbody></DataTable>
           : <p className="sale-summary-note">Nenhuma parcela registrada para esta venda.</p>}
-        <p className="sale-summary-note">{sale.status === "cancelled" ? "Venda cancelada. Este resumo fica disponível para consulta." : "Após o aceite do contrato, acompanhe as parcelas no app do cliente. Lá você também vê o contrato, paga adiantado e fala com o atendimento. Pague somente pelos boletos da CredMaisPay."}</p>
+        <p className="sale-summary-note">{sale.status === "cancelled" ? "Venda cancelada. Este resumo fica disponível para consulta." : "Após o aceite do contrato, acompanhe as parcelas no app do cliente. Lá você também vê o contrato, paga adiantado e fala com o atendimento. Pague somente pelos boletos da CredCompras."}</p>
         {hasReceipt && <section className="sale-receipt">
           <strong>Recibo da entrada</strong>
           <p>Recebemos de {customer.full_name}, CPF {formatCpf(customer.cpf)}, o valor de {formatCents(sale.entry_cents)} referente à entrada da compra protocolo {application.protocol}{sale.entry_paid_at ? `, pago em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>

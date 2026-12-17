@@ -18,8 +18,8 @@ export function OpportunityForm({ id, allowCompany }: { id: string; allowCompany
     <input id="op-cpf" name="cpf" required inputMode="numeric" maxLength={14} defaultValue={values.cpf} />
     <label className="capp-check">
       <input name="consent" type="checkbox" value="yes" required defaultChecked={values.consent === "yes"} />
-      {company ? "O representante autorizou a loja e a CredMaisPay a usar estes dados para analisar o crédito da empresa."
-        : "O cliente autorizou a loja e a CredMaisPay a usar seus dados para analisar o crédito."}
+      {company ? "O representante autorizou a loja e a CredCompras a usar estes dados para analisar o crédito da empresa."
+        : "O cliente autorizou a loja e a CredCompras a usar seus dados para analisar o crédito."}
     </label>
     <p className="capp-muted">{company
       ? "O nome e o telefone deste contato serão usados como os do representante. CPF e CNPJ serão enviados somente à ficha de crédito."

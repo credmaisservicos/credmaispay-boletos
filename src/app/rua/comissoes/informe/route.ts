@@ -46,7 +46,7 @@ export async function GET(request: Request) {
       "",
       "O mês de geração segue o horário de Brasília. O registro de pagamento indica baixa interna. A transferência pode ser conferida no extrato bancário.",
     ].join("\n"),
-    footer: "CredMaisPay · Informe interno",
+    footer: "CredCompras · Informe interno",
   });
   return new Response(Buffer.from(pdf), { headers: { ...cacheHeaders, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="informe-comissoes-${month}.pdf"` } });
 }

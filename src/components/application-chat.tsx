@@ -24,7 +24,7 @@ async function chatFiles(applicationId: string) {
   return files;
 }
 
-/** Conversation between the store and the CredMaisPay analyst inside one application. */
+/** Conversation between the store and the CredCompras analyst inside one application. */
 export async function ApplicationChat({ applicationId, messages, side, back, error, replies = [], replyVars, filesAllowed = true }: {
   applicationId: string; messages: ApplicationMessage[]; side: "store" | "operator"; back: string; error?: boolean;
   replies?: { id: string; title: string; body: string }[]; replyVars?: ReplyVars; filesAllowed?: boolean;
@@ -60,12 +60,12 @@ export async function ApplicationChat({ applicationId, messages, side, back, err
       {messages.map((message) => <li key={message.id} className={message.author_side === side ? "is-mine" : "is-theirs"}>
         {/* Store panel: bubble with the sent time at its foot (the operator keeps author and time on top). */}
         {side === "store" ? <>
-          <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredMaisPay"}</span>
+          <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredCompras"}</span>
           <p>{message.body}</p>
           {attached(message)}
           <time className="chat-time" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time>
         </> : <>
-          <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredMaisPay"} · {formatDateTime(message.created_at)}</span>
+          <span className="chat-author">{message.author_side === "store" ? "Loja" : "CredCompras"} · {formatDateTime(message.created_at)}</span>
           <p>{message.body}</p>
           {attached(message)}
         </>}

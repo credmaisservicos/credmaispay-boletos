@@ -16,7 +16,7 @@ export function PortalLinkCard({ saleId, customerPhone, active }: {
   const [created, create, creating] = useActionState<PortalLinkState, FormData>(createCustomerPortalLink, {});
   const [revoked, revoke, revoking] = useActionState<PortalLinkState, FormData>(revokeCustomerPortalLinks, {});
   const phone = (customerPhone ?? "").replace(/\D/g, "");
-  const whatsapp = created.url && phone ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Olá! Este é o link do seu carnê CredMaisPay, com os boletos e a linha digitável: ${created.url}`)}` : null;
+  const whatsapp = created.url && phone ? `https://wa.me/55${phone}?text=${encodeURIComponent(`Olá! Este é o link do seu carnê CredCompras, com os boletos e a linha digitável: ${created.url}`)}` : null;
 
   return <section className="detail-card">
     <h2>Link do cliente</h2>

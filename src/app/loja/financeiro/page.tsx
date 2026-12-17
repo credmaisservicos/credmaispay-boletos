@@ -8,7 +8,7 @@ import { financePeriod } from "@/lib/store/daily-cash";
 import type { Database } from "@/lib/supabase/database.types";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
-export const metadata: Metadata = { title: "Financeiro da unidade · CredMaisPay" };
+export const metadata: Metadata = { title: "Financeiro da unidade · CredCompras" };
 
 export default async function StoreFinancePage({ searchParams }: { searchParams: Promise<{ de?: string; ate?: string; dia?: string }> }) {
   const { client, storeId, storeName, membership, unit } = await requireStoreAny(["repasses_ler", "caixa_ler", "financeiro_ler"]);
@@ -56,9 +56,9 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
       <div className="chronicle-widget-header"><div><h2 id="finance-payout-title">Antecipações da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
       {!payoutRows && <ErrorNote retry>Não foi possível consultar as antecipações.</ErrorNote>}
       <FinanceSummary label="Antecipações da unidade" metrics={[
-        { label: "Em aprovação", value: payoutAmount(amount("awaiting_approval")), detail: "A CredMaisPay está conferindo a venda.", href: payoutHref("aprovacao") },
+        { label: "Em aprovação", value: payoutAmount(amount("awaiting_approval")), detail: "A CredCompras está conferindo a venda.", href: payoutHref("aprovacao") },
         { label: "Liberados ou em envio", value: payoutAmount(amount("pending") + amount("processing")), detail: "A transferência ainda aguarda confirmação.", href: payoutHref("receber") },
-        { label: "Envios em revisão", value: payoutAmount(amount("failed")), detail: "A CredMaisPay está verificando o envio.", href: payoutHref("revisao") },
+        { label: "Envios em revisão", value: payoutAmount(amount("failed")), detail: "A CredCompras está verificando o envio.", href: payoutHref("revisao") },
         { label: "Confirmados na conta", value: payoutAmount(amount("completed")), detail: "Total creditado em todo o histórico.", href: payoutHref("concluidos") },
       ]} />
     </section>}
@@ -72,7 +72,7 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
       <FinanceSummary label="Movimento do período consultado" metrics={[
         { label: "Recebido no balcão", value: cashAmount(cash?.retail_cents), detail: comparison(cash?.retail_cents, previous?.retail_cents), href: oneDay ? `${cashHref}#vendas-loja` : undefined },
         ...(canReadPayouts ? [{ label: "Antecipações creditadas", value: cashAmount(cash?.payout_cents), detail: comparison(cash?.payout_cents, previous?.payout_cents), href: oneDay ? creditsHref : undefined }] : []),
-        { label: "Pago à CredMaisPay", value: cashAmount(cash?.paid_cents), detail: comparison(cash?.paid_cents, previous?.paid_cents), href: oneDay ? `${cashHref}#recebimentos` : undefined },
+        { label: "Pago à CredCompras", value: cashAmount(cash?.paid_cents), detail: comparison(cash?.paid_cents, previous?.paid_cents), href: oneDay ? `${cashHref}#recebimentos` : undefined },
         { label: "Vendas no crediário", value: cashAmount(cash?.sales_cents), detail: comparison(cash?.sales_cents, previous?.sales_cents), href: oneDay ? `${cashHref}#conferencia` : undefined },
       ]} />
     </section>}

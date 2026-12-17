@@ -39,7 +39,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   ];
   if (item.environment === "sandbox") lines.unshift("AMBIENTE DE TESTES DO ASAAS");
   const body = lines.join("\n").replace(/\S{60}(?=\S)/g, "$&\n");
-  const pdf = textPdf({ title: "Comprovante de antecipação", body, footer: "CredMaisPay · Antecipações", layout: "contract" });
+  const pdf = textPdf({ title: "Comprovante de antecipação", body, footer: "CredCompras · Antecipações", layout: "contract" });
   return new Response(new Uint8Array(pdf), { headers: {
     ...privacy, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="comprovante-${item.payout_id}.pdf"`,
   } });

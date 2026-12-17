@@ -37,7 +37,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "primeiro-dia",
         title: "Roteiro do primeiro dia",
-        summary: "Do convite à primeira solicitação acompanhada pela CredMaisPay.",
+        summary: "Do convite à primeira solicitação acompanhada pela CredCompras.",
         access: "todos",
         keywords: "convite ativação recebimento 2FA importar homologação",
         steps: [
@@ -46,8 +46,8 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Confira os dados da unidade. O responsável deve validar a conta de recebimento antes de usar o crediário.",
           "Com permissão, importe os clientes pelo modelo em Clientes, na opção Importar planilha.",
           "Em Produtos, abra Importar para revisar uma planilha de catálogo ou um XML de NF-e antes de aplicar o lote.",
-          "Combine um teste em homologação com a CredMaisPay. Use cliente e documentos fictícios.",
-          "No painel da loja, envie a primeira solicitação real com o acompanhamento da equipe CredMaisPay. Após a aprovação, acompanhe aceite, entrega e antecipação.",
+          "Combine um teste em homologação com a CredCompras. Use cliente e documentos fictícios.",
+          "No painel da loja, envie a primeira solicitação real com o acompanhamento da equipe CredCompras. Após a aprovação, acompanhe aceite, entrega e antecipação.",
         ],
         notes: ["Cada funcionário usa a própria conta. Os dados do cliente e o código recebido no celular são pessoais."],
         links: [
@@ -58,19 +58,19 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       },
       {
         slug: "visao-geral",
-        title: "Como funciona o crediário CredMaisPay",
-        summary: "A loja vende; a CredMaisPay analisa o crédito, cobra as parcelas e antecipa a parte da loja.",
+        title: "Como funciona o crediário CredCompras",
+        summary: "A loja vende; a CredCompras analisa o crédito, cobra as parcelas e antecipa a parte da loja.",
         access: "todos",
         keywords: "começar início funcionamento regras quem decide comissão",
         steps: [
           "A loja simula, consulta o CPF e envia a solicitação com os documentos do cliente.",
-          "A equipe CredMaisPay analisa e decide. A loja acompanha a resposta em Solicitações.",
-          "Com a aprovação válida, a loja conclui a venda, o cliente aceita o contrato e paga a entrada por Pix para a CredMaisPay.",
-          "A CredMaisPay cobra as parcelas pelo carnê e pelo app do cliente.",
+          "A equipe CredCompras analisa e decide. A loja acompanha a resposta em Solicitações.",
+          "Com a aprovação válida, a loja conclui a venda, o cliente aceita o contrato e paga a entrada por Pix para a CredCompras.",
+          "A CredCompras cobra as parcelas pelo carnê e pelo app do cliente.",
           "A loja recebe o valor da venda menos a comissão, antecipado por Pix em até 24 horas depois que a venda é concluída.",
         ],
         notes: [
-          "A decisão de crédito é da CredMaisPay, nunca da loja nem de uma IA. Simulação e consulta de CPF não são aprovação.",
+          "A decisão de crédito é da CredCompras, nunca da loja nem de uma IA. Simulação e consulta de CPF não são aprovação.",
           "A loja não recebe parcelas no caixa nem emite boletos por conta própria.",
           "Dados e documentos de clientes são sigilosos (LGPD): não compartilhe.",
         ],
@@ -110,7 +110,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Se o cadastro oficial precisar de correção, toque em Solicitar correção.",
         ],
         notes: [
-          "A CredMaisPay mantém o nome comercial, a razão social, o CNPJ e o endereço do cadastro.",
+          "A CredCompras mantém o nome comercial, a razão social, o CNPJ e o endereço do cadastro.",
           "Somente o responsável da unidade pode editar os contatos da loja.",
         ],
         links: [{ href: "/loja/perfil", label: "Dados da loja", access: "todos" }],
@@ -169,7 +169,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Na venda, abra Garantia e pós-venda no item correspondente, escolha o tipo de atendimento e registre a descrição. Depois, atualize a situação e o histórico conforme o atendimento avançar.",
         ],
         notes: [
-          "Essa venda é recebida pela loja e fica separada do crediário CredMaisPay.",
+          "Essa venda é recebida pela loja e fica separada do crediário CredCompras.",
           "O atendimento registra o histórico, mas não processa reembolso, troca do pagamento nem ajuste de estoque.",
         ],
         links: [{ href: "/loja/vendas-pagas", label: "Vendas pagas pela loja" }, { href: "/loja/caixa", label: "Movimento do dia" }],
@@ -187,7 +187,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Toque em Usar para abrir uma solicitação já preenchida, ou em Enviar ao cliente pelo WhatsApp para mandar a opção escolhida.",
         ],
         notes: [
-          "É uma estimativa com as condições atuais da loja. A CredMaisPay pode aprovar condições diferentes.",
+          "É uma estimativa com as condições atuais da loja. A CredCompras pode aprovar condições diferentes.",
           "Para o cliente simular sozinho, use o simulador público em Etiquetas e cartazes.",
         ],
         links: [{ href: "/loja/simulador", label: "Simular parcelas" }],
@@ -202,12 +202,12 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         steps: [
           "Abra Buscar cliente pelo CPF pelo botão da tela inicial ou pelos atalhos da Ajuda.",
           "Digite o CPF do cliente.",
-          "Leia o resultado: Nenhum histórico no crediário, Cliente já conhecido no crediário, Cliente com parcela em atraso ou CPF com restrição na CredMaisPay.",
+          "Leia o resultado: Nenhum histórico no crediário, Cliente já conhecido no crediário, Cliente com parcela em atraso ou CPF com restrição na CredCompras.",
           "Siga para Simular parcelas ou Nova solicitação.",
         ],
         notes: [
-          "A busca é gratuita e usa o histórico da CredMaisPay. A consulta de crédito de dados externos fica em Consulta de crédito (bureau).",
-          "A decisão de crédito é sempre do analista da CredMaisPay.",
+          "A busca é gratuita e usa o histórico da CredCompras. A consulta de crédito de dados externos fica em Consulta de crédito (bureau).",
+          "A decisão de crédito é sempre do analista da CredCompras.",
         ],
         links: [{ href: "/loja/consulta", label: "Buscar cliente pelo CPF" }],
         related: ["consulta-de-credito", "nova-solicitacao"],
@@ -243,13 +243,13 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         steps: [
           "Abra Solicitações. Os cartões Precisa de ação, Em análise, Vendidas e Rascunhos ajudam você a encontrar as fichas.",
           "Busque por nome, CPF, telefone ou protocolo, ou use Filtros e ordenação.",
-          "Abra a solicitação para ver quem precisa agir, a resposta da análise e a conversa com a CredMaisPay.",
+          "Abra a solicitação para ver quem precisa agir, a resposta da análise e a conversa com a CredCompras.",
           "Se aparecer Falta informação (sua vez), toque em Enviar documentos e complemente.",
           "Se aprovada, conclua a venda dentro da validade. Se vencer, use Nova solicitação ou Refazer com ajustes.",
         ],
         notes: [
           "Situações: Rascunho, Aguardando análise, Em análise, Falta informação (sua vez), Aprovada, Recusada, Venda concluída, Cancelada e Aprovação expirada.",
-          "A decisão é da CredMaisPay. Cada abertura de documento fica registrada na auditoria.",
+          "A decisão é da CredCompras. Cada abertura de documento fica registrada na auditoria.",
           "Arquivar solicitação vale para recusadas, canceladas e vendidas. O botão Exportar CSV exige permissão e mostra os CPFs mascarados.",
           "Só o responsável pode transferir uma solicitação para outro vendedor.",
         ],
@@ -342,7 +342,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         ],
         notes: [
           "A aprovação tem validade: depois dela não dá para concluir.",
-          "A confirmação cria as parcelas, que a CredMaisPay cobra do cliente.",
+          "A confirmação cria as parcelas, que a CredCompras cobra do cliente.",
           "A loja recebe o valor da venda menos a comissão, antecipado por Pix em até 24 horas depois que a venda é concluída.",
         ],
         links: [{ href: "/loja/solicitacoes?filtro=acao", label: "Solicitações para agir" }],
@@ -363,7 +363,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         notes: [
           "O aceite fica registrado com data, hora e aparelho.",
           "Entregue o produto só depois do aceite. Registre em Entrega do produto e toque em Salvar entrega.",
-          "Se o contrato não estiver disponível, fale com a CredMaisPay.",
+          "Se o contrato não estiver disponível, fale com a CredCompras.",
         ],
         links: [{ href: "/loja/solicitacoes", label: "Solicitações" }],
         related: ["concluir-venda", "entrada", "resumo-e-carne"],
@@ -371,14 +371,14 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "entrada",
         title: "Receber a entrada",
-        summary: "Confira quem precisa pagar a entrada e se a loja precisa enviá-la à CredMaisPay.",
+        summary: "Confira quem precisa pagar a entrada e se a loja precisa enviá-la à CredCompras.",
         access: "vender",
         keywords: "entrada pix pagamento sinal",
         steps: [
-          "Na venda, mostre o Pix ao cliente. Se ele já pagou em dinheiro na loja, gere o Pix para envio da entrada à CredMaisPay.",
+          "Na venda, mostre o Pix ao cliente. Se ele já pagou em dinheiro na loja, gere o Pix para envio da entrada à CredCompras.",
           "Acompanhe a confirmação na própria tela.",
           "Se a entrada foi paga por outro meio combinado, use Registrar entrada recebida por outro meio na solicitação.",
-          "Se o cliente ainda não pagou, use Lembrar da entrada pelo WhatsApp. Se ele já pagou em dinheiro à loja, acompanhe o envio da entrada à CredMaisPay.",
+          "Se o cliente ainda não pagou, use Lembrar da entrada pelo WhatsApp. Se ele já pagou em dinheiro à loja, acompanhe o envio da entrada à CredCompras.",
         ],
         notes: [
           "Não considere a entrada paga só por um comprovante: espere a confirmação no sistema.",
@@ -390,7 +390,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "resumo-e-carne",
         title: "Entregar o resumo e o carnê",
-        summary: "Resumo da compra, recibo da entrada e carnê com os boletos da CredMaisPay.",
+        summary: "Resumo da compra, recibo da entrada e carnê com os boletos da CredCompras.",
         access: "todos",
         keywords: "resumo recibo carnê boleto imprimir pdf whatsapp",
         steps: [
@@ -399,23 +399,23 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Em Parcelas da venda, toque em Abrir carnê para imprimir, ou em Abrir boleto em uma parcela.",
           "Mostre ao cliente o app do cliente, onde ele acompanha e paga as parcelas.",
         ],
-        notes: ["O cliente deve pagar somente pelos boletos da CredMaisPay."],
+        notes: ["O cliente deve pagar somente pelos boletos da CredCompras."],
         links: [{ href: "/loja/solicitacoes?filtro=vendidas", label: "Vendas concluídas" }],
         related: ["cobrancas-da-carteira", "pos-venda"],
       },
       {
         slug: "cancelar-solicitacao",
         title: "Cancelar uma solicitação ou venda",
-        summary: "Cancele antes da venda ou peça o cancelamento de uma venda à CredMaisPay.",
+        summary: "Cancele antes da venda ou peça o cancelamento de uma venda à CredCompras.",
         access: "vender",
         keywords: "cancelar cancelamento desistiu devolução",
         steps: [
           "Abra a solicitação.",
           "Antes da venda, use Cancelar solicitação e escolha o motivo (por exemplo, Cliente desistiu da compra).",
-          "Depois da venda, use Pedir cancelamento e explique o motivo (5 a 280 caracteres). A CredMaisPay analisa o pedido.",
+          "Depois da venda, use Pedir cancelamento e explique o motivo (5 a 280 caracteres). A CredCompras analisa o pedido.",
           "Mudou de ideia? Use Desistir do pedido enquanto ele não for resolvido.",
         ],
-        notes: ["Devolução de valores é tratada pela CredMaisPay, não pelo caixa da loja."],
+        notes: ["Devolução de valores é tratada pela CredCompras, não pelo caixa da loja."],
         links: [{ href: "/loja/solicitacoes", label: "Solicitações" }],
         related: ["pos-venda", "abrir-chamado"],
       },
@@ -424,7 +424,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
   {
     id: "cobrancas",
     title: "Carnê e cobranças",
-    summary: "Quem cobra é a CredMaisPay; a loja orienta o cliente.",
+    summary: "Quem cobra é a CredCompras; a loja orienta o cliente.",
     guides: [
       {
         slug: "cobrancas-da-carteira",
@@ -435,10 +435,10 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         steps: [
           "Abra a lista Clientes em atraso (pela Saúde da carteira ou pelo filtro de Clientes).",
           "Toque em Orientar no WhatsApp ou ligue para o cliente.",
-          "Oriente a pagar pelo app do cliente ou a pedir um acordo à CredMaisPay.",
+          "Oriente a pagar pelo app do cliente ou a pedir um acordo à CredCompras.",
         ],
         notes: [
-          "Quem cobra é a CredMaisPay. A loja não recebe parcelas no caixa nem envia boletos próprios.",
+          "Quem cobra é a CredCompras. A loja não recebe parcelas no caixa nem envia boletos próprios.",
         ],
         links: [{ href: "/loja/cobrancas", label: "Clientes em atraso" }, { href: "/loja/clientes?filtro=atraso", label: "Em Clientes" }],
         related: ["resumo-e-carne", "saude-da-carteira"],
@@ -454,7 +454,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Escolha a Venda e o Evento (Entrega agendada, Entregue, Troca solicitada, Devolução solicitada, Em análise ou Resolvida).",
           "Para agendamento, informe a data. Escreva a Descrição e toque em Registrar no histórico.",
         ],
-        notes: ["Os registros não mudam dívida, estoque nem dinheiro. Para cancelar ou devolver valores, abra a compra e peça à CredMaisPay."],
+        notes: ["Os registros não mudam dívida, estoque nem dinheiro. Para cancelar ou devolver valores, abra a compra e peça à CredCompras."],
         links: [{ href: "/loja/pos-venda", label: "Pós-venda" }],
         related: ["cancelar-solicitacao", "agenda"],
       },
@@ -496,7 +496,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Confira o valor máximo e a validade da oferta de cada cliente.",
           "Para registrar uma venda, abra Solicitações. Use WhatsApp para falar com o cliente.",
         ],
-        notes: ["A oferta não aprova a venda: a CredMaisPay analisa cada solicitação."],
+        notes: ["A oferta não aprova a venda: a CredCompras analisa cada solicitação."],
         links: [{ href: "/loja/pre-aprovados", label: "Crédito pré-aprovado" }],
         related: ["lista-de-clientes", "nova-solicitacao"],
       },
@@ -607,7 +607,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         notes: [
           "Só consulte com autorização do consultado ou finalidade legítima (análise de crédito ou prevenção à fraude).",
           "Sem saldo suficiente, a consulta não é feita. Itens que o bureau não retorna voltam para o saldo.",
-          "O resultado é informação de apoio: a decisão de crédito continua com o analista da CredMaisPay.",
+          "O resultado é informação de apoio: a decisão de crédito continua com o analista da CredCompras.",
         ],
         links: [{ href: "/loja/consultas", label: "Consultar" }, { href: "/loja/consultas/precos", label: "Preços", access: "todos" }],
         related: ["recarregar-saldo", "historico-consultas"],
@@ -780,8 +780,8 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "Em Exportar extrato, baixe CSV com o recorte aplicado ou OFX com os créditos confirmados no recorte.",
         ],
         notes: [
-          "A loja recebe o valor da venda menos a comissão, de uma vez, por Pix, em até 24 h. A CredMaisPay fica com o acréscimo das parcelas e cobra o cliente.",
-          "Situações: Em aprovação pela CredMaisPay, Pendente, Enviando para sua conta, Enviado, Cancelado e Em revisão.",
+          "A loja recebe o valor da venda menos a comissão, de uma vez, por Pix, em até 24 h. A CredCompras fica com o acréscimo das parcelas e cobra o cliente.",
+          "Situações: Em aprovação pela CredCompras, Pendente, Enviando para sua conta, Enviado, Cancelado e Em revisão.",
           "Sem a chave Pix da loja cadastrada aparece “Falta a conta de recebimento da loja”: envie a chave pelo suporte. Sem ela nada é enviado.",
           "Para trocar uma chave existente, o responsável abre Conta Pix de recebimento. A troca exige dois avais e pode ser contestada em pelo menos 24 horas. Filiais que recebem pela matriz pedem a troca na unidade matriz.",
         ],
@@ -797,7 +797,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         steps: [
           "No menu, abra Financeiro e escolha Movimento do dia.",
           "Escolha o dia com Dia anterior, Próximo dia, Ontem, Hoje ou a data e Consultar (datas futuras não valem).",
-          "Leia Pago pelos clientes à CredMaisPay, Caixa do crediário, Recebimentos por forma, Antecipações para a loja e Vendas por vendedor.",
+          "Leia Pago pelos clientes à CredCompras, Caixa do crediário, Recebimentos por forma, Antecipações para a loja e Vendas por vendedor.",
           "Em Exportar ou imprimir, use Baixar CSV deste dia ou Imprimir caixa.",
         ],
         notes: [
@@ -896,7 +896,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         access: "todos",
         keywords: "permissão permissões perfil gerente vendedor caixa responsável funcionário ajuste ajustes cancelar consulta clientes estoque etiquetas",
         steps: [
-          "O responsável da loja é definido pela CredMaisPay e pode fazer tudo.",
+          "O responsável da loja é definido pela CredCompras e pode fazer tudo.",
           "Gerente (vende e vê o financeiro): vendas e telas do Financeiro.",
           "Vendedor (só vendas): consulta, solicitações, clientes e vendas; não vê antecipações nem recebimentos.",
           "Caixa (só financeiro): Recebimentos, Movimento do dia, relatórios e mensalidade; não abre novas solicitações.",
@@ -1032,7 +1032,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
   {
     id: "comunicacao",
     title: "Avisos, avaliações e suporte",
-    summary: "Notificações, comunicados da CredMaisPay, avaliações e chamados.",
+    summary: "Notificações, comunicados da CredCompras, avaliações e chamados.",
     guides: [
       {
         slug: "notificacoes",
@@ -1053,7 +1053,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "comunicados",
         title: "Ler comunicados e novidades",
-        summary: "Avisos da CredMaisPay para as lojas e a lista de recursos do painel.",
+        summary: "Avisos da CredCompras para as lojas e a lista de recursos do painel.",
         access: "todos",
         keywords: "comunicado novidades o que mudou recursos aviso",
         steps: [
@@ -1082,7 +1082,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       },
       {
         slug: "abrir-chamado",
-        title: "Falar com a CredMaisPay (chamados)",
+        title: "Falar com a CredCompras (chamados)",
         summary: "Abra um chamado, responda, anexe arquivos e encerre quando resolver.",
         access: "todos",
         keywords: "suporte chamado ajuda atendimento ticket contato",
@@ -1097,7 +1097,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
           "O suporte abre mesmo com a loja bloqueada pela mensalidade.",
           "Não envie senhas nem códigos de verificação pelo chamado.",
         ],
-        links: [{ href: "/loja/suporte", label: "Falar com a CredMaisPay" }, { href: "/loja/suporte?novo=1#novo", label: "Novo chamado" }],
+        links: [{ href: "/loja/suporte", label: "Falar com a CredCompras" }, { href: "/loja/suporte?novo=1#novo", label: "Novo chamado" }],
         related: ["central-de-ajuda"],
       },
       {
@@ -1186,12 +1186,12 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "quem-decide",
         title: "Quem aprova ou recusa o crédito?",
-        summary: "A CredMaisPay. A loja envia, acompanha e responde aos pedidos da análise.",
+        summary: "A CredCompras. A loja envia, acompanha e responde aos pedidos da análise.",
         access: "todos",
         keywords: "aprovação recusa decisão analista ia pontuação",
         steps: [
           "A loja envia a solicitação com os documentos.",
-          "A CredMaisPay analisa e a resposta aparece em Solicitações.",
+          "A CredCompras analisa e a resposta aparece em Solicitações.",
           "Se a análise pedir informações, a solicitação fica em Falta informação (sua vez) até a loja responder.",
         ],
         notes: [
@@ -1204,15 +1204,15 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
       {
         slug: "cliente-quer-pagar-na-loja",
         title: "O cliente quer pagar a parcela na loja. E agora?",
-        summary: "A loja não recebe parcelas: oriente o pagamento pelos canais da CredMaisPay.",
+        summary: "A loja não recebe parcelas: oriente o pagamento pelos canais da CredCompras.",
         access: "todos",
         keywords: "pagar parcela loja caixa boleto app acordo",
         steps: [
-          "Explique que as parcelas são pagas à CredMaisPay.",
+          "Explique que as parcelas são pagas à CredCompras.",
           "Oriente a pagar pelo app do cliente ou pelo boleto do carnê.",
-          "Se estiver com dificuldade, oriente a pedir um acordo à CredMaisPay.",
+          "Se estiver com dificuldade, oriente a pedir um acordo à CredCompras.",
         ],
-        notes: ["Nunca emita boletos próprios nem receba parcelas no caixa: só os boletos da CredMaisPay valem."],
+        notes: ["Nunca emita boletos próprios nem receba parcelas no caixa: só os boletos da CredCompras valem."],
         links: [{ href: "/loja/cobrancas", label: "Clientes em atraso" }],
         related: ["cobrancas-da-carteira", "resumo-e-carne"],
       },
@@ -1224,7 +1224,7 @@ export const TUTORIAL_SECTIONS: TutorialSection[] = [
         keywords: "quando recebo repasse antecipação pix comissão prazo",
         steps: [
           "Conclua a venda (confirmação, aceite do contrato e entrada).",
-          "A antecipação aparece em Recebimentos e passa por Em aprovação pela CredMaisPay até Enviado.",
+          "A antecipação aparece em Recebimentos e passa por Em aprovação pela CredCompras até Enviado.",
           "O valor é o da venda menos a comissão, de uma vez, na chave Pix cadastrada da loja.",
         ],
         notes: ["Sem chave Pix cadastrada a loja não recebe: envie a chave pelo suporte."],

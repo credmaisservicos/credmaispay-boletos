@@ -52,7 +52,7 @@ export function AdminMessageEditor({ messageKey, channel, hint, subject: initial
       <p>Prévia para o cliente</p>
       {channel === "whatsapp"
         ? <blockquote>{preview}<small>10:00 · entregue</small></blockquote>
-        : <article><header><Mail size={14} aria-hidden="true" /> CredMaisPay</header><strong>{renderMessage(subject, sample) || "Assunto do e-mail"}</strong><div>{preview}</div></article>}
+        : <article><header><Mail size={14} aria-hidden="true" /> CredCompras</header><strong>{renderMessage(subject, sample) || "Assunto do e-mail"}</strong><div>{preview}</div></article>}
     </section>
   </div>;
 }

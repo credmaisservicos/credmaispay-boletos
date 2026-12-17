@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "API CredMaisPay",
+    "title": "API CredCompras",
     "version": "1.1.0",
     "description": "Integração por unidade: produtos, serviços, cadastros, parcelas e webhooks."
   },
@@ -185,7 +185,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -494,7 +494,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -867,7 +867,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -1054,7 +1054,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -1341,7 +1341,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -1648,7 +1648,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -1896,7 +1896,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -2173,7 +2173,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -2480,7 +2480,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {
@@ -2766,7 +2766,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "Bearer realm=\"CredMaisPay API\""
+                "example": "Bearer realm=\"CredCompras API\""
               }
             },
             "content": {

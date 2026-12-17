@@ -1,15 +1,15 @@
 .eq2-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .eq2-review-panel { gap: 12px; }
 .eq2-review-panel > .a2-alert { margin: 0; }
-.eq2-copy { margin: 0; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
+.eq2-copy { margin: 0; color: var(--admin-muted); font-size: 13.5px; line-height: 1.5; }
 .eq2-review-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.eq2-confirm-label { display: flex; align-items: flex-start; gap: 7px; color: var(--admin-ink); font-size: 11px; line-height: 1.45; }
+.eq2-confirm-label { display: flex; align-items: flex-start; gap: 7px; color: var(--admin-ink); font-size: 13.5px; line-height: 1.45; }
 .eq2-confirm-label input { margin-top: 2px; accent-color: var(--admin-accent); }
 .eq2-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: start; gap: 12px; }
 .eq2-people-panel { min-width: 0; }
 .eq2-side { display: grid; min-width: 0; gap: 12px; }
 .eq2-filter-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.eq2-filter-tabs a { display: inline-flex; min-height: 28px; align-items: center; gap: 5px; padding: 0 8px; border-radius: 6px; color: var(--admin-muted); font-size: 10px; text-decoration: none; }
+.eq2-filter-tabs a { display: inline-flex; min-height: 28px; align-items: center; gap: 5px; padding: 0 8px; border-radius: 6px; color: var(--admin-muted); font-size: 12.5px; text-decoration: none; }
 .eq2-filter-tabs a:hover, .eq2-filter-tabs a[aria-current="page"] { color: var(--admin-ink); background: var(--admin-canvas); }
 .eq2-filter-tabs a[aria-current="page"] { font-weight: 650; }
 .eq2-filter-tabs span { color: inherit; font-variant-numeric: tabular-nums; }
@@ -21,29 +21,29 @@
 .eq2-avatar { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: var(--admin-ink); background: var(--admin-canvas); font-size: 13px; font-weight: 700; }
 .eq2-member-identity > div { min-width: 0; }
 .eq2-member-identity strong { display: block; overflow-wrap: anywhere; font-size: 12px; }
-.eq2-member-identity p, .eq2-member-note { margin: 3px 0 0; color: var(--admin-muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.eq2-member-identity p, .eq2-member-note { margin: 3px 0 0; color: var(--admin-muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .eq2-member-note { margin: 0; }
-.eq2-sessions { color: var(--admin-muted); font-size: 10px; }
+.eq2-sessions { color: var(--admin-muted); font-size: 12.5px; }
 .eq2-sessions summary { width: fit-content; min-height: 28px; padding-top: 5px; cursor: pointer; }
 .eq2-sessions ul { display: grid; gap: 3px; margin: 3px 0 0; padding: 0 0 0 16px; line-height: 1.45; }
 .eq2-member-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding-top: 3px; border-top: 1px solid var(--admin-line); }
-.eq2-member-actions > .a2-button, .eq2-member-actions .a2-button { min-height: 32px; padding-inline: 9px; font-size: 10px; }
+.eq2-member-actions > .a2-button, .eq2-member-actions .a2-button { min-height: 32px; padding-inline: 9px; font-size: 12.5px; }
 .eq2-inline-form { display: contents; }
 .eq2-action-disclosure { min-width: 0; }
 .eq2-action-disclosure > summary { width: fit-content; list-style: none; cursor: pointer; }
 .eq2-action-disclosure > summary::-webkit-details-marker { display: none; }
 .eq2-action-form, .eq2-confirm-form { display: grid; gap: 10px; width: min(100%, 420px); margin-top: 7px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-canvas); }
 .eq2-action-form .a2-button, .eq2-confirm-form .a2-button { justify-self: start; }
-.eq2-action-help, .eq2-confirm-form p { margin: 0; color: var(--admin-muted); font-size: 10px; line-height: 1.5; }
+.eq2-action-help, .eq2-confirm-form p { margin: 0; color: var(--admin-muted); font-size: 12.5px; line-height: 1.5; }
 .eq2-confirm-form p { color: var(--admin-ink); }
-.eq2-inline-error { margin: 0; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--admin-accent) 25%, var(--admin-line)); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font-size: 11px; line-height: 1.45; }
+.eq2-inline-error { margin: 0; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--admin-accent) 25%, var(--admin-line)); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font-size: 13.5px; line-height: 1.45; }
 .eq2-invite-form { display: grid; gap: 11px; }
 .eq2-roles { display: grid; gap: 14px; margin: 0; }
 .eq2-roles > div { display: grid; gap: 5px; }
 .eq2-roles dt { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; }
-.eq2-roles dt span { color: var(--admin-muted); font-size: 10px; font-weight: 500; }
+.eq2-roles dt span { color: var(--admin-muted); font-size: 12.5px; font-weight: 500; }
 .eq2-roles dd { margin: 0; }
-.eq2-roles ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; color: var(--admin-ink); font-size: 10px; line-height: 1.45; }
+.eq2-roles ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; color: var(--admin-ink); font-size: 12.5px; line-height: 1.45; }
 .eq2-roles li::before { display: inline-block; width: 1.3em; font-weight: 700; }
 .eq2-roles li.is-can::before { content: "✓"; }
 .eq2-roles li.is-cannot { color: var(--admin-muted); }

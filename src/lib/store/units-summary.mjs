@@ -63,7 +63,7 @@ export function summaryTotals(rows) {
 /** What each figure counts, shown on the screen so no number needs guessing. */
 export const SUMMARY_DEFINITIONS = {
   sales: "Vendas concluídas no período, pela data da venda. Vendas canceladas não entram no valor.",
-  waiting: "Propostas enviadas que a CredMaisPay ainda não decidiu. É a situação de agora, não depende do período.",
+  waiting: "Propostas enviadas que a CredCompras ainda não decidiu. É a situação de agora, não depende do período.",
   open: "Antecipações em aprovação, liberadas ou sendo enviadas, situação de agora. É valor previsto, não saldo disponível.",
   completed: "Antecipações enviadas para a conta da loja, pela data em que o envio foi concluído.",
 };
@@ -95,8 +95,8 @@ export const NETWORK_CATEGORIES = {
   },
   financeiro: {
     caixa: { label: "Caixa", date: "Data em que o pagamento foi registrado", statuses: {
-      retail: "Pagamento direto à loja", entry: "Entrada recebida pela CredMaisPay",
-      installment: "Parcela recebida pela CredMaisPay", agreement: "Parcela de acordo recebida pela CredMaisPay",
+      retail: "Pagamento direto à loja", entry: "Entrada recebida pela CredCompras",
+      installment: "Parcela recebida pela CredCompras", agreement: "Parcela de acordo recebida pela CredCompras",
     } },
     antecipacoes: { label: "Antecipações", date: "Data do crédito para confirmadas e da geração para as demais", statuses: {
       awaiting_approval: "Em aprovação", pending: "Liberada", processing: "Em envio",

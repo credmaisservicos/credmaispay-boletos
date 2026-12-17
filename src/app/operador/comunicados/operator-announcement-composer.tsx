@@ -46,7 +46,7 @@ export function OperatorAnnouncementComposer({ segments, stores }: { segments: s
       <AdminSubmit pendingLabel="Publicando…">Publicar comunicado</AdminSubmit>
     </form>
     <aside aria-label="Prévia para as lojas"><header><span><Bell size={16} aria-hidden="true" /></span><div><strong>Prévia na loja</strong><small>{scheduled ? "Agendado" : "Publicação imediata"}</small></div></header>
-      <article><strong>{draft.title || "Título do comunicado"}</strong><p>{draft.body || "A mensagem aparecerá aqui enquanto você escreve."}</p><small>CredMaisPay · {scheduled ? "Data e hora programadas" : "Disponível após a publicação"}</small></article>
+      <article><strong>{draft.title || "Título do comunicado"}</strong><p>{draft.body || "A mensagem aparecerá aqui enquanto você escreve."}</p><small>CredCompras · {scheduled ? "Data e hora programadas" : "Disponível após a publicação"}</small></article>
       <dl><div><dt>Destinatários</dt><dd>{audience}</dd></div><div><dt>Alcance estimado</dt><dd>{reach} loja(s)</dd></div><div><dt>Canal adicional</dt><dd>{draft.email === "yes" && !scheduled ? "E-mail" : "Somente painel"}</dd></div></dl>
     </aside>
   </div>;

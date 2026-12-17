@@ -33,7 +33,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     item.paid_method === "manual" ? `Baixa manual referente a ${formatDay(item.paid_on)}` : `Pagamento registrado em ${formatDateTime(item.paid_at)}`,
     `Identificador da cobrança ${item.fee_id}`,
   ].join("\n").replace(/\S{60}(?=\S)/g, "$&\n");
-  const pdf = textPdf({ title: "Recibo de mensalidade", body, footer: "CredMaisPay · Mensalidade", layout: "contract" });
+  const pdf = textPdf({ title: "Recibo de mensalidade", body, footer: "CredCompras · Mensalidade", layout: "contract" });
   return new Response(new Uint8Array(pdf), { headers: {
     ...privacy, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="mensalidade-${item.fee_id}.pdf"`,
   } });

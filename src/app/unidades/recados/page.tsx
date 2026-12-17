@@ -11,7 +11,7 @@ import { requireRole } from "@/lib/auth/access";
 import { formatDateTime } from "@/lib/ui/labels";
 import { NetworkNavigation, networkUnitLabel, type NetworkUnit } from "../network-overview";
 
-export const metadata: Metadata = { title: "Recados para as unidades · CredMaisPay" };
+export const metadata: Metadata = { title: "Recados para as unidades · CredCompras" };
 
 type Notice = { id: string; title: string; body: string; created_at: string; archived_at: string | null; targets: { store_id: string; read_at: string | null }[] };
 const ERRORS: Record<string, string> = {
@@ -49,7 +49,7 @@ export default async function NetworkNoticesPage({ searchParams }: { searchParam
     {units.length > 0 && <NetworkNavigation current="recados" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
-      <p>Os recados para as filiais ficam com a conta autorizada pela CredMaisPay a administrar a rede.</p>
+      <p>Os recados para as filiais ficam com a conta autorizada pela CredCompras a administrar a rede.</p>
       <p><Link className="button-primary" href="/unidades">Voltar para Minhas unidades</Link></p></section>}
     {errorText && <p className="form-error" role="alert">{errorText}</p>}
     {params.enviado && <p className="info-banner" role="status">Recado enviado. Cada unidade vê o aviso em Comunicados.</p>}

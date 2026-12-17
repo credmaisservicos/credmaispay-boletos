@@ -68,7 +68,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
         <div className="otreas-columns">
           <AdminPanel title={`Recebimentos · ${monthLabel}`} description={`${formatCents(Number(summary.received_cents))} brutos registrados em produção`}>
             <ul className="otreas-breakdown">
-              <li><span>Líquido para a CredMaisPay</span><div className="otreas-track"><i style={{ width: `${Number(summary.received_cents) > 0 ? Number(summary.net_cents) / Number(summary.received_cents) * 100 : 0}%` }} /></div><strong>{formatCents(Number(summary.net_cents))}</strong></li>
+              <li><span>Líquido para a CredCompras</span><div className="otreas-track"><i style={{ width: `${Number(summary.received_cents) > 0 ? Number(summary.net_cents) / Number(summary.received_cents) * 100 : 0}%` }} /></div><strong>{formatCents(Number(summary.net_cents))}</strong></li>
               <li><span>Tarifas dos recebimentos</span><div className="otreas-track"><i style={{ width: `${Number(summary.received_cents) > 0 ? Number(summary.receipt_fees_cents) / Number(summary.received_cents) * 100 : 0}%` }} /></div><strong>{formatCents(Number(summary.receipt_fees_cents))}</strong></li>
             </ul>
             <p className="otreas-note"><Link href={`/operador/movimentacoes?tipo=tarifas&mes=${month}`}>Tarifas de transferência</Link>: {formatCents(Number(summary.transfer_fees_cents))} · total de tarifas: {formatCents(Number(summary.fees_cents))}.</p>
@@ -84,7 +84,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
             <Link className="otreas-commitment" href={`/operador/custos?mes=${month}`}><span>Despesas previstas</span><strong>{formatCents(Number(summary.expenses_planned_cents))}</strong><small>Lançadas em Custos para {monthLabel}</small></Link>
             <Link className="otreas-commitment" href="/operador/cobrancas"><span>Cobranças a receber</span><strong>{formatCents(Number(summary.charges_cents))}</strong><small>Criadas no Asaas, ainda sem recebimento</small></Link>
           </AdminMetrics>
-          <p className="otreas-note">Tarifas e despesas são da CredMaisPay e não reduzem o valor de antecipação da loja.</p>
+          <p className="otreas-note">Tarifas e despesas são da CredCompras e não reduzem o valor de antecipação da loja.</p>
         </AdminPanel>
       </>}
 

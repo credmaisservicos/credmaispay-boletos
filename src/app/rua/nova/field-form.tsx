@@ -365,7 +365,7 @@ export function FieldForm({ stores, agentId, queueKey }: { stores: Store[]; agen
     <fieldset data-step="3" hidden={step !== 3}>
       <legend ref={step === 3 ? stepHeading : undefined} tabIndex={-1}>Revisar e enviar</legend>
       <dl className="rua-summary">{Object.entries(review).filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      <label className="capp-check"><input type="checkbox" name="consent" value="yes" required defaultChecked={v.consent === "yes"} /> {company ? "O representante autorizou a loja e a CredMaisPay a usar estes dados para analisar o crédito da empresa." : "O cliente autorizou a loja e a CredMaisPay a usar estes dados para analisar o crédito."}</label>
+      <label className="capp-check"><input type="checkbox" name="consent" value="yes" required defaultChecked={v.consent === "yes"} /> {company ? "O representante autorizou a loja e a CredCompras a usar estes dados para analisar o crédito da empresa." : "O cliente autorizou a loja e a CredCompras a usar estes dados para analisar o crédito."}</label>
     </fieldset>
     {error}
 

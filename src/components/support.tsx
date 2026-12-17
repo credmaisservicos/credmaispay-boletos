@@ -81,7 +81,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
     .filter(operator => !dispute || operator.operator_role === "admin" || operator.operator_role === "finance");
   const authors = new Map(operators.map((item) => [item.user_id, item.display_name || "Operador"]));
   const base = supportPath(area);
-  const phoneNote = "Olá! Aqui é a CredMaisPay, sobre o seu chamado de suporte.";
+  const phoneNote = "Olá! Aqui é a CredCompras, sobre o seu chamado de suporte.";
   const responsible = contactLinks(store?.responsible_phone, store?.responsible_name ?? "", phoneNote);
   const storeLine = contactLinks(store?.whatsapp ?? store?.phone, "", phoneNote);
   const conversationHref = (page: number) => `${base}/${id}?${new URLSearchParams({ retorno: returnQuery, ...(page > 1 ? { mensagens: String(page) } : {}) })}#conversa`;
@@ -95,7 +95,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
   const eventsFound = events.data ?? [];
   const latestActivity = [
     { key: "opened", label: "Chamado aberto", at: ticket.created_at },
-    ...messages.map(message => ({ key: message.id, label: message.from_operator ? "Mensagem da CredMaisPay" : "Mensagem da loja", at: message.created_at })),
+    ...messages.map(message => ({ key: message.id, label: message.from_operator ? "Mensagem da CredCompras" : "Mensagem da loja", at: message.created_at })),
     ...(files ?? []).map(file => ({ key: file.id, label: "Arquivo anexado", at: file.created_at })),
     ...eventsFound.map(event => ({ key: "event-" + event.id, label: EVENT_LABELS[event.event_type] ?? "Chamado atualizado", at: event.created_at })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
@@ -125,7 +125,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
       {dispute && <p>Valor esperado pela loja {formatCents(Number(expectedCents))}{payout?.data && ` · Valor da antecipação ${formatCents(Number(payout.data.amount_cents))}`}</p>}
     </header>
     {operatorSide && ticket.subject === DUPLICATE_REVIEW_SUBJECT && <OperatorCustomerDuplicateReview client={client} ticketId={id} />}
-    {query.aberto && <div className="info-banner" role="status">Chamado aberto. {area === "operator" ? "A loja foi avisada." : "A CredMaisPay foi avisada e responde por aqui."}</div>}
+    {query.aberto && <div className="info-banner" role="status">Chamado aberto. {area === "operator" ? "A loja foi avisada." : "A CredCompras foi avisada e responde por aqui."}</div>}
     {query.existente && <div className="info-banner" role="status">Esta antecipação já tem uma contestação. Use a conversa para enviar informações e arquivos.</div>}
     {query.enviado && (operatorSide ? <div className="info-banner" role="status">Mensagem enviada.</div> : <StoreToast key={ticket.last_message_at} message="Mensagem enviada." focusTargetId={messages.length ? "support-last-message" : "support-thread-title"} />)}
     {query.fechado && <div className="info-banner" role="status">Chamado encerrado. Uma nova mensagem o reabre.</div>}
@@ -142,7 +142,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
       {messagePage > 1 && <p className="store-result-summary"><Link className="button-secondary" href={conversationHref(1)}>Ver mensagens mais recentes</Link></p>}
       {!error && messages.length === 0 && <p className="empty-state">Nenhuma mensagem neste chamado. Use o campo abaixo para responder.</p>}
       <div className="support-thread support-message-stack" id="support-message-history" role="region" tabIndex={0} aria-label="Histórico de mensagens">{messages.map((message, index) => <div key={message.id} id={index === messages.length - 1 ? "support-last-message" : undefined} tabIndex={index === messages.length - 1 ? -1 : undefined} className={`support-message ${mine(message.from_operator) ? "is-mine" : ""}`}>
-        <small>{message.from_operator ? "CredMaisPay" : store?.name ?? "Loja"}{message.author_id === userId ? " (você)" : ""} · {formatDateTime(message.created_at)}</small>
+        <small>{message.from_operator ? "CredCompras" : store?.name ?? "Loja"}{message.author_id === userId ? " (você)" : ""} · {formatDateTime(message.created_at)}</small>
         <p>{message.body}</p>
       </div>)}</div>
       {!error && <ListPagination page={messagePage} count={messageCount ?? 0} pageSize={messagePageSize} href={conversationHref} label="Páginas da conversa" olderLabel="Mais antigas" newerLabel="Mais recentes" />}
@@ -150,7 +150,7 @@ export async function SupportThread({ client, area, id, query, userId, financial
         <summary>Arquivos da conversa ({files.length})</summary>
         <ul className="svc-files">{files.map(file => <li key={file.id}>
           <a className="button-secondary" href={"/api/suporte/anexo/" + file.id} target="_blank" rel="noreferrer">{file.file_name}</a>
-          <small>{file.from_operator ? "CredMaisPay" : store?.name ?? "Loja"} · {formatDateTime(file.created_at)}</small>
+          <small>{file.from_operator ? "CredCompras" : store?.name ?? "Loja"} · {formatDateTime(file.created_at)}</small>
         </li>)}</ul>
       </details> : null}
       {filesError && <ErrorNote>Não foi possível carregar os arquivos da conversa.</ErrorNote>}

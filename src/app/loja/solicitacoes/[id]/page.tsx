@@ -134,7 +134,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     <PrintCarnetButton label="Imprimir" />
     {sale && <Link href={summaryHref} className="button-secondary"><ReceiptText size={16} aria-hidden /> Resumo e recibo</Link>}
     {canRedo && <Link className="button-secondary" href={`${newForCustomer}${contextualQuery ? `&${contextualQuery}` : ""}`}>Nova solicitação para este cliente</Link>}
-    <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={16} aria-hidden /> Falar com a CredMaisPay</Link>
+    <Link href={`/loja/suporte?solicitacao=${application.id}#novo`} className="button-secondary"><LifeBuoy size={16} aria-hidden /> Falar com a CredCompras</Link>
   </>;
 
   // Reminders the seller sends from the counter: WhatsApp text only, nothing is sent by the system.
@@ -187,7 +187,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
       <div className="chronicle-widget-header"><h2 id="sent-title"><CheckCircle2 size={18} aria-hidden /> Solicitação enviada para análise</h2></div>
       <div className="lv-sent-protocol"><span className="ob-label">Protocolo</span><strong>{application.protocol}</strong><CopyProtocol value={application.protocol} className="ob-btn" /></div>
       <ol className="lv-sent-steps">
-        <li><strong>Análise humana</strong><span>A equipe da CredMaisPay confere os dados e os documentos da solicitação{application.customer_waiting ? ". O cliente aguardando na loja tem prioridade na fila" : ""}.</span></li>
+        <li><strong>Análise humana</strong><span>A equipe da CredCompras confere os dados e os documentos da solicitação{application.customer_waiting ? ". O cliente aguardando na loja tem prioridade na fila" : ""}.</span></li>
         <li><strong>Se faltar algo</strong><span>A solicitação volta para a sua vez com o pedido da análise. Você responde e envia por esta ficha.</span></li>
         <li><strong>Como a loja fica sabendo</strong><span>A decisão aparece nesta ficha, em Notificações e num aviso no painel aberto. Aprovada, conclua a venda com o cliente dentro da validade.</span></li>
       </ol>
@@ -225,20 +225,20 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     </nav>
 
     {/* Result of the action just taken: right under the header, where the person is looking. */}
-    {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredMaisPay avisa aqui assim que houver decisão.</div>}
-    {entrada && <div className="info-banner" role="status">{sale?.entry_charge_method === "store_pix" ? "Pix para envio da entrada gerado. Este código é da loja para a CredMaisPay; não o envie ao cliente." : "Pix da entrada gerado. Envie o código ao cliente."}</div>}
+    {enviada && !justSent && <div className="info-banner" role="status">Solicitação enviada para análise. A CredCompras avisa aqui assim que houver decisão.</div>}
+    {entrada && <div className="info-banner" role="status">{sale?.entry_charge_method === "store_pix" ? "Pix para envio da entrada gerado. Este código é da loja para a CredCompras; não o envie ao cliente." : "Pix da entrada gerado. Envie o código ao cliente."}</div>}
     {cancelado && <div className="info-banner" role="status">Solicitação cancelada. Ela continua no histórico com o motivo registrado.</div>}
-    {erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.</div>}
+    {erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredCompras para conferir a autorização antes de continuar.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
     {erro === "entrega" && <div className="form-error mb-4" role="alert">Não foi possível salvar os dados da entrega. Confira os campos e tente de novo.</div>}
     {erro === "transferir" && <div className="form-error mb-4" role="alert">Não foi possível transferir a solicitação. Escolha um vendedor ativo da loja e tente de novo.</div>}
     {query.entrega && <div className="info-banner" role="status">Dados da entrega salvos.</div>}
     {query.transferida && <div className="info-banner" role="status">Solicitação transferida. O vendedor foi avisado.</div>}
-    {query.pedido && <div className="info-banner" role="status">{query.pedido === "desistiu" ? "Pedido de cancelamento retirado. A venda continua ativa." : "Pedido de cancelamento enviado. A CredMaisPay avisa aqui quando decidir."}</div>}
-    {erro === "desistir-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível retirar o pedido. Ele pode já ter sido decidido pela CredMaisPay.</div>}
+    {query.pedido && <div className="info-banner" role="status">{query.pedido === "desistiu" ? "Pedido de cancelamento retirado. A venda continua ativa." : "Pedido de cancelamento enviado. A CredCompras avisa aqui quando decidir."}</div>}
+    {erro === "desistir-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível retirar o pedido. Ele pode já ter sido decidido pela CredCompras.</div>}
     {erro === "pedido-cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível enviar o pedido. Informe o motivo (5 a 280 caracteres) e confira se a venda está ativa.</div>}
 
-    {erro === "contrato" && <div className="form-error" role="alert">A venda não foi concluída porque o modelo do contrato não está configurado. Avise a CredMaisPay para configurá-lo e tente novamente.</div>}
+    {erro === "contrato" && <div className="form-error" role="alert">A venda não foi concluída porque o modelo do contrato não está configurado. Avise a CredCompras para configurá-lo e tente novamente.</div>}
     {erro === "venda" && <div className="form-error" role="alert">Não foi possível concluir a venda. Confira se a aprovação está válida e se a primeira parcela vence entre hoje e os próximos 90 dias.</div>}
     {venda && <div className="info-banner" role="status">Venda concluída. Confira o próximo passo desta compra.</div>}
     <div id={application.status === "approved" ? "concluir" : undefined} className="scroll-mt-24" tabIndex={application.status === "approved" ? -1 : undefined}>
@@ -298,7 +298,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
           </div>
           {decision && <div className="mt-5 border-t border-line pt-4">
             <h2>Resposta da análise</h2>
-            <p className="status-explainer">{decision.action === "approved" ? `Aprovada até ${formatDay(decision.valid_until)}.` : decision.action === "rejected" ? "Solicitação recusada. A decisão é da CredMaisPay; você pode enviar uma nova solicitação com outras condições." : "O operador pediu informações adicionais."}</p>
+            <p className="status-explainer">{decision.action === "approved" ? `Aprovada até ${formatDay(decision.valid_until)}.` : decision.action === "rejected" ? "Solicitação recusada. A decisão é da CredCompras; você pode enviar uma nova solicitação com outras condições." : "O operador pediu informações adicionais."}</p>
             {decision.action === "approved" && <div className="detail-data-grid mt-4">
               <Data label="Valor aprovado" value={formatCents(decision.approved_sale_amount_cents)} />
               <Data label="Entrada aprovada" value={formatCents(decision.approved_entry_cents)} />
@@ -317,7 +317,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
 
         {sale && <section className="chronicle-widget request-card scroll-mt-24" id="parcelas" tabIndex={-1}>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-xs text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-xs text-muted">Comissão CredMaisPay de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}.{canReadAdvance && <> <a className="underline" href="#antecipacao">Ver valor e situação da antecipação</a>.</>}</p>}</div>
+            <div><h2>Parcelas da venda</h2><p className="mt-1.5 text-xs text-muted">{frequencyLabel(sale.payment_frequency)} · total {formatCents(sale.total_installments_cents)} · acréscimo de {((sale.addon_rate_bps ?? 0) / 100).toFixed(2).replace(".", ",")}% por parcela · {paidCount}/{sale.installment_count} pagas</p>{Number(sale.commission_cents) > 0 && <p className="mt-1 text-xs text-muted">Comissão CredCompras de {(Number(sale.commission_rate_bps) / 100).toFixed(2).replace(".", ",")}% sobre o produto: {formatCents(Number(sale.commission_cents))}.{canReadAdvance && <> <a className="underline" href="#antecipacao">Ver valor e situação da antecipação</a>.</>}</p>}</div>
             <Link href={`/crediario/carnes/${sale.id}`} className="button-secondary"><ReceiptText size={16} /> Abrir carnê</Link>
           </div>
           {(() => {
@@ -339,14 +339,14 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
               <p>Vencimento: {formatDay(item.due_on)}</p>
               <span className={`status-pill ${item.agreement_id ? "status-review" : display.tone}`}>{item.agreement_id ? "Renegociada" : display.label}</span>
               {display.overdue && !item.agreement_id && <p>Valor atualizado: <strong>{formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</strong></p>}
-              {href ? <a className="button-secondary" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <p>{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "Boleto não disponível"}</p>}
+              {href ? <a className="button-secondary" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <p>{item.status === "scheduled" ? "Aguardando emissão pela CredCompras" : "Boleto não disponível"}</p>}
             </li>;
           })}</ul>
           <DataTable caption="Parcelas da venda" className="installment-table min-w-[540px]" scrollClassName="store-financial-table mt-3"><thead><tr><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th><th scope="col">Situação</th><th scope="col">Boleto</th></tr></thead><tbody>
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
               const href = typeof item.boleto_url === "string" && item.boleto_url.startsWith("https://") ? item.boleto_url : null;
-              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{display.overdue && !item.agreement_id && <small>atualizado {formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</small>}</td><td>{href ? <a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredMaisPay" : "—"}</span>}</td></tr>;
+              return <tr key={item.id}><td>{item.installment_number}/{sale.installment_count}</td><td>{formatDay(item.due_on)}</td><td className="font-bold">{formatCents(item.amount_cents)}</td><td>{item.agreement_id ? <span className="status-pill status-review">Renegociada</span> : <span className={`status-pill ${display.tone}`}>{display.label}</span>}{display.overdue && !item.agreement_id && <small>atualizado {formatCents(item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, policy))}</small>}</td><td>{href ? <a className="table-link action-control" href={href} target="_blank" rel="noreferrer">Abrir boleto</a> : <span className="text-muted">{item.status === "scheduled" ? "Aguardando emissão pela CredCompras" : "—"}</span>}</td></tr>;
             })}
           </tbody></DataTable>
         </section>}

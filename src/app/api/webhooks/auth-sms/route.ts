@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const { data } = await admin.rpc("mfa_message_target", { p_user: userId });
   const target = (data as { phone: string }[] | null)?.[0];
   if (!target) return fail(403, "no phone factor");
-  const text = `CredMaisPay: seu código de verificação é ${otp}. Ele vale 5 minutos. Não compartilhe com ninguém.`;
+  const text = `CredCompras: seu código de verificação é ${otp}. Ele vale 5 minutos. Não compartilhe com ninguém.`;
 
   const number = toWhatsAppNumber(target.phone);
   if (!number) return fail(503, "whatsapp unavailable");

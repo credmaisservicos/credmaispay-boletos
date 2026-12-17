@@ -68,7 +68,7 @@ export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, remind
         <CopyButton value={entry.pix} label="Copiar Pix copia e cola" className="capp-button" remember={`Entrada · ${money(entry.cents)}`} />
         <p>No mesmo celular, copie o código e cole em Pix › Pix copia e cola no app do banco. No caixa, leia o QR code.{entry.expiresAt ? ` Válido até ${formatDateTime(entry.expiresAt)}.` : ""}</p>
         <PixPoll automatic={poll} />
-      </div> : <><p><Clock3 size={14} className="inline" aria-hidden /> {entryIssueMessage(entry.issue) ?? "A cobrança da entrada ainda está indisponível. Confira novamente em alguns minutos. Se continuar indisponível, fale com a loja ou com a CredMaisPay."}</p><PixPoll automatic={poll} issuing /></>}
+      </div> : <><p><Clock3 size={14} className="inline" aria-hidden /> {entryIssueMessage(entry.issue) ?? "A cobrança da entrada ainda está indisponível. Confira novamente em alguns minutos. Se continuar indisponível, fale com a loja ou com a CredCompras."}</p><PixPoll automatic={poll} issuing /></>}
     </div>}
     <div className={`acc-step${entry ? "" : " is-now"}`}>
       <h3><span className="acc-num">{entry ? 2 : 1}</span>Primeiro vencimento</h3>

@@ -16,5 +16,5 @@ export async function OtherLateNotice({ client, customerId, exceptSaleId }: { cl
   const { count } = await client.from("installments").select("id", { count: "exact", head: true })
     .in("sale_id", saleIds.slice(0, 200)).not("status", "in", "(paid,cancelled)").is("agreement_id", null).lt("due_on", todayInBrazil());
   if (!count) return null;
-  return <div className="form-error mb-3" role="status">Este cliente tem {count} parcela(s) em atraso em outra compra nesta loja. A CredMaisPay já está cobrando; se ele estiver aqui, oriente o pagamento. A análise decide normalmente. <Link className="font-bold underline action-control" href={`/loja/clientes/${customerId}`}>Ver cliente</Link></div>;
+  return <div className="form-error mb-3" role="status">Este cliente tem {count} parcela(s) em atraso em outra compra nesta loja. A CredCompras já está cobrando; se ele estiver aqui, oriente o pagamento. A análise decide normalmente. <Link className="font-bold underline action-control" href={`/loja/clientes/${customerId}`}>Ver cliente</Link></div>;
 }

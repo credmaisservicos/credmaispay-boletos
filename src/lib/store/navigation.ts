@@ -20,8 +20,8 @@ export function storeHelpNavigation(member: StoreMember): StoreNavGroup {
     destination("/ajuda", "Central de ajuda", "Encontre uma orientação ou consulte o guia da tela anterior."),
     destination("/tutorial", "Tutorial", "Leia o passo a passo de cada tarefa do painel."),
     destination("/treinamento", "Treinamento", "Pratique as rotinas do crediário e confira o que aprendeu."),
-    destination("/novidades", "Recursos do painel", "Encontre as ferramentas, os guias e os comunicados da CredMaisPay."),
-    ...(storeCan(member, "suporte_ler") ? [destination("/suporte", "Suporte", "Abra e acompanhe seus chamados à CredMaisPay.")] : []),
+    destination("/novidades", "Recursos do painel", "Encontre as ferramentas, os guias e os comunicados da CredCompras."),
+    ...(storeCan(member, "suporte_ler") ? [destination("/suporte", "Suporte", "Abra e acompanhe seus chamados à CredCompras.")] : []),
   )] };
 }
 
@@ -30,7 +30,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
   const can = (capability: Parameters<typeof storeCan>[1]) => storeCan(member, capability);
   const monthly = destination("/mensalidade", "Mensalidade", "Confira a situação e o pagamento da mensalidade desta unidade.");
   if (blocked) return [{ label: "Acesso limitado", items: [navModule(monthly.label, Receipt, monthly), ...(can("suporte_ler") ? [
-    page(LifeBuoy, "/suporte", "Suporte", "Abra um chamado ou acompanhe uma conversa com a CredMaisPay."),
+    page(LifeBuoy, "/suporte", "Suporte", "Abra um chamado ou acompanhe uma conversa com a CredCompras."),
   ] : [])] }];
 
   const sell = can("propostas_ler");
@@ -56,7 +56,7 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
     ...(can("caixa_ler") ? [destination("/caixa", "Movimento do dia", "Confira entradas da loja e os registros do dia escolhido.")] : []),
     ...(can("mensalidade_ler") ? [monthly] : []),
     ...(can("financeiro_ler") ? [destination("/relatorios", "Saúde da carteira", "Veja vendas, aprovações e atrasos no período escolhido."),
-      destination("/cobrancas", "Clientes em atraso", "Acompanhe parcelas em atraso. A cobrança é da CredMaisPay.")] : []),
+      destination("/cobrancas", "Clientes em atraso", "Acompanhe parcelas em atraso. A cobrança é da CredCompras.")] : []),
   ];
 
   const network = (icon: LucideIcon, path: string, label: string, description: string) => navModule(label, icon, { href: `/unidades${path}`, label, description });
@@ -107,12 +107,12 @@ export function storeNavigation(member: StoreMember, { blocked = false, multiUni
       ...(admin && multiUnit && !networkAdmin ? [navModule("Unidades", Building2, { href: "/unidades/resumo", label: "Unidades", description: "Consulte a operação das lojas que administra." })] : []),
       navModule("Avisos", Bell,
         destination("/notificacoes", "Notificações", "Abra avisos de propostas, vendas e atendimentos."),
-        destination("/comunicados", "Comunicados", "Leia os avisos enviados pela CredMaisPay.")),
+        destination("/comunicados", "Comunicados", "Leia os avisos enviados pela CredCompras.")),
       page(History, "/historico", "Atividades da loja", "Consulte o histórico da operação desta unidade."),
       ...(sell ? [page(Monitor, "/tv", "Tela do balcão", "Acompanhe o andamento das propostas em uma tela de atendimento.")] : []),
       ...(sell && can("agenda_ler") ? [page(LineChart, "/funil-comercial", "Funil comercial", "Identifique em que etapa cada oportunidade está.")] : []),
       ...(can("etiquetas_gerar") ? [page(Package, "/etiquetas", "Etiquetas", "Prepare etiquetas e cartazes de preço para os produtos.")] : []),
-      page(Megaphone, "/materiais", "Materiais", "Baixe peças da CredMaisPay para divulgar o crediário."),
+      page(Megaphone, "/materiais", "Materiais", "Baixe peças da CredCompras para divulgar o crediário."),
       ...(can("clientes_ler") ? [page(UserRound, "/avaliacoes", "Avaliações", "Leia as avaliações que clientes fizeram das compras.")] : []),
       page(Users, "/mural", "Mural da equipe", "Leia e publique recados da equipe da loja."),
       ...(admin ? [page(LineChart, "/desempenho", "Metas e ranking", "Acompanhe a meta mensal e as vendas da equipe.")] : []),

@@ -258,14 +258,14 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <span className="member-main"><strong>{emailById.get(membership.user_id) ?? membership.user_id}</strong><small>{membership.role === "store_admin" ? "Responsável da loja" : "Funcionário"}</small></span>
               <span className={`osd-status-badge ${membership.active ? "is-active" : membership.network_blocked_at ? "is-network-blocked" : "is-inactive"}`}>{membership.active ? "Ativo" : membership.network_blocked_at ? "Inativado pela matriz" : "Desativado"}</span>
               <div className="member-actions">
-              {membership.network_blocked_at && <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Manter bloqueado" warning="O bloqueio passa a ser da CredMaisPay: a matriz não consegue mais reativar esta pessoa." confirmLabel="Confirmo manter o bloqueio" />}
+              {membership.network_blocked_at && <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Manter bloqueado" warning="O bloqueio passa a ser da CredCompras: a matriz não consegue mais reativar esta pessoa." confirmLabel="Confirmo manter o bloqueio" />}
               {membership.active ? <ConfirmAction action={setStoreMemberActive} hidden={{ store_id: store.id, user_id: membership.user_id, active: "false" }} label="Desativar" warning="O acesso desta pessoa é bloqueado na hora." confirmLabel="Confirmo a desativação" /> : <form action={setStoreMemberActive}><input type="hidden" name="store_id" value={store.id} /><input type="hidden" name="user_id" value={membership.user_id} /><input type="hidden" name="active" value="true" /><button className="a2-button is-secondary !min-h-8 !px-3" type="submit">Reativar</button></form>}
               {canAdmin && membership.active && <ConfirmAction action={endUserSessions} hidden={{ user_id: membership.user_id, return_to: `/operador/lojas/${store.id}` }} label="Encerrar sessões" warning="Desconecta a pessoa em todos os aparelhos. Ela precisa entrar de novo em até cerca de 1 hora." confirmLabel="Confirmo o encerramento" />}
               </div>
             </div>)}</div>
           </section>
           {registration && <section className="osd-card" id="cadastro">
-            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[11px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div>{canAdmin && <Link className="a2-button is-secondary" href={editHref}>Editar cadastro</Link>}</div>
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><h2>Dados cadastrais</h2><p className="mt-1 text-[13px] text-muted">{registration.person_type === "pf" ? "Pessoa física" : "Pessoa jurídica"}{registration.segment ? ` · ${registration.segment === "outro" ? registration.segment_other ?? "Outro" : STORE_SEGMENTS[registration.segment] ?? registration.segment}` : ""}</p></div>{canAdmin && <Link className="a2-button is-secondary" href={editHref}>Editar cadastro</Link>}</div>
             <div className="detail-data-grid mt-3">
               <Data label={registration.person_type === "pf" ? "CPF do titular" : "CNPJ"} value={registration.person_type === "pf" ? (registration.owner_cpf ? formatCpf(registration.owner_cpf) : "—") : (registration.cnpj ? fmtCnpj(registration.cnpj) : "—")} />
               <Data label={registration.person_type === "pf" ? "Titular" : "Razão social"} value={registration.legal_name ?? "—"} />
@@ -355,7 +355,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
               <button className="a2-button is-secondary" type="submit">Liberar acesso</button></form>}
           </section>
           <section className="osd-card" id="notas">
-            <h2>Notas internas</h2><p>Visíveis só para a CredMaisPay (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>
+            <h2>Notas internas</h2><p>Visíveis só para a CredCompras (combinados, contatos, alertas).{controls?.updated_at ? ` Atualizado em ${formatDateTime(controls.updated_at)}.` : ""}</p>
             <form action={saveStoreNotes} className="osd-form"><input type="hidden" name="store_id" value={store.id} />
               <div className="form-field"><label htmlFor="store-notes" className="screen-reader-only">Notas</label><textarea id="store-notes" name="notes" rows={4} maxLength={4000} defaultValue={controls?.internal_notes ?? ""} /></div>
               <div><button className="a2-button is-secondary" type="submit">Salvar notas</button></div>
@@ -405,9 +405,9 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
             {query.repasse && <div className="info-banner" role="status">Conta de recebimento salva.</div>}
             {query.erro === "repasse" && <ErrorNote>{messages.repasse}</ErrorNote>}
             {query.erro === "repasse-em-envio" && <ErrorNote>Há uma antecipação com segundo aval na fila de envio ou em processamento. Aguarde o resultado para alterar a conta.</ErrorNote>}
-            <p>A CredMaisPay antecipa à loja o valor da venda menos a comissão, por Pix, a partir de 24 h do aceite do contrato, com a entrada confirmada quando exigida.</p>
+            <p>A CredCompras antecipa à loja o valor da venda menos a comissão, por Pix, a partir de 24 h do aceite do contrato, com a entrada confirmada quando exigida.</p>
             {store.parent_store_id ? <p className="osd-muted">Esta filial recebe pela chave Pix da matriz. {parentStore && <Link className="table-link" href={operatorStoreHref(parentStore.id, { aba: "config", voltar }, "#conta")}>Ver conta de recebimento de {parentStore.name}</Link>}</p> : payoutAccountError ? <ErrorNote retry>Não foi possível consultar a conta de recebimento.</ErrorNote> : store.payout_destination ? <div className="osd-muted">
-              <p>{store.payout_method === "pix" ? "Chave Pix cadastrada" : "Conta CredMaisPay cadastrada"} · ••••{store.payout_destination.slice(-4)}</p>
+              <p>{store.payout_method === "pix" ? "Chave Pix cadastrada" : "Conta CredCompras cadastrada"} · ••••{store.payout_destination.slice(-4)}</p>
               <p>O responsável por administrar a loja inicia a troca no painel de antecipações da loja.</p>
               {canFinance && <Link className="table-link" href="/operador/financeiro/contas-pix">Consultar solicitações de troca</Link>}
             </div> : !canAdmin ? <p className="osd-muted">O administrador cadastra a primeira conta de recebimento.</p> : <form action={setStorePayoutDestination} className="osd-form">

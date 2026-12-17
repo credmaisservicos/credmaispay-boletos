@@ -19,7 +19,7 @@ import { formatCents } from "@/lib/ui/labels";
 import { applyProductImport, previewProductImport } from "./actions";
 import { ProductImportInput } from "./product-import-input";
 
-export const metadata: Metadata = { title: "Importar produtos · CredMaisPay" };
+export const metadata: Metadata = { title: "Importar produtos · CredCompras" };
 
 const errors: Record<string, string> = {
   demonstracao: "Entre no painel da loja para importar produtos.",

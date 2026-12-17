@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   const policy = readCollectionPolicy(policyRow, sale ?? null);
   const lines = items.map((item) => ({ ...item, updated: Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy) }));
   const total = lines.reduce((sum, item) => sum + item.updated, 0);
-  const creditor = settings?.beneficiary_legal_name ?? "CredMaisPay";
+  const creditor = settings?.beneficiary_legal_name ?? "CredCompras";
   const address = [customer.address_line, customer.address_number, customer.address_complement, customer.neighborhood, customer.city && `${customer.city}/${customer.state ?? ""}`, customer.postal_code && `CEP ${customer.postal_code}`].filter(Boolean).join(", ");
   const detail = lines.map((item) => `Parcela ${item.installment_number} · vencimento ${day(item.due_on)} · valor ${money(Number(item.amount_cents))} · atualizado hoje ${money(item.updated)}${item.digitable_line ? `\nLinha digitável: ${item.digitable_line}` : ""}`).join("\n");
   const contact = [settings?.support_phone, settings?.support_email].filter(Boolean).join(" · ");

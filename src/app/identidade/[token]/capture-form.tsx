@@ -201,15 +201,15 @@ export function CaptureForm({ token, contract, sessionContract, onSessionStatus 
         if (!event.target.checked) { stop(); setStep("idle"); }
       }} />
       <span>{sessionContract
-        ? "Autorizo a CredMaisPay a capturar três imagens do meu rosto e compará-las com o documento de identidade já enviado na ficha para confirmar minha identidade neste contrato. As imagens ficam em armazenamento privado, vinculadas ao contrato e com acesso auditado, e não são apagadas automaticamente após a decisão. Se a conferência automática não for conclusiva, um analista autorizado poderá revisar as imagens em até 72 horas."
+        ? "Autorizo a CredCompras a capturar três imagens do meu rosto e compará-las com o documento de identidade já enviado na ficha para confirmar minha identidade neste contrato. As imagens ficam em armazenamento privado, vinculadas ao contrato e com acesso auditado, e não são apagadas automaticamente após a decisão. Se a conferência automática não for conclusiva, um analista autorizado poderá revisar as imagens em até 72 horas."
         : contract
-        ? "Autorizo a CredMaisPay a conferir minha identidade para esta assinatura, comparando automaticamente meu rosto com a foto do documento. Se a conferência automática não confirmar, um analista autorizado revisa as imagens por até 72 horas. As imagens ficam no armazenamento privado, vinculadas ao contrato e protegidas por acesso auditado; não são apagadas automaticamente após a decisão."
-        : "Autorizo a CredMaisPay a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens ficam no armazenamento privado, vinculadas à proposta e protegidas por acesso auditado; não são apagadas automaticamente."}</span>
+        ? "Autorizo a CredCompras a conferir minha identidade para esta assinatura, comparando automaticamente meu rosto com a foto do documento. Se a conferência automática não confirmar, um analista autorizado revisa as imagens por até 72 horas. As imagens ficam no armazenamento privado, vinculadas ao contrato e protegidas por acesso auditado; não são apagadas automaticamente após a decisão."
+        : "Autorizo a CredCompras a comparar meu rosto, capturado agora pela câmera, com a foto do meu documento, apenas para conferir a identidade desta proposta. As imagens ficam no armazenamento privado, vinculadas à proposta e protegidas por acesso auditado; não são apagadas automaticamente."}</span>
     </label>
     {contract?.documentOcr && <p className="form-microcopy !m-0">A próxima autorização é opcional e pode aprovar a conferência na hora.</p>}
     {contract?.documentOcr && <label className="identity-consent">
       <input type="checkbox" checked={documentOcrConsent} disabled={busy} onChange={(event) => setDocumentOcrConsent(event.target.checked)} />
-      <span>Autorizo a leitura do CPF do documento pela OpenAI, para confirmar que o documento é meu. Só as imagens do documento são enviadas; as selfies ficam na CredMaisPay. Com esta opção a conferência pode ser aprovada na hora. Sem ela, um analista confere.</span>
+      <span>Autorizo a leitura do CPF do documento pela OpenAI, para confirmar que o documento é meu. Só as imagens do documento são enviadas; as selfies ficam na CredCompras. Com esta opção a conferência pode ser aprovada na hora. Sem ela, um analista confere.</span>
     </label>}
     {message && <p className="form-error" role="alert">{message}</p>}
     {(step === "camera" || step === "capturing") && <div className="identity-camera"><video ref={video} playsInline muted aria-label="Prévia da câmera" /><span className="identity-face-guide" aria-hidden="true" /></div>}

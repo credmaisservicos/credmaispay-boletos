@@ -57,8 +57,8 @@ export async function selectUnitForNavigation(formData: FormData): Promise<{ hre
 }
 
 const DB_MESSAGES: [string, string][] = [
-  ["already submitted", "Já existe um pedido com este CNPJ/CPF em análise ou aprovado. Fale com a CredMaisPay."],
-  ["too many pending units", "Há pedidos demais aguardando análise. Espere a CredMaisPay responder."],
+  ["already submitted", "Já existe um pedido com este CNPJ/CPF em análise ou aprovado. Fale com a CredCompras."],
+  ["too many pending units", "Há pedidos demais aguardando análise. Espere a CredCompras responder."],
   ["store admin access required", "Só o responsável pela loja pode adicionar unidades."],
   ["matrix branch administrator required", "Entre na Matriz com a conta autorizada a administrar a rede para solicitar uma filial."],
   ["matrix branch payout unavailable", "Confira o Pix de recebimento da Matriz antes de solicitar uma filial."],

@@ -94,7 +94,7 @@ export function RealtimeRefresh({ area, storeId }: { area: "operator" | "store";
             // New request for the operator: short beep and a flashing tab title until the tab is focused.
             if ((area === "operator" && entry.event_type === "application.submitted") || (area === "store" && ["application.approved", "application.rejected", "application.needs_information"].includes(entry.event_type))) alertNewRequest();
             if ("Notification" in window && Notification.permission === "granted") {
-              const desktopNotice = new Notification("CredMaisPay Boletos", {
+              const desktopNotice = new Notification("CredCompras Boletos", {
                 body: notificationCopy(entry, area),
                 tag: entry.id,
               });

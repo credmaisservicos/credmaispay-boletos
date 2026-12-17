@@ -25,6 +25,6 @@ test("the receipt message carries the total paid, the date, what is left and the
   assert.equal(values.link_comprovante, "https://loja.exemplo/recibo/tok");
   const paidOff = paymentReceiptValues([row({ open_count: 0, open_cents: 0, next_due_on: null, next_amount_cents: null, paid_method: "manual" })], "");
   assert.equal(paidOff.saldo, "Compra quitada. Não há mais parcelas em aberto.");
-  assert.equal(paidOff.forma_pagamento, "registrado pela loja ou pela CredMaisPay");
+  assert.equal(paidOff.forma_pagamento, "registrado pela loja ou pela CredCompras");
   assert.equal(paidOff.link_comprovante, "");
 });

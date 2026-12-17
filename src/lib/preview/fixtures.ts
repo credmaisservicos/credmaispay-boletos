@@ -286,10 +286,10 @@ const announcement = (index: number, offset: number, title: string, body: string
   created_by: PREVIEW_OPERATOR_ID, created_at: at(offset), visible_from: at(offset), notified_at: at(offset),
 });
 const announcements: Row[] = [
-  announcement(1, -2, "Análise também aos sábados", "A partir deste mês, a equipe de análise da CredMaisPay atende aos sábados das 9h às 13h. Pedidos enviados fora desse horário entram na fila do próximo atendimento."),
+  announcement(1, -2, "Análise também aos sábados", "A partir deste mês, a equipe de análise da CredCompras atende aos sábados das 9h às 13h. Pedidos enviados fora desse horário entram na fila do próximo atendimento."),
   announcement(2, -9, "Materiais da Black Friday disponíveis", "Banner, cartaz e posts da campanha de Black Friday no carnê já estão em Materiais de divulgação. A legenda vem com o link da ficha online da sua loja."),
   announcement(3, -20, "Aceite do contrato no balcão", "Depois de concluir a venda, confirme o código do cliente e faça o aceite do contrato no balcão. O resumo da venda já mostra o passo a passo."),
-  announcement(4, -110, "Boas-vindas à CredMaisPay", "Sua loja está pronta para vender no crediário. Comece pelo treinamento da equipe e divulgue o link da ficha online.", STORE_ID),
+  announcement(4, -110, "Boas-vindas à CredCompras", "Sua loja está pronta para vender no crediário. Comece pelo treinamento da equipe e divulgue o link da ficha online.", STORE_ID),
 ];
 const announcementReads: Row[] = [2, 3, 4].map((index) => ({ announcement_id: uid(20, index), user_id: PREVIEW_USER_ID, store_id: STORE_ID, read_at: at(-1 - index) }));
 
@@ -301,7 +301,7 @@ const noteSeed: [number, string, string, number, number | null][] = [
   [2, "ligacao", "Liguei pedindo o extrato completo; vai enviar pelo celular hoje.", -1, null],
   [3, "retorno", "Volta amanhã para concluir a compra do sofá.", -2, 1],
   [4, "visita", "Veio buscar o notebook e tirou dúvidas sobre o app do cliente.", -75, null],
-  [4, "nota", "Fez acordo da parcela atrasada com a CredMaisPay. Está em dia com o acordo.", -8, null],
+  [4, "nota", "Fez acordo da parcela atrasada com a CredCompras. Está em dia com o acordo.", -8, null],
   [5, "ligacao", "Liguei sobre a parcela em atraso; disse que paga na sexta.", -3, null],
   [5, "retorno", "Confirmar se a parcela foi paga.", -3, 2],
   [6, "nota", "Recusada por renda. Sugerir entrada maior numa nova solicitação.", -6, null],
@@ -329,7 +329,7 @@ const customerReferences: Row[] = storeCustomers.flatMap((customer, index) => [0
 })));
 
 const saleRows = soldIndexes.map((appIndex) => ({ appIndex, sale: saleOf(appIndex), customer: customerOf(appIndex) }));
-const contractBody = (customer: Row, sale: Row) => `CONTRATO DE CREDIÁRIO (FICTÍCIO)\n\nCliente: ${customer.full_name}\nLoja: Loja Demonstração\nValor da compra: R$ ${((sale.sale_amount_cents as number) / 100).toFixed(2).replace(".", ",")}\nParcelas: ${sale.installment_count} de R$ ${((sale.installment_cents as number) / 100).toFixed(2).replace(".", ",")}\n\nA CredMaisPay é a credora e emite os boletos. A loja não recebe parcelas no caixa. Texto de demonstração, sem validade.`;
+const contractBody = (customer: Row, sale: Row) => `CONTRATO DE CREDIÁRIO (FICTÍCIO)\n\nCliente: ${customer.full_name}\nLoja: Loja Demonstração\nValor da compra: R$ ${((sale.sale_amount_cents as number) / 100).toFixed(2).replace(".", ",")}\nParcelas: ${sale.installment_count} de R$ ${((sale.installment_cents as number) / 100).toFixed(2).replace(".", ",")}\n\nA CredCompras é a credora e emite os boletos. A loja não recebe parcelas no caixa. Texto de demonstração, sem validade.`;
 const saleContracts: Row[] = saleRows.map(({ appIndex, sale, customer }, index) => {
   const body = contractBody(customer, sale);
   const pending = appIndex === PENDING_CONTRACT_APP;
@@ -405,7 +405,7 @@ const holidays: Row[] = [0, 1].flatMap((plus) => holidayList.map(([monthDay, nam
 
 // Materials for every store: no store_id column (see announcements).
 const materials: Row[] = [
-  ["banner", "Banner de vitrine: crediário no carnê", "Banner horizontal para a vitrine ou a porta da loja.", "png", "image/png", "Compre no carnê com a CredMaisPay: aprovação rápida e parcelas que cabem no bolso.", null, null],
+  ["banner", "Banner de vitrine: crediário no carnê", "Banner horizontal para a vitrine ou a porta da loja.", "png", "image/png", "Compre no carnê com a CredCompras: aprovação rápida e parcelas que cabem no bolso.", null, null],
   ["cartaz", "Cartaz A4: compre sem cartão", "Cartaz para imprimir e colar no balcão.", "pdf", "application/pdf", null, null, null],
   ["post", "Post para Instagram: parcele sem cartão", "Imagem quadrada para o feed.", "png", "image/png", "Sem cartão de crédito? Sem problema! Faça sua ficha online e compre no carnê.", null, null],
   ["story", "Story: Black Friday no carnê", "Formato vertical para stories e status do WhatsApp.", "png", "image/png", "Black Friday no carnê: garanta o seu e pague em parcelas.", -2, 27],

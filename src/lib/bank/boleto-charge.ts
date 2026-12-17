@@ -59,7 +59,7 @@ export async function issueBoleto(client: SupabaseClient, kind: "installment" | 
   try {
     const contractualDue = String(item.due_on);
     const dueDate = effectiveDueOn(contractualDue < today ? today : contractualDue, policy);
-    const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: kind === "installment" ? `Parcela ${item.installment_number} - CredMaisPay` : kind === "agreement_installment" ? `Acordo ${item.number} - CredMaisPay` : `CredMaisPay - ${kind} ${id}`, externalReference: `${kind}:${id}`,
+    const charge = await createBoletoCharge(config, { amountCents: Number(item.amount_cents), description: kind === "installment" ? `Parcela ${item.installment_number} - CredCompras` : kind === "agreement_installment" ? `Acordo ${item.number} - CredCompras` : `CredCompras - ${kind} ${id}`, externalReference: `${kind}:${id}`,
       idempotencyKey: `boleto-${kind}-${id}`, previousChargeId: previousCharge ?? undefined, expiresInSeconds: 3 * 86400, dueDate, payer, fineBps: policy.lateFeeBps, interestBps: policy.lateInterestMonthlyBps });
     chargeId = charge.id;
     attachmentAttempted = true;

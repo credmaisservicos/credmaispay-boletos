@@ -44,7 +44,7 @@ export default async function DuplicateCustomerPage({ params, searchParams }: {
     {error && <ErrorNote retry>Não foi possível carregar a ficha.</ErrorNote>}
     {notice && <ErrorNote>{notice}</ErrorNote>}
     {customer && <section className="chronicle-widget customer-review">
-      <p>A CredMaisPay confere os cadastros pelo chamado. Os dados e os históricos permanecem disponíveis durante a revisão.</p>
+      <p>A CredCompras confere os cadastros pelo chamado. Os dados e os históricos permanecem disponíveis durante a revisão.</p>
       <form method="get" role="search" aria-label="Buscar outro cadastro" className="lt-form">
         <label className="lt-search"><Search size={16} aria-hidden /><span className="screen-reader-only">Nome no segundo cadastro</span><input name="q" type="search" defaultValue={search} placeholder="Nome no segundo cadastro" minLength={2} maxLength={80} required /></label>
         <button className="lt-submit" type="submit">Buscar na unidade</button>

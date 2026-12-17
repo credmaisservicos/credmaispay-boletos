@@ -7,10 +7,10 @@ export const loadQueuePause = cache(async (client: SupabaseClient) =>
 
 const isFuture = (iso: string) => Date.parse(iso) > Date.now();
 
-/** Shows the stores that CredMaisPay paused the analysis queue (e.g. lunch) and until when. */
+/** Shows the stores that CredCompras paused the analysis queue (e.g. lunch) and until when. */
 export async function QueuePauseNotice({ client }: { client: SupabaseClient }) {
   const { data } = await loadQueuePause(client);
   if (!data?.queue_paused_until || !isFuture(data.queue_paused_until)) return null;
   const until = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(data.queue_paused_until));
-  return <div className="info-banner mb-3" role="status">A análise da CredMaisPay está pausada até {until}{data.queue_pause_message ? ` (${data.queue_pause_message})` : ""}. Você pode enviar normalmente: a fila volta a andar nesse horário.</div>;
+  return <div className="info-banner mb-3" role="status">A análise da CredCompras está pausada até {until}{data.queue_pause_message ? ` (${data.queue_pause_message})` : ""}. Você pode enviar normalmente: a fila volta a andar nesse horário.</div>;
 }

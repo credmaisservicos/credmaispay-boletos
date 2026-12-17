@@ -8,7 +8,7 @@ const store = (path) => read("src/app/loja/" + path);
 test("o Balcão informa quem age e envia o operador da loja ao passo correto", () => {
   const home = store("page.tsx");
   const priorities = store("overview-priorities.tsx");
-  assert.match(home, /Próxima ação: CredMaisPay/);
+  assert.match(home, /Próxima ação: CredCompras/);
   assert.match(home, /Acompanhar solicitação/);
   assert.match(priorities, /Quem precisa agir: \{owner\}/);
   assert.match(priorities, /items\.slice\(0, limit\)/);

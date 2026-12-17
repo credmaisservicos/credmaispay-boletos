@@ -46,7 +46,7 @@ type Props = {
   initialValues?: InitialValues;
   defaultPaymentRatesBps: Record<PaymentFrequency, number>;
   today: string;
-  /** CredMaisPay commission on the product, shown so the store sees what it receives. */
+  /** CredCompras commission on the product, shown so the store sees what it receives. */
   commissionRateBps?: number;
   canIncludeCommission?: boolean;
   savedCommission?: { priceCents: number; rateBps: number };

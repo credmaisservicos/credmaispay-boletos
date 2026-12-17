@@ -43,7 +43,7 @@ export function StoryMaker({ storeName, link, qrLink }: { storeName: string; lin
     ctx.fillStyle = "#ffffff"; ctx.font = `700 ${format === "story" ? 52 : 40}px Arial`;
     ctx.fillText("Aponte a câmera e faça sua ficha", width / 2, qrY + size + (format === "story" ? 130 : 90));
     ctx.font = `400 ${format === "story" ? 36 : 28}px Arial`; ctx.globalAlpha = 0.8;
-    ctx.fillText("Crediário CredMaisPay · sujeito a análise", width / 2, height - (format === "story" ? 120 : 60)); ctx.globalAlpha = 1;
+    ctx.fillText("Crediário CredCompras · sujeito a análise", width / 2, height - (format === "story" ? 120 : 60)); ctx.globalAlpha = 1;
     const anchor = document.createElement("a"); anchor.download = `${format}-${cleanRef || "loja"}.png`; anchor.href = canvas.toDataURL("image/png"); anchor.click();
     } catch { setError("Não foi possível gerar a imagem. Confira a conexão e tente novamente."); }
     finally { setBusy(false); }

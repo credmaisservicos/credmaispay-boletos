@@ -137,15 +137,15 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     </li>;
   };
   return <div className="chronicle-page finance-module chronicle-queue store-list-page store-payouts rp-page">
-    <FinanceHeading chronicle title="Antecipações" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Acompanhe os valores que a CredMaisPay envia à conta da loja.`} />
+    <FinanceHeading chronicle title="Antecipações" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Acompanhe os valores que a CredCompras envia à conta da loja.`} />
     <PullRefresh />
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Cadastre a conta de recebimento para liberar os envios.</strong> <Link className="font-bold underline" href="/loja/suporte?novo=1#novo">Enviar chave Pix pelo suporte</Link></div>}
     {summaryUnavailable && <ErrorNote retry>Não foi possível carregar os totais por situação.</ErrorNote>}
     <section id="resumo" aria-label="Situação das antecipações">
       <FinanceSummary label="Situação das antecipações" metrics={[
-        { label: "Previsto · em aprovação", value: summaryUnavailable ? "—" : formatCents(total(["awaiting_approval"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["awaiting_approval"])} aguardando conferência da CredMaisPay`, href: statusHref("aprovacao") },
+        { label: "Previsto · em aprovação", value: summaryUnavailable ? "—" : formatCents(total(["awaiting_approval"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["awaiting_approval"])} aguardando conferência da CredCompras`, href: statusHref("aprovacao") },
         { label: "Liberado · a enviar", value: summaryUnavailable ? "—" : formatCents(total(["pending", "processing"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["pending", "processing"])} com envio pendente ou em andamento`, href: statusHref("receber") },
-        { label: "Envio em revisão", value: summaryUnavailable ? "—" : formatCents(total(["failed"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["failed"])} aguardando confirmação da CredMaisPay`, href: statusHref("revisao") },
+        { label: "Envio em revisão", value: summaryUnavailable ? "—" : formatCents(total(["failed"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["failed"])} aguardando confirmação da CredCompras`, href: statusHref("revisao") },
         { label: "Confirmado na conta", value: calendarError ? "—" : formatCents(landedTotal), detail: calendarError ? `Total de ${monthLabel} indisponível` : `${monthLabel} · por data do crédito`, href: "#calendario" },
       ]} />
     </section>
@@ -185,7 +185,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       {historyIncomplete && <ErrorNote retry>Parte das datas e tentativas não pôde ser consultada. As situações confirmadas do extrato continuam visíveis.</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
         ? <EmptyGuide title="Nenhuma antecipação neste filtro" text="Mude o período ou a situação, ou volte para a lista completa." guide="recebimentos"><Link className="chronicle-button" data-primary href={allRowsHref}>Ver todas as antecipações</Link></EmptyGuide>
-        : <EmptyGuide title="A primeira antecipação aparece aqui" text="Ela é gerada quando a venda é concluída (contrato aceito e entrada paga), e a CredMaisPay envia o valor para a conta da loja." guide="quando-recebo" steps={[
+        : <EmptyGuide title="A primeira antecipação aparece aqui" text="Ela é gerada quando a venda é concluída (contrato aceito e entrada paga), e a CredCompras envia o valor para a conta da loja." guide="quando-recebo" steps={[
           { label: "Cadastre a conta de recebimento", hint: "Envie a chave Pix da loja pelo suporte", href: "/loja/suporte" },
           { label: "Conclua a venda aprovada", hint: "Contrato aceito pelo cliente e entrada paga", href: "/loja/solicitacoes" },
           { label: "Acompanhe o envio aqui", hint: "Aguardando aprovação, liberado e concluído" },
@@ -197,7 +197,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
           <div className="store-financial-card-heading"><div>{sale ? <Link href={`/loja/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : <strong>Cliente</strong>}<small>{payoutSourceLabel(payout.source, payout.installment_number)}</small></div><strong className="store-financial-amount">{formatCents(payout.amount_cents)}</strong></div>
           <span className={`status-pill ${payout.status === "failed" ? "status-review" : status.tone}`}>{payout.status === "failed" ? "Em revisão" : status.label}</span>
           {payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}
-          {payout.status === "failed" && <p>A CredMaisPay está verificando o envio.</p>}
+          {payout.status === "failed" && <p>A CredCompras está verificando o envio.</p>}
           {payout.status === "awaiting_approval" && !storeError && !store?.payout_method && <p>Aguardando a conta de recebimento da loja. <Link className="font-bold underline" href="/loja/suporte">Enviar chave Pix</Link></p>}
           {payout.source === "advance" && <PayoutNext status={payout.status} expectedAt={payout.expected_at} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}
           <PayoutDetailAction label="Valores e andamento" payout={payout} metadata={historyById.get(payout.id)} customer={sale?.customerName} protocol={sale?.protocol} />
@@ -207,7 +207,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
         </li>;
       })}</ul>}
       {payouts.length > 0 && <div className="store-financial-table overflow-x-auto"><table className="data-table min-w-[850px]">
-        <thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Origem</th><th scope="col">Valor bruto</th><th scope="col">Comissão CredMaisPay</th><th scope="col">Valor líquido da loja</th><th scope="col">Situação</th><th scope="col">Previsto para</th><th scope="col">Creditado em</th><th scope="col">Andamento</th></tr></thead>
+        <thead><tr><th scope="col">Cliente / protocolo</th><th scope="col">Origem</th><th scope="col">Valor bruto</th><th scope="col">Comissão CredCompras</th><th scope="col">Valor líquido da loja</th><th scope="col">Situação</th><th scope="col">Previsto para</th><th scope="col">Creditado em</th><th scope="col">Andamento</th></tr></thead>
         <tbody className="om-stagger">{payouts.map((payout) => {
           const sale = sales.get(payout.sale_id);
           const status = STORE_PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "status-review" };
@@ -217,7 +217,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
             <td>{formatCents(Number(payout.gross_cents))}</td>
             <td className="text-muted">− {formatCents(Number(payout.commission_cents))}</td>
             <td className="font-bold">{formatCents(payout.amount_cents)}</td>
-            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredMaisPay está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} expectedAt={payout.expected_at} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
+            <td>{payout.status === "failed" ? <><span className="status-pill status-review">Em revisão</span><small>a CredCompras está verificando o envio</small></> : <span className={`status-pill ${status.tone}`}>{status.label}</span>}{payout.is_late && <span className="status-pill status-declined">{payout.status === "completed" ? "Creditada com atraso" : "Em atraso"}</span>}{payout.source === "advance" && <PayoutNext status={payout.status} expectedAt={payout.expected_at} hasPayoutAccount={storeError ? undefined : Boolean(store?.payout_method)} />}</td>
             <td className="text-muted">{payout.expected_at ? formatDateTime(payout.expected_at) : "—"}</td>
             <td className="text-muted">{payout.completed_at ? formatDateTime(payout.completed_at) : "—"}
               {receiptIds.has(payout.id) && <a className="row-subtle-link" href={receiptHref(payout.id)} download>Comprovante em PDF</a>}
@@ -240,7 +240,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       </details>
       <details className="chronicle-widget">
         <summary className="disclosure-button">Como o valor chega</summary>
-        <ol className="rp-steps"><li><b>1</b><span>Venda concluída: contrato aceito e entrada paga.</span></li><li><b>2</b><span>A CredMaisPay aprova e libera a antecipação.</span></li><li><b>3</b><span>O crédito aparece no extrato após a confirmação do envio.</span></li></ol>
+        <ol className="rp-steps"><li><b>1</b><span>Venda concluída: contrato aceito e entrada paga.</span></li><li><b>2</b><span>A CredCompras aprova e libera a antecipação.</span></li><li><b>3</b><span>O crédito aparece no extrato após a confirmação do envio.</span></li></ol>
         <p className="ob-quiet">{INSTALLMENTS_NOTE} Considere disponível o valor confirmado na conta.</p>
         <Link className="ob-chip" href="/loja/tutorial/quando-recebo">Guia: quando recebo</Link>
       </details>
@@ -328,7 +328,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
 
     <section className="chronicle-widget" id="conta-recebimento" aria-labelledby="conta-recebimento-titulo">
       <div className="chronicle-widget-header">
-        <div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? usesParentDestination ? "Chave Pix da matriz" : "Chave Pix da unidade" : store?.payout_method === "transfer" ? "Conta CredMaisPay cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div>
+        <div><h2 id="conta-recebimento-titulo">Conta de recebimento</h2><p>{storeError ? "Não foi possível confirmar a conta cadastrada." : store?.payout_method === "pix" ? usesParentDestination ? "Chave Pix da matriz" : "Chave Pix da unidade" : store?.payout_method === "transfer" ? "Conta CredCompras cadastrada" : "Cadastro pendente"}{!storeError && store?.payout_destination ? ` · ${store.payout_destination}` : ""}</p></div>
         {membership.role === "store_admin" && store?.payout_destination ? <Link className="button-secondary" href="/loja/repasses/conta">Pedir troca da conta Pix</Link> : <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar sobre a conta</Link>}
       </div>
     </section>
@@ -348,7 +348,7 @@ function PayoutDetailAction({ label, payout, metadata, customer, protocol }: {
   return <ModalAction label={label} title="Detalhes da antecipação" subtitle={context} triggerClassName="chronicle-button" wide>
     <dl className="rp-detail-values">
       <div><dt>{payout.source === "advance" ? "Valor da venda antes da comissão" : "Valor bruto do recebimento"}</dt><dd>{formatCents(Number(payout.gross_cents))}</dd></div>
-      <div><dt>Comissão CredMaisPay</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>
+      <div><dt>Comissão CredCompras</dt><dd>− {formatCents(Number(payout.commission_cents))}</dd></div>
       <div><dt>Valor líquido da loja</dt><dd>{formatCents(payout.amount_cents)}</dd></div>
       <div><dt>Previsto para</dt><dd>{payout.expected_at ? formatDateTime(payout.expected_at) : "Sem previsão"}</dd></div>
       <div><dt>Creditado em</dt><dd>{payout.completed_at ? formatDateTime(payout.completed_at) : "Ainda não creditado"}</dd></div>

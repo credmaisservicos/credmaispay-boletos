@@ -159,7 +159,7 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
   };
 
   return <AdminScreen><div className="ossd-page">
-    <AdminHeading eyebrow="Rede CredMaisPay" title="Lojas" description="Encontre uma unidade, confira pendências e acesse a ficha." actions={<div className="ossd-heading-actions">{canReviewSignups && <><Link className="a2-button is-secondary" href="/operador/exportar-lojas">Exportar CSV</Link><Link className="a2-button is-secondary" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link</Link><Link className="a2-button is-primary" href="/operador/lojas/nova"><Store size={15} aria-hidden="true" /> Cadastrar loja</Link></>}</div>} />
+    <AdminHeading eyebrow="Rede CredCompras" title="Lojas" description="Encontre uma unidade, confira pendências e acesse a ficha." actions={<div className="ossd-heading-actions">{canReviewSignups && <><Link className="a2-button is-secondary" href="/operador/exportar-lojas">Exportar CSV</Link><Link className="a2-button is-secondary" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link</Link><Link className="a2-button is-primary" href="/operador/lojas/nova"><Store size={15} aria-hidden="true" /> Cadastrar loja</Link></>}</div>} />
     {params.erro && <div className="form-error" role="alert">{Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : "Não foi possível concluir a ação."}</div>}
     {performanceError && <ErrorNote retry>Não foi possível carregar todos os indicadores da rede. Atualize a página para recuperar os filtros e indicadores financeiros.</ErrorNote>}
 

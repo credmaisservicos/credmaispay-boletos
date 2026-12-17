@@ -26,7 +26,7 @@ export async function StoreOnboardingCard({ client, canReadPayouts }: { client: 
         }</strong></dd></div>
       </dl>
       {checklist.data.payout_required && <p className="info-banner">Concluir vendas exige uma conta conferida para receber as antecipações.
-        {" "}<Link className="row-subtle-link" href="/loja/suporte?novo=1#novo">Fale com a CredMaisPay</Link>.
+        {" "}<Link className="row-subtle-link" href="/loja/suporte?novo=1#novo">Fale com a CredCompras</Link>.
       </p>}
     </> : <p className="form-error" role="alert">Não foi possível consultar o credenciamento. Atualize a página para tentar de novo.</p>}
   </section>;

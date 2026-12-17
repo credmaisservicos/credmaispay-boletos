@@ -19,7 +19,7 @@
 .opa-muted { color: var(--a2-muted, #69727d); font-size: 12px; line-height: 1.45; }
 .opa-life { display: block; height: 5px; overflow: hidden; border-radius: 9px; background: #edf0f3; }
 .opa-life i { display: block; height: 100%; background: var(--a2-accent, #2456d3); }
-.opa-coupon-stub { display: grid; align-content: center; justify-items: center; gap: 2px; border-left: 1px solid var(--a2-line, #e3e6ea); background: #f8f9fa; color: var(--a2-muted, #626b78); font-size: 11px; }
+.opa-coupon-stub { display: grid; align-content: center; justify-items: center; gap: 2px; border-left: 1px solid var(--a2-line, #e3e6ea); background: #f8f9fa; color: var(--a2-muted, #626b78); font-size: 13.5px; }
 .opa-coupon-stub b { color: var(--a2-ink, #151719); font-size: 21px; }
 .opa-coupon-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: 6px; padding: 0 14px 14px; }
 .opa-coupon-actions form { display: contents; }

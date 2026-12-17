@@ -16,7 +16,7 @@ export default async function StoreCpfLookupPage() {
       <div className="grid min-w-0 gap-3">
         <section className="chronicle-widget" aria-labelledby="cpf-shows-title">
           <div className="chronicle-widget-header"><h2 id="cpf-shows-title">Antes de abrir uma solicitação</h2></div>
-          <p className="ob-quiet">Confira compras, parcelas em atraso e restrições na CredMaisPay. Se já houver uma solicitação em análise, acompanhe o andamento antes de abrir outra.</p>
+          <p className="ob-quiet">Confira compras, parcelas em atraso e restrições na CredCompras. Se já houver uma solicitação em análise, acompanhe o andamento antes de abrir outra.</p>
           <div className="chronicle-header-actions"><Link className="chronicle-button" href="/loja/solicitacoes">Ver solicitações</Link></div>
         </section>
       </div>

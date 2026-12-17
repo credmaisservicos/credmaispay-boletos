@@ -22,7 +22,7 @@ type Session = { id: string; user_agent: string | null; created_at: string; last
 type LgpdRequest = { id: string; kind: string; status: string; created_at: string; due_on: string; resolved_at: string | null; resolution: string | null };
 const LGPD_KINDS: Record<string, string> = { acesso: "Acesso aos meus dados", correcao: "Correção de dados", exclusao: "Exclusão dos meus dados", revogacao: "Revogação de consentimento" };
 const LGPD_RESULTS: Record<string, string> = {
-  ok: "Pedido enviado. A CredMaisPay responde em até 15 dias.", exists: "Você já tem um pedido desse tipo em andamento.",
+  ok: "Pedido enviado. A CredCompras responde em até 15 dias.", exists: "Você já tem um pedido desse tipo em andamento.",
   too_many: "Muitos pedidos hoje. Tente amanhã.", invalid: "Não foi possível enviar. Confira os dados e tente de novo.",
 };
 const hourMinute = (iso: string) => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
@@ -75,11 +75,11 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
         <button className="capp-button is-secondary" type="submit">{session.current ? "Sair" : "Desconectar"}</button>
       </form>)}</div>
       {sessions.length > 1 && <ConfirmAction action={logoutOtherDevices} hidden={{}} label="Sair dos outros aparelhos" warning="Outros aparelhos precisarão entrar de novo. Esta sessão continua conectada." confirmLabel="Confirmo que quero desconectar os outros aparelhos." />}
-      <p className="capp-muted">Não reconhece um aparelho? Desconecte e fale com a CredMaisPay. Para ficar conectado por 30 dias, marque &ldquo;Manter conectado neste aparelho&rdquo; ao entrar; sem isso, a conexão dura 12 horas.</p>
+      <p className="capp-muted">Não reconhece um aparelho? Desconecte e fale com a CredCompras. Para ficar conectado por 30 dias, marque &ldquo;Manter conectado neste aparelho&rdquo; ao entrar; sem isso, a conexão dura 12 horas.</p>
     </section>
     <section className="capp-card">
       <div className="capp-card-head"><Fingerprint size={18} /><h3 className="flex-1 text-[length:var(--c-text-lg)] font-bold leading-tight">Entrar com biometria</h3></div>
-      <p className="capp-muted">Use a digital ou o rosto do celular para entrar, sem esperar código. A biometria fica só no seu aparelho; a CredMaisPay não recebe a sua digital.</p>
+      <p className="capp-muted">Use a digital ou o rosto do celular para entrar, sem esperar código. A biometria fica só no seu aparelho; a CredCompras não recebe a sua digital.</p>
       {query.biometria && <p className="capp-toast is-good" role="status">Aparelho removido.</p>}
       {passkeys.length > 0 && <div className="capp-list">{passkeys.map((key) => <div key={key.id} className="capp-row">
         <span className="capp-row-icon"><Fingerprint size={18} /></span>
@@ -99,7 +99,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
         <span className="capp-row-main"><strong>{label}</strong><small>{prefs[channel] ? "Ligado" : "Desligado"}</small></span>
         {!prefs.blocked_all && <button className="capp-button is-secondary" type="submit">{prefs[channel] ? "Desligar" : "Ligar"}</button>}
       </form>)}</div> : <p className="capp-muted" role="status">{token ? "Não foi possível carregar suas preferências. Atualize a página para tentar novamente." : "Na demonstração, as preferências de contato ficam desativadas."}</p>}
-      {prefs?.blocked_all && <p className="capp-muted">Os contatos foram pausados pela CredMaisPay a seu pedido. Para voltar a receber, fale com o Atendimento.</p>}
+      {prefs?.blocked_all && <p className="capp-muted">Os contatos foram pausados pela CredCompras a seu pedido. Para voltar a receber, fale com o Atendimento.</p>}
     </section>
     <section className="capp-card" id="lembretes">
       <div className="capp-card-head"><Bell size={18} /><h3 className="flex-1 text-[length:var(--c-text-lg)] font-bold leading-tight">Lembretes no celular</h3></div>
@@ -118,7 +118,7 @@ export default async function CustomerSecurityPage({ searchParams }: { searchPar
     {token && <CustomerTransferConsents data={transfers} outcome={query.transferencia} />}
     <section className="capp-card" id="lgpd">
       <div className="capp-card-head"><Scale size={18} /><h3 className="flex-1 text-[length:var(--c-text-lg)] font-bold leading-tight">Seus direitos (LGPD)</h3></div>
-      <p className="capp-muted">Peça acesso aos seus dados, a correção de algo errado, a exclusão ou a revogação de um consentimento. A CredMaisPay responde em até 15 dias.</p>
+      <p className="capp-muted">Peça acesso aos seus dados, a correção de algo errado, a exclusão ou a revogação de um consentimento. A CredCompras responde em até 15 dias.</p>
       <p className="capp-muted">Exclusão: os dados ficam guardados enquanto houver pagamentos em aberto e pelo prazo de guarda exigido por lei. Depois disso, os seus dados pessoais são anonimizados.</p>
       {query.lgpd && <p className={`capp-toast ${query.lgpd === "ok" ? "is-good" : "is-bad"}`} role={query.lgpd === "ok" ? "status" : "alert"}>{LGPD_RESULTS[query.lgpd] ?? LGPD_RESULTS.invalid}</p>}
       <form action={requestLgpd} className="capp-form">

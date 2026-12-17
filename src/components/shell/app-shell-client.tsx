@@ -17,7 +17,7 @@ import { NavigationCount } from "@/components/shell/navigation-count";
 import type { NavCounts } from "@/lib/nav-counts";
 import { clearSettingsDrafts } from "@/lib/operator/settings-drafts";
 
-/** Monochrome CredMaisPay mark (the "C+" of the logo), drawn in the current text color. */
+/** Monochrome CredCompras mark (the "C+" of the logo), drawn in the current text color. */
 function BrandMark() {
   return <svg className="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor" /><path d="M27.5 12.6A10.2 10.2 0 1 0 27.5 27.4" fill="none" stroke="var(--surface, #fff)" strokeWidth="5.6" /><path d="M26.5 16.2v7.6M22.7 20h7.6" stroke="currentColor" strokeWidth="6.4" strokeLinecap="round" /><path d="M26.5 16.2v7.6M22.7 20h7.6" stroke="var(--surface, #fff)" strokeWidth="3.2" strokeLinecap="round" /></svg>;
 }
@@ -182,12 +182,12 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
       {menuOpen && <button type="button" className="sidebar-overlay" aria-label="Fechar menu" onClick={closeMenu} />}
       <aside id="app-navigation" ref={sidebarRef} className={`app-sidebar${menuOpen ? " is-open" : ""}`} inert={mobileViewport && !menuOpen} role={mobileViewport && menuOpen ? "dialog" : undefined} aria-modal={mobileViewport && menuOpen ? true : undefined} aria-label={mobileViewport && menuOpen ? "Menu de navegação" : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("a")) closeMenu(); }}>
         <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={closeMenu}><X size={20} /></button>
-        <Link href={homeHref} className="sidebar-brand" aria-label={area === "store" ? "CredCompras, início" : "CredMaisPay, início"}>
+        <Link href={homeHref} className="sidebar-brand" aria-label={area === "store" ? "CredCompras, início" : "CredCompras, início"}>
           {area === "store" ? <CredComprasIdentity /> : <><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></>}
         </Link>
         <div className="sidebar-workspace">
           <span className="workspace-avatar">{area === "operator" ? "CP" : (storeName ?? "L").slice(0, 1).toUpperCase()}</span>
-          <span className="workspace-copy"><strong>{area === "operator" ? "CredMaisPay" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
+          <span className="workspace-copy"><strong>{area === "operator" ? "CredCompras" : storeName ?? "Loja"}</strong><small>{area === "operator" ? "Painel de opera\u00e7\u00e3o" : "Unidade cadastrada"}</small></span>
         </div>
         <nav className="sidebar-nav" data-network={groups.some((group) => group.focus) || undefined} aria-label={area === "operator" ? "Navega\u00e7\u00e3o do operador" : "Navega\u00e7\u00e3o da loja"}>
           {pinnedEntries.length > 0 && <div className="grid gap-px"><span className="sidebar-group-label">Fixados</span>{pinnedEntries.map((item) => <div key={item.href} className="sidebar-tool-row">
@@ -222,8 +222,8 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
         <div className="dashboard-main" inert={mobileViewport && menuOpen}>
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
-          {area === "operator" && <Link href={homeHref} className="mobile-brand" aria-label="CredMaisPay, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
-          <div className="topbar-brand"><span className="topbar-caption">{area === "store" ? "CredCompras" : "CredMaisPay"}</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
+          {area === "operator" && <Link href={homeHref} className="mobile-brand" aria-label="CredCompras, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
+          <div className="topbar-brand"><span className="topbar-caption">{area === "store" ? "CredCompras" : "CredCompras"}</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
           <div className="topbar-actions">{topbarTools}
             {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, protocolo ou venda</label><input ref={storeSearchRef} id="store-search" name="q" type="search" placeholder="Cliente, protocolo ou venda" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} pinned={pinnedEntries} recent={recentEntries} onTogglePin={key ? togglePin : undefined} area={area} />}<RealtimeRefresh area={area} storeId={realtimeStoreId} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>

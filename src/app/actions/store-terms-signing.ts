@@ -54,7 +54,7 @@ export async function requestStoreTermsCodes(previous: SigningState, form: FormD
   if (error || !recipient.success || recipient.data.id !== id) return { ...retry, message: "Não foi possível iniciar outro envio. Atualize a página ou aguarde os códigos anteriores expirarem." };
 
   const [phone, email] = await Promise.allSettled([
-    sendCustomerMessage({ phone: recipient.data.phone, whatsappText: `CredMaisPay: código ${phoneCode} para o aceite do contrato da loja. Válido por 10 minutos. Não compartilhe com atendentes.`,
+    sendCustomerMessage({ phone: recipient.data.phone, whatsappText: `CredCompras: código ${phoneCode} para o aceite do contrato da loja. Válido por 10 minutos. Não compartilhe com atendentes.`,
       emailSubject: "", emailText: "", idempotencyKey: `store-terms-${id}-phone` }),
     sendCustomerMessage({ email: recipient.data.email, emailSubject: "Código de aceite do contrato da loja", emailTitle: "Aceite do contrato da loja",
       whatsappText: "", emailText: `Seu código de e-mail é ${emailCode}. Válido por 10 minutos. Não compartilhe com atendentes.`, emailCode,

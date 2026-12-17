@@ -132,7 +132,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       </>} />
     <StoreToast message={params.movimentado ? "Estoque atualizado." : params.recebida ? "Recebimento confirmado. As peças entraram no estoque." : params.cancelada ? "Transferência cancelada. As peças voltaram ao estoque." : null} />
     {params.erro && <ErrorNote>{ERRORS[params.erro] ?? "Não foi possível movimentar o estoque. Tente de novo."}</ErrorNote>}
-    {stockIncomplete && <ErrorNote>A consulta atingiu o limite de produtos ou variações. Os saldos e lançamentos desta tela estão indisponíveis. Fale com a CredMaisPay.</ErrorNote>}
+    {stockIncomplete && <ErrorNote>A consulta atingiu o limite de produtos ou variações. Os saldos e lançamentos desta tela estão indisponíveis. Fale com a CredCompras.</ErrorNote>}
     {(productsResult.error || variantsResult.error || movementError || reversalError || historicProducts.error || historicVariants.error) && <ErrorNote retry>Alguns dados de estoque não puderam ser consultados. Recarregue antes de movimentar ou estornar.</ErrorNote>}
 
     <section className="stock-overview" aria-label="Saúde do estoque">

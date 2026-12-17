@@ -246,7 +246,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     </section>
 
     <section className="detail-card" hidden={hiddenUnless("responsavel")}>
-      <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dono ou representante legal</h2><p>Informe os dados pessoais de quem responde pela loja junto à CredMaisPay.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dono ou representante legal</h2><p>Informe os dados pessoais de quem responde pela loja junto à CredCompras.</p></div></div>
       {unit && prefilled && <p className="info-banner" role="status">Preenchemos o nome e o CPF com os dados do responsável da unidade em que você está. Confira e corrija se esta unidade tiver outro responsável. O e-mail é o da sua conta; endereço, telefone, CNPJ e conta de recebimento você informa para esta unidade, e os termos só valem depois do seu aceite.</p>}
       {unit && prefillFailed && <p className="info-banner" role="status">Não foi possível buscar os dados do responsável. Preencha os campos abaixo manualmente; o cadastro continua normal.</p>}
       <div className="form-grid">
@@ -260,7 +260,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     </section>
 
     {selfService && !unit && personType === "pj" && <section className="detail-card" hidden={hiddenUnless("documento")}>
-      <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>Cartão CNPJ</h2><p>Anexe o comprovante para conferência pela CredMaisPay. Para cadastrar o Pix no CPF do titular do MEI, inclua o CCMEI no mesmo PDF. O arquivo fica privado.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><Building2 size={15} /></span><div><h2>Cartão CNPJ</h2><p>Anexe o comprovante para conferência pela CredCompras. Para cadastrar o Pix no CPF do titular do MEI, inclua o CCMEI no mesmo PDF. O arquivo fica privado.</p></div></div>
       <div className="form-field"><label htmlFor="reg-cnpj-card">Foto ou PDF do cartão CNPJ</label>
         <input id="reg-cnpj-card" name="cnpj_card" type="file" accept="image/jpeg,image/png,application/pdf" required aria-invalid={state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card ? true : undefined} aria-describedby={state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card ? "reg-cnpj-card-error" : undefined} />
         {(state.fieldErrors?.cnpj_card || clientErrors?.cnpj_card) && <small id="reg-cnpj-card-error" className="field-error">{state.fieldErrors?.cnpj_card ?? clientErrors?.cnpj_card}</small>}
@@ -269,7 +269,7 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
     </section>}
 
     <section className="detail-card" hidden={hiddenUnless("contato")}>
-      <div className="form-panel-heading"><span className="form-step"><Phone size={15} /></span><div><h2>Contato da loja</h2><p>Aparece no carnê e é usado pela CredMaisPay.</p></div></div>
+      <div className="form-panel-heading"><span className="form-step"><Phone size={15} /></span><div><h2>Contato da loja</h2><p>Aparece no carnê e é usado pela CredCompras.</p></div></div>
       <div className="form-grid">
         {field("phone", "Telefone", { required: true, type: "tel", placeholder: "(00) 0000-0000", onChange: mask(maskPhone) }, maskPhone)}
         {field("whatsapp", "WhatsApp (opcional)", { type: "tel", placeholder: "(00) 00000-0000", onChange: mask(maskPhone) }, maskPhone)}
@@ -308,9 +308,9 @@ export function StoreRegistrationForm({ mode, storeId, token, initial = {}, owne
       </dl>
       {matrixBranch && <p className="form-microcopy">A filial acompanha o Pix ativo da Matriz após a aprovação.</p>}
       {personType === "pj" && !unit && <p className="form-microcopy">Cartão CNPJ anexado.</p>}
-      {unit && <p className="form-microcopy">A CredMaisPay confere os dados antes de ativar a unidade. Só depois da aprovação a unidade começa a vender e a ser cobrada.</p>}
+      {unit && <p className="form-microcopy">A CredCompras confere os dados antes de ativar a unidade. Só depois da aprovação a unidade começa a vender e a ser cobrada.</p>}
       <p className="form-microcopy">Algo errado? Use Voltar para corrigir; nada é enviado até você tocar em Enviar cadastro.</p>
-      <label className="consent-check"><input name="terms" type="checkbox" value="yes" required onChange={() => setTermsError(false)} aria-invalid={termsError || undefined} aria-describedby={termsError ? "reg-terms-error" : undefined} /><span>Li e aceito os <a href="/termos" target="_blank" rel="noreferrer" className="underline">termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer" className="underline">política de privacidade</a>. Os dados serão conferidos pela CredMaisPay antes da liberação.</span></label>
+      <label className="consent-check"><input name="terms" type="checkbox" value="yes" required onChange={() => setTermsError(false)} aria-invalid={termsError || undefined} aria-describedby={termsError ? "reg-terms-error" : undefined} /><span>Li e aceito os <a href="/termos" target="_blank" rel="noreferrer" className="underline">termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer" className="underline">política de privacidade</a>. Os dados serão conferidos pela CredCompras antes da liberação.</span></label>
       {termsError && <small id="reg-terms-error" className="field-error">Marque o aceite dos termos para enviar.</small>}
     </section>}
     {selfService ? <div className="form-submit-row signup-nav">

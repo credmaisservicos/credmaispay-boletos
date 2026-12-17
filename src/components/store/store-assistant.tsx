@@ -57,7 +57,7 @@ export function StoreAssistant() {
     <button type="button" className="sa-fab" aria-expanded={open} aria-controls="store-assistant" onClick={() => setOpen((value) => !value)}>
       {open ? <X size={20} aria-hidden="true" /> : <Sparkles size={20} aria-hidden="true" />}<span>{open ? "Fechar" : "Assistente"}</span>
     </button>
-    {open && <section id="store-assistant" className="sa-panel" role="dialog" aria-label="Assistente da CredMaisPay">
+    {open && <section id="store-assistant" className="sa-panel" role="dialog" aria-label="Assistente da CredCompras">
       <header className="sa-head">
         <div><strong><Sparkles size={15} aria-hidden="true" /> Assistente</strong><small>Tira dúvidas sobre o painel</small></div>
         <button type="button" className="sa-close" aria-label="Fechar o assistente" onClick={() => setOpen(false)}><X size={18} aria-hidden="true" /></button>
@@ -80,7 +80,7 @@ export function StoreAssistant() {
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); ask(draft); } }} />
         <button type="submit" className="sa-send" disabled={pending || draft.trim().length < 3} aria-label="Enviar pergunta"><Send size={17} aria-hidden="true" /></button>
       </form>
-      <p className="sa-note">Não digite CPF nem dados de clientes. As respostas são orientações; a decisão de crédito é sempre da equipe CredMaisPay.</p>
+      <p className="sa-note">Não digite CPF nem dados de clientes. As respostas são orientações; a decisão de crédito é sempre da equipe CredCompras.</p>
     </section>}
   </>;
 }

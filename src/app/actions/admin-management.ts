@@ -51,7 +51,7 @@ export async function returnStoreSignupForCorrection(_previous: { link?: string;
   after(() => sendCustomerMessage({
     email: to.data, whatsappText: "", idempotencyKey: `credmaispay-signup-correction-${randomUUID()}`,
     emailSubject: "Ajuste no cadastro da sua loja", emailTone: "warn",
-    emailText: `A CredMaisPay conferiu o cadastro da loja ${storeName} e precisa de um ajuste.\n\nO que corrigir: ${why.data}\n\nAbra o link abaixo: o formulário já vem com os dados da loja e do endereço. Por segurança, CPF, e-mails e chave Pix precisam ser digitados de novo.${card}\n\n${link}\n\nO link vale por 7 dias e serve para um único envio.`,
+    emailText: `A CredCompras conferiu o cadastro da loja ${storeName} e precisa de um ajuste.\n\nO que corrigir: ${why.data}\n\nAbra o link abaixo: o formulário já vem com os dados da loja e do endereço. Por segurança, CPF, e-mails e chave Pix precisam ser digitados de novo.${card}\n\n${link}\n\nO link vale por 7 dias e serve para um único envio.`,
   }));
   return { link, emailedTo: to.data };
 }
@@ -222,7 +222,7 @@ export async function requestAccessEmailChange(_previous: { message?: string; ok
   if (!["operator", "store_admin", "store_staff"].includes(role)) return { ok: false, message: "Este acesso não permite a alteração." };
   const host = role === "operator" ? process.env.ADMIN_HOST : process.env.STORE_HOST;
   const origin = host ? `https://${host}` : process.env.APP_URL?.replace(/\/+$/, "");
-  if (!origin) return { ok: false, message: "Endereço de confirmação indisponível. Procure a CredMaisPay." };
+  if (!origin) return { ok: false, message: "Endereço de confirmação indisponível. Procure a CredCompras." };
   if (context.mfaEnabled) await requireFreshMfa(context.client, role === "operator" ? "/operador/conta#dados-de-acesso" : "/loja/conta#dados-de-acesso");
   try {
     const { error } = await context.client.auth.updateUser({ email: email.data }, { emailRedirectTo: `${origin}/auth/confirm?email_change=1` });

@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth/access";
 import { readMatrixBranchPayout } from "@/lib/store/matrix-branch-signup";
 import { UnitFees } from "@/components/store/unit-fees";
 
-export const metadata: Metadata = { title: "Adicionar unidade · CredMaisPay" };
+export const metadata: Metadata = { title: "Adicionar unidade · CredCompras" };
 
 /** Only the administrator of the unit this request works on files the request; the database checks the same rule. */
 export default async function NewUnitPage({ searchParams }: { searchParams: Promise<{ tipo?: string | string[] }> }) {
@@ -30,7 +30,7 @@ export default async function NewUnitPage({ searchParams }: { searchParams: Prom
   const prefill = ownerError || !owner ? {} : { responsible_name: owner.responsible_name ?? "", responsible_cpf: owner.responsible_cpf ?? "" };
   return <div className="chronicle-page units-main">
     <PageHeader title={branch ? "Solicitar filial" : "Adicionar unidade"}
-      description="Preencha o novo endereço e confira os dados do responsável. A CredMaisPay avisa quando a unidade for aprovada."
+      description="Preencha o novo endereço e confira os dados do responsável. A CredCompras avisa quando a unidade for aprovada."
       actions={<Link className="chronicle-button" href="/unidades">Minhas unidades</Link>} />
     {unitName && <p className="unit-scope">Unidade ativa nesta aba · <strong>{unitName}</strong></p>}
     <UnitFees banner settings={fees} failed={Boolean(settingsError)} />

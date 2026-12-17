@@ -119,7 +119,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
     !dueSetup && dueFees.length > 0 && <div key="fees" className="form-error" role="alert"><span className="inline-flex" aria-hidden><Receipt size={18} /></span><span className="grid gap-1"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="chronicle-button">Pagar com Pix</Link></div>,
     seesMoney && payoutInReview > 0 && <Link key="payout-review" href="/loja/repasses?filtro=revisao" className="info-banner">{formatCents(payoutInReview)} em recebimentos precisam de revisão. <strong>Abrir recebimentos</strong></Link>,
     canRead && Boolean(newForms) && <Link key="forms" href="/loja/fichas" className="info-banner">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`} aguardando atendimento. <strong>Abrir fichas</strong></Link>,
-    !summaryUnavailable && lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner">{lateSales} venda(s) com parcela em atraso. A CredMaisPay está cobrando; se o cliente procurar a loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
+    !summaryUnavailable && lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner">{lateSales} venda(s) com parcela em atraso. A CredCompras está cobrando; se o cliente procurar a loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
   ];
 
   const caption = "As 5 solicitações mais recentes, conforme seu perfil";
@@ -137,7 +137,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
       {!terms && <form action={acceptStaffTerms} className="chronicle-widget">
         <WidgetHeader title="Termo de responsabilidade" />
-        <p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredMaisPay qualquer suspeita de fraude.</p>
+        <p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredCompras qualquer suspeita de fraude.</p>
         <div><button className="chronicle-button" data-primary type="submit">Li e aceito</button></div>
       </form>}
       {notices}
@@ -150,7 +150,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="overview-counter">
           <div><p>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</p><strong>{counterName}</strong></div>
           <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
-          <p>Próxima ação: CredMaisPay</p>
+          <p>Próxima ação: CredCompras</p>
           <div className="chronicle-header-actions"><Link className="chronicle-button" data-primary href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar solicitação</Link><WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /></div>
         </div> : <p className="overview-muted">Nenhum cliente aguardando análise agora.</p>}
         <section id="pendencias" className="overview-pending" aria-labelledby="store-next-actions">
@@ -163,7 +163,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       <div className="overview-indicators">
         <Widget aria-label="Em análise">
           <WidgetHeader title="Em análise" icon={Clock3} action={canRead && <Link className="chronicle-button" href="/loja/solicitacoes?filtro=andamento" aria-label="Abrir solicitações em análise"><ArrowRight size={15} aria-hidden /></Link>} />
-          <WidgetValue value={inReview.error ? "—" : Number(inReview.count ?? 0)} caption={inReview.error ? "Contagem indisponível" : "Com a CredMaisPay"} />
+          <WidgetValue value={inReview.error ? "—" : Number(inReview.count ?? 0)} caption={inReview.error ? "Contagem indisponível" : "Com a CredCompras"} />
         </Widget>
         <Widget aria-label="Aguardando na loja">
           <WidgetHeader title="Aguardando na loja" icon={Hourglass} action={canRead && <Link className="chronicle-button" href="/loja/solicitacoes?filtro=andamento&loja=1" aria-label="Abrir solicitações de clientes aguardando na loja"><ArrowRight size={15} aria-hidden /></Link>} />

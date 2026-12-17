@@ -78,8 +78,8 @@ export async function POST(request: Request) {
   if (data !== "send" && data !== "ignored") return failure("unavailable", 503);
 
   if (data === "send") after(async () => {
-    const delivery = await sendCustomerMessageDelivery({ email, whatsappText: "", emailSubject: "Confirme seu acesso à CredMaisPay",
-      emailText: "Use este código para entrar no app CredMaisPay. Ele vale por 10 minutos.", emailCode: code,
+    const delivery = await sendCustomerMessageDelivery({ email, whatsappText: "", emailSubject: "Confirme seu acesso à CredCompras",
+      emailText: "Use este código para entrar no app CredCompras. Ele vale por 10 minutos.", emailCode: code,
       emailNote: "Se não foi você, ignore este e-mail. Nunca compartilhe seu código.", idempotencyKey: `credmaispay-registration-${challenge}` });
     if (deliveryOutcome(delivery) !== "sent") logger.warn({ outcome: deliveryOutcome(delivery) }, "Customer registration code delivery not confirmed");
   });

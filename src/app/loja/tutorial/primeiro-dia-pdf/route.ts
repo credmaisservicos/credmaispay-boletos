@@ -12,7 +12,7 @@ export async function GET() {
   const guide = findGuide("primeiro-dia");
   if (!guide) return new Response("Roteiro indisponível.", { status: 503, headers });
   const body = [guide.summary, ...guide.steps.map((step, index) => `${index + 1}. ${step}`), ...guide.notes].join("\n\n");
-  const bytes = textPdf({ title: guide.title, body, footer: "CredMaisPay · Guia da loja", layout: "contract" });
+  const bytes = textPdf({ title: guide.title, body, footer: "CredCompras · Guia da loja", layout: "contract" });
   return new Response(Buffer.from(bytes), { headers: { ...headers, "Content-Type": "application/pdf",
     "Content-Disposition": "attachment; filename=\"roteiro-primeiro-dia-credmaispay.pdf\"" } });
 }

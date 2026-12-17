@@ -11,7 +11,7 @@ export async function collectionNoticeContact(client: SupabaseClient) {
   } catch { /* The authenticated preferences and support in the app remain available. */ }
   const creditor = config?.creditor?.trim();
   const cnpj = creditor && config?.cnpj && isValidCnpj(config.cnpj) ? formatCnpj(config.cnpj) : "";
-  const contact = [config?.support_phone, config?.support_email].filter(Boolean).join(" · ") || "Atendimento no app da CredMaisPay";
+  const contact = [config?.support_phone, config?.support_email].filter(Boolean).join(" · ") || "Atendimento no app da CredCompras";
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : process.env.APP_URL;
   let preferences = "No app, abra Segurança e privacidade › Como falamos com você.";
   if (base) try {

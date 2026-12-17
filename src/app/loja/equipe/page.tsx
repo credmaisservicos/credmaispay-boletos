@@ -27,10 +27,10 @@ import { ProfileCards, StaffAccessFields } from "./staff-access-fields";
 const MESSAGES: Record<string, string> = {
   email: "Informe um e-mail válido.",
   propria: "Você já faz parte da equipe.",
-  configuracao: "Convites ainda não estão configurados no servidor. Procure a CredMaisPay.",
+  configuracao: "Convites ainda não estão configurados no servidor. Procure a CredCompras.",
   envio: "Não foi possível enviar o convite. Tente novamente mais tarde.",
   convite: "Não foi possível adicionar esta pessoa. Tente novamente.",
-  "outra-loja": "Não foi possível adicionar esta pessoa. Confira o e-mail ou procure a CredMaisPay.",
+  "outra-loja": "Não foi possível adicionar esta pessoa. Confira o e-mail ou procure a CredCompras.",
   usuario: "Não foi possível alterar o acesso desta pessoa.",
   reenvio: "Só é possível reenviar o convite para funcionários ativos que ainda não entraram.",
   sessoes: "Não foi possível encerrar as sessões desta pessoa.",
@@ -117,7 +117,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
       </ModalAction>} />
     <StoreToast message={params.visibilidade ? "Permissão de visualização atualizada." : params.convite ? "Convite enviado. A pessoa recebe um e-mail para definir a senha; se não aparecer em alguns minutos, peça para olhar o spam." : params.acesso ? ({ concedido: "Acesso concedido nesta unidade. A pessoa entra com o perfil escolhido e continua com as outras unidades.", ja: "Esta pessoa já tem acesso a esta unidade. Nada foi alterado.", removido: "Acesso removido só desta unidade. As outras unidades da pessoa continuam como estavam.", "ja-removido": "Esta pessoa já não tinha acesso a esta unidade." } as Record<string, string>)[params.acesso] ?? null : params.atualizado ? "Acesso atualizado." : params.sessoes ? "Sessões encerradas. A pessoa precisa entrar de novo." : null} />
     {message && <div className="form-error mb-4" role="alert">{message}</div>}
-    {!canManageTeam && <p className="status-explainer" role={managementUnavailable || delegatedTeam.error ? "alert" : "status"}>{canEditOperational ? "Você pode ajustar as capacidades operacionais da equipe desta filial." : managementUnavailable || delegatedTeam.error ? "Não foi possível confirmar a permissão de edição. Tente atualizar." : centralized.data === true ? "A administradora da matriz gerencia a equipe desta unidade." : "Alterações de equipe são feitas pelo administrador principal da unidade ou pela CredMaisPay."} {canManageNetwork && <Link href="/unidades/equipe" className="table-link">Abrir Administração das lojas</Link>}</p>}
+    {!canManageTeam && <p className="status-explainer" role={managementUnavailable || delegatedTeam.error ? "alert" : "status"}>{canEditOperational ? "Você pode ajustar as capacidades operacionais da equipe desta filial." : managementUnavailable || delegatedTeam.error ? "Não foi possível confirmar a permissão de edição. Tente atualizar." : centralized.data === true ? "A administradora da matriz gerencia a equipe desta unidade." : "Alterações de equipe são feitas pelo administrador principal da unidade ou pela CredCompras."} {canManageNetwork && <Link href="/unidades/equipe" className="table-link">Abrir Administração das lojas</Link>}</p>}
 
     <section className="settings-card tm-roster">
         <div className="ob-head" id="pessoas"><h2>Pessoas com acesso</h2></div>
@@ -147,8 +147,8 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
               <span className={`tm-avatar${member.role === "store_admin" ? " is-admin" : ""}`} aria-hidden>{label.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((word: string) => word[0]).join("").toUpperCase()}{pending && member.active && <i className="om-breathe" />}</span>
               <div className="min-w-0"><div className="tm-name"><strong>{label}{self ? " (você)" : ""}</strong><span className="tm-role">{member.role === "store_admin" ? "Responsável" : profileCard.label}</span>{custom && member.role === "store_staff" && <span className="tm-role">Personalizado</span>}{!member.active && <span className="tm-role is-off">{pending ? "Convite cancelado" : "Acesso desativado"}</span>}</div>
                 {member.display_name && access?.email && <small>{access.email}</small>}
-                <small>{member.role === "store_admin" ? "Pode fazer tudo. Responsáveis são definidos pela CredMaisPay." : custom ? `Pode fazer ${abilities} de ${STAFF_ABILITIES.length} ações principais.` : profileCard.hint}</small>
-                {isLinked && <small>{member.role === "store_staff" ? "Também trabalha em outra unidade. O que você muda aqui vale só nesta." : "Responsável por vínculo de unidade. Alterações são feitas pela CredMaisPay."}</small>}
+                <small>{member.role === "store_admin" ? "Pode fazer tudo. Responsáveis são definidos pela CredCompras." : custom ? `Pode fazer ${abilities} de ${STAFF_ABILITIES.length} ações principais.` : profileCard.hint}</small>
+                {isLinked && <small>{member.role === "store_staff" ? "Também trabalha em outra unidade. O que você muda aqui vale só nesta." : "Responsável por vínculo de unidade. Alterações são feitas pela CredCompras."}</small>}
                 <small>{!access || accessError ? "Último acesso indisponível" : pending ? (member.active ? `Convite enviado em ${formatDateTime(member.created_at)}. Ainda não entrou.` : "Nunca entrou") : access.last_sign_in_at ? `Último acesso ${formatDateTime(access.last_sign_in_at)}` : "Ainda não entrou"}</small>
                 <div className="tm-actions">
                 {canEditOperational && member.role === "store_staff" && member.active && !self && <ModalAction label="Capacidades desta filial" title={`Capacidades de ${label}`}>
@@ -219,6 +219,6 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
           <ProfileCards legend="Qual é a função nesta unidade?" defaultValue="vendedor" />
         </ConfirmAction>}
       </section>}
-    </div> : <section className="settings-card"><h2>Equipe em modo de leitura</h2><p>Esta conta tem acesso vinculado à unidade. A administração da equipe fica com o responsável principal ou com a CredMaisPay.</p></section>}
+    </div> : <section className="settings-card"><h2>Equipe em modo de leitura</h2><p>Esta conta tem acesso vinculado à unidade. A administração da equipe fica com o responsável principal ou com a CredCompras.</p></section>}
   </div>;
 }

@@ -16,7 +16,7 @@ import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { OperatorMaterialPreview } from "./operator-material-preview";
 import "./operator-materials.css";
 
-/** CredMaisPay publishes banners, posters, posts and promotions for the stores to advertise the crediário. */
+/** CredCompras publishes banners, posters, posts and promotions for the stores to advertise the crediário. */
 export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; removidos?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string; pagina?: string }> }) {
   const { client } = await requireOperator();
   const params = await searchParams;

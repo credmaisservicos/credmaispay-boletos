@@ -65,27 +65,27 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   },
   whatsapp_reminder: {
     subject: null,
-    body: "Olá, {{nome}}!\n\nLembrete CredMaisPay: sua parcela de {{valor}} vence em {{vencimento}}.\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
+    body: "Olá, {{nome}}!\n\nLembrete CredCompras: sua parcela de {{valor}} vence em {{vencimento}}.\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
   },
   whatsapp_overdue: {
     subject: null,
-    body: "Olá, {{nome}}!\n\nLembrete CredMaisPay: sua parcela de {{valor}} venceu em {{vencimento}} e ainda consta em aberto.\n\n{{encargos}}\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
+    body: "Olá, {{nome}}!\n\nLembrete CredCompras: sua parcela de {{valor}} venceu em {{vencimento}} e ainda consta em aberto.\n\n{{encargos}}\n\nAcesse: {{link}}\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}\n\nSe você já pagou, desconsidere este lembrete.",
   },
   email_overdue_2: {
     subject: "Segundo aviso: parcela em atraso desde {{vencimento}}",
-    body: "Olá, {{nome}}.\n\nAinda não identificamos o pagamento da parcela que venceu em {{vencimento}}.\n\nValor atualizado hoje: {{valor_atualizado}}.\n\nLinha digitável: {{linha_digitavel}}\n\nPara pedir ajuda, abra Atendimento no app da CredMaisPay.\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}.\n\nAinda não identificamos o pagamento da parcela que venceu em {{vencimento}}.\n\nValor atualizado hoje: {{valor_atualizado}}.\n\nLinha digitável: {{linha_digitavel}}\n\nPara pedir ajuda, abra Atendimento no app da CredCompras.\n\nProtocolo: {{protocolo}}",
   },
   whatsapp_overdue_2: {
     subject: null,
-    body: "Olá, {{nome}}! Ainda não identificamos o pagamento da sua parcela que venceu em {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nConsulte a parcela: {{link}}\n\nPara pedir ajuda, abra Atendimento no app da CredMaisPay.\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}! Ainda não identificamos o pagamento da sua parcela que venceu em {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nConsulte a parcela: {{link}}\n\nPara pedir ajuda, abra Atendimento no app da CredCompras.\n\nProtocolo: {{protocolo}}",
   },
   email_overdue_3: {
     subject: "Parcela em atraso desde {{vencimento}}",
-    body: "Olá, {{nome}}.\n\nA parcela da sua compra está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredMaisPay.\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}.\n\nA parcela da sua compra está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredCompras.\n\nLinha digitável: {{linha_digitavel}}\n\nProtocolo: {{protocolo}}",
   },
   whatsapp_overdue_3: {
     subject: null,
-    body: "Olá, {{nome}}. Sua parcela está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredMaisPay.\n\nConsulte a parcela: {{link}}\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}. Sua parcela está em atraso desde {{vencimento}}. Valor atualizado hoje: {{valor_atualizado}}.\n\nPara pedir ajuda ou conversar sobre um acordo, abra Atendimento no app da CredCompras.\n\nConsulte a parcela: {{link}}\n\nProtocolo: {{protocolo}}",
   },
   email_paid: {
     subject: "Pagamento recebido: {{parcela}}",
@@ -97,11 +97,11 @@ export const DEFAULT_MESSAGES: Record<MessageKey, MessageTemplate> = {
   },
   email_welcome: {
     subject: "Seu carnê da compra na {{loja}}",
-    body: "Olá, {{nome}}.\n\nSua compra na {{loja}} foi aprovada no crediário CredMaisPay. Pelo link abaixo você vê as parcelas, os boletos e aceita o contrato:\n\n{{link_cliente}}\n\nEste link é pessoal. Você também pode acompanhar tudo no app do cliente: entre com o seu CPF em {{link_app}}.\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}.\n\nSua compra na {{loja}} foi aprovada no crediário CredCompras. Pelo link abaixo você vê as parcelas, os boletos e aceita o contrato:\n\n{{link_cliente}}\n\nEste link é pessoal. Você também pode acompanhar tudo no app do cliente: entre com o seu CPF em {{link_app}}.\n\nProtocolo: {{protocolo}}",
   },
   whatsapp_welcome: {
     subject: null,
-    body: "Olá, {{nome}}! Sua compra na {{loja}} foi aprovada no crediário CredMaisPay.\n\nVeja suas parcelas, boletos e o contrato: {{link_cliente}}\n\nO link é pessoal, não compartilhe. App do cliente (entre com seu CPF): {{link_app}}\n\nProtocolo: {{protocolo}}",
+    body: "Olá, {{nome}}! Sua compra na {{loja}} foi aprovada no crediário CredCompras.\n\nVeja suas parcelas, boletos e o contrato: {{link_cliente}}\n\nO link é pessoal, não compartilhe. App do cliente (entre com seu CPF): {{link_app}}\n\nProtocolo: {{protocolo}}",
   },
 };
 

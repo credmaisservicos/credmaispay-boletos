@@ -3,14 +3,14 @@
 .a2-referral-metric-link:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
 .a2-referral-config-link { margin: -4px 0 0; }
 .a2-referral-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 9px; border-bottom: 1px solid var(--admin-line); }
-.a2-referral-tabs a { display: inline-flex; min-height: 30px; align-items: center; padding: 0 9px; border: 1px solid var(--admin-line); border-radius: 6px; color: var(--admin-muted); font-size: 10px; text-decoration: none; }
+.a2-referral-tabs a { display: inline-flex; min-height: 30px; align-items: center; padding: 0 9px; border: 1px solid var(--admin-line); border-radius: 6px; color: var(--admin-muted); font-size: 12.5px; text-decoration: none; }
 .a2-referral-tabs a[aria-current="page"] { border-color: var(--admin-ink); color: #fff; background: var(--admin-ink); }
-.a2-referral-muted { display: block; margin-top: 4px; color: var(--admin-muted); font-size: 10px; line-height: 1.45; }
+.a2-referral-muted { display: block; margin-top: 4px; color: var(--admin-muted); font-size: 12.5px; line-height: 1.45; }
 .a2-referral-muted a, .a2-referral-action a { color: var(--admin-accent); }
 .a2-referral-action { position: relative; min-width: 140px; }
 .a2-referral-action > summary { list-style: none; }
 .a2-referral-action > summary::-webkit-details-marker { display: none; }
 .a2-referral-action[open] > form { position: absolute; z-index: 10; right: 0; display: grid; min-width: min(280px, calc(100vw - 32px)); gap: 8px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); box-shadow: 0 12px 30px rgb(16 24 40 / 14%); }
-.a2-referral-action form p { margin: 0; color: var(--admin-muted); font-size: 10px; line-height: 1.45; }
-.a2-referral-confirm { display: flex; align-items: flex-start; gap: 7px; font-size: 10px; line-height: 1.45; }
+.a2-referral-action form p { margin: 0; color: var(--admin-muted); font-size: 12.5px; line-height: 1.45; }
+.a2-referral-confirm { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; line-height: 1.45; }
 .a2-referral-action .a2-button { width: 100%; }

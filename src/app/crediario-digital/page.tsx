@@ -9,7 +9,7 @@ import styles from "./site.module.css";
 
 export const metadata: Metadata = {
   ...indexPublicPage("/crediario-digital"),
-  title: "Crediário para lojas | CredMaisPay",
+  title: "Crediário para lojas | CredCompras",
   description: "Crediário com análise de crédito, pagamento parcelado e antecipação para lojas parceiras.",
 };
 
@@ -24,8 +24,8 @@ export default async function CrediarioDigitalPage() {
   const company = await loadLegalInfo();
   return <div className={styles.site}>
     <header className={styles.top}>
-      <Link href="/crediario-digital" aria-label="CredMaisPay, página inicial">
-        <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={168} height={57} className={styles.logo} />
+      <Link href="/crediario-digital" aria-label="CredCompras, página inicial">
+        <Image src="/brand/credmaispay.png" alt="CredCompras" width={168} height={57} className={styles.logo} />
       </Link>
       <nav aria-label="Navegação principal">
         <a href="#como-funciona">Como funciona</a>
@@ -37,7 +37,7 @@ export default async function CrediarioDigitalPage() {
         <div className={styles.intro} id="crediario-titulo">
           <p className={styles.eyebrow}>Crediário para lojas</p>
           <h1>Venda a prazo com antecipação</h1>
-          <p>Ofereça pagamento parcelado no balcão. A CredMaisPay analisa o crédito, cobra as parcelas e antecipa à loja o valor da venda, descontada a comissão.</p>
+          <p>Ofereça pagamento parcelado no balcão. A CredCompras analisa o crédito, cobra as parcelas e antecipa à loja o valor da venda, descontada a comissão.</p>
           <div className={styles.actions}>
             <Link className={styles.primary} href="/cadastro-loja">Cadastrar minha ótica <ArrowUpRight size={19} aria-hidden="true" /></Link>
             <Link className={styles.secondary} href="/cliente">Ver minhas parcelas</Link>
@@ -55,7 +55,7 @@ export default async function CrediarioDigitalPage() {
       <section className={styles.segments} aria-labelledby="segmentos-titulo">
         <div>
           <h2 id="segmentos-titulo">Para quais lojas?</h2>
-          <p>Óticas podem iniciar o cadastro online. Oficinas e lojas de pneus entram por convite da CredMaisPay.</p>
+          <p>Óticas podem iniciar o cadastro online. Oficinas e lojas de pneus entram por convite da CredCompras.</p>
         </div>
         <ul>{segments.map(({ label, detail, Icon }) => <li key={label}>
           <Icon size={24} strokeWidth={1.7} aria-hidden="true" />

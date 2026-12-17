@@ -88,7 +88,7 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     </header>
 
     {received.length > 0 && <p className="capp-toast is-good customer-dashboard-feedback" role="status"><CheckCircle2 size={18} aria-hidden /><span>Pagamento recebido: {received.map((item) => item.label).join(", ")}.</span></p>}
-    {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredMaisPay vai confirmar e os novos boletos aparecem aqui.</p>}
+    {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredCompras vai confirmar e os novos boletos aparecem aqui.</p>}
     {answered === "rejected" && <p className="capp-toast is-good" role="status">Proposta recusada. Se quiser outra condição, fale com o Atendimento.</p>}
     {answered === "erro" && <p className="capp-toast is-bad" role="alert">Não foi possível registrar o seu pedido de acordo. Tente novamente.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}

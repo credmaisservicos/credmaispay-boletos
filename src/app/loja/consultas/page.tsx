@@ -22,8 +22,8 @@ import styles from "./consultas.module.css";
 const BUREAU_ERRORS: Record<string, string> = {
   indisponivel: "Consulta indisponível no momento. Nada foi cobrado.",
   saldo_insuficiente: "Saldo insuficiente para esta consulta. Recarregue o saldo e tente de novo. Nada foi cobrado.",
-  consulta_desligada: "As consultas de crédito estão desativadas pela CredMaisPay no momento.",
-  submission_uncertain: "O birô pode ter recebido a consulta. Não envie outra; a CredMaisPay está reconciliando a solicitação e o saldo permanece reservado.",
+  consulta_desligada: "As consultas de crédito estão desativadas pela CredCompras no momento.",
+  submission_uncertain: "O birô pode ter recebido a consulta. Não envie outra; a CredCompras está reconciliando a solicitação e o saldo permanece reservado.",
   consentimento_obrigatorio: "Marque a confirmação de autorização (LGPD) para consultar.",
   request_nonce_obrigatorio: "O formulário expirou. Recarregue a página antes de tentar novamente.",
   nonce_reutilizada: "O formulário mudou após o envio. Recarregue a página antes de tentar novamente.",
@@ -84,14 +84,14 @@ export default async function StoreBureauPage({ searchParams }: { searchParams: 
       <div className="chronicle-widget-header"><div><h2 id="nova-consulta">Nova consulta</h2><p>Informe o documento, escolha os itens e confirme a autorização ou finalidade legítima antes de enviar.</p></div></div>
       {params.erro && params.erro !== "alerta" && <p className="form-error" role="alert">{BUREAU_ERRORS[params.erro] ?? BUREAU_ERRORS.falha}</p>}
       {pendingSubmissionError && <ErrorNote retry>Não foi possível conferir se há uma consulta sem protocolo confirmado.</ErrorNote>}
-      {pendingSubmission && <div className={`form-error ${styles.pending}`} role="alert"><p>Uma consulta aguarda confirmação do birô. Confira o andamento no histórico para evitar cobrança duplicada.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/historico#consultas">Abrir histórico</Link><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></div></div>}
+      {pendingSubmission && <div className={`form-error ${styles.pending}`} role="alert"><p>Uma consulta aguarda confirmação do birô. Confira o andamento no histórico para evitar cobrança duplicada.</p><div className="inline-actions"><Link className="button-secondary" href="/loja/consultas/historico#consultas">Abrir histórico</Link><Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredCompras</Link></div></div>}
       {catalog.loadError ? <ErrorNote retry>Não foi possível carregar os itens e preços da consulta.</ErrorNote>
         : !catalog.configured && !catalog.preview ? <p className="form-error" role="alert">Nova consulta indisponível. Você ainda pode abrir o histórico.</p>
         : !catalog.storeEnabled ? <p className="form-error" role="alert">{BUREAU_ERRORS.consulta_desligada}</p>
-        : catalog.items.length === 0 ? <p className="empty-state">Nenhum item disponível. <Link className="table-link action-control" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></p>
+        : catalog.items.length === 0 ? <p className="empty-state">Nenhum item disponível. <Link className="table-link action-control" href="/loja/suporte?novo=1#novo">Falar com a CredCompras</Link></p>
         : !balanceError && !consultationSubmissionBlocked && <>
           <BureauConsultForm key={initialDocument ? params.ref : undefined} items={catalog.items} balanceCents={balanceCents} requestNonce={randomUUID()} initialDocument={initialDocument} bundles={catalog.bundles} preview={catalog.preview} />
-          <p className="form-microcopy">Os preços incluem a taxa da CredMaisPay{catalog.updatedAt ? ` e foram atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Itens que o birô não retornar serão estornados no saldo.</p>
+          <p className="form-microcopy">Os preços incluem a taxa da CredCompras{catalog.updatedAt ? ` e foram atualizados em ${formatDateTime(catalog.updatedAt)}` : ""}. Itens que o birô não retornar serão estornados no saldo.</p>
         </>}
     </section>
     </div>

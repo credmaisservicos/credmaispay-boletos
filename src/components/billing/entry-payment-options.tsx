@@ -15,7 +15,7 @@ const METHODS: { key: EntryMethod; label: string }[] = [
   { key: "store_pix", label: "Recebi em dinheiro · enviar entrada" },
 ];
 
-/** The entry always goes to CredMaisPay: shows the open charge for its method and lets the seller switch method.
+/** The entry always goes to CredCompras: shows the open charge for its method and lets the seller switch method.
  * Pix Automático (monthly or weekly sales) uses one QR that pays the entry and authorizes the installment debits. */
 export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, automatic = null, automaticAvailable = false }: { sale: EntryChargeState; applicationId: string; action: (formData: FormData) => Promise<void>; returnQuery?: string; automatic?: AutomaticState; automaticAvailable?: boolean }) {
   const autoLive = automatic?.status === "created" && Boolean(automatic.copy_paste) && isFutureInstant(automatic.expires_at);
@@ -44,7 +44,7 @@ export function EntryPaymentOptions({ sale, applicationId, action, returnQuery, 
         : method === "card"
           ? <small className="text-muted">O cliente aponta a câmera do celular e paga com o cartão na página segura do Asaas.</small>
           : method === "store_pix"
-            ? <small className="text-muted">O cliente pagou em dinheiro. Use este Pix para enviar a entrada da loja à CredMaisPay.</small>
+            ? <small className="text-muted">O cliente pagou em dinheiro. Use este Pix para enviar a entrada da loja à CredCompras.</small>
             : <small className="text-muted">O cliente aponta o app do banco para pagar aqui no balcão.</small>}
       <div className="inline-actions">
         <CopyButton value={code} label={method === "card" ? "Copiar link do cartão" : method === "store_pix" ? "Copiar Pix para envio da entrada" : "Copiar código Pix"} />

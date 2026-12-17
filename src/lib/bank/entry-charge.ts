@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type EntryChargeResult = "created" | "active" | "uncertain" | "not_needed" | "not_configured" | "failed" | "store_document";
-/** How the entry reaches CredMaisPay: customer Pix, customer credit card (Asaas link), or cash at the store
+/** How the entry reaches CredCompras: customer Pix, customer credit card (Asaas link), or cash at the store
  * followed by a Pix paid by the store itself. */
 export type EntryMethod = "customer_pix" | "card" | "store_pix";
 export const ENTRY_METHODS: readonly EntryMethod[] = ["customer_pix", "card", "store_pix"];
@@ -32,7 +32,7 @@ export async function issueEntryCharge(client: SupabaseClient, saleId: string, m
 }
 
 /**
- * Creates the CredMaisPay charge for a sale's entry and attaches it to the sale. The sale is read with
+ * Creates the CredCompras charge for a sale's entry and attaches it to the sale. The sale is read with
  * the caller's session (RLS proves store or operator access); only the server, with the service role,
  * may attach the charge, so nobody can store a payment code of their own.
  * The idempotency key changes only after a previous charge is replaced, so double submissions
@@ -97,7 +97,7 @@ async function performEntryCharge(client: SupabaseClient, saleId: string, method
     const previous = previousChargeId ? String(previousChargeId).replace(/[^A-Za-z0-9]/g, "").slice(-12) : "inicial";
     const input = {
       amountCents: sale.entry_cents, previousChargeId: previousChargeId ?? undefined,
-      description: `Entrada ${application.protocol} - CredMaisPay${method === "store_pix" ? " (paga pela loja)" : ""}`,
+      description: `Entrada ${application.protocol} - CredCompras${method === "store_pix" ? " (paga pela loja)" : ""}`,
       externalReference: `entry:${sale.id}`,
       expiresInSeconds: 86_400,
       payer,

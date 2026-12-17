@@ -16,13 +16,13 @@ import { FEE_STATUS, feeTitle, formatCents, formatDateTime, formatDay, isFutureI
 import { addDays } from "@/lib/ui/dates";
 
 const ERRORS: Record<string, string> = {
-  verificacao: "Não foi possível confirmar o acesso da loja. Atualize a tela ou fale com a CredMaisPay.",
-  "pix-not_configured": "A geração de Pix ainda não está ativa. Use o boleto informado pela CredMaisPay ou fale com a equipe.",
+  verificacao: "Não foi possível confirmar o acesso da loja. Atualize a tela ou fale com a CredCompras.",
+  "pix-not_configured": "A geração de Pix ainda não está ativa. Use o boleto informado pela CredCompras ou fale com a equipe.",
   "pix-failed": "Não foi possível gerar o Pix agora. Tente novamente em instantes.",
   "pix-not_open": "Esta mensalidade não está mais em aberto.",
 };
 
-/** Store view of the monthly fee CredMaisPay charges for using the system. */
+/** Store view of the monthly fee CredCompras charges for using the system. */
 export default async function StoreFeePage({ searchParams }: { searchParams: Promise<{ erro?: string; pix?: string; bloqueado?: string }> }) {
   const { client, storeId, blocked, billingCheckError, membership } = await requireStore(true);
   if (!storeCan(membership, "mensalidade_ler")) {
@@ -30,7 +30,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
     if (!blocked) redirect("/loja?permissao=1");
     return <div className="chronicle-page finance-module">
       <FinanceHeading chronicle title="Loja com acesso limitado" description="Financeiro · Mensalidade">
-        <Link className="chronicle-button" href="/loja/suporte">Falar com a CredMaisPay</Link>
+        <Link className="chronicle-button" href="/loja/suporte">Falar com a CredCompras</Link>
       </FinanceHeading>
       <section className="chronicle-widget"><h2>A taxa de adesão está em atraso</h2><p>Peça ao responsável da loja para conferir e pagar a taxa de adesão. O painel volta a funcionar assim que o pagamento for confirmado.</p></section>
     </div>;
@@ -64,10 +64,10 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
     <FinanceHeading chronicle title="Mensalidade" backHref={blocked || billingCheckError ? undefined : "/loja/financeiro"} description="Pague a adesão e as mensalidades da unidade.">
       {open.length > 0 && <Link className="chronicle-button" data-primary href="#pagamentos">{blocked ? "Ver cobrança de adesão" : "Ver cobranças em aberto"}</Link>}
       {!blocked && !billingCheckError && <Link className="button-secondary" href="/loja/financeiro/projecao">Projetar pagamentos</Link>}
-      <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link>
+      <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredCompras</Link>
     </FinanceHeading>
     {blocked && <div className="form-error mb-4" role="alert"><strong>Loja bloqueada:</strong> a taxa de adesão está em atraso. Pague abaixo para liberar novas propostas e vendas; o desbloqueio é automático após a confirmação do pagamento.</div>}
-    {billingCheckError && params.erro !== "verificacao" && <div className="form-error mb-4" role="alert"><strong>Não foi possível confirmar o acesso da loja.</strong> As operações permanecem pausadas; atualize a tela ou fale com a CredMaisPay.</div>}
+    {billingCheckError && params.erro !== "verificacao" && <div className="form-error mb-4" role="alert"><strong>Não foi possível confirmar o acesso da loja.</strong> As operações permanecem pausadas; atualize a tela ou fale com a CredCompras.</div>}
     {params.pix && <div className="info-banner" role="status">Pix gerado. Copie o código abaixo e pague pelo app do banco; a baixa é automática.</div>}
     {params.erro && ERRORS[params.erro] && <div className="form-error mb-4" role="alert">{ERRORS[params.erro]}</div>}
     {error && <ErrorNote retry>Não foi possível carregar as mensalidades.</ErrorNote>}
@@ -147,7 +147,7 @@ export default async function StoreFeePage({ searchParams }: { searchParams: Pro
         })}</tbody>
       </table></div>}
     </section>
-    <p className="text-sm">Dúvida sobre a cobrança? <Link className="table-link" href="/loja/suporte">Falar com a CredMaisPay</Link></p>
+    <p className="text-sm">Dúvida sobre a cobrança? <Link className="table-link" href="/loja/suporte">Falar com a CredCompras</Link></p>
     </div>
     <aside className="mn-side">
     <section className="chronicle-widget om-rise" aria-labelledby="mn-plan-title"><h2 id="mn-plan-title">Seu plano</h2>

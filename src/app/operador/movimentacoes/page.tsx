@@ -6,7 +6,7 @@ import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import "./operator-movements.css";
 
-export const metadata: Metadata = { title: "Movimentações financeiras · CredMaisPay" };
+export const metadata: Metadata = { title: "Movimentações financeiras · CredCompras" };
 
 export default async function OperatorMovements({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;

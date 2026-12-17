@@ -9,12 +9,12 @@
 .a2-prospect-lane > ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .a2-prospect-card { display: grid; gap: 10px; padding: 13px; background: var(--background, #fff); border: 1px solid var(--border, #e4e4e7); border-radius: 10px; }
 .a2-prospect-card.is-late { border-left: 3px solid var(--destructive, #b42318); }
-.a2-prospect-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: var(--muted-foreground, #71717a); font-size: 11px; }
+.a2-prospect-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: var(--muted-foreground, #71717a); font-size: 13.5px; }
 .a2-prospect-card h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 .a2-prospect-card > p, .a2-prospect-notes p { margin: 0; color: var(--muted-foreground, #71717a); font-size: 13px; overflow-wrap: anywhere; }
 .a2-prospect-notes summary { cursor: pointer; color: var(--primary, #18181b); font-size: 12px; font-weight: 600; }
 .a2-prospect-actions > form { display: contents; }
-.a2-prospect-actions > span { width: 100%; color: var(--muted-foreground, #71717a); font-size: 11px; }
+.a2-prospect-actions > span { width: 100%; color: var(--muted-foreground, #71717a); font-size: 13.5px; }
 .a2-prospect-actions .a2-button { min-height: 34px; padding: 6px 9px; font-size: 12px; }
 .a2-prospect-links { padding-top: 8px; border-top: 1px solid var(--border, #e4e4e7); }
 .a2-prospect-form { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 14px; max-width: 880px; }

@@ -10,7 +10,7 @@ export async function AuthCard({ title, description, customer, children }: { tit
     <div className="auth-background" aria-hidden="true"><AnimatedGradient /></div>
     <section className={customer ? "auth-card capp-login-card" : "auth-card"} aria-labelledby="auth-title">
       {operator
-        ? <Image className="auth-logo" src="/brand/credmaispay.png" alt="CredMaisPay" width={168} height={56} priority />
+        ? <Image className="auth-logo" src="/brand/credmaispay.png" alt="CredCompras" width={168} height={56} priority />
         : <Image className="auth-logo credcompras-auth-logo" src="/brand/credcompras.png" alt="CredCompras" width={216} height={72} priority />}
       <h1 id="auth-title">{title}</h1>
       {description && <p className="auth-intro">{description}</p>}

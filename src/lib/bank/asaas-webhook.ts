@@ -73,7 +73,7 @@ export async function processAsaasWebhook({ config, admin, eventId, type, remote
       }
       const payment = await getPayment(config, remoteId);
       // Confirmation is not available balance; only the received event settles, except a credit card, which the
-      // business accepts as paid when Asaas approves it (the money arrives about 30 days later; chargeback risk is CredMaisPay's).
+      // business accepts as paid when Asaas approves it (the money arrives about 30 days later; chargeback risk is CredCompras's).
       const cardConfirmed = type === "PAYMENT_CONFIRMED" && payment.billingType === "CREDIT_CARD" && payment.status === "CONFIRMED";
       if (type === "PAYMENT_CONFIRMED" && !cardConfirmed) return done("awaiting_available_balance");
       const gross = amountToCents(payment.value, "reais");

@@ -77,7 +77,7 @@ export function apiGuidePdfContent() {
 export function buildApiCollection() {
   const spec = buildApiOpenApi();
   return {
-    info: { name: `CredMaisPay API ${spec.info.version}`, description: "Use apenas o ambiente autorizado e credenciais da unidade.",
+    info: { name: `CredCompras API ${spec.info.version}`, description: "Use apenas o ambiente autorizado e credenciais da unidade.",
       schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
     variable: [{ key: "baseUrl", value: spec.servers[0].url }, { key: "apiKey", value: "" }],
     auth: { type: "bearer", bearer: [{ key: "token", value: "{{apiKey}}", type: "string" }] },

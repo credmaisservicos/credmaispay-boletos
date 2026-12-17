@@ -48,7 +48,7 @@ export function NewRequestForm({ kinds, purchases, defaultKind, defaultSale, def
     <select id="req-sale" name="sale_id" defaultValue={defaultSale}><option value="">Nenhuma em especial</option>{purchases.map((purchase) => <option key={purchase.sale_id} value={purchase.sale_id}>{purchase.label}</option>)}</select>
     <label htmlFor="req-message">Mensagem</label>
     <textarea id="req-message" name="message" rows={4} defaultValue={defaultMessage} required minLength={3} maxLength={2000} placeholder={kind === "segunda_via" ? "Informe a parcela ou o vencimento…" : kind === "comprovante" ? "Informe qual pagamento você realizou…" : kind === "renegociacao" ? "Informe qual parcela quer renegociar…" : "Descreva em que podemos ajudar…"} />
-    {kind === "comprovante" && <p id="proof-guidance" className="capp-muted">Selecione a compra e anexe um JPG, PNG ou PDF de até 10 MB. Enquanto a CredMaisPay confere o comprovante, aguarde a resposta antes de pagar novamente.</p>}
+    {kind === "comprovante" && <p id="proof-guidance" className="capp-muted">Selecione a compra e anexe um JPG, PNG ou PDF de até 10 MB. Enquanto a CredCompras confere o comprovante, aguarde a resposta antes de pagar novamente.</p>}
     <label className="capp-proof-file">Foto ou PDF do comprovante (opcional, até 10 MB)<input type="file" name="file" aria-describedby={kind === "comprovante" ? "proof-guidance" : undefined} accept="image/jpeg,image/png,application/pdf" /></label>
     {error && <p className="capp-toast is-bad" role="alert">{error}</p>}
     <button className="capp-button" type="submit" disabled={busy}>{busy ? "Enviando…" : "Enviar pedido"}</button>

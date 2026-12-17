@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const pdf = textPdf({
     title: "Recibo de pagamento",
     body: `${paymentLinkReceiptLabel(receipt)}\nValor recebido: ${formatCents(receipt.paid_amount_cents)}\nPagamento registrado em: ${formatDateTime(receipt.paid_at)}\n\n${breakdown ? breakdown + "\n\n" : ""}Via do link de pagamento. A via completa está disponível no app do cliente.`,
-    footer: "CredMaisPay",
+    footer: "CredCompras",
   });
   return new Response(Buffer.from(pdf), {
     headers: { ...privacyHeaders, "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="recibo-de-pagamento.pdf"' },

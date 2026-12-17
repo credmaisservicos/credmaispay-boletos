@@ -30,12 +30,12 @@ export async function POST(request: Request) {
     try {
       const { data: contacts, error } = await admin.rpc("customer_login_contacts", { p_cpf: cpf });
       if (error) { logger.warn({}, "Customer code lock contact lookup failed"); return; }
-      const text = "CredMaisPay: bloqueamos temporariamente o acesso por código após várias tentativas. Se você não fez essas tentativas, avise a CredMaisPay pelo atendimento oficial.";
+      const text = "CredCompras: bloqueamos temporariamente o acesso por código após várias tentativas. Se você não fez essas tentativas, avise a CredCompras pelo atendimento oficial.";
       const noticeId = randomUUID();
       const recipients = contacts ?? [];
       for (const [index, contact] of recipients.entries()) {
         await sendCustomerMessageDelivery({ phone: contact.phone, email: contact.email, whatsappText: text,
-          emailSubject: "Verificação de segurança CredMaisPay", emailText: text, emailTitle: "Acesso por código bloqueado",
+          emailSubject: "Verificação de segurança CredCompras", emailText: text, emailTitle: "Acesso por código bloqueado",
           idempotencyKey: `credmaispay-login-lock-${noticeId}-${index}` });
       }
     } catch { logger.warn({}, "Customer code lock notification failed"); }

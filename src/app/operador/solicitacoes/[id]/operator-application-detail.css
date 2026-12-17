@@ -4,7 +4,7 @@
 .osd-page .sd-tabs { overflow-x: auto; padding-bottom: 4px; }
 .osd-page .sd-tabs .a2-button[aria-current="page"] { color: var(--admin-ink); background: var(--admin-hover); border-color: var(--admin-ink); }
 .osd-page .sd-muted { color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
-.osd-page .sd-status { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--admin-hover); color: var(--admin-muted); font-size: 10px; font-weight: 650; }
+.osd-page .sd-status { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--admin-hover); color: var(--admin-muted); font-size: 12.5px; font-weight: 650; }
 .osd-page .sd-status.is-approved { color: var(--admin-success); }
 .osd-page .sd-status.is-review, .osd-page .sd-status.is-pending { color: var(--admin-warning); }
 .osd-page .sd-status.is-danger { color: var(--admin-danger); }

@@ -25,7 +25,7 @@ export default async function ReferralSettingsPage({ searchParams }: { searchPar
         </AdminSettingsForm>
       </AdminPanel>
       <AdminPanel title="Prévia no app" description="Texto atual salvo nas configurações.">
-        <div className="a2-referral-preview"><span className="a2-eyebrow">CredMaisPay · Indique e ganhe</span><strong>{settings.referral_enabled ? settings.referral_benefit_text || "Benefício ainda não definido" : "Indicações desativadas"}</strong><p>{settings.referral_enabled ? "Compartilhe o link da loja com alguém. O benefício é liberado após a primeira compra." : "O cliente não verá a opção de indicar no app."}</p></div>
+        <div className="a2-referral-preview"><span className="a2-eyebrow">CredCompras · Indique e ganhe</span><strong>{settings.referral_enabled ? settings.referral_benefit_text || "Benefício ainda não definido" : "Indicações desativadas"}</strong><p>{settings.referral_enabled ? "Compartilhe o link da loja com alguém. O benefício é liberado após a primeira compra." : "O cliente não verá a opção de indicar no app."}</p></div>
       </AdminPanel>
     </div>}
   </AdminScreen>;

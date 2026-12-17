@@ -38,7 +38,7 @@ export function IssueInstallmentBoleto({ id }: { id: string }) {
   const [state, action, pending] = useActionState<FinancialState, FormData>(emitAsaasBoleto, {});
   return <details className="a2-billing-action"><summary className="a2-button">Emitir pelo Asaas</summary><form action={action}>
     <input type="hidden" name="kind" value="installment" /><input type="hidden" name="id" value={id} />
-    <p>Emite uma cobrança real pelo valor e vencimento desta parcela. As tarifas são da CredMaisPay.</p>
+    <p>Emite uma cobrança real pelo valor e vencimento desta parcela. As tarifas são da CredCompras.</p>
     <label><input type="checkbox" name="confirm" value="yes" required disabled={pending} /> Conferi os dados e confirmo a emissão.</label>
     {state.error && <AdminAlert tone="danger">{state.error}</AdminAlert>}{state.success && <AdminAlert tone="success">{state.success}</AdminAlert>}
     <AdminSubmit disabled={Boolean(state.success)} pendingLabel="Emitindo boleto…">Emitir boleto</AdminSubmit>
@@ -91,7 +91,7 @@ export function RecordInstallmentPayment({ id, returnTo, today, title }: { id: s
     <label>Data do pagamento<input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
     <fieldset><legend>Valor recebido</legend><label><input type="radio" name="amount_mode" checked={!customAmount} onChange={() => setCustomAmount(false)} /> Valor da parcela + multa e juros calculados até hoje</label><label><input type="radio" name="amount_mode" checked={customAmount} onChange={() => setCustomAmount(true)} /> Outro valor</label>{customAmount && <input name="received" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" placeholder="Ex.: 350,00" required aria-label="Valor recebido em reais" />}</fieldset>
     <label>Motivo da baixa manual<input name="reason" minLength={3} maxLength={110} required /></label><label>Referência do comprovante<input name="evidence" minLength={3} maxLength={130} required /></label>
-    <p>A baixa cancela lembretes pendentes e o boleto aberto no Asaas. Encargos ficam com a CredMaisPay; o repasse da loja não muda.</p>
+    <p>A baixa cancela lembretes pendentes e o boleto aberto no Asaas. Encargos ficam com a CredCompras; o repasse da loja não muda.</p>
     <label><input type="checkbox" required /> Confirmo que o valor entrou na conta</label><AdminSubmit className="is-primary" pendingLabel="Registrando pagamento…">Confirmar baixa</AdminSubmit>
   </form></details>;
 }

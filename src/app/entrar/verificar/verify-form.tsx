@@ -220,7 +220,7 @@ export function VerifyForm({ totpId, phoneId, returnTo, unitNoticeId }: {
         : <button className="button-primary auth-submit" type="button" onClick={send} disabled={busy}>{pending === "sending" ? "Enviando…" : "Enviar código " + channel} <ArrowRight size={16} aria-hidden /></button>}
 
       {challengeId && <div className="verify-secondary">
-        <p>Abra a conversa com a CredMaisPay. Use o código da mensagem mais recente.</p>
+        <p>Abra a conversa com a CredCompras. Use o código da mensagem mais recente.</p>
         <div className="verify-actions">
           <button className="verify-link" type="button" onClick={send} disabled={busy}>{pending === "sending" ? "Reenviando…" : "Reenviar código"}</button>
           {methods.length > 1 && <button className="verify-link" type="button" onClick={changeMethod} disabled={busy}>Trocar método</button>}
@@ -232,7 +232,7 @@ export function VerifyForm({ totpId, phoneId, returnTo, unitNoticeId }: {
       <button className="verify-link" type="button" onClick={cancel} disabled={busy}>{pending === "leaving" ? "Saindo…" : "Entrar com outra conta"}</button>
       <details>
         <summary>Preciso de ajuda</summary>
-        <p>Trocou de celular ou não recebe o código? Procure a equipe CredMaisPay para que ela confirme sua identidade e redefina o 2FA.</p>
+        <p>Trocou de celular ou não recebe o código? Procure a equipe CredCompras para que ela confirme sua identidade e redefina o 2FA.</p>
       </details>
     </div>
   </form>;

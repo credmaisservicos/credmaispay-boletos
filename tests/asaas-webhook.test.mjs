@@ -109,7 +109,7 @@ test("a processed receipt can be retried with the original identity after the pr
   assert.equal(settlement.args.p_event_id, "production:evt_1");
   assert.equal(settlement.args.p_charge_id, "asaas:production:pay_1");
 });
-test("stale received event for a payment outside CredMaisPay does not create a provider-status anomaly", async () => {
+test("stale received event for a payment outside CredCompras does not create a provider-status anomaly", async () => {
   const s = setup({ event: "PAYMENT_RECEIVED", payment: { id: "pay_1", customer: "cus_1", billingType: "PIX", value: 10, status: "CONFIRMED", externalReference: "external", paymentDate: "2026-11-09" }, settlementOutcome: "unknown_charge" });
   const r = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } });
   assert.equal(r.status, 200);

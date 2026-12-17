@@ -56,7 +56,7 @@ export function OperatorManualPayment({ id, returnTo, today, updatedCents }: { i
     <label className="a2-field"><span>Data do pagamento</span><input name="paid_on" type="date" max={today} defaultValue={today} required /></label>
     <fieldset><legend>Valor recebido</legend><label><input type="radio" name="amount_mode" checked={!customAmount} onChange={() => setCustomAmount(false)} /> {formatCents(updatedCents)} (parcela e encargos até hoje)</label><label><input type="radio" name="amount_mode" checked={customAmount} onChange={() => setCustomAmount(true)} /> Outro valor</label>{customAmount && <input name="received" inputMode="decimal" pattern="\d{1,9}([.,]\d{1,2})?" placeholder="Ex.: 350,00" required aria-label="Valor recebido em reais" />}</fieldset>
     <label className="a2-field"><span>Motivo da baixa manual</span><input name="reason" minLength={3} maxLength={110} required /></label><label className="a2-field"><span>Referência do comprovante</span><input name="evidence" minLength={3} maxLength={130} placeholder="Código da transação ou número do recibo" required /></label>
-    <p className="a2-helptext">A baixa cancela lembretes e boleto aberto no Asaas. Encargos ficam com a CredMaisPay; a antecipação da loja não muda.</p>
+    <p className="a2-helptext">A baixa cancela lembretes e boleto aberto no Asaas. Encargos ficam com a CredCompras; a antecipação da loja não muda.</p>
     <label className="a2-collection-confirm"><input type="checkbox" required /> Confirmo que o valor entrou na conta</label><AdminSubmit className="is-primary" pendingLabel="Registrando pagamento…">Confirmar baixa</AdminSubmit>
   </form></details>;
 }

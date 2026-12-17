@@ -52,7 +52,7 @@ export function ManualPaymentForm({ kind, id, returnTo, today, label = "Dar baix
           </div>
           <label>Motivo da baixa manual<input name="reason" minLength={3} maxLength={110} required /></label>
           <label>Referência do comprovante<input name="evidence" minLength={3} maxLength={130} placeholder="Código da transação ou número do recibo" required /></label>
-          <p className="form-microcopy !m-0">{kind === "installment" ? "Encargos ficam com a CredMaisPay; a antecipação da loja não muda. " : ""}A baixa cancela os lembretes pendentes e o boleto aberto no Asaas. Fica registrada na auditoria com a forma de pagamento.</p>
+          <p className="form-microcopy !m-0">{kind === "installment" ? "Encargos ficam com a CredCompras; a antecipação da loja não muda. " : ""}A baixa cancela os lembretes pendentes e o boleto aberto no Asaas. Fica registrada na auditoria com a forma de pagamento.</p>
           <label className="cancel-confirm"><input type="checkbox" required /> Confirmo que o valor entrou na conta</label>
           <div className="inline-actions"><PendingSubmit className="button-primary"><CheckCircle2 size={14} aria-hidden="true" /> Confirmar pagamento</PendingSubmit><button className="button-secondary" type="button" onClick={() => dialog.current?.close()}>Cancelar</button></div>
         </form>

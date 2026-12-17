@@ -7,7 +7,7 @@ import { NFE_IMPORT_PATH, NFE_MAX_FILES } from "@/lib/store/nfe-import";
 import styles from "../../crediario-digital/site.module.css";
 
 export const metadata: Metadata = {
-  title: "Guia de importação por arquivo · CredMaisPay",
+  title: "Guia de importação por arquivo · CredCompras",
   description: "Modelos CSV e Excel, campos e passos para importar clientes PF, produtos e NF-e no painel da loja.",
 };
 
@@ -28,8 +28,8 @@ const corrections = [
 export default function FileImportGuidePage() {
   return <div className={styles.site}>
     <header className={styles.top}>
-      <Link href="/crediario-digital" aria-label="CredMaisPay, página inicial">
-        <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={168} height={57} className={styles.logo} />
+      <Link href="/crediario-digital" aria-label="CredCompras, página inicial">
+        <Image src="/brand/credmaispay.png" alt="CredCompras" width={168} height={57} className={styles.logo} />
       </Link>
       <Link href="/entrar" className={styles.secondary}>Painel da loja</Link>
     </header>

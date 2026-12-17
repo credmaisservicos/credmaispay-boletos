@@ -70,10 +70,10 @@ export async function removeAccountFactor(value: string) {
   const verified = (context.user.factors ?? []).filter(item => item.status === "verified");
   if (!verified.some(item => item.id === factor.data)) return { ok: false, message: "O método de verificação mudou. Atualize a página." };
   if (verified.length === 1) {
-    if (context.role === "operator") return { ok: false, message: "A verificação é obrigatória nesta conta. Para trocar o celular, fale com a CredMaisPay." };
+    if (context.role === "operator") return { ok: false, message: "A verificação é obrigatória nesta conta. Para trocar o celular, fale com a CredCompras." };
     const { data: required, error } = await context.client.rpc("store_owner_mfa_required");
     if (error || typeof required !== "boolean") return { ok: false, message: "Não foi possível conferir a regra da conta. Atualize a página." };
-    if (required) return { ok: false, message: "A verificação é obrigatória nesta conta. Para trocar o celular, fale com a CredMaisPay." };
+    if (required) return { ok: false, message: "A verificação é obrigatória nesta conta. Para trocar o celular, fale com a CredCompras." };
   }
   await requireFreshMfa(context.client, context.path);
   const { error } = await context.client.auth.mfa.unenroll({ factorId: factor.data });

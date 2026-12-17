@@ -221,7 +221,7 @@ async function whatsappOperators(
   for (const config of configs) try { if (await getConnectionState(config) === "open") { connected = true; break; } } catch { /* Try the contingency sender. */ }
   if (!connected) return "failed";
   const base = process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}` : "";
-  const text = ["Alerta CredMaisPay Boletos", ...jobs.map((item) => `• ${item.label}: ${item.problem}`), ...queues.map((item) => `• ${item.label}: ${item.count}. ${item.action}`), base ? `Abrir: ${base}/operador/saude` : ""].filter(Boolean).join("\n");
+  const text = ["Alerta CredCompras Boletos", ...jobs.map((item) => `• ${item.label}: ${item.problem}`), ...queues.map((item) => `• ${item.label}: ${item.count}. ${item.action}`), base ? `Abrir: ${base}/operador/saude` : ""].filter(Boolean).join("\n");
   let accepted = 0;
   for (const phone of phones) {
     if (await sendTextWithFallback(phone, text, configs).catch(() => "unknown") === "accepted") accepted++;
@@ -249,13 +249,13 @@ async function emailOperators(
     ...jobs.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>: ${escapeHtml(item.problem)}</li>`),
     ...queues.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>: ${item.count}. ${escapeHtml(item.action)} — <a href="${escapeHtml(base + item.href)}">abrir</a></li>`),
   ].join("");
-  const html = emailLayout({ title: "Itens precisam de atenção", tone: "warn", paragraphs: ["O sistema CredMaisPay Boletos encontrou os itens abaixo."], items: [items], button: { label: "Abrir saúde do sistema", url: `${base}/operador/saude` }, note: "Este aviso se repete a cada 6 horas enquanto o problema continuar." });
+  const html = emailLayout({ title: "Itens precisam de atenção", tone: "warn", paragraphs: ["O sistema CredCompras Boletos encontrou os itens abaixo."], items: [items], button: { label: "Abrir saúde do sistema", url: `${base}/operador/saude` }, note: "Este aviso se repete a cada 6 horas enquanto o problema continuar." });
   try {
     const response = await fetchProvider("resend", "https://api.resend.com/emails", {
       method: "POST",
       signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: emails, subject: "Alerta do sistema CredMaisPay Boletos", html }),
+      body: JSON.stringify({ from, to: emails, subject: "Alerta do sistema CredCompras Boletos", html }),
     });
     if (!response.ok) {
       logger.warn({ status: response.status }, "Health alert e-mail failed");

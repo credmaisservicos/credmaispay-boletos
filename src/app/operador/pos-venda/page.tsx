@@ -55,7 +55,7 @@ export default async function OperatorAftersalesPage({ searchParams }: { searchP
     <label className="a2-field">Etapa que aparece para o cliente<select name="status" defaultValue={next}><option value="in_review">Em acompanhamento</option><option value="resolved">Acompanhamento concluído</option></select></label>
     <fieldset className="pv2-message-fields">
       <legend>Registro da equipe</legend>
-      <label className="a2-field">Nota interna da CredMaisPay<textarea name="notes" required minLength={3} maxLength={1000} rows={3} /><small>Visível apenas para a equipe; não aparece para o cliente nem para a loja.</small></label>
+      <label className="a2-field">Nota interna da CredCompras<textarea name="notes" required minLength={3} maxLength={1000} rows={3} /><small>Visível apenas para a equipe; não aparece para o cliente nem para a loja.</small></label>
       <label className="a2-field">Mensagem no app do cliente (opcional)<textarea name="public_message" maxLength={500} rows={3} aria-describedby={`public-help-${item.id}-${next}`} /><small id={`public-help-${item.id}-${next}`}>Escreva aqui somente o que o cliente pode ler. Deixe vazio se não houver uma atualização pública.</small></label>
     </fieldset>
     <AdminSubmit className="is-primary" pendingLabel="Registrando…">Registrar acompanhamento</AdminSubmit>

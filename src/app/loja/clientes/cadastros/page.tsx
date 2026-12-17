@@ -30,7 +30,7 @@ export default async function StoreCustomerRegistrationsPage({ searchParams }: {
   ]);
   const signupLink = publicStoreLink("cliente/cadastro", store?.data?.slug);
   const creditLink = publicStoreLink("ficha", store?.data?.slug);
-  const invite = `Cadastre-se na ${storeName} e acesse o app CredMaisPay antes de fazer uma compra: ${signupLink}`;
+  const invite = `Cadastre-se na ${storeName} e acesse o app CredCompras antes de fazer uma compra: ${signupLink}`;
   const offer = `Olá! Aqui é da ${storeName}. Se quiser conhecer as condições de crédito, envie sua ficha para análise: ${creditLink}`;
 
   return <div className="chronicle-page customers-module store-list-page cl-page">

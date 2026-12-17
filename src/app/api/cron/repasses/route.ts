@@ -66,7 +66,7 @@ async function sendBatches(admin: Admin, config: NonNullable<ReturnType<typeof g
   for (const batch of (data ?? []) as ClaimedBatch[]) {
     const result = await sendTransfer(config, {
       storeId: batch.store_id, amountCents: batch.amount_cents, method: batch.payout_method, destination: batch.payout_destination, pixKeyType: batch.payout_pix_key_type,
-      description: `Repasse CredMaisPay ${batch.payout_count} pagamento(s) ${batch.store_name}`,
+      description: `Repasse CredCompras ${batch.payout_count} pagamento(s) ${batch.store_name}`,
       idempotencyKey: batch.key_generation > 0 ? `repasse-lote-${batch.batch_id}-r${batch.key_generation}` : `repasse-lote-${batch.batch_id}`,
     });
     const { error: finishError } = await admin.rpc("finish_store_payout_batch", {
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
   const payouts = [...automaticClaims, ...((data ?? []) as ClaimedPayout[])];
 
   for (const payout of payouts) {
-    const description = `Repasse CredMaisPay ${payout.protocol} ${payout.source === "advance" ? "antecipação da venda" : payout.source === "entry" ? "entrada" : payout.source === "agreement" ? "acordo" : `parcela ${payout.installment_number}`}`;
+    const description = `Repasse CredCompras ${payout.protocol} ${payout.source === "advance" ? "antecipação da venda" : payout.source === "entry" ? "entrada" : payout.source === "agreement" ? "acordo" : `parcela ${payout.installment_number}`}`;
     // Same key for a stuck payout (the bank returns the first result); new key after a definitive failure.
     const idempotencyKey = payout.key_generation > 0 ? `repasse-${payout.payout_id}-r${payout.key_generation}` : `repasse-${payout.payout_id}`;
     const { outcome, transferId, errorCode } = await sendTransfer(config, {

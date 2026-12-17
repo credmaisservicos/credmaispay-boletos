@@ -23,7 +23,7 @@ import { contractIdentityCaptureEnabled, contractIdentityCookie } from "@/lib/id
 import { contractDocumentOcrEnabled } from "@/lib/identity/contract-document-ocr";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export const metadata: Metadata = { title: "Meu carnê · CredMaisPay", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Meu carnê · CredCompras", robots: { index: false, follow: false } };
 
 type PortalInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents?: number | null; boleto_url: string | null; digitable_line: string | null; has_boleto_charge?: boolean; updated_cents: number | null };
 type PortalData = {
@@ -87,7 +87,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   const expiredNumber = expired?.status === "ok" ? expired.data?.whatsapp ?? "" : "";
 
   if (!data) return <main className="portal-page">
-    <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
+    <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="portal-logo" priority />
       {lookup?.status === "unavailable" || expired?.status === "unavailable" ? <>
         <h1>Não foi possível carregar o carnê</h1>
         <ErrorNote retry>O serviço está indisponível. Tente abrir este mesmo link novamente.</ErrorNote>
@@ -95,7 +95,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         <h1>Link de aceite expirado</h1>
         <p>Peça um novo link à loja onde fez a compra para continuar.</p>
         {/^55[0-9]{10,11}$/.test(expiredNumber) && <div className="inline-actions"><a className="button-primary" href={`https://wa.me/${expiredNumber}`} target="_blank" rel="noreferrer">Falar com a loja no WhatsApp</a></div>}
-      </> : <><h1>Link indisponível</h1><p>Este link expirou, foi substituído ou não existe. Peça um novo link à loja onde você comprou ou à CredMaisPay. Você também pode entrar no app com seu CPF para consultar suas compras.</p><div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div></>}
+      </> : <><h1>Link indisponível</h1><p>Este link expirou, foi substituído ou não existe. Peça um novo link à loja onde você comprou ou à CredCompras. Você também pode entrar no app com seu CPF para consultar suas compras.</p><div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div></>}
     </section>
   </main>;
 
@@ -131,10 +131,10 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
 
   return <main className="portal-page">
     <section className="portal-card portal-hero">
-      <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
+      <Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="portal-logo" priority />
       <h1>{contractPending ? "Contrato da compra" : "Carnê da compra"}</h1>
       <p className="form-microcopy">Protocolo {data.protocol}</p>
-      <p>Compra em <strong>{data.store_name}</strong>{data.description ? ` · ${data.description}` : ""}. {data.installment_count} parcela(s){isPaymentFrequency(data.payment_frequency) ? ` · ${PAYMENT_FREQUENCY_LABELS[data.payment_frequency].toLocaleLowerCase("pt-BR")}` : ""}, pagas à CredMaisPay.</p>
+      <p>Compra em <strong>{data.store_name}</strong>{data.description ? ` · ${data.description}` : ""}. {data.installment_count} parcela(s){isPaymentFrequency(data.payment_frequency) ? ` · ${PAYMENT_FREQUENCY_LABELS[data.payment_frequency].toLocaleLowerCase("pt-BR")}` : ""}, pagas à CredCompras.</p>
       {data.sale_status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos abaixo.</p>}
       {paymentReviewPending && <p className="status-explainer" role="status">Comprovante em verificação. Os pagamentos estão pausados até a loja concluir a conferência.</p>}
       {paymentUpdatePending && <p className="status-explainer" role="status">Estamos atualizando suas cobranças. Aguarde alguns minutos antes de tentar pagar novamente.</p>}
@@ -199,7 +199,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       <h2>Entrada · {formatCents(data.entry_cents)}</h2>
       {data.entry_status === "paid"
         ? <p className="sale-complete-note !m-0"><CheckCircle2 size={16} /> Paga{data.entry_paid_at ? ` em ${formatDay(data.entry_paid_at.slice(0, 10))}` : ""}.</p>
-        : storeRemittancePending ? <p className="status-explainer !m-0">Entrada recebida pela loja. N&atilde;o pague novamente; o repasse &agrave; CredMaisPay est&aacute; pendente.</p>
+        : storeRemittancePending ? <p className="status-explainer !m-0">Entrada recebida pela loja. N&atilde;o pague novamente; o repasse &agrave; CredCompras est&aacute; pendente.</p>
         : !canPay ? <p className="status-explainer !m-0">{contract?.status === "pending" ? "Aceite o contrato acima para liberar o pagamento da entrada." : "Aguarde a confirmação do contrato para liberar o pagamento."}</p>
         : paymentReviewPending ? <p className="status-explainer !m-0">A entrada continua pendente enquanto o comprovante é conferido.</p>
         : paymentUpdatePending ? <p className="status-explainer !m-0">A entrada continua pendente enquanto atualizamos as cobranças.</p>
@@ -214,7 +214,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
     {/* Before the acceptance the summary and the term already show the values and dates: the page keeps one task. */}
     {!contractPending && <section className="portal-card" id="parcelas">
       <h2>Parcelas</h2>
-      {waitingCharges && <p className="status-explainer">O boleto e o Pix das parcelas ainda não estão disponíveis. Volte a este link mais tarde ou fale com a CredMaisPay antes do vencimento.</p>}
+      {waitingCharges && <p className="status-explainer">O boleto e o Pix das parcelas ainda não estão disponíveis. Volte a este link mais tarde ou fale com a CredCompras antes do vencimento.</p>}
       <ul className="portal-installments">{data.installments.map((item) => {
         const payable = item.status !== "paid" && item.status !== "cancelled";
         const late = payable && item.due_on < data.today;
@@ -228,7 +228,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
           {payable && canPay && !paymentsPaused && pix && !item.has_boleto_charge && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} primary={!boleto && !item.digitable_line} item={`Parcela ${item.number}/${data.installment_count} · ${data.protocol}`} poll={false} />}
           {payable && paymentsPaused ? <p className="status-explainer !m-0">{paymentReviewPending ? "Pagamento pausado durante a conferência do comprovante." : "Pagamento pausado enquanto atualizamos as cobranças."}</p> : payable && canPay && (boleto || item.digitable_line
             ? <PayOptions title={`Parcela ${item.number}/${data.installment_count}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={late} />
-            : (pix && !item.has_boleto_charge) || waitingCharges ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
+            : (pix && !item.has_boleto_charge) || waitingCharges ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredCompras.</p>)}
         </li>;
       })}</ul>
     </section>}
@@ -247,7 +247,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
           {item.status === "open" && canPay && !paymentsPaused && pix && !boleto && !item.digitable_line && <InstallmentPix endpoint={`/c/${token}/pix`} number={item.number} agreement primary item={item.is_entry ? `Entrada do acordo · ${data.protocol}` : `Acordo ${item.number} · ${data.protocol}`} poll={false} />}
           {item.status === "open" && paymentsPaused ? <p className="status-explainer !m-0">{paymentReviewPending ? "Pagamento pausado durante a conferência do comprovante." : "Pagamento pausado enquanto atualizamos as cobranças."}</p> : item.status === "open" && canPay && (boleto || item.digitable_line
             ? <PayOptions title={item.is_entry ? "Entrada do acordo" : `Acordo ${item.number}`} amount={late && item.updated_cents ? item.updated_cents : item.amount_cents} boleto={boleto} line={item.digitable_line} late={false} />
-            : pix ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredMaisPay.</p>)}
+            : pix ? null : <p className="text-muted !m-0">O pagamento ainda não está disponível aqui. Fale com a CredCompras.</p>)}
         </li>;
       })}</ul>
     </section>}
@@ -260,13 +260,13 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
 
     {!justAccepted && !contractPending && <section className="portal-card">
       <h2>App do cliente</h2>
-      <p>Veja todas as suas compras, pagamentos e peça renegociação ou segunda via no app CredMaisPay. Entre com o seu CPF e um código enviado ao seu WhatsApp ou e-mail.</p>
+      <p>Veja todas as suas compras, pagamentos e peça renegociação ou segunda via no app CredCompras. Entre com o seu CPF e um código enviado ao seu WhatsApp ou e-mail.</p>
       <div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div>
     </section>}
 
     <section className="portal-card portal-contact">
       <h2>Dúvidas sobre pagamento</h2>
-      <p>Os boletos são emitidos pela <strong>CredMaisPay</strong>{data.beneficiary_legal_name ? ` (${data.beneficiary_legal_name}${data.beneficiary_cnpj ? `, CNPJ ${cnpj(data.beneficiary_cnpj)}` : ""})` : ""}. Pague somente pelos boletos desta página.</p>
+      <p>Os boletos são emitidos pela <strong>CredCompras</strong>{data.beneficiary_legal_name ? ` (${data.beneficiary_legal_name}${data.beneficiary_cnpj ? `, CNPJ ${cnpj(data.beneficiary_cnpj)}` : ""})` : ""}. Pague somente pelos boletos desta página.</p>
       {(data.support_phone || data.support_email) && <p>Atendimento: {[data.support_phone, data.support_email].filter(Boolean).join(" · ")}</p>}
       <p>Loja: {data.store_name}{data.store_phone ? ` · ${data.store_phone}` : ""}</p>
       <p className="privacy-note"><ShieldCheck size={14} /> Link pessoal. Não compartilhe. <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a></p>

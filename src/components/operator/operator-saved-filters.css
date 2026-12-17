@@ -3,4 +3,4 @@
 .a2-saved-filter > .a2-button[aria-current="true"] { border-color: var(--admin-ink); color: var(--admin-ink); background: var(--admin-hover); }
 .a2-saved-filter-remove { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-muted); background: var(--admin-surface); cursor: pointer; }
 .a2-saved-filter-remove:hover, .a2-saved-filter-remove:focus-visible { color: var(--admin-danger); border-color: var(--admin-danger); }
-.a2-saved-filters-note { margin: 6px 0; color: var(--admin-muted); font-size: 11px; }
+.a2-saved-filters-note { margin: 6px 0; color: var(--admin-muted); font-size: 13.5px; }

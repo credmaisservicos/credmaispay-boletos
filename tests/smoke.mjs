@@ -38,7 +38,7 @@ try {
   check("manifest do app", (await get(`${STORE}/manifest.webmanifest`)).status === 200);
   for (const path of ["/termos", "/privacidade"]) {
     const r = await get(`${STORE}${path}`);
-    check(`página pública ${path}`, r.status === 200 && (await r.text()).includes("CredMaisPay"), `HTTP ${r.status}`);
+    check(`página pública ${path}`, r.status === 200 && (await r.text()).includes("CredCompras"), `HTTP ${r.status}`);
   }
   check("portal_view nega token falso", (await (await rpc("portal_view", { p_token: "A".repeat(43) })).json()) === null);
   check("upload_session_info nega token falso", (await (await rpc("upload_session_info", { p_token: "A".repeat(44) })).json()) === null);

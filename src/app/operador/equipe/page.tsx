@@ -75,7 +75,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
   </AdminPanel>;
 
   return <AdminScreen>
-    <AdminHeading eyebrow="Sistema" title="Equipe CredMaisPay" description="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel. Desativar remove o acesso ao salvar." actions={<div className="eq2-heading-actions"><Link className="a2-button is-secondary" href="/operador/equipe/cobranca">Produtividade e prazos</Link><Link className="a2-button is-secondary" href="/operador/equipe/funcoes">Acessos por função</Link></div>} />
+    <AdminHeading eyebrow="Sistema" title="Equipe CredCompras" description="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel. Desativar remove o acesso ao salvar." actions={<div className="eq2-heading-actions"><Link className="a2-button is-secondary" href="/operador/equipe/cobranca">Produtividade e prazos</Link><Link className="a2-button is-secondary" href="/operador/equipe/funcoes">Acessos por função</Link></div>} />
     {params.convite && <AdminAlert tone="success">Operador adicionado. Quem ainda não tinha conta recebe um e-mail para criar a senha.</AdminAlert>}
     {params.atualizado && <AdminAlert tone="success">Acesso atualizado.</AdminAlert>}
     {params["2fa"] && <AdminAlert tone="success">Verificação em duas etapas redefinida. A pessoa entra só com a senha e deve ativar a 2FA de novo em Minha conta.</AdminAlert>}

@@ -67,7 +67,7 @@ export default async function StoreTermsPage({ searchParams }: { searchParams: P
       <h2>Comprovar poderes de representação</h2>
       {query.prova && Object.hasOwn(uploadMessages, query.prova) && <p role={query.prova === "enviada" ? "status" : "alert"}>{uploadMessages[query.prova]}</p>}
       {proof.error ? <p className="form-error" role="alert">Não foi possível consultar o documento enviado.</p> : proof.data?.status === "approved" ? <p>Documento conferido. Acompanhe a disponibilidade do contrato nesta página.</p>
-        : proof.data?.status === "pending" ? <p>Documento em conferência pela CredMaisPay.</p> : <>
+        : proof.data?.status === "pending" ? <p>Documento em conferência pela CredCompras.</p> : <>
           {proof.data?.status === "rejected" && <p className="form-error">{proof.data.review_note}</p>}
           <form action={submitStoreTermsRepresentation} className="decision-form">
             <div className="form-field"><label htmlFor="representation-kind">Tipo de documento</label><select id="representation-kind" name="kind" required>
@@ -124,14 +124,14 @@ export default async function StoreTermsPage({ searchParams }: { searchParams: P
       {query.encerramento === "erro" && !request.success && <p className="form-error" role="alert">Não foi possível registrar o pedido. Atualize a página e tente de novo.</p>}
       {request.success && (request.data.requested_at
         ? <p role="status">Pedido registrado em {formatDateTime(request.data.requested_at)}. {request.data.reviewed_at
-          ? `A CredMaisPay conferiu o pedido em ${formatDateTime(request.data.reviewed_at)}.`
-          : "A CredMaisPay vai conferir o pedido."}</p>
+          ? `A CredCompras conferiu o pedido em ${formatDateTime(request.data.reviewed_at)}.`
+          : "A CredCompras vai conferir o pedido."}</p>
         : <div><ModalAction label="Solicitar encerramento" defaultOpen={query.encerramento === "erro"} triggerClassName="chronicle-button">
         {query.encerramento === "erro" && <p className="form-error" role="alert">Não foi possível registrar o pedido. Tente novamente.</p>}
         <form action={requestStoreTermsClosure} className="decision-form">
           <input type="hidden" name="acceptance_id" value={request.data.acceptance_id} />
           <label className="cancel-confirm"><input type="checkbox" name="confirm" required /> Confirmo o pedido de encerramento desta unidade.</label>
-          <div><SettingsSubmitButton className="button-primary">Enviar pedido à CredMaisPay</SettingsSubmitButton></div>
+          <div><SettingsSubmitButton className="button-primary">Enviar pedido à CredCompras</SettingsSubmitButton></div>
         </form></ModalAction></div>)}
     </section>}
   </div>;

@@ -1,5 +1,5 @@
 // Credit-bureau consultations: store balance (top-up by Pix webhook, debit, refunds, insufficient balance, admin
-// adjustment), permissions and RLS between stores, operator pull paid by CredMaisPay, pages. The provider is not
+// adjustment), permissions and RLS between stores, operator pull paid by CredCompras, pages. The provider is not
 // needed: finishing is simulated with the service role. With a sandbox key (cpk_test_) one real consultation runs.
 // QA data only (cleanup.sql).
 import { randomUUID, randomBytes } from "node:crypto";

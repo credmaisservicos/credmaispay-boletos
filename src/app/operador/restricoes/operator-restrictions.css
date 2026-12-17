@@ -17,10 +17,10 @@
 .ors-card.is-gone { opacity: .72; }
 .ors-card code { font-size: 14px; font-weight: 700; }
 .ors-card > p { margin: 0; }
-.ors-card > .ors-meta { color: var(--a2-muted, #626b78); font-size: 11px; line-height: 1.5; }
+.ors-card > .ors-meta { color: var(--a2-muted, #626b78); font-size: 13.5px; line-height: 1.5; }
 .ors-reason { color: var(--a2-ink, #151719); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .ors-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; }
-.ors-card-actions .a2-button { min-height: 34px; padding-inline: 9px; font-size: 11px; }
+.ors-card-actions .a2-button { min-height: 34px; padding-inline: 9px; font-size: 13.5px; }
 .ors-add-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .ors-add-form .ors-wide { grid-column: 1 / -1; }
 .ors-add-form textarea, .ors-form textarea { resize: vertical; }
@@ -32,10 +32,10 @@
 .ors-legend b { color: var(--a2-ink, #151719); }
 .ors-related { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .ors-related a { display: grid; gap: 3px; padding: 9px; border: 1px solid var(--a2-line, #e4e7eb); border-radius: 8px; color: var(--a2-ink, #151719); text-decoration: none; }
-.ors-related small { color: var(--a2-muted, #626b78); font-size: 11px; }
+.ors-related small { color: var(--a2-muted, #626b78); font-size: 13.5px; }
 .ors-timeline { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
 .ors-timeline li { padding-left: 3px; color: var(--a2-ink, #151719); font-size: 12px; line-height: 1.45; }
-.ors-timeline small { display: block; margin-top: 3px; color: var(--a2-muted, #626b78); font-size: 11px; }
+.ors-timeline small { display: block; margin-top: 3px; color: var(--a2-muted, #626b78); font-size: 13.5px; }
 .ors-disclosure { position: relative; }
 .ors-disclosure > summary { display: inline-flex; align-items: center; min-height: 34px; padding: 0 9px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 8px; background: white; cursor: pointer; font-size: 12px; list-style: none; }
 .ors-disclosure > summary::-webkit-details-marker { display: none; }

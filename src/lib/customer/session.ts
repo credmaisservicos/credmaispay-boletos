@@ -204,7 +204,7 @@ export function recentPayments(overview: CustomerOverview, minutes = 30) {
   ]).filter((item) => Date.parse(item.at) >= since);
 }
 
-/** Purchases with an open "comprovante" request (the payment proof is being checked by CredMaisPay). */
+/** Purchases with an open "comprovante" request (the payment proof is being checked by CredCompras). */
 export function proofPendingSales(overview: CustomerOverview) {
   const pending = overview.requests.filter((request) => request.kind === "comprovante" && request.status === "open")
     .map((request) => request.sale_id ?? overview.purchases.find((purchase) => purchase.protocol === request.protocol)?.sale_id)
@@ -220,7 +220,7 @@ export function paymentUpdatePendingSales(overview: CustomerOverview) {
   return new Set(overview.purchases.filter((purchase) => purchase.payment_update_pending === true).map((purchase) => purchase.sale_id));
 }
 
-/** Newest CredMaisPay notice or request reply (ISO), for the "Novo" dot; null in demo mode or when there is none. */
+/** Newest CredCompras notice or request reply (ISO), for the "Novo" dot; null in demo mode or when there is none. */
 export const latestNoticeAt = cache(async () => {
   const [token, overview] = await Promise.all([customerToken(), loadCustomerOverview()]);
   if (!token || !overview) return null;

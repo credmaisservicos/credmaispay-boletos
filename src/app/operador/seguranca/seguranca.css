@@ -7,7 +7,7 @@
 /* Team totals at the foot of the access card, level with the taller events-by-type card. */
 .sec-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: auto 0 0; }
 .sec-facts > div { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
-.sec-facts dt { color: var(--muted); font-size: 11px; }
+.sec-facts dt { color: var(--muted); font-size: 13.5px; }
 .sec-facts dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sec-events { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sec-events > li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }

@@ -4,7 +4,7 @@ export const MANUAL_PAYMENT_METHODS = [
   { key: "dinheiro", label: "Dinheiro", hint: "Em espécie" },
   { key: "transferencia", label: "Transferência", hint: "TED ou DOC" },
   { key: "cartao", label: "Cartão", hint: "Débito ou crédito" },
-  { key: "deposito", label: "Depósito", hint: "Na conta da CredMaisPay" },
+  { key: "deposito", label: "Depósito", hint: "Na conta da CredCompras" },
   { key: "boleto", label: "Boleto pago fora", hint: "Pago, mas o banco não avisou" },
   { key: "outro", label: "Outra forma", hint: "Descreva na observação" },
 ] as const;

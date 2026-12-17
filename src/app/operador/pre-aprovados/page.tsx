@@ -25,7 +25,7 @@ type PreapprovalSummary = {
   stores: { store_id: string; name: string; active: number; offered: number; used: number }[];
 };
 const MESSAGES: Record<string, string> = { preaprovado: "Não foi possível concluir. Atualize a página e tente de novo.", selecao: "Marque ao menos um cupom.", aviso: "Não foi possível abrir o chamado: nenhum cliente desta loja com oferta em vigor." };
-const WHATSAPP = "Olá, {nome}! Aqui é da CredMaisPay. Você tem crédito pré-aprovado de até {valor} para a sua próxima compra na {loja}, válido até {validade}. Passe na loja ou responda esta mensagem para aproveitar. Toda compra passa pela análise normal.";
+const WHATSAPP = "Olá, {nome}! Aqui é da CredCompras. Você tem crédito pré-aprovado de até {valor} para a sua próxima compra na {loja}, válido até {validade}. Passe na loja ou responda esta mensagem para aproveitar. Toda compra passa pela análise normal.";
 
 /** Pre-approved offers per CPF. An offer shown to stores and customers; every purchase still goes to human analysis. */
 export default async function PreapprovalsPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; preaprovado?: string; n?: string; erro?: string; sugeridos?: string; ref?: string }> }) {

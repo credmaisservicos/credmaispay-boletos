@@ -106,7 +106,7 @@ function problemResponses(codes: readonly (keyof typeof apiProblems)[]) {
   return Object.fromEntries([...groups].map(([status, problems]) => [status, {
     description: problems.map(problem => problem.title).join(". "),
     ...(status === 429 ? { headers: { "Retry-After": { description: "Segundos até uma nova tentativa", schema: { type: "integer" } } } } : {}),
-    ...(status === 401 ? { headers: { "WWW-Authenticate": { schema: { type: "string" }, example: 'Bearer realm="CredMaisPay API"' } } } : {}),
+    ...(status === 401 ? { headers: { "WWW-Authenticate": { schema: { type: "string" }, example: 'Bearer realm="CredCompras API"' } } } : {}),
     content: { "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemDetails" },
       examples: Object.fromEntries(problems.map(({ code, title }) => [code, { value: { type: `urn:credmaispay:api:${code}`, status, code, title } }])) } },
   }]));
@@ -133,7 +133,7 @@ export function buildApiOpenApi() {
       responses: { "2XX": { description: "Evento recebido" }, default: { description: "O evento não foi recebido. Consulte o histórico de entregas." } },
     } }];
   }));
-  return { openapi: "3.1.0", info: { title: "API CredMaisPay", version: API_VERSION, description: "Integração por unidade: produtos, serviços, cadastros, parcelas e webhooks." },
+  return { openapi: "3.1.0", info: { title: "API CredCompras", version: API_VERSION, description: "Integração por unidade: produtos, serviços, cadastros, parcelas e webhooks." },
     servers: [{ url: API_ORIGIN, description: "Produção (chaves cmp_live_)" }],
     security: [{ storeBearer: [] }], components: { securitySchemes: { storeBearer: { type: "http", scheme: "bearer" },
       webhookSignature: { type: "apiKey", in: "header", name: "X-CredMaisPay-Signature", description: "HMAC-SHA256 sobre o carimbo de tempo em segundos, um ponto e o corpo UTF-8 original." } },

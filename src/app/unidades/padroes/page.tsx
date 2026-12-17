@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/auth/access";
 import { formatCents } from "@/lib/ui/labels";
 import { NetworkNavigation, networkUnitLabel, type NetworkUnit } from "../network-overview";
 
-export const metadata: Metadata = { title: "Padrões das unidades · CredMaisPay" };
+export const metadata: Metadata = { title: "Padrões das unidades · CredCompras" };
 
 type Defaults = { store_id: string; staff_sees_own_only: boolean; low_balance_cents: number };
 const ERRORS: Record<string, string> = {

@@ -10,7 +10,7 @@ import { unitPlace } from "@/lib/store/units.mjs";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 import { NetworkSummary, type NetworkUnit } from "../network-overview";
 
-export const metadata: Metadata = { title: "Resumo das unidades · CredMaisPay" };
+export const metadata: Metadata = { title: "Resumo das unidades · CredCompras" };
 
 type Unit = { store_id: string; name: string; city: string | null; state: string | null; role: string; active: boolean };
 type Row = { store_id: string; name: string; city: string | null; state: string | null; is_first: boolean; sales_count: number; sales_cents: number; sales_cancelled_count: number; applications_waiting: number; advances_open_count: number; advances_open_cents: number; advances_completed_count: number; advances_completed_cents: number; advances_review_count: number };

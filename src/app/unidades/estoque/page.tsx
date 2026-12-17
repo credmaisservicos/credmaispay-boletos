@@ -14,7 +14,7 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { NetworkNavigation, networkUnitLabel, type NetworkUnit } from "../network-overview";
 
-export const metadata: Metadata = { title: "Estoque da rede · CredMaisPay" };
+export const metadata: Metadata = { title: "Estoque da rede · CredCompras" };
 
 type Variant = { key: string; variant_id: string; attributes: Record<string, string> | null; sku: string | null; stock_qty: number };
 type UnitStock = { store_id: string; product_id: string; active: boolean; stock_qty: number; variants: Variant[] };
@@ -54,7 +54,7 @@ export default async function NetworkStockPage({ searchParams }: { searchParams:
     {units.length > 0 && <NetworkNavigation current="estoque" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
-      <p>Esta tela reúne o estoque das filiais para a conta autorizada pela CredMaisPay a administrar a rede.</p>
+      <p>Esta tela reúne o estoque das filiais para a conta autorizada pela CredCompras a administrar a rede.</p>
       <p><Link className="button-primary" href="/unidades">Voltar para Minhas unidades</Link></p></section>}
     {errorText && <p className="form-error" role="alert">{errorText}</p>}
     {params.enviada && <p className="info-banner" role="status">Transferência registrada. As peças saíram da origem e aguardam a confirmação da unidade de destino.</p>}

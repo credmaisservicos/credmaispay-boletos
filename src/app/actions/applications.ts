@@ -512,7 +512,7 @@ export async function retryNotification(formData: FormData) {
 
 export async function registerInstallmentBoleto(formData: FormData) {
   const context = await getAccessContext();
-  // Billing is done only by CredMaisPay (the operator); stores do not register boletos.
+  // Billing is done only by CredCompras (the operator); stores do not register boletos.
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
   // Return only to a known operator page; never trust an arbitrary URL.
   const requested = value(formData, "return_to");

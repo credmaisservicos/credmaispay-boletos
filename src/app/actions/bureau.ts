@@ -68,7 +68,7 @@ export async function refreshBureauConsultation(id: string) {
   return refreshOwnConsultation(context.client, id);
 }
 
-/** Operator (credit) pulls the application's customer CPF, paid by CredMaisPay. The CPF never comes from the browser. */
+/** Operator (credit) pulls the application's customer CPF, paid by CredCompras. The CPF never comes from the browser. */
 export async function pullOperatorConsultation(formData: FormData) {
   const context = await operatorContext("credit");
   const applicationId = z.uuid().safeParse(field(formData, "application_id"));
@@ -86,7 +86,7 @@ export async function pullOperatorConsultation(formData: FormData) {
   redirect(`${back}${sep}bureau=${sent.ok ? "ok" : sent.code === "submission_uncertain" ? "incerto" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}#bureau`);
 }
 
-/** Owner/credit operator consults any CPF or CNPJ from the panel, with the stated purpose (LGPD), paid by CredMaisPay. */
+/** Owner/credit operator consults any CPF or CNPJ from the panel, with the stated purpose (LGPD), paid by CredCompras. */
 export async function runOperatorFreeConsultation(formData: FormData) {
   const context = await operatorContext("credit");
   if (!bureauConfigured()) redirect("/operador/consultas?erro=indisponivel");

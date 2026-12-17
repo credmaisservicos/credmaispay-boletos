@@ -13,7 +13,7 @@ export async function loadLegalInfo(): Promise<LegalInfo> {
 }
 
 export const companyLine = (info: LegalInfo) => [
-  info.legal_name ?? "CredMaisPay",
+  info.legal_name ?? "CredCompras",
   info.cnpj ? `CNPJ ${info.cnpj.replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})([0-9]{2})$/, "$1.$2.$3/$4-$5")}` : null,
 ].filter(Boolean).join(", ");
 
@@ -23,7 +23,7 @@ export const contactLine = (info: LegalInfo) => [info.phone, info.email].filter(
 export function LegalPage({ title, updated, current, children }: { title: string; updated: string; current: "/termos" | "/privacidade" | "/excluir-conta"; children: ReactNode }) {
   return <main className="portal-page">
     <article className="portal-card legal-text">
-      <Link href="/" aria-label="Voltar ao site CredCompras"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} className="portal-logo" /></Link>
+      <Link href="/" aria-label="Voltar ao site CredCompras"><Image src="/brand/credmaispay.png" alt="CredCompras" width={150} height={50} className="portal-logo" /></Link>
       <h1>{title}</h1>
       <p className="form-microcopy">Última atualização: {updated}</p>
       {children}

@@ -163,7 +163,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const lanes = COLUMNS.map((column) => ({ ...column, items: others.filter((row) => reconciliationAge(row.happened_at, now) === column.key) }));
 
   const comparison = selected && <div className="a2-recon-comparison" role="group" aria-label="Comparação entre sistema e Asaas">
-    <section><h3>CredMaisPay</h3><dl>
+    <section><h3>CredCompras</h3><dl>
       {selected.kind !== "payout_event" && <div><dt>Referência interna</dt><dd><code>{selected.ref}</code></dd></div>}
       {selected.kind === "payout_stuck" ? <div><dt>Valor da antecipação</dt><dd>{selected.amount_cents === null ? "Não informado" : formatCents(selected.amount_cents)}</dd></div>
         : selected.kind === "payout_event" ? <div><dt>Vínculo interno</dt><dd>Antecipação não localizada</dd></div>

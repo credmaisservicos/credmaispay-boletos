@@ -18,7 +18,7 @@ import { revokeStoreApiKey } from "./actions";
 import { KeyIssueForm } from "./key-issue-form";
 import { WebhooksSection } from "./webhooks-section";
 
-export const metadata: Metadata = { title: "Integrações · CredMaisPay" };
+export const metadata: Metadata = { title: "Integrações · CredCompras" };
 
 type Key = Database["public"]["Functions"]["list_store_api_keys"]["Returns"][number];
 const errors: Record<string, string> = {

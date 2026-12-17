@@ -11,7 +11,7 @@ const messages: Record<string, string> = {
   requested: "Pedido disponível na conta do cliente.", completed: "Cadastro transferido. As compras e os contratos continuam na unidade de origem.",
   cancelled: "Pedido cancelado.", pending: "Já existe um pedido em andamento para este cliente.",
   requires_consent: "Aguarde a autorização do cliente antes de transferir.",
-  duplicate: "Já existe um cadastro na filial de destino. Revise com a CredMaisPay antes de concluir.",
+  duplicate: "Já existe um cadastro na filial de destino. Revise com a CredCompras antes de concluir.",
   unavailable: "Confira se o cadastro e as duas filiais continuam ativos e disponíveis.",
   denied: "A unidade ou a autorização mudou. Confira o acesso antes de tentar novamente.",
   invalid: "Escolha uma filial da rede.", error: "Não foi possível concluir. Atualize a página e tente novamente.",
@@ -39,7 +39,7 @@ export async function StoreCustomerNetworkTransfer({ client, customerId, outcome
     {latest?.status === "awaiting_consent" && latest.available && <p>Oriente o cliente a entrar em Segurança e privacidade no App do Cliente e abrir Transferências entre filiais.</p>}
     {latest?.status === "consented" && latest.consented_at && <p>Autorização registrada em {formatDateTime(latest.consented_at)}.</p>}
     {open && latest && <>
-      {latest.duplicate && outcome !== "duplicate" && <ErrorNote>Já existe um cadastro na filial de destino. Revise com a CredMaisPay antes de concluir.</ErrorNote>}
+      {latest.duplicate && outcome !== "duplicate" && <ErrorNote>Já existe um cadastro na filial de destino. Revise com a CredCompras antes de concluir.</ErrorNote>}
       {!latest.available && <ErrorNote>A filial de destino está indisponível para este pedido.</ErrorNote>}
       <div className="inline-actions">
         {latest.status === "consented" && latest.available && view?.source_available && !latest.duplicate && <ConfirmAction

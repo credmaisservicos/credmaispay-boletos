@@ -18,7 +18,7 @@ export default async function StoreResourcesPage() {
       </div>
     </section>
     <section className="chronicle-widget" aria-labelledby="resource-updates">
-      <div className="chronicle-widget-header"><h2 id="resource-updates">Avisos da CredMaisPay</h2><Link className="chronicle-button" href="/loja/comunicados">Ler comunicados</Link></div>
+      <div className="chronicle-widget-header"><h2 id="resource-updates">Avisos da CredCompras</h2><Link className="chronicle-button" href="/loja/comunicados">Ler comunicados</Link></div>
       <p>Campanhas, horários e mudanças no crediário.</p>
     </section>
   </div>;

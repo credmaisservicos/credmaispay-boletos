@@ -67,13 +67,13 @@ export default async function StoreBureauResultPage({ params, searchParams }: { 
       {row.sandbox && <p className="form-microcopy">Consulta de teste</p>}
       <p className="ob-quiet break-words">Itens solicitados · {row.items.map((code: string) => nameOf[code] ?? code).join(", ")}</p>
       {row.reused_from && row.cached_at && <p className="mt-2 text-xs font-semibold">Resultado guardado de {formatDateTime(row.cached_at)}: este documento já tinha sido consultado, por isso não foi feita uma nova busca nos birôs. Para o dado de hoje, faça uma consulta nova marcando “Fazer consulta nova”.</p>}
-      {uncertain ? <p className="form-error" role="alert">O birô pode ter recebido a solicitação. Aguarde a conferência da CredMaisPay antes de repetir a consulta para evitar cobrança duplicada.</p>
+      {uncertain ? <p className="form-error" role="alert">O birô pode ter recebido a solicitação. Aguarde a conferência da CredCompras antes de repetir a consulta para evitar cobrança duplicada.</p>
         : processing && <p className="form-microcopy" role="status">{preview ? "Demonstração de uma consulta em processamento." : "Alguns itens levam até dois minutos. Esta página atualiza automaticamente."}</p>}
       {row.status === "erro" && <div className="ob-acts"><Link className="chronicle-button" href="/loja/suporte?novo=1#novo">Pedir ajuda com a consulta</Link></div>}
     </section>
     {processing && !uncertain && <section className="chronicle-widget lv-loading" aria-label="Resultado em preparo"><div className="chronicle-widget-header"><h2>Resultado</h2><span className="form-microcopy"><span className="om-live" aria-hidden="true" /> consultando</span></div>{row.items.map((code: string) => <div key={code} className="lv-loading-row"><span>{nameOf[code] ?? code}</span><i className="om-shimmer" aria-hidden="true" /></div>)}</section>}
     {/* Same data as before, laid out as one card per subject (score, lists, plain fields) by the page CSS. */}
     {row.status === "concluido" && <section className="lc-report grid min-w-0 gap-3" aria-labelledby="laudo-resultado"><h2 className="text-base font-bold" id="laudo-resultado">Resultado por item</h2><BureauResultView results={row.results} names={nameOf} /></section>}
-    <p className="mt-3 text-xs text-muted">Informação de apoio. A decisão de crédito do crediário CredMaisPay continua com o analista.</p>
+    <p className="mt-3 text-xs text-muted">Informação de apoio. A decisão de crédito do crediário CredCompras continua com o analista.</p>
   </div>;
 }

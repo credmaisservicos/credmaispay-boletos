@@ -11,7 +11,7 @@ export function SignupInviteForm({ stores, matrix }: { stores: { id: string; nam
   const [selectedKind, setKind] = useState("standard");
   const kind = matrix ? "branch" : selectedKind;
   const [state, action, pending] = useActionState<InviteState, FormData>(createStoreSignupInvite, {});
-  const message = state.link ? `Olá! Segue o link para cadastrar sua loja no crediário CredMaisPay: ${state.link}` : "";
+  const message = state.link ? `Olá! Segue o link para cadastrar sua loja no crediário CredCompras: ${state.link}` : "";
   return <div className="grid gap-3">
     <form action={action} className="decision-form">
       {matrix ? <>

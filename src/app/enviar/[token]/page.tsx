@@ -7,7 +7,7 @@ import { PhoneUploader } from "./phone-uploader";
 // Document checklist and photo warnings (store styles; the rest of the file is scoped to the store panel).
 import "@/styles/loja-wave.css";
 
-export const metadata: Metadata = { title: "Enviar documentos · CredMaisPay", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Enviar documentos · CredCompras", robots: { index: false, follow: false } };
 
 type SessionInfo = { session_id: string; store_name: string; expires_at: string; files: { slot: string; created_at: string }[]; company?: boolean | null };
 
@@ -35,6 +35,6 @@ export default async function PhoneUploadPage({ params, searchParams }: { params
         <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} pdfSlots={pdfSlots} company={company} />
       </>}
     </section>
-    <p className="form-microcopy">As fotos vão direto para o armazenamento privado da CredMaisPay. Este link tem validade limitada. <a href="/privacidade">Política de privacidade</a></p>
+    <p className="form-microcopy">As fotos vão direto para o armazenamento privado da CredCompras. Este link tem validade limitada. <a href="/privacidade">Política de privacidade</a></p>
   </main>;
 }

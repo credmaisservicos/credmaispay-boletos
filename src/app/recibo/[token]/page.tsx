@@ -7,7 +7,7 @@ import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 import "./recibo.css";
 
-export const metadata: Metadata = { title: "Comprovante de pagamento · CredMaisPay", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Comprovante de pagamento · CredCompras", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type Payment = { label: string; due_on: string; amount_cents: number; paid_amount_cents: number; paid_at: string | null; paid_method: string | null };
 type ReceiptView = {
@@ -32,7 +32,7 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
   return <main className="rc-page">
     <article className="rc-card" aria-labelledby="rc-title">
       <header className="rc-head">
-        <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} className="rc-logo" priority />
+        <Image src="/brand/credmaispay.png" alt="CredCompras" width={150} height={50} className="rc-logo" priority />
         <span className="rc-status"><CheckCircle2 size={16} aria-hidden="true" /> Pagamento recebido</span>
       </header>
       <h1 id="rc-title">Comprovante de pagamento</h1>

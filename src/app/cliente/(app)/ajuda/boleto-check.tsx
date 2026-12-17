@@ -13,6 +13,6 @@ export function BoletoCheck({ known }: { known: { line: string; label: string; s
     <input id="boleto-code" inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Cole a linha digitável" />
     {digits.length >= 40 && (match
       ? <p className="capp-toast is-good" role="status"><CheckCircle2 size={14} className="inline" /> É seu: {match.label}{match.status === "paid" ? " (já paga)" : ""}.</p>
-      : <p className="capp-toast is-bad" role="alert"><XCircle size={14} className="inline" /> Este código não é de nenhuma parcela sua. Não pague e avise a CredMaisPay.</p>)}
+      : <p className="capp-toast is-bad" role="alert"><XCircle size={14} className="inline" /> Este código não é de nenhuma parcela sua. Não pague e avise a CredCompras.</p>)}
   </div>;
 }

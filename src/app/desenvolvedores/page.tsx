@@ -7,8 +7,8 @@ import styles from "../crediario-digital/site.module.css";
 import "./developers.css";
 
 export const metadata: Metadata = {
-  title: "Documentação da API · CredMaisPay",
-  description: "Autenticação, consultas e importações por unidade no crediário CredMaisPay.",
+  title: "Documentação da API · CredCompras",
+  description: "Autenticação, consultas e importações por unidade no crediário CredCompras.",
   robots: { index: true, follow: true },
   alternates: { canonical: "/desenvolvedores" },
 };
@@ -17,7 +17,7 @@ export default function DeveloperGuidePage() {
   return <div className={`${styles.site} api-developer-page`}>
     <header className={`${styles.top} api-guide-controls`}>
       <Link href="/" aria-label="CredCompras, página inicial">
-        <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={168} height={57} className={styles.logo} />
+        <Image src="/brand/credmaispay.png" alt="CredCompras" width={168} height={57} className={styles.logo} />
       </Link>
       <nav className="api-guide-controls" aria-label="Atalhos públicos e da integração">
         <Link href="/loja/integracoes" className={styles.secondary}>Chaves da unidade</Link>
@@ -27,7 +27,7 @@ export default function DeveloperGuidePage() {
     </header>
     <main className={`${styles.main} space-y-10 py-10 sm:py-14`}>
       <header className="max-w-3xl space-y-4">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">API CredMaisPay</h1>
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">API CredCompras</h1>
         <p className="text-lg leading-relaxed text-[var(--muted)]">Versão {API_VERSION}. Consulte o catálogo, vendas e antecipações ou importe produtos e clientes na unidade autorizada.</p>
         <nav aria-label="Formatos da documentação" className={`${styles.actions} api-guide-controls`}>
           <a className={styles.primary} href={API_CONTRACT_PATH}>OpenAPI</a>

@@ -11,7 +11,7 @@ import type { PriceAdjustmentProduct } from "@/lib/store/product-price-adjustmen
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { BulkPriceAdjustmentForm } from "./price-adjustment-form";
 
-export const metadata: Metadata = { title: "Ajustar preços em lote · CredMaisPay" };
+export const metadata: Metadata = { title: "Ajustar preços em lote · CredCompras" };
 
 const pageSize = 25;
 const errors: Record<string, string> = {

@@ -12,7 +12,7 @@ import { hideCpf, hidePhone } from "@/lib/ui/masks";
 import { FinanceHeading } from "@/components/finance-workspace";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 
-/** Attention list: customers with an overdue installment. The store only guides them; CredMaisPay does the billing. */
+/** Attention list: customers with an overdue installment. The store only guides them; CredCompras does the billing. */
 export default async function StoreLateCustomersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client, storeName, membership } = await requireStoreCan("financeiro_ler");
   const params = await searchParams;
@@ -32,7 +32,7 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
     </FinanceHeading>
     <section className="queue-workspace" aria-labelledby="store-overdue-title">
       <div className="chronicle-widget-header"><h2 id="store-overdue-title" className="screen-reader-only">Clientes com parcelas vencidas</h2></div>
-      <p className="ob-quiet">A CredMaisPay faz a cobrança. Oriente o cliente a pagar ou pedir um acordo pelo app.</p>
+      <p className="ob-quiet">A CredCompras faz a cobrança. Oriente o cliente a pagar ou pedir um acordo pelo app.</p>
       <ListToolbar action="/loja/cobrancas" label="Filtrar clientes em atraso" sealedSearch
         search={{ name: "q", value: filters.term, maxLength: 100, placeholder: "Nome ou CPF" }}
         filterCount={[filters.days, filters.amount].filter(Boolean).length}
@@ -53,7 +53,7 @@ export default async function StoreLateCustomersPage({ searchParams }: { searchP
           <thead className="store-card-table-head" role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Cliente</th><th role="columnheader" scope="col">Saldo em atraso</th><th role="columnheader" scope="col">Vencimento mais antigo</th><th role="columnheader" scope="col"><span className="screen-reader-only">Contato</span></th></tr></thead>
           <tbody role="rowgroup">{rows.map((customer) => {
             const phone = storeContactPhone(customer.phone ?? ""), first = customer.full_name.split(" ")[0];
-            const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${first}! Aqui é da ${storeName}. Notamos uma parcela em aberto no seu crediário. Você pode pagar pelo app do cliente CredMaisPay ou pedir um acordo por lá. Qualquer dúvida, estamos aqui.`)}` : null;
+            const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(`Olá, ${first}! Aqui é da ${storeName}. Notamos uma parcela em aberto no seu crediário. Você pode pagar pelo app do cliente CredCompras ou pedir um acordo por lá. Qualquer dúvida, estamos aqui.`)}` : null;
             return <tr key={customer.id} role="row">
               <td role="cell"><Link href={`/loja/clientes/${customer.id}?origem=atraso&pagina=${page}`} className="row-title">{customer.full_name}</Link><small>CPF {hideCpf(customer.cpf ?? "")} · {hidePhone(customer.phone ?? "")}{customer.neighborhood ? ` · ${customer.neighborhood}` : ""}</small></td>
               <td role="cell" data-label="Saldo em atraso"><strong>{formatCents(customer.overdue_cents)}</strong><small>{customer.overdue_count} {customer.overdue_count === 1 ? "parcela vencida" : "parcelas vencidas"}</small></td>

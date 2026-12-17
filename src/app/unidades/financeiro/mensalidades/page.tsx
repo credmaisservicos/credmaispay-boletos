@@ -10,7 +10,7 @@ import { networkCents } from "@/lib/store/units-summary.mjs";
 import { formatDateTime, formatDay } from "@/lib/ui/labels";
 import { updateGroupedFeePayment } from "./actions";
 
-export const metadata: Metadata = { title: "Mensalidades da rede · CredMaisPay" };
+export const metadata: Metadata = { title: "Mensalidades da rede · CredCompras" };
 
 const PATH = "/unidades/financeiro/mensalidades";
 const BACK = "/unidades/financeiro?categoria=mensalidades";

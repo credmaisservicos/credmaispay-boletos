@@ -38,6 +38,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (!interest || interest.stage === "cancelled") return unavailable();
   }
 
-  const pdf = textPdf({ title: "Orçamento de compra", body: quotationShareLines(store.data.name, quote).join("\n\n"), footer: "CredMaisPay" });
+  const pdf = textPdf({ title: "Orçamento de compra", body: quotationShareLines(store.data.name, quote).join("\n\n"), footer: "CredCompras" });
   return new Response(Buffer.from(pdf), { headers: { ...headers, "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="orcamento.pdf"' } });
 }

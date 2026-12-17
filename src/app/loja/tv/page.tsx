@@ -27,7 +27,7 @@ export default async function StoreTvPage() {
   const tiles = [
     { label: "Vendido hoje", value: sales.error ? "—" : formatCents(Number(sales.data?.amount_cents ?? 0)), note: sales.error ? "Consulta indisponível" : `${Number(sales.data?.sale_count ?? 0)} venda(s) hoje`, main: true },
     { label: "Vendido no mês", value: monthSales.error ? "—" : formatCents(Number(monthSales.data?.amount_cents ?? 0)), note: monthSales.error ? "Consulta indisponível" : `${Number(monthSales.data?.sale_count ?? 0)} venda(s) no mês` },
-    { label: "Em análise", value: "—", count: waiting.error ? null : waiting.count, note: waiting.error ? "Consulta indisponível" : "Solicitações na fila da CredMaisPay" },
+    { label: "Em análise", value: "—", count: waiting.error ? null : waiting.count, note: waiting.error ? "Consulta indisponível" : "Solicitações na fila da CredCompras" },
     { label: "Aprovadas para concluir", value: "—", count: approvalUnavailable ? null : approved.data, note: approvalUnavailable ? "Consulta indisponível" : "Aprovações válidas nesta unidade" },
     ...(goalPercent !== null ? [{ label: "Meta do mês", value: `${goalPercent}%`, note: `${formatCents(Number(goal!.done_cents))} de ${formatCents(Number(goal!.target_cents))}`, bar: Math.min(100, goalPercent) }] : []),
   ];

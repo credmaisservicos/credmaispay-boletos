@@ -197,7 +197,7 @@ export async function notifyStoreAboutLateCustomer(formData: FormData) {
   const context = await operator();
   const id = z.uuid().safeParse(field(formData, "application_id"));
   if (!id.success) redirect("/operador/cobranca-hoje");
-  await context.client.rpc("post_application_message", { p_application_id: id.data, p_body: "Olá! Este cliente está com parcela em atraso. A CredMaisPay já está cobrando; se ele aparecer na loja, oriente a pagar pelo app do cliente ou a pedir um acordo. Obrigado!" });
+  await context.client.rpc("post_application_message", { p_application_id: id.data, p_body: "Olá! Este cliente está com parcela em atraso. A CredCompras já está cobrando; se ele aparecer na loja, oriente a pagar pelo app do cliente ou a pedir um acordo. Obrigado!" });
   redirect(`/operador/solicitacoes/${id.data}?mensagem=1#conversa`);
 }
 
@@ -252,6 +252,6 @@ export async function notifyProposal(saleId: string) {
   const { data: person } = app ? await context.client.from("customers").select("full_name, phone, email").eq("id", app.customer_id).maybeSingle() : { data: null };
   if (!person) return;
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
-  const text = `Olá, ${person.full_name.split(" ")[0]}! A CredMaisPay preparou uma proposta de acordo para regularizar sua compra (protocolo ${app!.protocol}). Veja os valores e aceite pelo app do cliente:\n\n${base}/cliente/inicio\n\nA proposta vale por 5 dias.`;
-  await sendCustomerMessage({ phone: person.phone, email: person.email, whatsappText: text, emailSubject: "Proposta de acordo CredMaisPay", emailText: text, emailTitle: "Proposta de acordo", emailButton: "Ver a proposta", idempotencyKey: `credmaispay-proposta-${saleId}-${Date.now()}` });
+  const text = `Olá, ${person.full_name.split(" ")[0]}! A CredCompras preparou uma proposta de acordo para regularizar sua compra (protocolo ${app!.protocol}). Veja os valores e aceite pelo app do cliente:\n\n${base}/cliente/inicio\n\nA proposta vale por 5 dias.`;
+  await sendCustomerMessage({ phone: person.phone, email: person.email, whatsappText: text, emailSubject: "Proposta de acordo CredCompras", emailText: text, emailTitle: "Proposta de acordo", emailButton: "Ver a proposta", idempotencyKey: `credmaispay-proposta-${saleId}-${Date.now()}` });
 }

@@ -81,7 +81,7 @@ export async function startEntryAuthorization(client: SupabaseClient, saleId: st
     const request = {
       customerId, contractId, frequency,
       startDate: installments[0].due_on, finishDate: installments[installments.length - 1].due_on,
-      value: Number(centsToAmount(Number(sale.installment_cents))), description: `Parc. ${application.protocol} - CredMaisPay`.slice(0, 35),
+      value: Number(centsToAmount(Number(sale.installment_cents))), description: `Parc. ${application.protocol} - CredCompras`.slice(0, 35),
       immediateQrCode: { expirationSeconds: 86_400, originalValue: Number(centsToAmount(Number(sale.entry_cents))) },
     };
     const requestHash = createHash("sha256").update(JSON.stringify({ ...request, contractId: undefined })).digest("hex");
@@ -270,7 +270,7 @@ export async function issueAutomaticInstallments(today: string) {
         if (existing) continue;
         try {
           await createPixCharge(config, {
-            amountCents: Number(item.amount_cents), description: `Parcela ${item.installment_number} ${application.protocol} - CredMaisPay (Pix Automático)`,
+            amountCents: Number(item.amount_cents), description: `Parcela ${item.installment_number} ${application.protocol} - CredCompras (Pix Automático)`,
             externalReference: `installment:${item.id}`, expiresInSeconds: 86_400, dueDate: item.due_on,
             payer: { name: customer.full_name, document: customer.cpf }, idempotencyKey: `pix-automatico-${item.id}`,
             pixAutomaticAuthorizationId: authorization.remote_id,
