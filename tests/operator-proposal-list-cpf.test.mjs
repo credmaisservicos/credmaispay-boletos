@@ -58,7 +58,7 @@ test("Financeiro receives only the final two digits in the proposal drawer, for 
     assert.equal(tree.find(node => node.type === "applications-table").props.rows[0].cpf, "***.***.***-42");
     assert.equal(tree.find(node => node.type === "search-form").props["aria-label"], "Buscar solicitações");
     assert.equal(tree.find(node => node.type === "input" && node.props.type === "search").props.placeholder, "Cliente, telefone ou protocolo");
-    assert.equal(tree.some(node => node.type === "a" && node.props.href.includes("/exportar")), false);
+    assert.equal(tree.some(node => typeof node.props?.href === "string" && node.props.href.includes("/exportar")), false);
   }
 });
 
@@ -76,7 +76,7 @@ test("a sealed search remains in links without exposing its value to Financeiro"
 test("credit keeps the full CPF and the authorized proposal export", async () => {
   const { tree } = await proposalList("analyst", { ref: documents.sealDocument(customerCpf) });
   assert.equal(tree.find(node => node.type === "applications-table").props.rows[0].cpf, "000.000.000-42");
-  assert.equal(tree.some(node => node.type === "a" && node.props.href.includes("/exportar")), true);
+  assert.equal(tree.some(node => typeof node.props?.href === "string" && node.props.href.includes("/exportar")), true);
 });
 
 

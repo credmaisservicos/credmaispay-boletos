@@ -1,7 +1,7 @@
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminPagination, AdminTable, AdminTool, AdminToolbar, AdminToolSeparator, AdminWorkspace } from "@/components/operator/admin-ui";
 import { positivePage } from "@/components/list-pagination";
 import { PAYMENT_FREQUENCY_LABELS } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
@@ -14,6 +14,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { NOTIFICATION_LABELS, formatCents, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 import { BillingSavedFilters, CorrectInstallmentBoleto, IssueInstallmentBoleto, RecordInstallmentPayment, RegisterManualBoleto, ReverseInstallmentPayment } from "./operator-billing-controls";
+import { Bell, FileSpreadsheet, ReceiptText, RefreshCw, Wallet } from "lucide-react";
 import "./operator-billing.css";
 
 type Installment = { id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string; boleto_url: string | null; digitable_line: string | null; paid_method: string | null };
@@ -98,7 +99,14 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const weekTotal = sumDays(days.slice(0, 7));
 
   return <AdminScreen>
-    <AdminHeading eyebrow="Financeiro · cobrança" title="Parcelas e boletos" description="Acompanhe vencimentos, valores, boletos e registros de pagamento." actions={<><Link className="a2-button" href="/operador/financeiro">Financeiro</Link>{!summaryError && noBoleto.count > 0 && filter.key !== "sem-boleto" && <Link className="a2-button is-primary" href={hrefFor("sem-boleto", { dia: "" }) + "#parcelas"}>Ver {noBoleto.count} sem boleto</Link>}</>} />
+    <AdminToolbar eyebrow="Carteira › Cobrança" title="Parcelas e boletos" subtitle={listError ? "Total indisponível" : `${itemCount} registro(s) · ${filterLabel}`}>
+      <AdminTool primary icon={<ReceiptText />} label={summaryError ? "Sem boleto" : `Sem boleto (${noBoleto.count})`} disabled={Boolean(summaryError) || noBoleto.count === 0 || filter.key === "sem-boleto"} href={hrefFor("sem-boleto", { dia: "" }) + "#parcelas"} />
+      <AdminTool icon={<FileSpreadsheet />} label="Em lote" href="/operador/cobrancas/lote" />
+      <AdminTool icon={<Bell />} label="Avisos automáticos" href="/operador/cobrancas/lembretes" />
+      <AdminToolSeparator />
+      <AdminTool icon={<Wallet />} label="Financeiro" href="/operador/financeiro" />
+      <AdminTool icon={<RefreshCw />} label="Atualizar" href={pageHref(page) + "#parcelas"} />
+    </AdminToolbar>
     {storesError && <AdminAlert tone="warning">Não foi possível carregar as opções de loja.</AdminAlert>}
     {params.boleto && <AdminAlert tone="success">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</AdminAlert>}
     {params.baixa === "desfeita" && <AdminAlert tone="success">Baixa desfeita. O pagamento voltou a ficar em aberto.</AdminAlert>}
@@ -115,15 +123,18 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       <AdminMetric label="Sem boleto" value={summaryError ? "—" : noBoleto.count} hint="Emissão pendente ou com falha" />
       <AdminMetric label="Pagas" value={summaryError ? "—" : paid.count} hint={summaryError ? "Resumo indisponível" : formatCents(paid.cents)} />
     </AdminMetrics>
-    <AdminPanel title="Parcelas" description={filterLabel + (storeFilter ? " · " + (storeName.get(storeFilter) ?? "loja") : " · todas as lojas") + (dayFilter ? " · vencem em " + formatDay(dayFilter) : "") + " · " + (listError ? "total indisponível" : itemCount + " registro(s)")}>
-      <nav className="a2-billing-tabs" aria-label="Situação das parcelas">{FILTERS.filter((item) => item.key !== "abertas" || item.key === filter.key).map((item) => { const totals = item.bucket ? sum(item.key) : null; return <Link key={item.key} href={hrefFor(item.key) + "#parcelas"} aria-current={item.key === filter.key ? "page" : undefined}>{BILLING_FILTER_LABELS[item.key]}{totals && <span>{summaryError ? "—" : totals.count}</span>}</Link>; })}</nav>
-      <form action="/operador/cobrancas#parcelas" method="get" className="a2-billing-filters"><input type="hidden" name="filtro" value={filter.key === "cobrar" ? "" : filter.key} />
+    <AdminWorkspace filters={<><AdminPanel title="Filtros">
+      <form action="/operador/cobrancas#parcelas" method="get" className="a2-filter-box a2-billing-filters"><input type="hidden" name="filtro" value={filter.key === "cobrar" ? "" : filter.key} />
         <label className="a2-field"><span>Cliente, protocolo ou loja</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Buscar parcelas" /></label>
         <label className="a2-field"><span>Loja</span><select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
-        <label className="a2-field"><span>Vencimento</span><input type="date" name="dia" defaultValue={dayFilter} /></label><button className="a2-button is-primary" type="submit">Aplicar</button>
-        {(dayFilter || rawQuery || storeFilter || filter.key !== "cobrar") && <Link className="a2-button" href="/operador/cobrancas#parcelas">Limpar</Link>}
+        <label className="a2-field"><span>Vencimento</span><input type="date" name="dia" defaultValue={dayFilter} /></label><div className="a2-filter-actions"><Link className="a2-button is-secondary" href="/operador/cobrancas#parcelas">Limpar</Link><button className="a2-button is-primary" type="submit">Pesquisar</button></div>
       </form>
+      </AdminPanel>
+      <AdminPanel title="Filtros salvos">
       <BillingSavedFilters current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
+      </AdminPanel></>}>
+    <AdminPanel title="Parcelas" description={filterLabel + (storeFilter ? " · " + (storeName.get(storeFilter) ?? "loja") : " · todas as lojas") + (dayFilter ? " · vencem em " + formatDay(dayFilter) : "") + " · " + (listError ? "total indisponível" : itemCount + " registro(s)")}>
+      <nav className="a2-billing-tabs" aria-label="Situação das parcelas">{FILTERS.filter((item) => item.key !== "abertas" || item.key === filter.key).map((item) => { const totals = item.bucket ? sum(item.key) : null; return <Link key={item.key} href={hrefFor(item.key) + "#parcelas"} aria-current={item.key === filter.key ? "page" : undefined}>{BILLING_FILTER_LABELS[item.key]}{totals && <span>{summaryError ? "—" : totals.count}</span>}</Link>; })}</nav>
       {listError && <AdminAlert tone="danger">Não foi possível carregar as parcelas.</AdminAlert>}
       {!listError && itemCount === 0 && <AdminEmpty title="Nenhuma parcela neste filtro" description={!rawQuery && !dayFilter && !storeFilter ? "As parcelas aparecem depois que uma venda é concluída." : "Mude a situação, o dia ou a loja para ver outros registros."} action={<Link className="a2-button" href="/operador/cobrancas">Ver parcelas em aberto</Link>} />}
       {pageItems.length > 0 && <AdminTable label={"Parcelas · " + filterLabel}><thead><tr><th>Cliente / protocolo</th><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto e ações</th></tr></thead><tbody>{pageItems.map((item) => {
@@ -148,9 +159,10 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
             </div></details>
           </div></td>
         </tr>;
-      })}</tbody></AdminTable>}
+      })}</tbody><tfoot><tr><td colSpan={3}>Total da página ({pageItems.length} parcela(s))</td><td>{formatCents(pageItems.reduce((total, item) => total + item.amount_cents, 0))}</td><td colSpan={2} /></tr></tfoot></AdminTable>}
       {!listError && <AdminPagination page={page} count={itemCount} pageSize={pageSize} href={(target) => pageHref(target) + "#parcelas"} label="Páginas das parcelas" />}
     </AdminPanel>
+    </AdminWorkspace>
     <details className="a2-billing-agenda" open={Boolean(dayFilter)}><summary>Agenda de vencimentos e resumo</summary><div className="a2-billing-agenda-layout">
       <AdminPanel title="Próximos sete dias" description={(storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas") + " · selecione um dia para filtrar parcelas"}>{upcomingError ? <AdminAlert tone="warning">Não foi possível carregar a agenda.</AdminAlert> : <>
         <p className="a2-billing-total"><strong>{formatCents(weekTotal.cents)}</strong><span>a receber em {plural(weekTotal.count)}</span></p>

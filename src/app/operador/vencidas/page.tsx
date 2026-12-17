@@ -1,7 +1,7 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
-import { Handshake, Mail, MessageCircle, PhoneCall, X } from "lucide-react";
+import { CalendarClock, Download, Handshake, Mail, MessageCircle, PhoneCall, RefreshCw, TrendingDown, Wallet, X } from "lucide-react";
 import { ManualPaymentForm } from "@/components/billing/manual-payment-form";
 import { writeOffInstallment } from "@/app/actions/compliance";
 import { sendCollectionNow } from "@/app/actions/collection-send";
@@ -24,7 +24,7 @@ import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { RecoveryPanel } from "./recovery-panel";
 import { readRecoveryPeriod, readRecoveryView } from "./portfolio";
-import { AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen, AdminTable, AdminTool, AdminToolbar, AdminToolSeparator, AdminWorkspace } from "@/components/operator/admin-ui";
 import "./operator-overdue.css";
 
 const BUCKETS = [
@@ -149,8 +149,14 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
 
   return <AdminScreen>
     <div className="oo-page">
-    <AdminHeading eyebrow="Cobrança" title="Parcelas vencidas" description="Priorize o atraso, acompanhe promessas e registre os contatos feitos."
-      actions={<div className="oo-heading-actions"><Link className="a2-button is-secondary" href="/operador/financeiro">Financeiro</Link><Link className="a2-button is-secondary" href="#recuperacao">Perdas e recuperação</Link>{canFinance && <a className="a2-button is-secondary" href="/operador/vencidas/exportar">Exportar carteira</a>}</div>} />
+    <AdminToolbar eyebrow="Carteira › Cobrança" title="Parcelas vencidas" subtitle={error ? "Lista indisponível" : `${result?.total ?? 0} parcela(s) · ${bucketLabel}`}>
+      <AdminTool primary icon={<CalendarClock />} label="Cobrança de hoje" href="/operador/cobranca-hoje" />
+      {canFinance && <AdminTool icon={<Download />} label="Exportar carteira" href="/operador/vencidas/exportar" download />}
+      <AdminTool icon={<TrendingDown />} label="Perdas e recuperação" href="#recuperacao" />
+      <AdminToolSeparator />
+      <AdminTool icon={<Wallet />} label="Financeiro" href="/operador/financeiro" />
+      <AdminTool icon={<RefreshCw />} label="Atualizar" href={pageHref(page) + "#lista-vencidas"} />
+    </AdminToolbar>
     {params.baixa && <div className="info-banner" role="status">Pagamento registrado. A parcela saiu da lista.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
     {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</ErrorNote>}
@@ -165,17 +171,20 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     {params.erro === "permissao" && <ErrorNote>Só o financeiro ou um administrador faz esta ação.</ErrorNote>}
     {params.erro && !["contato", "perda", "desfazer-perda", "promessa", "permissao"].includes(params.erro) && <ErrorNote>Não foi possível dar baixa. Confira a data (até hoje), o valor recebido (entre a parcela e a parcela mais multa e juros do dia) e se a parcela ainda está em aberto.</ErrorNote>}
 
+    <AdminWorkspace filters={<><AdminPanel title="Filtros">
+        <form method="get" action="/operador/vencidas#lista-vencidas" className="a2-filter-box oo-filter-form">
+          {bucket.key !== "todas" && <input type="hidden" name="faixa" value={bucket.key} />}{params.mes && <input type="hidden" name="mes" value={recoveryPeriod.month} />}{recoveryView && <input type="hidden" name="visao" value={recoveryView} />}
+          <label className="oo-search">Cliente, protocolo ou loja<input type="search" name="q" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /></label>
+          <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <div className="a2-filter-actions"><Link className="a2-button is-secondary" href="/operador/vencidas#lista-vencidas">Limpar</Link><button className="a2-button is-primary" type="submit">Pesquisar</button></div>
+        </form>
+    </AdminPanel>
+    <AdminPanel title="Filtros salvos">
+        <OperatorListSavedFilters scope="vencidas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
+    </AdminPanel></>}>
     <div className={picked || agenda.length ? "oo-work has-side" : "oo-work"}>
       <div id="lista-vencidas" tabIndex={-1} className="oo-list-anchor"><AdminPanel title="Em atraso" description="As parcelas mais antigas aparecem primeiro." className="oo-list">
         <div className="oo-age-tabs" aria-label="Filtrar por dias de atraso">{BUCKETS.map((item) => <Link key={item.key} href={`${hrefFor(item.key)}#lista-vencidas`} aria-current={item.key === bucket.key ? "page" : undefined}>{OVERDUE_FILTER_LABELS[item.key]}</Link>)}</div>
-        <form method="get" action="/operador/vencidas#lista-vencidas" className="oo-filter-form">
-          {bucket.key !== "todas" && <input type="hidden" name="faixa" value={bucket.key} />}{params.mes && <input type="hidden" name="mes" value={recoveryPeriod.month} />}{recoveryView && <input type="hidden" name="visao" value={recoveryView} />}
-          <label className="oo-search"><span className="screen-reader-only">Buscar cliente, protocolo ou loja</span><input type="search" name="q" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /></label>
-          <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
-          <button className="a2-button is-primary" type="submit">Buscar</button>
-          {(rawQuery || storeFilter || bucket.key !== "todas") && <Link className="oo-clear" href="/operador/vencidas#lista-vencidas">Limpar filtros</Link>}
-        </form>
-        <OperatorListSavedFilters scope="vencidas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
         {error && <ErrorNote retry>Não foi possível carregar as parcelas vencidas.</ErrorNote>}
         {!error && (result?.total ?? 0) === 0 && <div className="vc-empty"><strong>{totalCount === 0 ? "Nenhuma parcela vencida" : "Nenhuma parcela neste filtro"}</strong><span>{totalCount === 0 ? "Quando uma parcela passar do vencimento sem pagamento, ela aparece aqui com os dias de atraso e o valor atualizado." : "Mude a faixa, a loja ou a busca para ver as outras parcelas."}</span>{totalCount === 0 ? <Link className="a2-button is-primary" href="/operador/cobrancas">Ver cobranças</Link> : <Link className="a2-button is-primary" href="/operador/vencidas">Limpar filtros</Link>}</div>}
@@ -242,6 +251,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         </section>}
       </aside>}
     </div>
+    </AdminWorkspace>
 
     <section className="oo-panel scroll-mt-28" id="acordos-vencidos" aria-labelledby="acordos-vencidos-titulo">
       <div className="oo-head"><div><h2 id="acordos-vencidos-titulo">Parcelas de acordo vencidas</h2><p>Todas as lojas · em aberto nos acordos ativos · {agreementCount === null ? "contagem indisponível" : `${agreementCount} parcela(s)`}</p></div></div>

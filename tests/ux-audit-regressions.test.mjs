@@ -19,7 +19,7 @@ test("dark theme and operator shell retain readable status colors and responsive
   assert.match(admin, /\.a2-queue-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(250px, 310px\);/);
   assert.match(admin, /\.a2-queue-layout \{ grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(read("src/app/operador/analise/operator-analysis.css"), /\.credit-analysis-signals/);
-  assert.match(read("src/app/operador/fila/operator-queue.css"), /\.credit-queue-page \.a2-queue-layout/);
+  assert.match(read("src/styles/erp.css"), /\.a2-workspace\.has-filters\.has-aside \{ grid-template-columns: 220px minmax\(0, 1fr\) 290px; \}/);
 });
 test("UnitGuard never releases a page of another unit: only a matching unit unblocks it, a failure offers retry or choice", () => {
   const guard = read("src/components/store/unit-guard.tsx");
@@ -173,8 +173,10 @@ test("mobile demo exposes selected details and gives the store a direct new-prop
 });
 
 test("operator queue keeps results wide and stacks controls at narrower widths", () => {
-  const page = read("src/app/operador/fila/page.tsx"), css = read("src/styles/operator-admin-v2.css");
-  assert.ok(page.indexOf("a2-queue-layout") < page.indexOf("a2-queue-results"));
+  const page = read("src/app/operador/fila/page.tsx"), css = read("src/styles/operator-admin-v2.css"), erp = read("src/styles/erp.css");
+  // ERP work area: filters on the left, the results wide in the middle, summary and controls on the right; one column below 1180 px.
+  assert.ok(page.indexOf("<AdminWorkspace filters=") < page.indexOf("a2-queue-results"));
+  assert.match(erp, /@media \(max-width: 1180px\) \{ \.a2-workspace\.has-filters, \.a2-workspace\.has-filters\.has-aside, \.a2-workspace\.has-aside \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(css, /\.a2-queue-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(250px, 310px\);/);
   assert.match(css, /\.a2-queue-layout \{ grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(css, /\.a2-queue-sidebar, \.a2-queue-bottom \{ grid-template-columns: minmax\(0, 1fr\);/);

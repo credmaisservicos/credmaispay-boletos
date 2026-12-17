@@ -15,6 +15,10 @@ const adminUi = new Proxy({
   AdminEmpty: ({ title, description, action }) => createElement("div", null, createElement("strong", null, title), description && createElement("p", null, description), action),
   AdminTable: ({ children, label }) => createElement("div", { role: "region", "aria-label": label }, createElement("table", null, children)),
   AdminAlert: ({ children }) => createElement("p", { role: "alert" }, children),
+  AdminToolbar: ({ title, subtitle, eyebrow, children }) => createElement("header", null, eyebrow && createElement("small", null, eyebrow), createElement("h1", null, title), subtitle && createElement("p", null, subtitle), children),
+  AdminTool: ({ label, href, form, disabled }) => disabled || (!href && !form) ? createElement("span", { "aria-disabled": "true" }, label) : form ? createElement("button", { type: "submit", form }, label) : createElement("a", { href }, label),
+  AdminToolSeparator: () => null,
+  AdminWorkspace: ({ filters, aside, children }) => createElement("div", null, filters, children, aside),
   AdminPagination: ({ label, page, count, pageSize, href }) => {
     const pages = Math.max(1, Math.ceil(count / pageSize));
     if (pages < 2) return null;

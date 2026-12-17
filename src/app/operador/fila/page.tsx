@@ -1,8 +1,8 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
 import { customerComparisonHref } from "@/lib/operator/customer-similarity";
 import Link from "next/link";
-import { Eye, Play, Trash2 } from "lucide-react";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { Eye, Play, Trash2, ListOrdered, RefreshCw, FileText } from "lucide-react";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen, AdminTool, AdminToolbar, AdminToolSeparator, AdminWorkspace } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { AdminQueryForm } from "@/components/operator/admin-query-form";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
@@ -113,10 +113,14 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const returnField = <input type="hidden" name="return_to" value={queueReturn} />;
   const assignOptions = <>{creditTeam.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}</option>)}</>;
   return <AdminScreen><div className="credit-queue-page">
-    <AdminHeading title="Fila de análise" description="Priorize fichas pelo tempo de espera, cliente na loja e prazo de resposta." actions={<div className="a2-option-row">
-      {canCredit && <form action={claimNextApplication}>{returnField}<AdminSubmit><Play size={14} /> Pegar próxima</AdminSubmit></form>}
-      {(openCounts.aguardando ?? 0) > 0 && <Link className="a2-button is-secondary" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}>{canCredit ? "Analisar sequência" : "Consultar sequência"}</Link>}
-    </div>} />
+    {canCredit && <form id="queue-claim" action={claimNextApplication} hidden>{returnField}</form>}
+    <AdminToolbar eyebrow="Originação › Crédito" title="Fila de análise" subtitle={result ? `${totalOpen} abertas · meta de ${target} min` : "Fila indisponível"}>
+      {canCredit && <AdminTool primary form="queue-claim" icon={<Play />} label="Pegar próxima" />}
+      <AdminTool icon={<ListOrdered />} label={canCredit ? "Analisar sequência" : "Consultar sequência"} disabled={(openCounts.aguardando ?? 0) === 0} href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`} />
+      <AdminToolSeparator />
+      <AdminTool icon={<FileText />} label="Solicitações" href="/operador/solicitacoes" />
+      <AdminTool icon={<RefreshCw />} label="Atualizar" href={currentHref} />
+    </AdminToolbar>
     {params["sem-permissao"] && <AdminAlert tone="danger">Seu papel não permite abrir aquela página. Fale com um administrador.</AdminAlert>}
     {params.meta && <AdminAlert tone="success">Meta de resposta salva.</AdminAlert>}
     {params.salvo === "1" && <AdminAlert tone="success">Filtro salvo.</AdminAlert>}
@@ -134,8 +138,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       <AdminMetric label="Respondidas no prazo" value={percent === null ? "—" : `${percent}%`} hint={percent === null ? "Sem dados suficientes" : `${onTime} de ${graded}`} />
     </AdminMetrics>
 
-    <div className="a2-queue-layout">
-      <AdminPanel title="Fichas na fila" description={result ? `${result.count} resultado(s) · prioridade, espera e prazo` : "Não foi possível carregar os resultados."} className="a2-queue-results">
+    <AdminWorkspace filters={<AdminPanel title="Filtros" className="a2-filter-panel">
         <AdminQueryForm to="/operador/fila" name="q" value={rawQuery} placeholder="Buscar cliente, CPF, protocolo ou loja" hidden={{ ...(filter.key !== "todos" ? { filtro: filter.key } : {}) }}>
           <div className="a2-queue-filters">
             <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas</option>{(storeList ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
@@ -147,6 +150,22 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             {currentHref !== "/operador/fila" && <Link href={hrefFor(filter.key)} className="a2-text-link">Limpar</Link>}
           </div>
         </AdminQueryForm>
+      </AdminPanel>} aside={<>
+        <AdminPanel title="Prazo de resposta" description={deadlineUnavailable ? "Indicadores indisponíveis." : percent === null ? "Ainda sem fichas respondidas hoje." : `${onTime} de ${graded} respostas dentro da meta hoje.`}>
+          <strong className="a2-queue-percent">{percent === null ? "—" : `${percent}%`}</strong>
+          <p className="a2-helptext">Meta: primeira resposta em {target} min. {lateCount} aguardando fora do prazo.</p>
+          <div className="a2-stat-rows"><span>Respondidas hoje <b>{decisionsError ? "—" : answered}</b></span><span>Decididas por você <b>{decisionsError ? "—" : mineToday}</b></span><span>Equipe hoje <b>{decisionsError ? "—" : teamToday}</b></span></div>
+        </AdminPanel>
+        <AdminPanel title="Controles da fila" description={pausedUntil ? `Pausada até ${pausedUntil}` : openNow ? `Atendimento hoje: ${settings?.hours_start}h–${settings?.hours_end}h` : "Fora do horário de atendimento"}>
+          {canCredit && <details className="a2-control-disclosure"><summary>Pausar ou retomar fila</summary><form action={setQueuePause}>
+            <label>Período<select name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select></label>
+            <label>Motivo (opcional)<input name="message" maxLength={200} placeholder="Ex.: pausa de almoço" /></label><AdminSubmit>Aplicar</AdminSubmit>
+          </form></details>}
+          {isAdmin && <details className="a2-control-disclosure"><summary>Meta: {target} minutos</summary><form action={saveResponseTarget}><label>Minutos<input name="minutes" type="number" min={5} max={1440} defaultValue={target} /></label><AdminSubmit>Salvar meta</AdminSubmit></form></details>}
+          {isAdmin && <form action={setAutoAssign} className="a2-switch-form">{returnField}<input type="hidden" name="enabled" value={autoAssign ? "0" : "1"} /><button type="submit" role="switch" aria-checked={autoAssign} className="a2-switch"><span>{autoAssign ? "Ativa" : "Desativada"}</span> Distribuição automática</button></form>}
+        </AdminPanel>
+    </>}>
+      <AdminPanel title="Fichas na fila" description={result ? `${result.count} resultado(s) · prioridade, espera e prazo` : "Não foi possível carregar os resultados."} className="a2-queue-results">
         <nav className="a2-filter-tabs" aria-label="Etapa da fila">{FILTERS.map((item) => <Link key={item.key} href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}<span>{result ? counts[item.key] ?? 0 : "—"}</span></Link>)}</nav>
         {storesError && <AdminAlert tone="warning">As opções de loja não carregaram.</AdminAlert>}
         {similarityError && <AdminAlert tone="warning">Os sinais de cadastros parecidos estão indisponíveis.</AdminAlert>}
@@ -201,22 +220,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         </>}
       </AdminPanel>
 
-      <aside className="a2-queue-sidebar" aria-label="Resumo e controles">
-        <AdminPanel title="Prazo de resposta" description={deadlineUnavailable ? "Indicadores indisponíveis." : percent === null ? "Ainda sem fichas respondidas hoje." : `${onTime} de ${graded} respostas dentro da meta hoje.`}>
-          <strong className="a2-queue-percent">{percent === null ? "—" : `${percent}%`}</strong>
-          <p className="a2-helptext">Meta: primeira resposta em {target} min. {lateCount} aguardando fora do prazo.</p>
-          <div className="a2-stat-rows"><span>Respondidas hoje <b>{decisionsError ? "—" : answered}</b></span><span>Decididas por você <b>{decisionsError ? "—" : mineToday}</b></span><span>Equipe hoje <b>{decisionsError ? "—" : teamToday}</b></span></div>
-        </AdminPanel>
-        <AdminPanel title="Controles da fila" description={pausedUntil ? `Pausada até ${pausedUntil}` : openNow ? `Atendimento hoje: ${settings?.hours_start}h–${settings?.hours_end}h` : "Fora do horário de atendimento"}>
-          {canCredit && <details className="a2-control-disclosure"><summary>Pausar ou retomar fila</summary><form action={setQueuePause}>
-            <label>Período<select name="minutes" defaultValue="0"><option value="0">{pausedUntil ? "Retomar agora" : "Sem pausa"}</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select></label>
-            <label>Motivo (opcional)<input name="message" maxLength={200} placeholder="Ex.: pausa de almoço" /></label><AdminSubmit>Aplicar</AdminSubmit>
-          </form></details>}
-          {isAdmin && <details className="a2-control-disclosure"><summary>Meta: {target} minutos</summary><form action={saveResponseTarget}><label>Minutos<input name="minutes" type="number" min={5} max={1440} defaultValue={target} /></label><AdminSubmit>Salvar meta</AdminSubmit></form></details>}
-          {isAdmin && <form action={setAutoAssign} className="a2-switch-form">{returnField}<input type="hidden" name="enabled" value={autoAssign ? "0" : "1"} /><button type="submit" role="switch" aria-checked={autoAssign} className="a2-switch"><span>{autoAssign ? "Ativa" : "Desativada"}</span> Distribuição automática</button></form>}
-        </AdminPanel>
-      </aside>
-    </div>
+    </AdminWorkspace>
 
     <div className="a2-queue-bottom">
       <AdminPanel title={`Aguardando a loja · ${openCounts.informacao ?? 0}`}>

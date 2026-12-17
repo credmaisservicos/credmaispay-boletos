@@ -7,7 +7,7 @@ import { ApplicationManagementMenu } from "@/components/application-management-m
 import { SignatureCard } from "@/components/store/signature-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, LifeBuoy, MessageSquare, Phone, ReceiptText, ShieldAlert } from "lucide-react";
+import { ArrowLeft, FileSearch, FileText, IdCard, LifeBuoy, ListOrdered, MessageSquare, Phone, ReceiptText, ShieldAlert, SkipForward, UserCheck } from "lucide-react";
 import { registerInstallmentBoleto, startApplicationReview } from "@/app/actions/applications";
 import { cancelApplication, cancelInstallment, cancelSale } from "@/app/actions/cancellations";
 import { writeOffInstallment } from "@/app/actions/compliance";
@@ -17,7 +17,7 @@ import { loadOperatorApplication, type OperatorApplicationDetailQuery } from "@/
 import { CancelForm } from "@/components/cancel-form";
 import { DecisionForm } from "@/components/decision-form";
 import { COMPANY_REPRESENTATION_LABEL, CompanyCreditContext, type ApprovalCompany } from "@/components/operator/company-approval";
-import { queueReturnHref, queueReturnLabel } from "@/app/operador/queue-context";
+import { queueReturnHref } from "@/app/operador/queue-context";
 import { EntryChargeCard, type EntrySale } from "@/components/billing/entry-charge-card";
 import { AgreementCard } from "@/components/billing/agreement-card";
 import { AgreementForm } from "@/components/billing/agreement-form";
@@ -58,7 +58,7 @@ import { TaskQuickAdd } from "@/components/operator/task-quick-add";
 import { NextStepCard } from "@/components/store/next-step-card";
 import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application";
 import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, installmentDisplay, waitLabel } from "@/lib/ui/labels";
-import { AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminBadge, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTool, AdminToolbar, AdminToolSeparator } from "@/components/operator/admin-ui";
 
 const DECISION_LABELS: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de informações" };
 const REQUESTED_DOCUMENT_LABELS: Record<string, string> = { ...DOCUMENT_LABELS, bank_statement: "Extratos bancários", income: "Comprovante de renda", other: "Outro documento" };
@@ -167,22 +167,28 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   return <DetailNavigation current={tab} available={tabs.map(([name]) => name)} queueReturn={queueReturn}>
     <AdminScreen>
     <div className="osd-page">
-    <div className="sd-action-row sd-back"><Link href={queueReturn} className="a2-button is-secondary"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="a2-button is-secondary">Todas as solicitações</Link>}
-      {canCredit && <div className="sd-manage"><ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/></div>}</div>
+    {canCredit && application.status === "submitted" && <form id="sd-start-review" action={startApplicationReview} hidden><input type="hidden" name="application_id" value={application.id} /></form>}
+    <AdminToolbar eyebrow={`${application.protocol} · ${store?.name ?? "Loja"}`} title={company?.legal_name ?? customer.full_name}
+      subtitle={<span className="osd-statuses"><ApplicationStatus status={application.status} />
+        {application.customer_waiting && application.status === "submitted" && <AdminBadge tone="warning">Cliente na loja</AdminBadge>}
+        {prioritized && <AdminBadge tone="info">Prioridade</AdminBadge>}
+        {assignment && <AdminBadge tone={assignment.user_id === user.id ? "success" : "neutral"}>{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</AdminBadge>}
+        <span>recebida {formatDateTime(receivedAt)} ({waitLabel(receivedAt)})</span></span>}>
+      <AdminTool icon={<ArrowLeft />} label="Voltar" href={queueReturn} />
+      <AdminToolSeparator />
+      {(inReview || waitingStore) && <AdminTool primary icon={<FileSearch />} label={waitingStore ? "Ver pendência" : "Conferir documentos"} href={analysisAnchor(waitingStore ? "pendencia" : "documentos")} />}
+      {canCredit && application.status === "submitted" && <AdminTool form="sd-start-review" icon={<UserCheck />} label="Assumir análise" />}
+      {canDecide && <AdminTool icon={<FileText />} label="Pedir documentos" href={`${tabHref("analise")}&pedir=documentos#analise`} />}
+      {canCredit && inReview && <AdminTool icon={<ListOrdered />} label="Em sequência" href={sequenceHref} />}
+      <AdminToolSeparator />
+      {!company && canCredit && <AdminTool icon={<IdCard />} label="Visão do CPF" href={cpfHref(customer.cpf)} />}
+      {nextId && <AdminTool icon={<SkipForward />} label="Próxima da fila" href={analysisHref} />}
+    </AdminToolbar>
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
 
-    <AdminHeading eyebrow={application.protocol} title={company?.legal_name ?? customer.full_name}
-      description={`${store?.name ?? "Loja"} · recebida ${formatDateTime(receivedAt)} (${waitLabel(receivedAt)})`}
-      actions={<div className="osd-statuses"><ApplicationStatus status={application.status} />
-        {application.customer_waiting && application.status === "submitted" && <AdminBadge tone="warning">Cliente na loja</AdminBadge>}
-        {prioritized && <AdminBadge tone="info">Prioridade</AdminBadge>}
-        {assignment && <AdminBadge tone={assignment.user_id === user.id ? "success" : "neutral"}>{assignment.user_id === user.id ? "Com você" : "Com outro operador"}</AdminBadge>}
-        {nextId && <Link className="a2-button is-primary" href={analysisHref}>Próxima da fila</Link>}
-        {!company && canCredit && <Link className="a2-button is-secondary" href={cpfHref(customer.cpf)}>Visão do CPF</Link>}
-      </div>} />
     <AdminPanel title="Proposta recebida" className="osd-offer-panel">
       <AdminMetrics>
         <AdminMetric label={application.proposed_cash_price_cents != null ? "Preço no crediário" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
@@ -195,9 +201,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         {tabs.map(([name, label]) => <Link key={name} className="a2-button is-secondary" href={tabHref(name)} aria-current={tab === name ? "page" : undefined}>{label}</Link>)}
       </nav>
       <div className="sd-action-row sd-actions">
-        {(inReview || waitingStore) && <Link className="a2-button is-primary" href={analysisAnchor(waitingStore ? "pendencia" : "documentos")}>{waitingStore ? "Ver pendência" : "Conferir documentos"}</Link>}
-        {canDecide && <Link className="a2-button is-secondary" href={`${tabHref("analise")}&pedir=documentos#analise`}>Pedir documentos</Link>}
-        {canCredit && application.status === "submitted" && <form action={startApplicationReview}><input type="hidden" name="application_id" value={application.id} /><button className="a2-button is-secondary" type="submit">Assumir análise</button></form>}
+        {canCredit && <div className="sd-manage"><ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/></div>}
         {(application.status !== "draft" || storeLine) && <details className="sd-options">
           <summary className="a2-button is-secondary">Mais ações <span aria-hidden="true">▾</span></summary>
           <div className="sd-action-row">

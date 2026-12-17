@@ -243,3 +243,59 @@
 .store-shell.erp-shell #conteudo .module-tabs a { padding: 4px 12px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 3px 3px 0 0; color: var(--admin-muted); background: #dfe5ed; font-size: 12.5px; }
 .store-shell.erp-shell #conteudo .module-tabs a[aria-current="page"] { margin-bottom: -1px; color: var(--admin-ink); background: #fff; font-weight: 600; }
 .store-shell.erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.module-tabs) { gap: 2px; padding: 6px 8px 0; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; background: var(--admin-head); }
+
+/* ERP action band, work area and filter column (admin-ui AdminToolbar / AdminWorkspace). */
+.a2-toolbar { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 8px; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); }
+.a2-toolbar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+.a2-toolbar-title { margin-left: auto; text-align: right; }
+.a2-toolbar-title small { display: block; color: var(--admin-muted); font-size: 11px; font-weight: 600; }
+.a2-toolbar-title h1 { margin: 0; font-size: 15px; line-height: 1.2; }
+.a2-toolbar-title p { margin: 1px 0 0; color: var(--admin-muted); font-size: 11.5px; }
+.a2-tool { display: inline-flex; min-width: 64px; flex-direction: column; align-items: center; gap: 3px; padding: 5px 7px; border: 1px solid transparent; border-radius: 4px; color: var(--admin-ink); background: transparent; font: inherit; font-size: 11.5px; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.a2-tool svg { width: 19px; height: 19px; color: var(--admin-accent); }
+.a2-tool:hover, .a2-tool:focus-visible { border-color: #b9cff5; background: #eef4ff; outline: none; }
+.a2-tool.is-primary { border-color: #b9cff5; background: #e6efff; font-weight: 600; }
+.a2-tool.is-disabled { color: #a7b0bd; cursor: not-allowed; }
+.a2-tool.is-disabled svg { color: #c3cad5; }
+.a2-tool-separator { width: 1px; height: 34px; margin: 0 5px; background: var(--admin-line-soft, #e3e8ef); }
+.a2-workspace { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; }
+.a2-workspace.has-filters { grid-template-columns: 220px minmax(0, 1fr); }
+.a2-workspace.has-aside { grid-template-columns: minmax(0, 1fr) 290px; }
+.a2-workspace.has-filters.has-aside { grid-template-columns: 220px minmax(0, 1fr) 290px; }
+.a2-workspace-main { display: grid; gap: 8px; min-width: 0; }
+.a2-workspace-filters, .a2-workspace-aside { position: sticky; top: 8px; display: grid; gap: 8px; min-width: 0; }
+.a2-filter-box { display: grid; gap: 7px; padding: 8px 10px; }
+.a2-filter-box label { display: grid; gap: 3px; color: var(--admin-muted); font-size: 11.5px; font-weight: 500; }
+.a2-filter-box .a2-filter-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+@media (max-width: 1180px) { .a2-workspace.has-filters, .a2-workspace.has-filters.has-aside, .a2-workspace.has-aside { grid-template-columns: minmax(0, 1fr); } .a2-workspace-filters, .a2-workspace-aside { position: static; } }
+@media (max-width: 680px) { .a2-toolbar { flex-direction: column-reverse; align-items: stretch; } .a2-toolbar-title { margin: 0; text-align: left; } .a2-toolbar-tools { overflow-x: auto; flex-wrap: nowrap; } }
+.erp-shell #conteudo .a2-filter-box :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { width: 100%; border: 1px solid var(--admin-line); background: #fff; padding-inline: 7px; }
+
+/* Filter column: the query form stacks its controls. */
+.erp-shell .a2-workspace-filters .a2-query-form { display: grid; gap: 7px; padding: 8px 10px; }
+.erp-shell .a2-workspace-filters .a2-query-line { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 7px; border: 1px solid var(--admin-line); border-radius: 3px; background: #fff; }
+.erp-shell .a2-workspace-filters .a2-query-line input { min-height: 0; border: 0; padding: 0; background: transparent; }
+.erp-shell .a2-workspace-filters :is(.a2-query-controls, .a2-queue-filters) { display: grid; gap: 7px; padding: 0; border: 0; background: transparent; }
+.erp-shell .a2-workspace-filters .a2-queue-filters label { min-width: 0; font-size: 11.5px; }
+.erp-shell .a2-workspace-filters .a2-queue-filters :is(select, input:not([type="checkbox"])) { height: 28px; border-radius: 3px; }
+
+/* Queue rows read as grid lines. */
+.erp-shell .a2-record-list { border: 1px solid var(--admin-line); border-radius: 3px; }
+.erp-shell .a2-queue-row { gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--admin-line-soft); }
+.erp-shell .a2-queue-row:nth-child(even) { background: #f7f9fc; }
+.erp-shell .a2-queue-row:hover { background: var(--admin-select); }
+.erp-shell .a2-queue-row.is-waiting { border-left-width: 3px; }
+.erp-shell .credit-queue-page { gap: 8px; }
+.erp-shell .credit-queue-page .a2-record-list { gap: 0; }
+.erp-shell .credit-queue-page .a2-queue-row { padding: 6px 8px; border: 0; border-bottom: 1px solid var(--admin-line-soft); border-radius: 0; box-shadow: none; }
+.erp-shell .credit-queue-page .a2-queue-row.is-waiting { border-left: 3px solid #c0291f; }
+.erp-shell .credit-queue-page :is(.a2-row-menu > summary, .a2-button) { min-height: 26px; border-radius: 3px; }
+.erp-shell .credit-queue-page .a2-bulk-bar { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--admin-line); border-radius: 3px; background: var(--admin-head); }
+.erp-shell .a2-workspace-filters form.a2-filter-box { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 7px; margin: 0; padding: 8px 10px; }
+.erp-shell .a2-workspace-filters form.a2-filter-box > :is(label, .a2-field) { width: auto; min-width: 0; max-width: none; flex: none; }
+
+/* Record pages: detail cards as ERP boxes with a grey title band. */
+.erp-shell #conteudo .detail-card { padding: 0 10px 10px; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 4px; box-shadow: none; background: var(--admin-surface); }
+.erp-shell #conteudo .detail-card > :is(h2, h3):first-child, .erp-shell #conteudo .detail-card > header:first-child { margin: 0 -10px 10px; padding: 7px 10px; border-bottom: 1px solid var(--admin-line); background: var(--admin-head); font-size: 12.5px; font-weight: 700; }
+.erp-shell #conteudo .a2-toolbar-title .osd-statuses { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+.erp-shell #conteudo .sd-bar { gap: 8px; }

@@ -53,3 +53,37 @@ export function AdminPagination({ page, count, pageSize, href, label }: { page: 
     <div><Link href={href(Math.max(1, page - 1))} aria-disabled={page === 1 || undefined} tabIndex={page === 1 ? -1 : undefined}>Anterior</Link><strong>Página {page} de {pages}</strong><Link href={href(Math.min(pages, page + 1))} aria-disabled={page === pages || undefined} tabIndex={page === pages ? -1 : undefined}>Próxima</Link></div>
   </nav>;
 }
+
+/**
+ * ERP action band: icon commands on the left, the screen title on the right.
+ * It replaces AdminHeading on ERP screens and keeps the page h1.
+ */
+export function AdminToolbar({ title, subtitle, eyebrow, children }: { title: string; subtitle?: ReactNode; eyebrow?: string; children?: ReactNode }) {
+  return <header className="a2-toolbar">
+    {children && <div className="a2-toolbar-tools" role="toolbar" aria-label={`Ações: ${title}`}>{children}</div>}
+    <div className="a2-toolbar-title">{eyebrow && <small>{eyebrow}</small>}<h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+  </header>;
+}
+
+/** One command of the action band: a link, a download or (with `form`) the submit button of a form elsewhere on the page. */
+export function AdminTool({ icon, label, href, form, primary = false, disabled = false, download = false }: { icon: ReactNode; label: string; href?: string; form?: string; primary?: boolean; disabled?: boolean; download?: boolean }) {
+  const className = `a2-tool${primary ? " is-primary" : ""}`;
+  const body = <>{icon}<span>{label}</span></>;
+  if (disabled) return <span className={`${className} is-disabled`} aria-disabled="true">{body}</span>;
+  if (form) return <button type="submit" form={form} className={className}>{body}</button>;
+  if (href && download) return <a className={className} href={href}>{body}</a>;
+  return href ? <Link className={className} href={href}>{body}</Link> : null;
+}
+
+export function AdminToolSeparator() {
+  return <span className="a2-tool-separator" aria-hidden="true" />;
+}
+
+/** ERP work area: filter column, main grid and an optional detail column. */
+export function AdminWorkspace({ filters, aside, children }: { filters?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  return <div className={`a2-workspace${filters ? " has-filters" : ""}${aside ? " has-aside" : ""}`}>
+    {filters && <aside className="a2-workspace-filters" aria-label="Filtros">{filters}</aside>}
+    <div className="a2-workspace-main">{children}</div>
+    {aside && <aside className="a2-workspace-aside" aria-label="Detalhes">{aside}</aside>}
+  </div>;
+}
