@@ -430,3 +430,21 @@
 .store-shell.erp-shell #conteudo :is(.form-panel > .form-panel-heading, .ob-card > .ob-head) { margin: 0 -12px 12px; padding: 7px 12px; border-bottom: 1px solid var(--admin-line); border-left: 3px solid #1559c9; background: var(--admin-head); }
 .store-shell.erp-shell #conteudo :is(.form-panel-heading h2, .form-panel-heading h3, .ob-head h2, .ob-head h3) { color: #0a2a5c; font-size: 13px; font-weight: 800; }
 .store-shell.erp-shell #conteudo .form-field label, .store-shell.erp-shell #conteudo .form-field > span:first-child { color: #334155; font-size: 11.5px; font-weight: 700; }
+
+/* Store finance summaries (FinanceSummary): one compact indicator strip with the UI font. */
+.store-shell.erp-shell #conteudo dl[class*="__summary"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; margin: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); }
+.store-shell.erp-shell #conteudo dl[class*="__summary"] > div[class*="__metric"] { gap: 2px; min-height: 0; padding: 8px 12px; border: 0; border-right: 1px solid var(--admin-line-soft); border-top: 3px solid transparent; border-radius: 0; box-shadow: none; background: transparent; }
+.store-shell.erp-shell #conteudo dl[class*="__summary"] > div[class*="__metric"]:first-child { border-top-color: #1559c9; }
+.store-shell.erp-shell #conteudo dl[class*="__summary"] dt { color: #5a6678; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.store-shell.erp-shell #conteudo dl[class*="__summary"] :is(dd, dd *) { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+.store-shell.erp-shell #conteudo dl[class*="__summary"] dd[class*="__value"] { color: #0a2a5c; font-size: 20px; font-weight: 800; }
+.store-shell.erp-shell #conteudo dl[class*="__summary"] dd[class*="__value"] a { color: inherit; text-decoration: none; }
+.store-shell.erp-shell #conteudo dl[class*="__summary"] dd[class*="__detail"] { color: #5a6678; font-size: 11.5px; }
+.store-shell.erp-shell #conteudo .chronicle-widget > dl[class*="__summary"] { margin: 0; border: 0; border-top: 1px solid var(--admin-line-soft); border-radius: 0; }
+
+/* Settings cards keep inner spacing; record sections become ERP folders. */
+.store-shell.erp-shell #conteudo .settings-card { padding: 12px; }
+.store-shell.erp-shell #conteudo .request-sections { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 6px 8px 0; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; background: var(--admin-head); box-shadow: none; }
+.store-shell.erp-shell #conteudo .request-sections > a { margin-bottom: -1px; padding: 5px 14px; border: 1px solid #b9cff5; border-bottom: 0; border-radius: 4px 4px 0 0; color: #1150b8; background: #e6efff; font-size: 12.5px; font-weight: 700; text-decoration: none; }
+.store-shell.erp-shell #conteudo .request-sections > a:is([aria-current], .is-active, :target) { border-color: #1150b8; color: #fff; background: #1559c9; }
+.store-shell.erp-shell #conteudo .request-sections > a:hover { background: #d3e3ff; }
