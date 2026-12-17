@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
@@ -23,7 +23,7 @@ export const contactLine = (info: LegalInfo) => [info.phone, info.email].filter(
 export function LegalPage({ title, updated, current, children }: { title: string; updated: string; current: "/termos" | "/privacidade" | "/excluir-conta"; children: ReactNode }) {
   return <main className="portal-page">
     <article className="portal-card legal-text">
-      <Link href="/" aria-label="Voltar ao site CredCompras"><Image src="/brand/credmaispay.png" alt="CredCompras" width={150} height={50} className="portal-logo" /></Link>
+      <Link href="/" aria-label="Voltar ao site CredCompras"><CredComprasIdentity size="md" /></Link>
       <h1>{title}</h1>
       <p className="form-microcopy">Última atualização: {updated}</p>
       {children}

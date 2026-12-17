@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { BULK_IMPORT_MAX_ROWS, IMPORT_COLUMN_FIELDS, IMPORT_MAX_ROWS, type ImportKind } from "@/lib/store/import-file";
 import { IMPORT_EXAMPLES, IMPORT_FIELDS_HELP, IMPORT_TEMPLATES } from "@/lib/store/import-guide";
@@ -29,7 +29,7 @@ export default function FileImportGuidePage() {
   return <div className={styles.site}>
     <header className={styles.top}>
       <Link href="/crediario-digital" aria-label="CredCompras, página inicial">
-        <Image src="/brand/credmaispay.png" alt="CredCompras" width={168} height={57} className={styles.logo} />
+        <CredComprasIdentity size="md" />
       </Link>
       <Link href="/entrar" className={styles.secondary}>Painel da loja</Link>
     </header>

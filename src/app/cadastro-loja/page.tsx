@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { StoreRegistrationForm } from "@/components/store-registration-form";
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Cadastre sua loja · CredCompras" };
 export default async function StoreSignupOpenPage({ searchParams }: { searchParams: Promise<{ enviado?: string }> }) {
   const sent = (await searchParams).enviado === "1";
   return <main className="signup-page">
-    <header className="signup-top"><Link href="/crediario-digital"><Image src="/brand/credmaispay.png" alt="CredCompras" width={150} height={50} priority /></Link></header>
+    <header className="signup-top"><Link href="/crediario-digital"><CredComprasIdentity size="md" /></Link></header>
     <div className="page-content signup-content">
       <div className="page-heading"><div><h1>Cadastre sua loja</h1>
         <p>A CredCompras confere o cadastro e envia o acesso ao responsável quando a loja for aprovada.</p></div></div>

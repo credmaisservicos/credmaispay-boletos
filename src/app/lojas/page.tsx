@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { connection } from "next/server";
 import { MapPin } from "lucide-react";
@@ -33,7 +33,7 @@ export default async function PublicStoresPage({ searchParams }: { searchParams:
     return terms.every((term) => summary.includes(term));
   });
   return <main className="capp capp-public">
-    <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredCompras" width={130} height={44} className="capp-logo-small" priority /><Link className="capp-link-button" href="/cliente">Entrar</Link></header>
+    <header className="capp-top"><CredComprasIdentity size="sm" /><Link className="capp-link-button" href="/cliente">Entrar</Link></header>
     <div className="capp-main">
       <section className="capp-hero"><h1 className="capp-hero-title">Lojas parceiras</h1><span>Escolha uma loja parceira, faça sua ficha pelo celular e pague no carnê.</span></section>
       {stores === null ? <ErrorNote retry>Não foi possível consultar as lojas parceiras.</ErrorNote> : stores.length === 0

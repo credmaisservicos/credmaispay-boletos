@@ -27,3 +27,10 @@
   border-radius: 12px;
   background: #061637;
 }
+
+.credcompras-identity.is-sm { gap: 7px; font-size: 14px; }
+.credcompras-identity.is-sm img.credcompras-mark { width: 24px; height: 24px; border-radius: 6px; }
+.credcompras-identity.is-lg { gap: 11px; font-size: 22px; letter-spacing: -.01em; }
+.credcompras-identity.is-lg img.credcompras-mark { width: 40px; height: 40px; border-radius: 10px; }
+@media print { .credcompras-identity { color: #0a1d4d; } }
+.portal-hero .credcompras-identity { color: inherit; }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { AutoRefresh } from "@/components/auto-refresh";
-import Image from "next/image";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
@@ -87,7 +87,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
   const expiredNumber = expired?.status === "ok" ? expired.data?.whatsapp ?? "" : "";
 
   if (!data) return <main className="portal-page">
-    <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="portal-logo" priority />
+    <section className="portal-card"><CredComprasIdentity size="lg" />
       {lookup?.status === "unavailable" || expired?.status === "unavailable" ? <>
         <h1>Não foi possível carregar o carnê</h1>
         <ErrorNote retry>O serviço está indisponível. Tente abrir este mesmo link novamente.</ErrorNote>
@@ -131,7 +131,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
 
   return <main className="portal-page">
     <section className="portal-card portal-hero">
-      <Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="portal-logo" priority />
+      <CredComprasIdentity size="lg" />
       <h1>{contractPending ? "Contrato da compra" : "Carnê da compra"}</h1>
       <p className="form-microcopy">Protocolo {data.protocol}</p>
       <p>Compra em <strong>{data.store_name}</strong>{data.description ? ` · ${data.description}` : ""}. {data.installment_count} parcela(s){isPaymentFrequency(data.payment_frequency) ? ` · ${PAYMENT_FREQUENCY_LABELS[data.payment_frequency].toLocaleLowerCase("pt-BR")}` : ""}, pagas à CredCompras.</p>

@@ -20,7 +20,7 @@ declare branch uuid := current_setting('qa.net.branch')::uuid; denied uuid; seen
 begin
   select array_agg(a.event_type || ':' || coalesce(a.actor_name, '-') order by a.created_at desc) into seen
   from public.network_activity(branch) a where a.event_type like 'qa.%' or a.event_type in ('document.accessed', 'contract.identity_evidence_opened');
-  if seen is distinct from array['qa.system_action:-', 'qa.operator_action:CredMaisPay', 'qa.branch_action:' || current_setting('qa.net.local') || '@example.invalid'] then
+  if seen is distinct from array['qa.system_action:-', 'qa.operator_action:CredCompras', 'qa.branch_action:' || current_setting('qa.net.local') || '@example.invalid'] then
     raise exception 'wrong activity: %', seen;
   end if;
   if (select count(*) from public.network_activity(branch, current_setting('qa.net.local')::uuid)) <> 1 then raise exception 'person filter is wrong'; end if;

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Activity, FileText, Home, WalletCards } from "lucide-react";
@@ -18,7 +18,7 @@ export function DemoShell({
   return <main className="dashboard-shell">
     <div className="dashboard-frame">
       <aside className="app-sidebar demo-sidebar">
-        <div className="sidebar-brand"><Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} priority /></div>
+        <div className="sidebar-brand"><CredComprasIdentity size="lg" /></div>
         <div className="sidebar-workspace"><span className="workspace-avatar">CP</span><span className="workspace-copy"><strong>{view === "operador" ? "CredCompras" : "Ótica Central"}</strong><small>{view === "operador" ? "Painel de operação" : "Unidade cadastrada"}</small></span></div>
         <nav className="sidebar-nav" aria-label="Navegação demonstrativa">
           <span className="sidebar-section-label">Área de trabalho</span>
@@ -34,7 +34,7 @@ export function DemoShell({
       <div className="dashboard-main">
         {description && <p className="sr-only">{description}</p>}
         <header className="topbar">
-          <Link href="/demo" className="mobile-brand" aria-label="CredCompras, início"><Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} /></Link>
+          <Link href="/demo" className="mobile-brand" aria-label="CredCompras, início"><CredComprasIdentity size="lg" /></Link>
           <div className="topbar-brand"><span className="topbar-caption">CredCompras</span><span className="topbar-divider" /><strong>{title}</strong></div>
           <div className="topbar-actions"><span className="preview-badge"><Activity size={13} aria-hidden /> Demonstração</span></div>
         </header>

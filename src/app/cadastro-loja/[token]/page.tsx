@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { connection } from "next/server";
 import { StoreRegistrationForm } from "@/components/store-registration-form";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
@@ -26,7 +26,7 @@ export default async function StoreSignupPage({ params, searchParams }: { params
   const status = (lookup?.status === "ok" ? lookup.data : null) ?? { valid: false, used: false };
 
   return <main className="signup-page">
-    <header className="signup-top"><Image src="/brand/credmaispay.png" alt="CredCompras" width={150} height={50} priority /></header>
+    <header className="signup-top"><CredComprasIdentity size="md" /></header>
     <div className="page-content signup-content">
       <div className="page-heading"><div><h1>{status.correction ? "Corrigir cadastro da loja" : "Cadastro da loja"}</h1>
         {status.valid && !status.correction && <p>Preencha os dados da loja e do responsável. Para empresas, anexe o cartão CNPJ.</p>}</div></div>

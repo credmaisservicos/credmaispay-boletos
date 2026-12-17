@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -28,7 +28,7 @@ export default async function PublicSimulatorPage({ params, searchParams }: { pa
   if (/^[A-Z2-9]{8}$/.test(code)) fichaQuery.set("indicacao", code);
   const ficha = `/ficha/${slug}${fichaQuery.size ? `?${fichaQuery}` : ""}`;
   return <main className="capp capp-public">
-    <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredCompras" width={130} height={44} className="capp-logo-small" priority /></header>
+    <header className="capp-top"><CredComprasIdentity size="sm" /></header>
     <div className="capp-main">
 
       <section className="capp-hero"><p className="capp-hero-hello">{store.status === "ok" && store.data?.name}</p><h1 className="capp-hero-title">Simule sua compra no carnê</h1><span>Os valores são estimados. A condição final depende da proposta aprovada.</span></section>

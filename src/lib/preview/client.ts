@@ -164,7 +164,7 @@ function createPreviewClient(scope: string | null, user: User, networkAdmin = fa
     storage: {
       from: () => ({
         // Fictitious materials have no file: images show the brand logo, other files open nothing.
-        getPublicUrl: (path: string) => ({ data: { publicUrl: /\.(png|jpg|webp)$/.test(path) ? "/brand/credmaispay.png" : "" } }),
+        getPublicUrl: (path: string) => ({ data: { publicUrl: /\.(png|jpg|webp)$/.test(path) ? "/brand/credcompras-512.png" : "" } }),
         createSignedUrl: async () => ({ data: null, error: PREVIEW_ERROR }),
         createSignedUploadUrl: async () => ({ data: null, error: PREVIEW_ERROR }),
         upload: async () => ({ data: null, error: PREVIEW_ERROR }),

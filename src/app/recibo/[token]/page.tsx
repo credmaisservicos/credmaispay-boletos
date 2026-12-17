@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { connection } from "next/server";
 import { CheckCircle2 } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
@@ -32,7 +32,7 @@ export default async function PaymentReceiptPage({ params }: { params: Promise<{
   return <main className="rc-page">
     <article className="rc-card" aria-labelledby="rc-title">
       <header className="rc-head">
-        <Image src="/brand/credmaispay.png" alt="CredCompras" width={150} height={50} className="rc-logo" priority />
+        <CredComprasIdentity size="md" />
         <span className="rc-status"><CheckCircle2 size={16} aria-hidden="true" /> Pagamento recebido</span>
       </header>
       <h1 id="rc-title">Comprovante de pagamento</h1>

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
@@ -85,7 +85,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
 
     <article className="carnet-document">
       <div className="carnet-brandbar">
-        <Image className="carnet-credmais-logo" src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} priority />
+        <CredComprasIdentity size="lg" />
         <div className="carnet-store-brand">
           <small>Compra realizada em</small>
           <span>{storeName}</span>

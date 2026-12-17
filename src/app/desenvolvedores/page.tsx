@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { API_COLLECTION_PATH, API_PDF_PATH, apiExample, apiGuideSections, webhookGuide } from "@/lib/store/api-guide";
 import { API_CONTRACT_PATH, API_VERSION, apiOperations } from "@/lib/store/api-openapi";
@@ -17,7 +17,7 @@ export default function DeveloperGuidePage() {
   return <div className={`${styles.site} api-developer-page`}>
     <header className={`${styles.top} api-guide-controls`}>
       <Link href="/" aria-label="CredCompras, página inicial">
-        <Image src="/brand/credmaispay.png" alt="CredCompras" width={168} height={57} className={styles.logo} />
+        <CredComprasIdentity size="md" />
       </Link>
       <nav className="api-guide-controls" aria-label="Atalhos públicos e da integração">
         <Link href="/loja/integracoes" className={styles.secondary}>Chaves da unidade</Link>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { connection } from "next/server";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
@@ -29,7 +29,7 @@ export default async function StoreSignupTrackingPage({ params, searchParams }: 
   const current = status === "approved" ? 3 : status === "pending" ? 1 : 2;
 
   return <main className="signup-page">
-    <header className="signup-top"><Link href="/crediario-digital"><Image src="/brand/credmaispay.png" alt="CredCompras" width={150} height={50} priority /></Link></header>
+    <header className="signup-top"><Link href="/crediario-digital"><CredComprasIdentity size="md" /></Link></header>
     <div className="page-content signup-content">
       <div className="page-heading"><div><h1>Acompanhar cadastro</h1>
         {result.found && <p>{result.name ? `Loja ${result.name}` : "Sua loja"} · enviado {result.submitted_at ? formatDateTime(result.submitted_at) : ""}{result.revision ? " · correção enviada" : ""}</p>}</div></div>

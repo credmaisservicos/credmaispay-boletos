@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MessageCircle, Printer } from "lucide-react";
@@ -66,7 +66,7 @@ export default async function SaleSummaryPage({ params, searchParams }: { params
     <div className="task-workspace">
       <div className="task-split request-summary-grid lv-print-block">
       <article className="sale-summary w-full min-w-0 break-words max-sm:!p-4 print:!p-0">
-        <header className="flex-wrap"><Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="sale-summary-logo max-w-full" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
+        <header className="flex-wrap"><CredComprasIdentity size="lg" /><div><strong>Resumo da compra no crediário</strong><small>{storeName} · protocolo {application.protocol} · {formatDateTime(sale.created_at)}</small></div></header>
         <dl className="sale-summary-grid">
           <div><dt>Cliente</dt><dd>{customer.full_name}</dd></div>
           <div><dt>CPF</dt><dd>{formatCpf(customer.cpf)}</dd></div>

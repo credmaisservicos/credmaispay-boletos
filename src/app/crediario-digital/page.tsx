@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowUpRight, CircleDot, Glasses, Wrench } from "lucide-react";
@@ -25,7 +25,7 @@ export default async function CrediarioDigitalPage() {
   return <div className={styles.site}>
     <header className={styles.top}>
       <Link href="/crediario-digital" aria-label="CredCompras, página inicial">
-        <Image src="/brand/credmaispay.png" alt="CredCompras" width={168} height={57} className={styles.logo} />
+        <CredComprasIdentity size="md" />
       </Link>
       <nav aria-label="Navegação principal">
         <a href="#como-funciona">Como funciona</a>

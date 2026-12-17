@@ -64,7 +64,7 @@ reset role;
 select set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',current_setting('qa.sm.user_a'),'aal','aal2')::text,true);
 set local role authenticated;
 do $$begin
-  if not exists(select 1 from public.application_document_access(current_setting('qa.sm.app')::uuid) where actor_kind='operator' and actor='CredMaisPay') then
+  if not exists(select 1 from public.application_document_access(current_setting('qa.sm.app')::uuid) where actor_kind='operator' and actor='CredCompras') then
     raise exception 'scoped audit download lost store history or operator privacy';end if;
 end $$;
 reset role;

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { connection } from "next/server";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import "@/styles/cliente-home.css";
@@ -52,7 +52,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
     <ReceiptList token={token} items={receipts.receipts} />
   </main>;
   if (!data) return <main className="portal-page">
-    <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="portal-logo" priority />
+    <section className="portal-card"><CredComprasIdentity size="lg" />
       {lookup?.status === "unavailable" ? <>
         <h1>Não foi possível carregar os pagamentos</h1>
         <ErrorNote retry>Tente abrir este mesmo link novamente. Você também pode consultar os pagamentos no app.</ErrorNote>
@@ -77,7 +77,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
 
   return <main className="portal-page">
     <section className="portal-card">
-      <Image src="/brand/credmaispay.png" alt="CredCompras" width={2170} height={725} className="portal-logo" priority />
+      <CredComprasIdentity size="lg" />
       <h1>Pagamentos da compra</h1>
       <p><strong>{data.store_name}</strong> · Protocolo {data.protocol}{data.description ? ` · ${data.description}` : ""}</p>
       <FinanceSummary label="Situação da compra" metrics={[

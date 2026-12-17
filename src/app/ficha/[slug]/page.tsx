@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
@@ -44,7 +44,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
 
   return <main className="capp capp-public">
     <StoreFormVisit slug={slug} source={ref} />
-    <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredCompras" width={130} height={44} className="capp-logo-small" priority /></header>
+    <header className="capp-top"><CredComprasIdentity size="sm" /></header>
     <div className="capp-main">
       <section className="capp-hero">
         <p className="capp-hero-hello">{logo
