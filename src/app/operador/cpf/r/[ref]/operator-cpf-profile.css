@@ -7,6 +7,7 @@
 .cpf-profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 14px; }
 .cpf-profile-main, .cpf-profile-side, .cpf-profile-columns { display: grid; align-content: start; gap: 14px; min-width: 0; }
 .cpf-profile-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cpf-profile-columns > .a2-panel { align-content: start; }
 .cpf-profile-anchor { min-width: 0; scroll-margin-top: 112px; }
 .cpf-profile-list { display: grid; gap: 8px; }
 .cpf-profile-record { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; padding: 10px 0; border-top: 1px solid var(--admin-line); color: var(--admin-ink); font-size: 12px; }

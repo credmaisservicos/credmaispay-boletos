@@ -53,7 +53,7 @@ test("alerts preserve the database total and open one exact reference with the s
     "@/components/operator/admin-ui": { AdminPagination: "AdminPagination" },
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: "analyst" } }) },
     "@/lib/operator/permissions": { operatorCan: () => false },
-    "@/lib/ui/labels": { formatCents: value => `R$ ${value}`, formatDateTime: String },
+    "@/lib/ui/labels": { formatCents: value => `R$ ${value}`, formatDateTime: String, todayInBrazil: () => "2026-11-10" },
     "@/lib/operator/reconciliation": reconciliation,
     "@/lib/operator/finance-view": { reconciliationAge: () => "recente" },
     "./operator-reconciliation-actions": {
@@ -123,6 +123,7 @@ test("finance compares the recorded charge with the reported payment only on the
   const client = {
     rpc: async (name) => ({ data: name === "operator_reconciliation_page" ? { count: 1, page: 1, items: [row] } : [], error: null }),
     from(table) {
+      if (table === "operator_expenses") return new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data: [], error: null }) : function chain() { return this; } });
       assert.equal(table, "bank_charge_history");
       const query = {
         select: () => query,
@@ -135,7 +136,7 @@ test("finance compares the recorded charge with the reported payment only on the
   const page = load("../src/app/operador/conciliacao/page.tsx", {
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: "finance" } }) },
     "@/lib/operator/permissions": { operatorCan: () => true },
-    "@/lib/ui/labels": { formatCents: value => `BRL ${value}`, formatDateTime: String },
+    "@/lib/ui/labels": { formatCents: value => `BRL ${value}`, formatDateTime: String, todayInBrazil: () => "2026-11-10" },
     "@/lib/operator/reconciliation": reconciliation,
     "@/lib/operator/finance-view": { reconciliationAge: () => "recente" },
     "./operator-reconciliation-actions": {

@@ -13,6 +13,9 @@
 .acc-facts dd { margin: 0; font-size: 15px; font-weight: 700; text-align: right; }
 
 /* Form: one checkbox, the name (already filled in the app), one big button. */
+.acc-more summary { padding: 4px 0; color: var(--acc-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+.acc-more summary:focus-visible { outline: 3px solid var(--acc-ink); outline-offset: 2px; }
+.acc-more[open] summary { margin-bottom: 4px; }
 .acc-form { display: grid; gap: 12px; }
 .acc-identity { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--acc-line); border-radius: 14px; background: var(--acc-soft); }
 .acc-identity h4, .acc-identity p { margin: 0; }

@@ -138,10 +138,9 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       {data.sale_status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos abaixo.</p>}
       {paymentReviewPending && <p className="status-explainer" role="status">Comprovante em verificação. Os pagamentos estão pausados até a loja concluir a conferência.</p>}
       {paymentUpdatePending && <p className="status-explainer" role="status">Estamos atualizando suas cobranças. Aguarde alguns minutos antes de tentar pagar novamente.</p>}
-      {contractPending && <>
-        <p className="status-explainer">{contract?.identity_required ? "São dois passos: confirmar sua identidade e aceitar o contrato." : "Confira os valores, leia o termo e aceite o contrato."} Depois, este mesmo link mostra as parcelas.</p>
-        <div className="inline-actions"><a href="#contrato" className="button-primary">{identity === "collect" || identity === "retry" ? "Confirmar identidade" : identity === null || identity === "ready" ? "Revisar e aceitar contrato" : "Revisar contrato"}</a></div>
-      </>}
+      {contractPending && <p className="status-explainer">{contract?.identity_required
+        ? identity === "collect" || identity === "retry" ? "Passo 1 de 2: confirme sua identidade logo abaixo." : "Passo 2 de 2: confira os valores e aceite o contrato logo abaixo."
+        : "Confira os valores e aceite o contrato logo abaixo."} Depois, este mesmo link mostra as parcelas.</p>}
       {!canPay && data.sale_status === "active" && !contractPending && <p className="status-explainer" role="status">Aguarde a confirmação do contrato para liberar os pagamentos desta compra.</p>}
       {canPay && !paymentsPaused && !justAccepted && <div className="inline-actions">
         {entryPending ? <a className="button-primary" href="#entrada">{data.entry_pix && !expiredPix ? "Ver pagamento da entrada" : "Ver situação da entrada"}</a>
@@ -168,9 +167,7 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
 
     {contract && contract.status !== "cancelled" && <section className="portal-card" id="contrato" tabIndex={-1}>
       <h2>{contract.status === "accepted" ? "Contrato assinado" : "Termo de aceite da compra"}</h2>
-      {contract.status === "accepted"
-        ? contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {formatDateTime(contract.accepted_at)}{Number.isInteger(contract.version) && ` · Versão ${contract.version}`}.</p>
-        : <p>Confira os valores, leia o termo completo e confirme seu aceite. Este documento formaliza a compra e o crédito.</p>}
+      {contract.status === "accepted" && contract.accepted_at && <p className="sale-complete-note !m-0"><CheckCircle2 size={16} aria-hidden /> Aceito em {formatDateTime(contract.accepted_at)}{Number.isInteger(contract.version) && ` · Versão ${contract.version}`}.</p>}
       {contract.status === "pending" && <ContractBrief facts={{
         cashPriceCents: contract.cash_price_cents,
         saleCents: data.sale_amount_cents, entryCents: data.entry_cents, count: data.installment_count, totalInstallmentsCents: data.installments.reduce((sum, item) => sum + item.amount_cents, 0),

@@ -28,21 +28,25 @@ export function ContractBrief({ facts, accepted = false }: { facts: ContractFact
       <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>
     </p>
     <dl className="acc-facts">
-      {facts.cashPriceCents != null && <>
-        <div><dt>Preço à vista</dt><dd className="sensitive-value">{money(facts.cashPriceCents)}</dd></div>
-        <div><dt>Comissão incluída no preço</dt><dd className="sensitive-value">{money(facts.saleCents - facts.cashPriceCents)}</dd></div>
-      </>}
-      <div><dt>{facts.cashPriceCents != null ? "Preço no crediário antes dos juros" : "Valor da compra"}</dt><dd className="sensitive-value">{money(facts.saleCents)}</dd></div>
-      {facts.entryCents > 0 && <div><dt>Entrada</dt><dd className="sensitive-value">{money(facts.entryCents)}</dd></div>}
       <div><dt>Parcelas{facts.frequency ? ` (${facts.frequency.toLocaleLowerCase("pt-BR")})` : ""}</dt><dd><span className="sensitive-value">{money(facts.totalInstallmentsCents)}</span> em {facts.count}</dd></div>
-      {facts.firstDue && <div><dt>Primeiro vencimento</dt><dd>{dayLong(facts.firstDue)}</dd></div>}
-      {facts.lastDue && facts.count > 1 && <div><dt>Último vencimento</dt><dd>{dayLong(facts.lastDue)}</dd></div>}
+      {facts.firstDue && <div><dt>Vencimentos</dt><dd>{dayLong(facts.firstDue)}{facts.lastDue && facts.count > 1 ? ` até ${dayLong(facts.lastDue)}` : ""}</dd></div>}
       <div><dt>Total a pagar</dt><dd className="sensitive-value">{money(facts.entryCents + facts.totalInstallmentsCents)}</dd></div>
-      {extra > 0 && <div><dt>Acréscimo do parcelamento</dt><dd className="sensitive-value">{money(extra)}</dd></div>}
       {facts.feeBps !== undefined && <div><dt>Se atrasar</dt><dd>multa de {percent(facts.feeBps)} + juros de {percent(facts.interestBps ?? 0)} ao mês</dd></div>}
     </dl>
-    {!standardSchedule && <p className="acc-note">Confira o valor e a data de cada parcela no termo completo.</p>}
-    <p className="acc-note">Confira no termo as taxas, o custo do parcelamento e as condições de pagamento antecipado.</p>
+    {/* Price composition stays one tap away: visible before the acceptance, out of the main reading path. */}
+    <details className="acc-more">
+      <summary>Como chegamos a esse valor</summary>
+      <dl className="acc-facts">
+        {facts.cashPriceCents != null && <>
+          <div><dt>Preço à vista</dt><dd className="sensitive-value">{money(facts.cashPriceCents)}</dd></div>
+          <div><dt>Comissão incluída no preço</dt><dd className="sensitive-value">{money(facts.saleCents - facts.cashPriceCents)}</dd></div>
+        </>}
+        <div><dt>{facts.cashPriceCents != null ? "Preço no crediário antes dos juros" : "Valor da compra"}</dt><dd className="sensitive-value">{money(facts.saleCents)}</dd></div>
+        {facts.entryCents > 0 && <div><dt>Entrada</dt><dd className="sensitive-value">{money(facts.entryCents)}</dd></div>}
+        {extra > 0 && <div><dt>Acréscimo do parcelamento</dt><dd className="sensitive-value">{money(extra)}</dd></div>}
+      </dl>
+    </details>
+    <p className="acc-note">{standardSchedule ? "" : "O valor e a data de cada parcela estão no termo. "}Taxas, custo do parcelamento e pagamento antecipado estão no termo completo.</p>
   </section>;
 }
 

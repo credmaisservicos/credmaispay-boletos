@@ -70,7 +70,7 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
   }
   const identityRequired = !["not_required", "ready"].includes(identityStatus);
   return <form onSubmit={submit} className="acc-form" aria-busy={busy}>
-    <div className="acc-form-heading"><h3>Confirme seu aceite</h3><p>Leia o termo, confira seu nome e confirme se estiver de acordo.</p></div>
+    <div className="acc-form-heading"><h3>Confirme seu aceite</h3></div>
     {identityStatus === "checking" && <p className="acc-note" role="status">Verificando se este contrato precisa de confirmação facial…</p>}
     {identityStatus === "collect" && <div className="acc-identity"><h4>Confirme sua identidade com a câmera</h4><p>Usaremos o documento que você já enviou na ficha. Não é necessário enviá-lo novamente.</p><CaptureForm token="" sessionContract={{ saleId }} onSessionStatus={setIdentityStatus} /></div>}
     {identityStatus === "pending_review" && <p className="acc-error" role="status">Recebemos sua facial. A conferência está em análise; o aceite ficará disponível quando ela for concluída.</p>}

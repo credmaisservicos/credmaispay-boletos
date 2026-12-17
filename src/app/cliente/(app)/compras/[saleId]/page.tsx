@@ -118,9 +118,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
   const paidList = paymentListHref({ status: "pagos", purchase: saleId });
   const contractBlock = purchase.contract && <details className="capp-card capp-fold" id="contrato" open={contractPending}>
         <summary><FileSignature size={18} aria-hidden /><span>{contractPending ? "Ler e aceitar contrato" : "Ver contrato"}</span>{purchase.contract.status === "accepted" && <span className="capp-pill is-good">Aceito</span>}<ChevronRight size={17} aria-hidden /></summary><div className="capp-fold-body">
-        {purchase.contract.status === "accepted"
-          ? purchase.contract.accepted_at && <p className="capp-muted"><CheckCircle2 size={14} className="inline" aria-hidden /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at))}.</p>
-          : contractPending && <p className="capp-muted">Confira o valor e as condições. Depois de ler o contrato completo, confirme o aceite para liberar os pagamentos.</p>}
+        {purchase.contract.status === "accepted" && purchase.contract.accepted_at && <p className="capp-muted"><CheckCircle2 size={14} className="inline" aria-hidden /> Você aceitou em {dayLong(localDay(purchase.contract.accepted_at))}.</p>}
         {!contractText?.body && <><p className="capp-muted" role="status">Não foi possível carregar o contrato.</p><ReloadButton /></>}
         {contractText?.body && <>
         <ContractBrief facts={facts} accepted={purchase.contract.status === "accepted"} />

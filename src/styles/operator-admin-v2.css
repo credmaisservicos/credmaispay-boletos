@@ -818,3 +818,6 @@ html:not([data-theme="dark"]) .admin-console {
 /* One primary action per page heading: the marked one, otherwise the last. */
 .admin-console .a2-heading-actions:has(> .is-primary) > .a2-button:not(.is-primary, .is-secondary, .is-quiet),
 .admin-console .a2-heading-actions:not(:has(> .is-primary)) > .a2-button:not(:last-child, .is-secondary, .is-quiet) { border-color: var(--admin-line); color: var(--admin-ink); background: var(--admin-surface); }
+
+/* Operator-only checkbox in the support reply form (the store CSS is not loaded here). */
+.admin-console .support-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }

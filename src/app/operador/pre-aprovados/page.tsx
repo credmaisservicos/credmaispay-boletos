@@ -105,7 +105,7 @@ export default async function PreapprovalsPage({ searchParams }: { searchParams:
     </AdminPanel>
     <AdminPanel className="opa-filter-panel" title="Ofertas" description={`${total} registro(s) · página ${page} de ${totalPages}`}>
       <nav className="opa-tabs" aria-label="Situação das ofertas">{(Object.keys(FILTERS) as Filter[]).map(key => <Link key={key} href={href({ filtro: key })} aria-current={filter === key ? "page" : undefined}>{FILTERS[key]}</Link>)}</nav>
-      <form className="opa-search" action="/operador/pre-aprovados" method="get">{filter !== "active" && <input type="hidden" name="filtro" value={filter} />}<label>Buscar por nome ou CPF<input name="q" value={q} maxLength={100} placeholder="Digite um nome ou CPF" /></label><button className="a2-button is-primary" type="submit">Buscar</button>{(q || ref) && <Link className="a2-button" href={`/operador/pre-aprovados${filter !== "active" ? `?filtro=${filter}` : ""}`}>Limpar</Link>}</form>
+      <form className="opa-search" action="/operador/pre-aprovados" method="get">{filter !== "active" && <input type="hidden" name="filtro" value={filter} />}<label>Buscar por nome ou CPF<input name="q" defaultValue={q} maxLength={100} placeholder="Digite um nome ou CPF" /></label><button className="a2-button is-primary" type="submit">Buscar</button>{(q || ref) && <Link className="a2-button" href={`/operador/pre-aprovados${filter !== "active" ? `?filtro=${filter}` : ""}`}>Limpar</Link>}</form>
     </AdminPanel>
     <form id="pa-bulk" />
     {!error && rows.length === 0 ? <AdminEmpty title={page > 1 ? "Esta página não tem ofertas" : `Nenhuma oferta neste filtro${q ? " para esta busca" : ""}`} />
