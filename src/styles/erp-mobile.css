@@ -1,0 +1,26 @@
+/* ERP identity for the phone apps (customer and street team): navy header, square boxes with a grey title band,
+   bordered lists and compact controls. Loaded last by both layouts; dark and contrast themes keep their own colors. */
+
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp {
+  --c-bg: #e9edf2; --c-card: #fff; --c-line: #c9d1dc; --c-ink: #1b2433; --c-muted: #5a6678; --c-brand: #1559c9; --c-soft: #eef2f7;
+  background: var(--c-bg);
+}
+
+.capp .capp-top { color: #fff; background: #0a2a5c; border-bottom: 0; }
+.capp .capp-top :is(a, button, .capp-link-button) { color: #fff; border-color: #2a4d86; background: transparent; }
+
+.capp #conteudo :is(.capp-card, .capp-section, .capp-list, .capp-finance-section) { border: 1px solid var(--c-line); border-radius: 4px; box-shadow: none; }
+.capp #conteudo :is(.capp-card-head, .capp-section-head, .capp-finance-feature-head) { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--c-line); background: var(--c-soft); font-size: var(--c-text-sm); font-weight: 700; }
+.capp #conteudo .capp-row { border: 0; border-bottom: 1px solid #e3e8ef; border-radius: 0; box-shadow: none; }
+.capp #conteudo .capp-row:last-child { border-bottom: 0; }
+.capp #conteudo .capp-row-icon { border-radius: 4px; }
+.capp #conteudo .capp-button { min-height: 44px; border-radius: 4px; }
+.capp #conteudo :is(.capp-pill, .capp-chip) { border-radius: 3px; font-weight: 700; }
+.capp #conteudo :is(.capp-title, .capp-page-heading h1) { letter-spacing: -.01em; }
+.capp #conteudo :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { border-color: var(--c-line); border-radius: 4px; }
+.capp .capp-nav { border-top: 1px solid var(--c-line); background: #fff; }
+.capp .capp-nav [aria-current="page"] { color: var(--c-brand); font-weight: 700; }
+.capp .capp-top .credcompras-identity { color: #fff; }
+.capp .capp-top .theme-picker select { color: #fff; background: transparent; border-color: #2a4d86; }
+.capp #conteudo .ob-card { border: 1px solid var(--c-line); border-radius: 4px; box-shadow: none; }
+.capp #conteudo .ob-btn { border-radius: 4px; }
