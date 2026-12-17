@@ -126,7 +126,7 @@ try {
   const finPage = await page(`/operador/solicitacoes/${appA.id}`, finance.session);
   check("financeiro não vê o botão de gerar link", !finPage.includes("Gerar link de captura") && !finPage.includes("Gerar novo link"));
   const custPage = await page(`/identidade/${token}`);
-  check("página do cliente abre com o token e não mostra dados da proposta", custPage.includes("Conferir sua identidade") && custPage.includes("Autorizo a CredMaisPay") && !custPage.includes("Cliente QA") && !custPage.includes("900,00"));
+  check("página do cliente abre com o token e não mostra dados da proposta", custPage.includes("Conferir sua identidade") && custPage.includes("Autorizo a CredCompras") && !custPage.includes("Cliente QA") && !custPage.includes("900,00"));
   check("token forjado: página diz que o link não é válido", (await page(`/identidade/${newToken()}`)).includes("não é válido"));
   const head = await fetch(`${BASE}/identidade/${token}`);
   check("página não é indexável nem guardada em cache e libera só a câmera própria", /noindex/.test(head.headers.get("x-robots-tag") ?? "") && /no-store/.test(head.headers.get("cache-control") ?? "") && /camera=\(self\)/.test(head.headers.get("permissions-policy") ?? ""));

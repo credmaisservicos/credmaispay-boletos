@@ -36,7 +36,7 @@ export type CapacityInput = {
   statementMonths: string[];
   declaredIncomeCents: number | null;
   declaredExpenses: DeclaredExpense[];
-  /** Monthly equivalent of active CredMaisPay installments, from the system (not from the bank lines). */
+  /** Monthly equivalent of active CredCompras installments, from the system (not from the bank lines). */
   internalMonthlyCents: number;
   customerName: string;
   adjustments: Adjustment[];
@@ -130,7 +130,7 @@ function classify(line: StatementLine, customerName: string): Omit<ClassifiedLin
   // A company name (e.g. "INVESTIMENTO ...") proves no own account: only the bank's own description counts, and a doubt stays visible.
   if (hit(bank, ["MESMA TITULARIDADE", "TRANSF PROPRIA", "ENTRE CONTAS", "CONTA PROPRIA"])) return excluded("own_transfer", "Movimento entre contas próprias, pelo texto do banco.");
   if (isOwn(key, customerName) || hit(bank, ["APLICACAO", "RESGATE", "APLIC AUTOMATICA"])) return excluded("own_transfer", "Parece movimento próprio ou aplicação; confirme.", true);
-  if (hit(text, ["CREDMAIS", "CREDMAISPAY", "AGIL"])) return excluded("internal", "Obrigação interna: entra pela base da CredMaisPay, não pelo extrato.");
+  if (hit(text, ["CREDMAIS", "CREDMAISPAY", "AGIL"])) return excluded("internal", "Obrigação interna: entra pela base da CredCompras, não pelo extrato.");
   if (line.direction === "in") {
     if (hit(text, LOAN_CREDIT)) return excluded("loan_credit", "Crédito de empréstimo não é renda.", true);
     if (hit(text, SALARY)) return { kind: "salary", treatment: "income", category: null, uncertain: false, reason: "Salário ou benefício pelo texto do lançamento." };

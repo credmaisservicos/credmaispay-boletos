@@ -25,7 +25,7 @@ import "@/app/loja/equipe/equipe.css";
 import { StoreActivity, StoreNumbers, StorePending, type MonthRow, type Pending } from "./store-panel";
 import "./network-team.css";
 
-export const metadata: Metadata = { title: "Administração das lojas · CredMaisPay" };
+export const metadata: Metadata = { title: "Administração das lojas · CredCompras" };
 
 type Unit = { store_id: string; name: string; is_head_office: boolean; active: boolean; neighborhood?: string | null; city: string | null; state: string | null };
 type Grant = NonNullable<TeamUnitOption["grant"]> & { store_id: string; active: boolean };
@@ -47,7 +47,7 @@ const errors: Record<string, string> = {
   permissoes: "Confira o perfil e as permissões escolhidas.",
   reenvio: "Não foi possível reenviar o convite. Confira se continua pendente e aguarde um minuto entre tentativas.",
   "outra-rede": "Esta pessoa também trabalha em uma loja fora da sua rede, então a conta dela não pode ser bloqueada nem desconectada por aqui. Use Remover para tirar o acesso às suas unidades.",
-  situacao: "Este bloqueio foi feito pela unidade ou pela CredMaisPay. Fale com a CredMaisPay para reativar esta pessoa.",
+  situacao: "Este bloqueio foi feito pela unidade ou pela CredCompras. Fale com a CredCompras para reativar esta pessoa.",
   senha: "Não foi possível enviar o link. A pessoa precisa estar ativa e já ter aceitado o convite. Entre um envio e outro, aguarde um minuto.",
   "senha-envio": "O envio do e-mail falhou. Aguarde um minuto e tente de novo.",
   unidades: "Selecione uma ou mais unidades da rede.",
@@ -126,7 +126,7 @@ function MemberCard({ member, control, units, readOnly, openUnit }: { member: Me
       <div className="tm-name"><h3>{identity}</h3><span className={`unit-chip ${status.color}`}>{status.label}</span></div>
       {member.display_name && member.email && <p>{member.email}</p>}
       <p>{member.status === "pending" ? "Convite enviado. Ainda não entrou." : control?.last_sign_in_at ? `Último acesso ${formatDateTime(control.last_sign_in_at)}` : control ? "Ainda não entrou" : "Último acesso indisponível"}</p>
-      {!working && control && !control.blocked_here && !member.can_grant && <p>Bloqueado pela unidade ou pela CredMaisPay. Fale com a CredMaisPay para reativar.</p>}
+      {!working && control && !control.blocked_here && !member.can_grant && <p>Bloqueado pela unidade ou pela CredCompras. Fale com a CredCompras para reativar.</p>}
       {elsewhere.length > 0 && <p>Também trabalha em: {elsewhere.map(({ label }) => label).join(", ")}.</p>}
       {control?.works_outside && <p>Também trabalha fora da sua rede.</p>}
     </div>
@@ -263,7 +263,7 @@ export default async function NetworkTeamPage({ searchParams }: { searchParams: 
       {current && <section className="units-panel nt-unit" aria-labelledby="unit-title">
         <div><span className="unit-chip">{current.is_head_office ? "Matriz" : "Filial"}</span><h2 id="unit-title">{current.neighborhood || current.name}</h2>
           <p>{[current.name, [current.city, current.state].filter(Boolean).join("/")].filter(Boolean).join(" · ")}</p>
-          <p>{current.active ? people(current.store_id) : "Loja inativa. Fale com a CredMaisPay para reativar."}</p></div>
+          <p>{current.active ? people(current.store_id) : "Loja inativa. Fale com a CredCompras para reativar."}</p></div>
         {current.active && <div className="nt-actions">
           <Link className="button-secondary" href="/unidades/dados">Editar telefone e e-mail</Link>
           <UnitSelectButton unitId={current.store_id} className="button-secondary">Abrir Balcão desta loja</UnitSelectButton>

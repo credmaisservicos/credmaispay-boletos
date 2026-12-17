@@ -47,10 +47,10 @@ export default async function StoreMaterialsPage({ searchParams }: { searchParam
     {!link && <ErrorNote retry>O link da ficha e o ramo da loja não puderam ser confirmados. As legendas serão copiadas sem o link da loja; confira antes de publicar.</ErrorNote>}
     {error ? <ErrorNote retry>Não foi possível carregar os materiais de divulgação.</ErrorNote> : <>{!visible.length && <section className="queue-empty">{q || group || kind
       ? <EmptyGuide title="Nenhum material neste filtro" text="Tente outra palavra, outro grupo ou outro formato." guide="materiais"><Link className="chronicle-button" data-primary href="/loja/materiais">Limpar filtros</Link></EmptyGuide>
-      : <EmptyGuide title="A biblioteca ainda está vazia" text="A CredMaisPay publica aqui posts, banners e cartazes para a sua loja. Enquanto isso, divulgue o link e o QR da ficha." guide="materiais" steps={[
+      : <EmptyGuide title="A biblioteca ainda está vazia" text="A CredCompras publica aqui posts, banners e cartazes para a sua loja. Enquanto isso, divulgue o link e o QR da ficha." guide="materiais" steps={[
         { label: "Divulgue o link da ficha online", hint: "QR code, WhatsApp e cartaz para imprimir", href: "/loja/divulgacao" },
         ...(canPrintLabels ? [{ label: "Imprima etiquetas com a parcela", hint: "O preço no crediário na prateleira", href: "/loja/etiquetas" }] : []),
-        { label: "Peça um material para o seu ramo", hint: "Abra um chamado para a CredMaisPay", href: "/loja/suporte?novo=1#novo" },
+        { label: "Peça um material para o seu ramo", hint: "Abra um chamado para a CredCompras", href: "/loja/suporte?novo=1#novo" },
       ]} />}</section>}{sections.map(name => <section key={name} className="materials-group"><h2>{name}</h2><div className="materials-library">{visible.filter(item => item.category.name === name).map(({ material }) => <MaterialCard chronicle key={material.id} material={material} share={link ? `Faça sua ficha: ${link}` : undefined} url={bucket.getPublicUrl(material.object_path).data.publicUrl} downloadUrl={bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl} />)}</div></section>)}<ListPagination page={page} count={filtered.length} pageSize={pageSize} href={href} label="Páginas de materiais" /></>}
   </div>;
 }

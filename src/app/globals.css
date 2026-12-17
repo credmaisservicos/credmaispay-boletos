@@ -777,7 +777,7 @@ a[aria-disabled="true"] { pointer-events: none; opacity: .5; }
   .decision-choice { grid-template-columns: 1fr; }
 }
 
-/* Carnet: CredMaisPay beneficiary plus selling store, customer and product. */
+/* Carnet: CredCompras beneficiary plus selling store, customer and product. */
 .carnet-parties { grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .9fr); }
 @media (max-width: 700px) { .carnet-parties { grid-template-columns: 1fr 1fr; } }
 @media print { .carnet-parties { grid-template-columns: .9fr 1.2fr .9fr .9fr; } }
@@ -1749,7 +1749,6 @@ html[data-theme="dark"] .rail-button[aria-current="page"] { background: #393939;
 html[data-theme="dark"] :is(.analysis-facts div, .capp-grid > div, .capp-doc-list a, .sale-summary-grid div, .grid-soft, .capp-pay-note, .capp-contract, .counter-contract, .capp-contract-summary) { background: var(--surface-soft); color: var(--ink); }
 html[data-theme="dark"] :is(.info-banner) { background: #212121; color: #dfdfdf; border-color: #3f3f3f; }
 html[data-theme="dark"] .capp-hero { box-shadow: none; }
-html[data-theme="dark"] img[src*="credmaispay.png"]:where(:not(.auth-page *)) { filter: brightness(1.8) saturate(.9); }
 html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img, .sidebar-brand img) { padding: 5px; border-radius: 8px; background: #fff; filter: none; }
 
 html[data-theme="contrast"] :is(.detail-card, .panel, .metric-card, .capp-card, .capp-row, .capp-pay, .button-secondary, input, select, textarea, .filter-chip):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .store-shell .theme-picker > select)) { border: 2px solid #000 !important; color: #000; }

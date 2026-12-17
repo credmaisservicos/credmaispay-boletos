@@ -1,6 +1,6 @@
 .a2-contact-current { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
 .a2-contact-current div { display: grid; gap: 4px; padding: 12px; border-radius: 9px; background: var(--admin-soft); }
-.a2-contact-current dt { color: var(--admin-muted); font-size: 11px; }
+.a2-contact-current dt { color: var(--admin-muted); font-size: 13.5px; }
 .a2-contact-current dd { margin: 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
 .a2-contact-controls { display: grid; gap: 14px; margin-top: 14px; }
 .a2-contact-start, .a2-contact-confirm { display: grid; justify-items: start; gap: 11px; }
@@ -13,6 +13,6 @@
 .a2-contact-history > summary { cursor: pointer; font-weight: 650; }
 .a2-contact-history ol { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
 .a2-contact-history li { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 9px; }
-.a2-contact-history small, .a2-contact-history p { color: var(--admin-muted); font-size: 11px; }
+.a2-contact-history small, .a2-contact-history p { color: var(--admin-muted); font-size: 13.5px; }
 .a2-contact-history p { margin: 3px 0 0; overflow-wrap: anywhere; }
 @media (max-width: 580px) { .a2-contact-current { grid-template-columns: minmax(0, 1fr); } }

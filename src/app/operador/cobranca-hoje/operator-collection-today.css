@@ -1,52 +1,52 @@
 .a2-collection-bulk { position: relative; }
 .a2-collection-bulk > form { position: absolute; z-index: 5; top: calc(100% + 5px); right: 0; display: grid; width: min(360px, calc(100vw - 32px)); gap: 10px; padding: 14px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); box-shadow: 0 8px 22px #1219271f; }
-.a2-collection-bulk p, .a2-collection-bulk fieldset { margin: 0; font-size: 11px; }
+.a2-collection-bulk p, .a2-collection-bulk fieldset { margin: 0; font-size: 13.5px; }
 .a2-collection-bulk fieldset { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border: 1px solid var(--admin-line); border-radius: 7px; }
-.a2-collection-bulk fieldset label, .a2-collection-confirm { display: flex; align-items: center; gap: 7px; font-size: 11px; }
+.a2-collection-bulk fieldset label, .a2-collection-confirm { display: flex; align-items: center; gap: 7px; font-size: 13.5px; }
 .a2-collection-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 11px; border-bottom: 1px solid var(--admin-line); }
-.a2-collection-tabs a { display: inline-flex; min-height: 32px; align-items: center; gap: 7px; padding: 0 8px; border-radius: 6px; color: var(--admin-muted); font-size: 10px; text-decoration: none; }
+.a2-collection-tabs a { display: inline-flex; min-height: 32px; align-items: center; gap: 7px; padding: 0 8px; border-radius: 6px; color: var(--admin-muted); font-size: 12.5px; text-decoration: none; }
 .a2-collection-tabs a[aria-current="page"] { color: var(--admin-ink); background: var(--admin-canvas); font-weight: 700; }
 .a2-collection-tabs span { color: inherit; font-variant-numeric: tabular-nums; }
 .a2-collection-filters { display: grid; grid-template-columns: minmax(200px, 1.5fr) minmax(150px, 1fr) minmax(130px, .8fr) auto auto; align-items: end; gap: 9px; padding-block: 12px; }
-.a2-collection-filters .a2-field :is(input, select), .a2-collection-offer-actions .a2-field input { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 11px; }
+.a2-collection-filters .a2-field :is(input, select), .a2-collection-offer-actions .a2-field input { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 13.5px; }
 .a2-collection-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: collection; }
 .a2-collection-list > li { min-width: 0; padding: 12px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); }
 .a2-collection-list > li.is-broken-promise { border-left: 3px solid #bd403b; }
 .a2-collection-main { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.a2-collection-rank { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 6px; color: var(--admin-muted); background: var(--admin-canvas); font-size: 10px; font-weight: 700; }
+.a2-collection-rank { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 6px; color: var(--admin-muted); background: var(--admin-canvas); font-size: 12.5px; font-weight: 700; }
 .a2-collection-main > div:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
 .a2-collection-main > div:nth-child(2) a { color: var(--admin-ink); text-decoration: none; }
 .a2-collection-main > div:nth-child(2) a:hover { text-decoration: underline; }
 .a2-collection-main > div:nth-child(2) strong { font-size: 13px; }
-.a2-collection-main small, .a2-collection-offers small { color: var(--admin-muted); font-size: 10px; line-height: 1.45; }
+.a2-collection-main small, .a2-collection-offers small { color: var(--admin-muted); font-size: 12.5px; line-height: 1.45; }
 .a2-collection-amount { display: grid; justify-items: end; gap: 5px; }
 .a2-collection-amount > strong { font-size: 16px; font-variant-numeric: tabular-nums; }
 .a2-collection-actions, .a2-collection-doc-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0 36px; }
 .a2-collection-actions .a2-button, .a2-collection-doc-links .a2-button { min-height: 32px; }
 .a2-collection-contact, .a2-manual-payment { position: relative; }
-.a2-collection-contact > summary, .a2-manual-payment > summary { min-height: 32px; display: inline-flex; align-items: center; padding: 0 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font-size: 10px; font-weight: 650; cursor: pointer; list-style: none; }
+.a2-collection-contact > summary, .a2-manual-payment > summary { min-height: 32px; display: inline-flex; align-items: center; padding: 0 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font-size: 12.5px; font-weight: 650; cursor: pointer; list-style: none; }
 .a2-collection-contact > summary::-webkit-details-marker, .a2-manual-payment > summary::-webkit-details-marker { display: none; }
 .a2-collection-contact[open] > form, .a2-manual-payment[open] > form, .a2-collection-offer-actions details[open] > form { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-canvas); }
 .a2-collection-contact[open] > form { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; width: min(340px, calc(100vw - 40px)); background: var(--admin-surface); box-shadow: 0 8px 20px #1219271c; }
 .a2-collection-details { margin: 12px 0 0 36px; border-top: 1px solid var(--admin-line); }
-.a2-collection-details > summary { min-height: 38px; display: flex; align-items: center; color: var(--admin-muted); font-size: 10px; font-weight: 650; cursor: pointer; }
+.a2-collection-details > summary { min-height: 38px; display: flex; align-items: center; color: var(--admin-muted); font-size: 12.5px; font-weight: 650; cursor: pointer; }
 .a2-collection-details ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .a2-collection-details li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 7px; background: var(--admin-canvas); }
 .a2-collection-details li > div:first-child { display: grid; gap: 3px; }
-.a2-collection-details li strong { font-size: 11px; }
-.a2-collection-details li small { color: var(--admin-muted); font-size: 10px; }
+.a2-collection-details li strong { font-size: 13.5px; }
+.a2-collection-details li small { color: var(--admin-muted); font-size: 12.5px; }
 .a2-collection-details li small a { color: var(--admin-accent); }
 .a2-manual-payment[open] { flex: 1 1 100%; }
 .a2-manual-payment[open] > form { margin-top: 7px; }
 .a2-manual-payment fieldset { display: grid; gap: 7px; margin: 0; padding: 9px; border: 1px solid var(--admin-line); border-radius: 7px; }
-.a2-manual-payment legend { padding: 0 5px; font-size: 10px; font-weight: 700; }
-.a2-manual-payment fieldset > label { display: flex; align-items: center; gap: 7px; font-size: 10px; }
+.a2-manual-payment legend { padding: 0 5px; font-size: 12.5px; font-weight: 700; }
+.a2-manual-payment fieldset > label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
 .a2-payment-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; }
 .a2-payment-methods label { display: grid; grid-template-columns: 16px 1fr; align-items: start; gap: 2px 6px; padding: 8px; border: 1px solid var(--admin-line); border-radius: 7px; background: var(--admin-surface); cursor: pointer; }
 .a2-payment-methods label.is-selected { border-color: var(--admin-accent); }
 .a2-payment-methods input { grid-row: span 2; }
-.a2-payment-methods strong { font-size: 10px; }
-.a2-payment-methods small { color: var(--admin-muted); font-size: 9px; }
+.a2-payment-methods strong { font-size: 12.5px; }
+.a2-payment-methods small { color: var(--admin-muted); font-size: 12px; }
 .a2-collection-confirm input, .a2-collection-bulk input[type="checkbox"] { width: 15px; height: 15px; flex: none; }
 .a2-collection-offers > ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .a2-collection-offers > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--admin-line); }
@@ -57,6 +57,6 @@
 .a2-collection-offer-actions details[open] { position: relative; }
 .a2-collection-offer-actions details[open] > form { position: absolute; z-index: 4; top: calc(100% + 4px); right: 0; width: min(320px, calc(100vw - 40px)); background: var(--admin-surface); box-shadow: 0 8px 20px #1219271c; }
 .a2-collection-secondary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.a2-collection-secondary > section > p { margin: 0; color: var(--admin-muted); font-size: 11px; }
+.a2-collection-secondary > section > p { margin: 0; color: var(--admin-muted); font-size: 13.5px; }
 @media (max-width: 1000px) { .a2-collection-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .a2-collection-offers > ul > li { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 680px) { .a2-collection-main { grid-template-columns: 25px minmax(0, 1fr); } .a2-collection-amount { grid-column: 2; justify-items: start; display: flex; flex-wrap: wrap; align-items: center; } .a2-collection-actions, .a2-collection-details { margin-left: 0; } .a2-collection-filters, .a2-collection-secondary { grid-template-columns: minmax(0, 1fr); } .a2-collection-offer-actions > form { grid-template-columns: minmax(0, 1fr); } }

@@ -18,7 +18,7 @@ import { formatCents } from "@/lib/ui/labels";
 import { applyNfeCatalog, changeNfeMarginDefault } from "./actions";
 import { NfeUploadForm } from "./upload-form";
 
-export const metadata: Metadata = { title: "Importar produtos de NF-e · CredMaisPay" };
+export const metadata: Metadata = { title: "Importar produtos de NF-e · CredCompras" };
 
 const errors: Record<string, string> = {
   demo: "Entre no painel da loja para importar os itens.", unidade: "A unidade ativa mudou. Comece uma nova prévia.",

@@ -40,7 +40,7 @@ export default async function OperatorTvPage() {
   ];
   return <main className="a2-wall">
     <AutoRefresh seconds={60} />
-    <header className="a2-wall-header"><Link href="/operador/painel" className="a2-wall-brand">CredMaisPay <span>Operação</span></Link><div><span className="a2-wall-live" aria-hidden="true" />Atualiza a cada minuto · <time dateTime={now.toISOString()}>{clock}</time></div><Link className="a2-button" href="/operador/caixa">Abrir caixa</Link></header>
+    <header className="a2-wall-header"><Link href="/operador/painel" className="a2-wall-brand">CredCompras <span>Operação</span></Link><div><span className="a2-wall-live" aria-hidden="true" />Atualiza a cada minuto · <time dateTime={now.toISOString()}>{clock}</time></div><Link className="a2-button" href="/operador/caixa">Abrir caixa</Link></header>
     <AdminHeading eyebrow="Painel para TV" title="Visão da operação" description="Indicadores em tela cheia para acompanhamento da equipe." />
     {failed && <AdminAlert tone="warning">Parte dos números não carregou. O painel tenta novamente em um minuto.</AdminAlert>}
     <AdminWallRotator scenes={scenes} />

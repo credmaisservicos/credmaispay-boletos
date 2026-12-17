@@ -12,7 +12,7 @@ import { markNetworkNoticeRead } from "@/app/actions/network-notices";
 import { requireStore } from "@/lib/store/context";
 import { formatDateTime } from "@/lib/ui/labels";
 
-/** Announcements from CredMaisPay to this store. */
+/** Announcements from CredCompras to this store. */
 export default async function StoreAnnouncementsPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const [{ client, user }, query] = await Promise.all([requireStore(), searchParams]);
   const [{ data: items, error: itemsError }, { data: reads, error: readsError }, { data: networkNotices, error: networkError }] = await Promise.all([
@@ -24,7 +24,7 @@ export default async function StoreAnnouncementsPage({ searchParams }: { searchP
   const read = new Set((reads ?? []).map((row) => row.announcement_id));
   const list = items ?? [], unread = list.filter((item) => !read.has(item.id)).length;
   return <div className="chronicle-page chronicle-queue announcements-module">
-    <PageHeader title="Comunicados da CredMaisPay" description="Confira as atualizações da CredMaisPay e os recados da matriz."
+    <PageHeader title="Comunicados da CredCompras" description="Confira as atualizações da CredCompras e os recados da matriz."
       actions={<Link className="chronicle-button" href="/loja/notificacoes"><Megaphone size={16} aria-hidden /> Ver notificações</Link>} />
     {networkError && <ErrorNote retry>Não foi possível carregar os recados da matriz.</ErrorNote>}
     {query.erro === "recado" && <ErrorNote>Não foi possível confirmar a leitura. O recado pode ter sido arquivado pela matriz; atualize a página.</ErrorNote>}
@@ -41,7 +41,7 @@ export default async function StoreAnnouncementsPage({ searchParams }: { searchP
     {itemsError && <ErrorNote retry>Não foi possível carregar os comunicados.</ErrorNote>}
     {readsError && <ErrorNote retry>Não foi possível conferir quais comunicados foram lidos.</ErrorNote>}
     {!readsError && list.length > 0 && <div className="chronicle-widget announcement-progress"><strong>{unread ? `${unread} novo(s)` : "Tudo lido"}</strong><span className="lm-track" aria-hidden="true"><i className="om-grow" style={{ width: `${(list.length - unread) / list.length * 100}%` }} /></span><small>{list.length - unread} de {list.length} lidos</small>{unread > 0 && <ConfirmAction action={markAllAnnouncementsRead} hidden={{}} label="Marcar recentes como lidos" warning={`Há ${unread} comunicado(s) não lido(s) entre os ${list.length} mais recentes.`} confirmLabel={`Marcar ${unread} como lido(s)`} />}</div>}
-    {!itemsError && list.length === 0 && <section className="queue-empty"><EmptyGuide title="Nenhum comunicado ainda" text="Os avisos da CredMaisPay aparecem aqui em linha do tempo, com marca de lido. Você também recebe uma notificação a cada novo comunicado." guide="comunicados"><Link className="chronicle-button" href="/loja/suporte">Falar com a CredMaisPay</Link></EmptyGuide></section>}
+    {!itemsError && list.length === 0 && <section className="queue-empty"><EmptyGuide title="Nenhum comunicado ainda" text="Os avisos da CredCompras aparecem aqui em linha do tempo, com marca de lido. Você também recebe uma notificação a cada novo comunicado." guide="comunicados"><Link className="chronicle-button" href="/loja/suporte">Falar com a CredCompras</Link></EmptyGuide></section>}
     {list.length > 0 && <ol className="co-timeline" aria-label="Comunicados">{list.map((item) => <li key={item.id} className={read.has(item.id) ? undefined : "is-unread"}>
       <span className="co-mark" aria-hidden>{read.has(item.id) ? <i /> : <span className="om-live" />}</span>
       <article className={`chronicle-widget lm-post${read.has(item.id) ? "" : " is-unread"}`}>

@@ -83,8 +83,8 @@ function emailResponsible(email: string, storeName: string, outcome: { received:
       emailSubject: received ? "Recebemos o cadastro da sua loja" : "Cadastro da loja não aprovado",
       emailTone: received ? "good" : "warn",
       emailText: received
-        ? `Recebemos o cadastro da loja ${storeName}.\n\nA equipe da CredMaisPay vai conferir os dados. Se estiver tudo certo, você recebe neste e-mail o convite para criar a sua senha e acessar o painel.${outcome.trackingLink ? `\n\nAcompanhe a análise por este link: ${outcome.trackingLink}` : ""}\n\nNão precisa enviar o cadastro de novo.`
-        : `O cadastro da loja ${storeName} não foi aprovado.\n\nMotivo informado pela equipe: ${outcome.rejectedReason}\n\nSe quiser corrigir e tentar de novo, faça um novo cadastro ou fale com a CredMaisPay.`,
+        ? `Recebemos o cadastro da loja ${storeName}.\n\nA equipe da CredCompras vai conferir os dados. Se estiver tudo certo, você recebe neste e-mail o convite para criar a sua senha e acessar o painel.${outcome.trackingLink ? `\n\nAcompanhe a análise por este link: ${outcome.trackingLink}` : ""}\n\nNão precisa enviar o cadastro de novo.`
+        : `O cadastro da loja ${storeName} não foi aprovado.\n\nMotivo informado pela equipe: ${outcome.rejectedReason}\n\nSe quiser corrigir e tentar de novo, faça um novo cadastro ou fale com a CredCompras.`,
     });
     if (!received && !result.email) logger.warn({ requestId: outcome.requestId }, "Store signup rejection email was not confirmed");
   });
@@ -99,8 +99,8 @@ function emailApprovedStore(requestId: string, email: string, storeName: string)
   after(async () => {
     const result = await sendCustomerMessage({
       email, whatsappText: "", idempotencyKey: `credmaispay-signup-approved-${requestId}`,
-      emailSubject: "Loja aprovada na CredMaisPay", emailTone: "good",
-      emailText: `A loja ${storeName} foi aprovada.\n\n1. Entre com este e-mail em ${storeHost()}/entrar. Se for seu primeiro acesso, use o convite para criar a senha.\n2. Ative a verificação em duas etapas e confira os dados da unidade e a conta de recebimento.\n3. Siga o roteiro em ${storeHost()}/loja/tutorial/primeiro-dia. Faça a primeira solicitação com o acompanhamento da equipe CredMaisPay.`,
+      emailSubject: "Loja aprovada na CredCompras", emailTone: "good",
+      emailText: `A loja ${storeName} foi aprovada.\n\n1. Entre com este e-mail em ${storeHost()}/entrar. Se for seu primeiro acesso, use o convite para criar a senha.\n2. Ative a verificação em duas etapas e confira os dados da unidade e a conta de recebimento.\n3. Siga o roteiro em ${storeHost()}/loja/tutorial/primeiro-dia. Faça a primeira solicitação com o acompanhamento da equipe CredCompras.`,
     }).catch(() => null);
     if (!result?.email) logger.warn({ requestId }, "Store approval email was not confirmed");
   });
@@ -159,9 +159,9 @@ export async function createStoreSignupInvite(_previous: InviteState, formData: 
   const targetEmail = email?.success ? email.data : undefined;
   const delivery = targetEmail ? await sendCustomerMessage({
     email: targetEmail, idempotencyKey: `credmaispay-store-signup-invite-${inviteId}`, whatsappText: "",
-    emailSubject: kind.data === "branch" ? "Cadastro da sua filial · CredMaisPay" : "Cadastro da sua loja · CredMaisPay",
+    emailSubject: kind.data === "branch" ? "Cadastro da sua filial · CredCompras" : "Cadastro da sua loja · CredCompras",
     emailTitle: "Convite para cadastrar sua loja", emailButton: "Abrir cadastro", emailTone: "good",
-    emailText: `Olá! A equipe da CredMaisPay convidou ${label ? `a loja ${label}` : "sua loja"} para preencher o cadastro e os dados do responsável.\n\nAcesse: ${link}\n\nNo cadastro, informe ${targetEmail} como e-mail do responsável: ele será o login desta loja.\n\nA CredMaisPay confere as informações antes de liberar o painel. Este link vale para um cadastro e expira em ${days.data} ${days.data === 1 ? "dia" : "dias"}. Se você não esperava este convite, ignore esta mensagem.`,
+    emailText: `Olá! A equipe da CredCompras convidou ${label ? `a loja ${label}` : "sua loja"} para preencher o cadastro e os dados do responsável.\n\nAcesse: ${link}\n\nNo cadastro, informe ${targetEmail} como e-mail do responsável: ele será o login desta loja.\n\nA CredCompras confere as informações antes de liberar o painel. Este link vale para um cadastro e expira em ${days.data} ${days.data === 1 ? "dia" : "dias"}. Se você não esperava este convite, ignore esta mensagem.`,
   }) : null;
   revalidatePath("/operador/lojas/cadastros");
   return { link, label, targetEmail, emailAccepted: delivery?.email === true };
@@ -191,12 +191,12 @@ export async function revokeStoreSignupInvite(formData: FormData) {
 /** Public: the store sends its registration through the link (the database checks the link and marks it used). */
 export async function submitStoreSignup(_previous: RegistrationState, formData: FormData): Promise<RegistrationState> {
   const token = String(formData.get("token") ?? "");
-  if (!TOKEN.test(token)) return { message: "Link inválido. Peça um novo link à CredMaisPay." };
+  if (!TOKEN.test(token)) return { message: "Link inválido. Peça um novo link à CredCompras." };
   const client = await createSupabaseServerClient();
   if (!client) return { message: "Cadastro indisponível no momento. Tente mais tarde." };
   const status = await client.rpc("store_signup_invite_status", { p_token: token });
   const invitation = status.data as { valid?: boolean; segment?: string; segmentOther?: string | null; sharedPayout?: boolean } | null;
-  if (status.error || !invitation?.valid) return { message: "Este link já foi usado, expirou ou foi cancelado. Peça um novo link à CredMaisPay." };
+  if (status.error || !invitation?.valid) return { message: "Este link já foi usado, expirou ou foi cancelado. Peça um novo link à CredCompras." };
   const segment = typeof invitation.segment === "string" && invitation.segment in STORE_SEGMENTS ? invitation.segment : "otica";
   const sharedPayout = invitation.sharedPayout === true;
   const pix = sharedPayout ? { raw: { payout_pix_key: "", payout_pix_key_type: "" }, errors: {}, data: null } : readPayoutPix(formData);
@@ -217,7 +217,7 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
       });
       if (error?.message !== "cnpj card required") {
         return { message: error?.message.includes("invite not available")
-          ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
+          ? "Este link já foi usado ou expirou. Peça um novo link à CredCompras."
         : error?.message.includes("invite email mismatch") ? "No campo “E-mail do responsável”, use o mesmo endereço que recebeu este convite. Ele será o login da loja."
           : "Não foi possível validar o link e os dados. Confira e tente novamente.", values };
       }
@@ -255,11 +255,11 @@ export async function submitStoreSignup(_previous: RegistrationState, formData: 
     errorMessage = error?.message ?? "";
     requestId = id;
   } catch { submissionUnconfirmed = true; }
-  if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredMaisPay antes de tentar novamente.", values };
+  if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredCompras antes de tentar novamente.", values };
   if (errorMessage) {
     if (await removeCnpjCard(prepared.card?.path ?? null) && admin) await releaseDocumentReservation(admin, reservationId);
     return { message: errorMessage.includes("invite not available")
-      ? "Este link já foi usado ou expirou. Peça um novo link à CredMaisPay."
+      ? "Este link já foi usado ou expirou. Peça um novo link à CredCompras."
       : "Não foi possível enviar o cadastro. Confira os dados e tente de novo.", values };
   }
   // The single-use link was just accepted, so the server may attach the tracking token with the admin key.
@@ -297,7 +297,7 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
     reservationError = reservation.error?.message ?? "";
     if (!reservation.error && typeof reservation.data === "string") reservationId = reservation.data;
   } catch { /* An ambiguous reservation has no object and expires through the health cron. */ }
-  const publicSignupFailure = "Não foi possível concluir o cadastro. Confira os dados ou fale com a CredMaisPay.";
+  const publicSignupFailure = "Não foi possível concluir o cadastro. Confira os dados ou fale com a CredCompras.";
   if (!reservationId) {
     const message = reservationError.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde." : publicSignupFailure;
     return { message, values };
@@ -317,7 +317,7 @@ export async function submitStoreSignupPublic(_previous: RegistrationState, form
     errorMessage = error?.message ?? "";
     requestId = id;
   } catch { submissionUnconfirmed = true; }
-  if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredMaisPay antes de tentar novamente.", values };
+  if (submissionUnconfirmed) return { message: "Não foi possível confirmar o envio. Fale com a CredCompras antes de tentar novamente.", values };
   if (errorMessage) {
     await removeCnpjCard(prepared.card?.path ?? null);
     const message = errorMessage.includes("too many signups") ? "Muitos cadastros em pouco tempo. Tente de novo mais tarde." : publicSignupFailure;

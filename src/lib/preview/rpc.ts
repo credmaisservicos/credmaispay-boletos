@@ -33,7 +33,7 @@ const cents100 = (value: number) => Math.round(value / 100) * 100;
 const isOpen = (row: Row) => row.status !== "paid" && row.status !== "cancelled";
 const daysBetween = (later: string, earlier: string) => Math.round((Date.parse(`${later}T12:00:00Z`) - Date.parse(`${earlier}T12:00:00Z`)) / 86_400_000);
 const lateDays = (row: Row) => daysBetween(today(), String(row.due_on));
-/** Store share of an installment: its principal part, net of the 5% CredMaisPay commission (fictitious rule). */
+/** Store share of an installment: its principal part, net of the 5% CredCompras commission (fictitious rule). */
 const storeShare = (installment: Row) => {
   const sale = table("sales").find((row) => row.id === installment.sale_id);
   if (!sale) return 0;
@@ -325,7 +325,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       .map((member) => ({ ...member, can_resend: false, can_grant: false })) };
   }
   if (name === "network_activity") return { data: !scope || !networkAdmin ? [] : [
-    ["application.submitted", "Carla (exemplo)", "CMP-2026-01048", 0.05], ["sale.completed", "Ana (exemplo)", "CMP-2026-01045", 0.2], ["store.member_assigned", "Ana (exemplo)", null, 1.1], ["application.approved", "CredMaisPay", "CMP-2026-01045", 1.4],
+    ["application.submitted", "Carla (exemplo)", "CMP-2026-01048", 0.05], ["sale.completed", "Ana (exemplo)", "CMP-2026-01045", 0.2], ["store.member_assigned", "Ana (exemplo)", null, 1.1], ["application.approved", "CredCompras", "CMP-2026-01045", 1.4],
   ].map(([event_type, actor_name, protocol, days], index) => ({ id: `activity-${index}`, event_type, created_at: daysAgoIso(Number(days)), actor_name, protocol })) };
   if (name === "network_team_counts") return { data: !scope || !networkAdmin ? [] : [
     { store_id: scope, active: 2, pending: 0, inactive: 0 }, { store_id: exampleBranch, active: 1, pending: 1, inactive: 0 },
@@ -735,7 +735,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     const base = Date.parse(String(application.submitted_at ?? application.updated_at));
     const access = (minutes: number, document_type: string, actor: string, actor_kind: string) => ({ accessed_at: new Date(base + minutes * 60_000).toISOString(), document_type, actor, actor_kind });
     const rows = [access(-1, "identity", "responsavel@exemplo.com.br", "store")];
-    if (application.status !== "submitted") rows.push(access(6, "identity", "Operador CredMaisPay", "operator"), access(8, "bank_statement", "Operador CredMaisPay", "operator"), access(11, "payslip", "Operador CredMaisPay", "operator"));
+    if (application.status !== "submitted") rows.push(access(6, "identity", "Operador CredCompras", "operator"), access(8, "bank_statement", "Operador CredCompras", "operator"), access(11, "payslip", "Operador CredCompras", "operator"));
     return { data: rows.reverse() };
   }
 
@@ -1479,7 +1479,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   return null;
 }
 
-const OPERATOR_NAME = "Operador CredMaisPay";
+const OPERATOR_NAME = "Operador CredCompras";
 const realStores = () => table("stores").filter((row) => row.active && !String(row.slug).startsWith("loja-teste-qa-"));
 const storeNameOf = (id: unknown) => String(table("stores").find((row) => row.id === id)?.name ?? "Loja");
 const applicationOf = (id: unknown) => table("applications").find((row) => row.id === id);

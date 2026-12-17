@@ -91,7 +91,7 @@ const percentToBps = (value: string) => {
   const bps = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return bps <= 10000 ? bps : Number.NaN;
 };
-/** Operator sets the CredMaisPay commission and the store monthly fee. */
+/** Operator sets the CredCompras commission and the store monthly fee. */
 export async function savePlatformFees(formData: FormData) {
   const context = await requireOperatorAction("admin");
   const commission = percentToBps(field(formData, "commission_percent"));
@@ -113,7 +113,7 @@ export async function savePlatformFees(formData: FormData) {
   redirect("/operador/configuracoes/tarifas?tarifas=1");
 }
 
-/** Operator sets the CredMaisPay contact printed on the carnet (beneficiary of the boletos). */
+/** Operator sets the CredCompras contact printed on the carnet (beneficiary of the boletos). */
 export async function saveBeneficiaryContact(formData: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");

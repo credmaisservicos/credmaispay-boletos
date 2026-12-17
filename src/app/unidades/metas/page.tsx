@@ -11,7 +11,7 @@ import { saoPauloDay } from "@/lib/store/units-summary.mjs";
 import { formatCents } from "@/lib/ui/labels";
 import { NetworkNavigation, networkUnitLabel, type NetworkUnit } from "../network-overview";
 
-export const metadata: Metadata = { title: "Metas das unidades · CredMaisPay" };
+export const metadata: Metadata = { title: "Metas das unidades · CredCompras" };
 
 type Goal = { store_id: string; target_cents: number | null; done_cents: number; sales: number };
 const ERRORS: Record<string, string> = {

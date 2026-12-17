@@ -11,7 +11,7 @@ export function ReferralShare({ stores, defaultSlug, code, base }: { stores: Sto
   const [copied, setCopied] = useState(false);
   const store = stores.find((item) => item.slug === slug);
   const link = `${base}/ficha/${slug}?indicacao=${code}`;
-  const text = `Conheça a ${store?.name ?? "loja"}: dá para comprar no crediário CredMaisPay e pagar no carnê. Faça sua ficha pelo celular: `;
+  const text = `Conheça a ${store?.name ?? "loja"}: dá para comprar no crediário CredCompras e pagar no carnê. Faça sua ficha pelo celular: `;
   // The link may be relative when STORE_HOST is not set (same host); share the absolute address.
   const absolute = () => new URL(link, window.location.href).href;
 
@@ -23,7 +23,7 @@ export function ReferralShare({ stores, defaultSlug, code, base }: { stores: Sto
     <div className="capp-pay-actions">
       <button type="button" className="capp-button" onClick={async () => {
         try {
-          if (navigator.share) await navigator.share({ title: "Indicação CredMaisPay", text, url: absolute() });
+          if (navigator.share) await navigator.share({ title: "Indicação CredCompras", text, url: absolute() });
           else window.open(`https://wa.me/?text=${encodeURIComponent(text + absolute())}`, "_blank", "noopener");
         } catch { /* user cancelled */ }
       }}><Share2 size={16} /> Compartilhar</button>

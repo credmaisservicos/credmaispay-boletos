@@ -16,8 +16,8 @@ export async function GET(request: Request) {
   const begin = await customerRpc<{ cpf: string; name: string | null; existing: string[] }>("customer_passkey_begin", { p_token: token, p_challenge: challenge });
   if (!begin) return NextResponse.json({ error: "invalid_session" }, { status: 401 });
   const options = await generateRegistrationOptions({
-    rpName: "CredMaisPay", rpID, challenge: challengeBytes,
-    userName: `${begin.cpf.slice(0, 3)}.***.***-${begin.cpf.slice(9)}`, userDisplayName: begin.name ?? "Cliente CredMaisPay",
+    rpName: "CredCompras", rpID, challenge: challengeBytes,
+    userName: `${begin.cpf.slice(0, 3)}.***.***-${begin.cpf.slice(9)}`, userDisplayName: begin.name ?? "Cliente CredCompras",
     userID: new Uint8Array(Buffer.from(sha256(`cliente:${begin.cpf}`), "hex")),
     excludeCredentials: begin.existing.map((id) => ({ id })),
     authenticatorSelection: { residentKey: "required", userVerification: "required" },

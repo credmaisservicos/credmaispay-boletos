@@ -73,6 +73,6 @@ export function AgreementCard({ agreement, area, applicationId, today, policy, c
       })}
     </tbody></table></div>
     {area === "operator" && canManage && agreement.status === "active" && !anyPaid && <div className="mt-3"><CancelForm action={cancelAgreement} hidden={{ agreement_id: agreement.id, application_id: applicationId }} summary="Cancelar acordo" warning="Sem parcelas pagas, as parcelas originais voltam a valer como estavam." button="Cancelar acordo" /></div>}
-    {area === "store" && <p className="status-explainer">Acordo feito pela CredMaisPay com o cliente. A loja recebe a mesma parte das parcelas renegociadas, conforme o acordo for pago.</p>}
+    {area === "store" && <p className="status-explainer">Acordo feito pela CredCompras com o cliente. A loja recebe a mesma parte das parcelas renegociadas, conforme o acordo for pago.</p>}
   </section>;
 }

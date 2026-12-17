@@ -159,7 +159,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       </>}</AdminPanel>
       <div className="a2-billing-summary"><AdminPanel title="Ciclo das parcelas"><dl><div><dt>A vencer</dt><dd>{summaryError ? "—" : toCome + " · " + formatCents(Math.max(0, open.cents - overdue.cents))}</dd></div><div><dt>Vencidas</dt><dd>{summaryError ? "—" : overdue.count + " · " + formatCents(overdue.cents)}</dd></div><div><dt>Pagas</dt><dd>{summaryError ? "—" : paid.count + " · " + formatCents(paid.cents)}</dd></div></dl></AdminPanel>
         <AdminPanel title="Carnê automático" description="Boletos emitidos depois do aceite do contrato."><strong className="a2-billing-unissued">{summaryError ? "—" : noBoleto.count}</strong><p>{summaryError ? "Consulta indisponível." : noBoleto.count ? "Parcela(s) sem boleto: emissão pendente ou com falha." : "Todas as parcelas em aberto têm boleto."}</p></AdminPanel>
-        <p className="a2-billing-note">Use o registro manual quando um boleto tiver sido emitido fora do sistema. A CredMaisPay emite o carnê após o aceite.</p>
+        <p className="a2-billing-note">Use o registro manual quando um boleto tiver sido emitido fora do sistema. A CredCompras emite o carnê após o aceite.</p>
       </div>
     </div></details>
     <nav className="a2-billing-tools" aria-label="Outras ferramentas de cobrança"><Link href="/operador/cobranca-hoje">Cobrança de hoje</Link><Link href="/operador/cobrancas/lote">Baixas e boletos em lote</Link><Link href="/operador/cobrancas/lembretes">Avisos automáticos</Link></nav>

@@ -158,7 +158,7 @@ export function OffersPreview({ initial }: { initial: { enabled: boolean; max: s
   const discountBps = percentOr(v.discount_percent, initial.discount);
   return <section className="detail-card offer-band" aria-labelledby="offer-preview-title">
     <div><h2 id="offer-preview-title">Como o cliente vê</h2><p className="form-microcopy">Exemplo com {formatCents(30_000)} vencidos, já com multa e juros. Só aparecem as opções com parcela de pelo menos {formatCents(minPart)}.{discountBps > 0 ? ` O desconto de ${bpsText(discountBps)} na multa e nos juros entra no cálculo real de cada pedido, limitado ao desconto máximo em acordos.` : ""}</p></div>
-    <figure className="phone-preview" aria-label="Prévia das ofertas no app do cliente"><div className="phone-screen"><span className="phone-notch" aria-hidden="true" /><small className="phone-app">CredMaisPay</small><p className="phone-hello">Regularize sua conta</p>
+    <figure className="phone-preview" aria-label="Prévia das ofertas no app do cliente"><div className="phone-screen"><span className="phone-notch" aria-hidden="true" /><small className="phone-app">CredCompras</small><p className="phone-hello">Regularize sua conta</p>
       {!on ? <div className="phone-notice is-empty"><strong>Ofertas desligadas</strong><span>O cliente não vê opções de acordo no app.</span></div>
         : <>{options.map(({ count, partCents }) => <div key={count} className="offer-option"><strong>{count === 1 ? "À vista" : `${count}x`}</strong><span>{formatCents(partCents)}{count > 1 ? " por mês" : ""}</span></div>)}<small className="phone-app">Uma pessoa do financeiro confirma o pedido</small></>}
     </div></figure>
@@ -192,7 +192,7 @@ export function ContactPreview({ initial }: { initial: { legal_name: string; cnp
   const rows: [string, string][] = [["Administradora", v.legal_name], ["CNPJ", v.cnpj], ["Telefone", v.phone], ["E-mail", v.email], ["Endereço", v.address]];
   return <section className="detail-card" aria-labelledby="carne-preview-title"><h2 id="carne-preview-title">Como sai no carnê</h2>
     <figure className="carne-mock" aria-label="Prévia do rodapé do carnê">
-      <div className="carne-mock-head"><b>CredMaisPay</b><span>Parcela 1 de 10 · vence 10/12</span></div>
+      <div className="carne-mock-head"><b>CredCompras</b><span>Parcela 1 de 10 · vence 10/12</span></div>
       <dl>{rows.map(([label, value]) => <div key={label} className={value.trim() ? undefined : "is-missing"}><dt>{label}</dt><dd>{value.trim() || "Não aparece (vazio)"}</dd></div>)}</dl>
       <div className="carne-mock-code" aria-hidden="true">{Array.from({ length: 44 }, (_, index) => <i key={index} style={{ width: index % 3 ? 2 : 4 }} />)}</div>
     </figure>
@@ -230,7 +230,7 @@ export function ReferralPreview({ initial }: { initial: { enabled: boolean; bene
   const v = useLive({ referral_enabled: initial.enabled ? "on" : "", referral_benefit_text: initial.benefit });
   const on = v.referral_enabled === "on" && v.referral_benefit_text.trim().length >= 3;
   return <section className="detail-card" aria-labelledby="referral-preview-title"><h2 id="referral-preview-title">Como o cliente vê</h2>
-    <figure className="phone-preview" aria-label="Prévia do Indique e ganhe no app do cliente"><div className="phone-screen"><span className="phone-notch" aria-hidden="true" /><small className="phone-app">CredMaisPay</small><p className="phone-hello">Indique e ganhe</p>
+    <figure className="phone-preview" aria-label="Prévia do Indique e ganhe no app do cliente"><div className="phone-screen"><span className="phone-notch" aria-hidden="true" /><small className="phone-app">CredCompras</small><p className="phone-hello">Indique e ganhe</p>
       {on ? <div className="offer-option"><strong>{v.referral_benefit_text.trim()}</strong><span>Vale quando o indicado faz a primeira compra</span></div> : <div className="phone-notice is-empty"><strong>Programa desligado</strong><span>O cliente não vê o convite no app.</span></div>}
     </div></figure>
   </section>;

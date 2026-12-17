@@ -64,7 +64,7 @@ export function textPdf({ title, body, footer, layout, sections = [] }: { title:
     let y = pageHeight - margin;
     if (styled) {
       parts.push(...ascii("0.03 0.4 0.95 rg\n"));
-      text(margin, y, "F2", 16, "CredMaisPay");
+      text(margin, y, "F2", 16, "CredCompras");
       parts.push(...ascii(`0.03 0.4 0.95 RG 1 w ${margin} ${y - 14} m ${pageWidth - margin} ${y - 14} l S\n0.08 0.1 0.14 rg\n`));
       y -= 46;
       text(margin, y, "F2", pageIndex === 0 ? 20 : 12, pageIndex === 0 ? title : `${title} - continuação`);

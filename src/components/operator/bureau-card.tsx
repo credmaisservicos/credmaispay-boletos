@@ -42,7 +42,7 @@ async function paymentHistory(client: SupabaseClient, cpf: string) {
 }
 
 /**
- * Bureau pull in the analysis, paid by CredMaisPay. Uses the application's customer CPF on the server (never one from
+ * Bureau pull in the analysis, paid by CredCompras. Uses the application's customer CPF on the server (never one from
  * the browser). Results stay with the analyst: they are not sent to the AI review. To spend less: a saved result of the
  * same CPF (e.g. paid by the store) is reused for free, good payers start unchecked, and the deeper Serasa report is a
  * separate step only when the cheap one is not enough.
@@ -93,7 +93,7 @@ export async function BureauCard({ client, applicationId, canCredit, back, notic
 
   return <section className="detail-card insights-card" id="bureau">
     <BureauPoller ids={pending} />
-    <div className="form-panel-heading"><span className="form-step"><SearchCheck size={15} /></span><div><h2>Consulta de crédito (bureau)</h2><p>Score, pendências, protestos e Receita do CPF do cliente. Paga pela CredMaisPay; não vai para a IA.</p></div></div>
+    <div className="form-panel-heading"><span className="form-step"><SearchCheck size={15} /></span><div><h2>Consulta de crédito (bureau)</h2><p>Score, pendências, protestos e Receita do CPF do cliente. Paga pela CredCompras; não vai para a IA.</p></div></div>
     {message && <p className={message[1] ? "form-error" : "info-banner"} role="status">{message[0]}</p>}
     {goodPayer && <p className="info-banner" role="status"><BadgeCheck size={14} className="mr-1 inline" />Bom pagador: {history.onTime} parcela(s) paga(s) em dia no crediário e nada em atraso. A consulta é dispensável; nenhum item vem marcado.</p>}
     {latestSaved && <p className="info-banner" role="status"><PiggyBank size={14} className="mr-1 inline" />Já consultado {latestSaved.source === "store" ? "pela loja" : "na análise"} em {formatDateTime(latestSaved.finished_at)}: {savedItems.map((code) => names[code] ?? code).join(", ")}. Puxar esses itens agora não custa nada (usa o resultado guardado).</p>}

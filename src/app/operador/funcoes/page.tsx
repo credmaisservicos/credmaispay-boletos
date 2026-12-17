@@ -59,7 +59,7 @@ export default async function OperatorFunctionPage({ searchParams }: { searchPar
       <Link className="a2-button" href={OPERATOR_FUNCTION_HOME}>← Todos os chamados</Link>
       <AdminPanel title={thread.data.ticket.subject} description={thread.data.ticket.store_name}>
         {!thread.data.items.length ? <AdminEmpty title="Ainda não há mensagens" /> : <ol className="a2-function-thread">{thread.data.items.map((message) => <li key={message.id} className={message.from_operator ? "is-operator" : "is-store"}>
-          <div><header><strong>{message.from_operator ? "CredMaisPay" : thread.data.ticket.store_name}</strong><time>{formatDateTime(message.created_at)}</time></header><p>{message.body}</p></div>
+          <div><header><strong>{message.from_operator ? "CredCompras" : thread.data.ticket.store_name}</strong><time>{formatDateTime(message.created_at)}</time></header><p>{message.body}</p></div>
         </li>)}</ol>}
         {thread.data.ticket.can_reply ? <form action={replyOperatorFunctionSupport} className="a2-function-reply"><input type="hidden" name="ticket_id" value={ticketId} /><label>Responder à loja<textarea name="body" required maxLength={4000} rows={4} /></label><button className="a2-button is-primary" type="submit">Enviar resposta</button></form> : <AdminAlert tone="info">Este chamado está encerrado para respostas.</AdminAlert>}
       </AdminPanel>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { BULK_IMPORT_MAX_ROWS, IMPORT_COLUMN_FIELDS, IMPORT_MAX_ROWS, type ImportKind } from "@/lib/store/import-file";
 import { IMPORT_EXAMPLES, IMPORT_FIELDS_HELP, IMPORT_TEMPLATES } from "@/lib/store/import-guide";
@@ -7,7 +7,7 @@ import { NFE_IMPORT_PATH, NFE_MAX_FILES } from "@/lib/store/nfe-import";
 import styles from "../../crediario-digital/site.module.css";
 
 export const metadata: Metadata = {
-  title: "Guia de importação por arquivo · CredMaisPay",
+  title: "Guia de importação por arquivo · CredCompras",
   description: "Modelos CSV e Excel, campos e passos para importar clientes PF, produtos e NF-e no painel da loja.",
 };
 
@@ -28,8 +28,8 @@ const corrections = [
 export default function FileImportGuidePage() {
   return <div className={styles.site}>
     <header className={styles.top}>
-      <Link href="/crediario-digital" aria-label="CredMaisPay, página inicial">
-        <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={168} height={57} className={styles.logo} />
+      <Link href="/crediario-digital" aria-label="CredCompras, página inicial">
+        <CredComprasIdentity size="md" />
       </Link>
       <Link href="/entrar" className={styles.secondary}>Painel da loja</Link>
     </header>

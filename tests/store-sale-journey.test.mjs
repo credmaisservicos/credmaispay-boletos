@@ -15,7 +15,7 @@ const input = {
 test("cada situação anterior à venda identifica quem precisa agir", () => {
   const resumeHref = "/loja/solicitacoes/nova?retomar=id";
   const context = { detailHref, resumeHref, approvalUntil: "2026-11-24" };
-  for (const [status, owner] of [["draft", "Loja"], ["submitted", "CredMaisPay"], ["in_review", "CredMaisPay"], ["needs_information", "Loja"], ["approved", "Loja"], ["rejected", null], ["cancelled", null], ["sale_completed", "CredMaisPay"]]) {
+  for (const [status, owner] of [["draft", "Loja"], ["submitted", "CredCompras"], ["in_review", "CredCompras"], ["needs_information", "Loja"], ["approved", "Loja"], ["rejected", null], ["cancelled", null], ["sale_completed", "CredCompras"]]) {
     const step = storeApplicationStep({ ...context, status });
     assert.equal(step.owner, owner, status);
   }
@@ -55,7 +55,7 @@ test("depois da entrega a antecipação aponta para o valor e o responsável atu
   const delivery = { scheduled_on: null, delivered_on: "2026-11-23" };
   const pending = storeSaleStep({ ...input, delivery, advance: { status: "pending" } });
   assert.equal(pending.action.href, `${detailHref}#antecipacao`);
-  assert.equal(pending.owner, "CredMaisPay");
+  assert.equal(pending.owner, "CredCompras");
   assert.equal(storeSaleStep({ ...input, delivery, advance: { status: "awaiting_approval", missingAccount: true } }).owner, "Loja");
   const approvedWithoutAccount = storeSaleStep({ ...input, delivery, advance: { status: "pending", missingAccount: true } });
   assert.equal(approvedWithoutAccount.owner, "Loja");

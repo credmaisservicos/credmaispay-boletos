@@ -1,14 +1,14 @@
 .a2-movement-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 3px; }
-.a2-movement-tabs a { display: inline-flex; min-height: 32px; align-items: center; padding: 0 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-muted); background: var(--admin-surface); font-size: 10px; text-decoration: none; }
-.a2-movement-tabs a[aria-current="page"] { border-color: var(--admin-ink); color: #fff; background: var(--admin-ink); }
+.a2-movement-tabs a { display: inline-flex; min-height: 32px; align-items: center; padding: 0 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-muted); background: var(--admin-surface); font-size: 12.5px; text-decoration: none; }
+.a2-movement-tabs a[aria-current="page"] { border-color: var(--admin-navy, var(--admin-ink)); color: #fff; background: var(--admin-navy, var(--admin-ink)); }
 .a2-movement-filters, .a2-movement-purchase { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; }
 .a2-movement-filters .a2-field:first-of-type { min-width: 145px; }
 .a2-movement-filters .a2-field:nth-of-type(2) { min-width: min(300px, 100%); flex: 1; }
-.a2-movement-filters input, .a2-movement-purchase input { min-height: 36px; padding: 0 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 11px; }
-.a2-movement-reference { max-width: 300px; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; }
-.a2-movement-net { display: block; margin-top: 4px; color: var(--admin-muted); font-size: 10px; white-space: nowrap; }
-.a2-movement-row-link, .a2-movement-purchase-result a { color: var(--admin-accent); font-size: 11px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+.a2-movement-filters input, .a2-movement-purchase input { min-height: 36px; padding: 0 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 13.5px; }
+.a2-movement-reference { max-width: 300px; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; }
+.a2-movement-net { display: block; margin-top: 4px; color: var(--admin-muted); font-size: 12.5px; white-space: nowrap; }
+.a2-movement-row-link, .a2-movement-purchase-result a { color: var(--admin-accent); font-size: 13.5px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
 .a2-movement-purchase .a2-field { min-width: min(280px, 100%); flex: 0 1 320px; }
-.a2-movement-purchase-result p { margin: 0; color: var(--admin-muted); font-size: 11px; }
+.a2-movement-purchase-result p { margin: 0; color: var(--admin-muted); font-size: 13.5px; }
 .a2-movement-related { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 640px) { .a2-movement-filters, .a2-movement-purchase { align-items: stretch; flex-direction: column; } .a2-movement-filters > *, .a2-movement-purchase > * { width: 100%; } }

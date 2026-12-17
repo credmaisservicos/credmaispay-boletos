@@ -109,8 +109,8 @@ export async function sendVerificationCode(formData: FormData) {
   // Admin key only after the session check above: the code row must not be writable by the browser.
   const { error } = await admin.rpc("start_customer_verification", { p_application_id: application.id, p_channel: "whatsapp", p_hint: hint, p_code_hash: codeHash(application.id, code), p_user_id: context.user.id });
   if (error) redirect(`${back}?erro=${error.code === "54000" ? "verificacao-limite" : "verificacao"}#verificacao`);
-  const text = `CredMaisPay: seu código de confirmação é ${code}. Informe ao atendente da loja. Válido por 15 minutos. Se você não está fazendo uma compra, ignore.`;
-  const sent = await sendCustomerMessage({ phone: customer.phone, email, whatsappText: text, emailSubject: "Seu código de confirmação CredMaisPay", emailText: "Informe o código abaixo ao atendente da loja para confirmar a sua compra no crediário. Ele vale por 15 minutos.", emailTitle: "Confirme sua compra", emailCode: code, emailNote: "Se você não está fazendo uma compra, ignore este e-mail.", idempotencyKey: `credmaispay-verify-${application.id}-${Date.now()}` });
+  const text = `CredCompras: seu código de confirmação é ${code}. Informe ao atendente da loja. Válido por 15 minutos. Se você não está fazendo uma compra, ignore.`;
+  const sent = await sendCustomerMessage({ phone: customer.phone, email, whatsappText: text, emailSubject: "Seu código de confirmação CredCompras", emailText: "Informe o código abaixo ao atendente da loja para confirmar a sua compra no crediário. Ele vale por 15 minutos.", emailTitle: "Confirme sua compra", emailCode: code, emailNote: "Se você não está fazendo uma compra, ignore este e-mail.", idempotencyKey: `credmaispay-verify-${application.id}-${Date.now()}` });
   if (!sent.whatsapp && !sent.email) redirect(`${back}?erro=verificacao-envio#verificacao`);
   redirect(`${back}?codigo=${sent.whatsapp ? "whatsapp" : "email"}#verificacao`);
 }

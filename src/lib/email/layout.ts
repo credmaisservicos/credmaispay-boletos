@@ -52,14 +52,14 @@ export function emailLayout(content: EmailContent) {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(content.preheader ?? content.title)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="padding:0 4px 16px"><img src="${publicBase()}/brand/credmaispay.png" width="150" alt="CredMaisPay" style="display:block;width:150px;height:auto;border:0"></td></tr>
+<tr><td style="padding:0 4px 16px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle;padding-right:9px"><img src="${publicBase()}/brand/credcompras-192.png" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;border-radius:8px"></td><td style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:19px;font-weight:700;color:#0a1d4d">CredCompras</td></tr></table></td></tr>
 <tr><td style="background:#ffffff;border-radius:18px;border:1px solid ${LINE};overflow:hidden">
 <div style="height:5px;background:${accent};border-radius:18px 18px 0 0"></div>
 <div style="padding:28px 28px 22px">
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:${INK}">${escapeHtml(content.title)}</h1>
 ${parts.join("\n")}
 </div></td></tr>
-<tr><td style="padding:18px 8px;text-align:center;font-size:12px;line-height:1.6;color:${MUTED}">CredMaisPay · Crediário<br>Mensagem automática, não responda este e-mail.<br>Pague somente por boletos e links enviados pela CredMaisPay.</td></tr>
+<tr><td style="padding:18px 8px;text-align:center;font-size:12px;line-height:1.6;color:${MUTED}">CredCompras · Crediário<br>Mensagem automática, não responda este e-mail.<br>Pague somente por boletos e links enviados pela CredCompras.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 

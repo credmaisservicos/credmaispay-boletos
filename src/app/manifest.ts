@@ -7,7 +7,7 @@ const ICONS: MetadataRoute.Manifest["icons"] = [
   { src: "/brand/app-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
   { src: "/brand/app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
   { src: "/brand/app-icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-  { src: "/brand/credmaispay-icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  { src: "/brand/credcompras-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
 ];
 
 /**
@@ -18,7 +18,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const admin = panelForHost(await headers()) === "operator";
   const common = { display: "standalone" as const, background_color: "#f3f5f8", theme_color: "#15171b", lang: "pt-BR", icons: ICONS };
   return admin
-    ? { ...common, id: "/operador", name: "CredMaisPay Admin", short_name: "CredMais Admin", description: "Análise de crédito, cobrança, repasses e lojas do crediário.", start_url: "/operador/fila", scope: "/" }
+    ? { ...common, id: "/operador", name: "CredCompras Admin", short_name: "CredMais Admin", description: "Análise de crédito, cobrança, repasses e lojas do crediário.", start_url: "/operador/fila", scope: "/" }
     : {
       ...common, id: "/loja", name: "CredCompras Loja", short_name: "CredCompras",
       description: "Solicitações de crédito, vendas, cobranças e antecipações da sua loja.",

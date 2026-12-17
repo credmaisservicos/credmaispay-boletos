@@ -1,6 +1,6 @@
 .a2-cancel-tabs { display: flex; gap: 6px; }
 .a2-cancel-tabs a { padding: 7px 10px; border-radius: 8px; color: var(--admin-muted); text-decoration: none; }
-.a2-cancel-tabs a[aria-current="page"] { background: var(--admin-ink); color: #fff; }
+.a2-cancel-tabs a[aria-current="page"] { background: var(--admin-navy, var(--admin-ink)); color: #fff; }
 .a2-cancel-card { display: grid; gap: 12px; margin-top: 12px; padding: 16px; border: 1px solid var(--admin-line); border-radius: 12px; }
 .a2-cancel-card.is-oldest { border-color: #c69a32; background: #fffaf0; }
 .a2-cancel-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -10,7 +10,7 @@
 .a2-cancel-card blockquote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--admin-line); color: var(--admin-ink); font-size: 13px; }
 .a2-cancel-effect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .a2-cancel-effect div { display: grid; gap: 4px; padding: 11px; border-radius: 9px; background: var(--admin-soft); }
-.a2-cancel-effect dt, .a2-cancel-effect small { color: var(--admin-muted); font-size: 11px; }
+.a2-cancel-effect dt, .a2-cancel-effect small { color: var(--admin-muted); font-size: 13.5px; }
 .a2-cancel-effect dd { margin: 0; font-weight: 650; }
 .a2-cancel-effect small { display: block; margin-top: 3px; font-weight: 400; }
 .a2-cancel-actions { display: flex; flex-wrap: wrap; gap: 12px; }

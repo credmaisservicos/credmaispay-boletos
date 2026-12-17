@@ -14,7 +14,7 @@ export function FaqSearch({ items }: { items: [string, string][] }) {
       <label htmlFor="faq-search">Buscar na ajuda</label>
       <input id="faq-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex.: boleto, vencimento, contrato" />
     </div>
-    {shown.length === 0 && <p className="capp-muted" role="status">Nada encontrado. Abra um pedido no Atendimento que a CredMaisPay responde.</p>}
+    {shown.length === 0 && <p className="capp-muted" role="status">Nada encontrado. Abra um pedido no Atendimento que a CredCompras responde.</p>}
     {shown.map(([question, answer]) => <details key={question} className="capp-faq"><summary>{question}</summary><p>{answer}</p></details>)}
   </>;
 }

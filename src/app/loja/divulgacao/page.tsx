@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import QRCode from "qrcode";
 import { ChevronDown, Download, MessageCircle } from "lucide-react";
 import { PageHeader } from "@/components/chronicle/page-header";
@@ -57,7 +57,7 @@ export default async function StorePromotionPage() {
 
     </div>
     <article className="promo-poster" aria-label="Cartaz para imprimir">
-      <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="promo-logo" />
+      <CredComprasIdentity size="lg" />
       <p className="promo-store">{storeName}{store?.city ? ` · ${store.city}${store.state ? `/${store.state}` : ""}` : ""}</p>
       <h2>Compre agora e pague no carnê</h2>
       <p className="promo-sub">Crediário fácil: faça sua ficha pelo celular em poucos minutos.</p>
@@ -67,7 +67,7 @@ export default async function StorePromotionPage() {
         <li><span>2</span>Preencha seus dados e tire as fotos dos documentos</li>
         <li><span>3</span>A loja confirma sua compra no crediário</li>
       </ol>
-      <p className="promo-foot">Sujeito a análise de crédito. Boletos emitidos pela CredMaisPay.</p>
+      <p className="promo-foot">Sujeito a análise de crédito. Boletos emitidos pela CredCompras.</p>
     </article>
     </div>
     <details className="chronicle-widget dv-campaign no-print">

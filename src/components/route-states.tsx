@@ -30,7 +30,7 @@ export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel
 
   if (variant === "customer") return <section className="capp-card capp-route-error" role="alert">
     <h1>Não foi possível carregar esta tela</h1>
-    <p className="capp-muted">Confira a internet e tente de novo. Sua sessão continua ativa. Se o problema continuar, fale com a CredMaisPay.</p>
+    <p className="capp-muted">Confira a internet e tente de novo. Sua sessão continua ativa. Se o problema continuar, fale com a CredCompras.</p>
     <button type="button" className="capp-button" onClick={() => retry()}><RotateCcw size={16} aria-hidden /> Tentar de novo</button>
     <Link href={homeHref} className="capp-button is-secondary">{homeLabel}</Link>
   </section>;
@@ -48,7 +48,7 @@ export function RouteError({ error, retry, homeHref, homeLabel, variant = "panel
   return <div className="page-content">
     <section className="panel mx-auto max-w-lg p-6 text-center">
       <h1 className="m-0 text-lg font-bold">Não foi possível carregar esta tela</h1>
-      <p className="mt-2 text-xs text-muted">Verifique a conexão e tente novamente. Se o problema continuar, procure o suporte CredMaisPay.</p>
+      <p className="mt-2 text-xs text-muted">Verifique a conexão e tente novamente. Se o problema continuar, procure o suporte CredCompras.</p>
       <div className="mt-5 flex justify-center gap-2">
         <button type="button" className="button-primary" onClick={() => retry()}><RotateCcw size={14} /> Tentar novamente</button>
         <Link href={homeHref} className="button-secondary">{homeLabel}</Link>

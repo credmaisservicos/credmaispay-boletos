@@ -11,7 +11,7 @@ import { formatCents } from "@/lib/ui/labels";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { NetworkNavigation, networkUnitLabel, type NetworkUnit } from "../network-overview";
 
-export const metadata: Metadata = { title: "Catálogo da rede · CredMaisPay" };
+export const metadata: Metadata = { title: "Catálogo da rede · CredCompras" };
 
 const errors: Record<string, string> = {
   previa: "A publicação está disponível no painel da Matriz após entrar na sua conta.",

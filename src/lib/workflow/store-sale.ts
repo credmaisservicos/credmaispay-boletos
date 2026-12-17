@@ -2,7 +2,7 @@ import { advanceProgress } from "../store/advance-progress.mjs";
 
 export type StoreSaleStep = {
   title: string;
-  owner: "Loja" | "Cliente e loja" | "CredMaisPay" | null;
+  owner: "Loja" | "Cliente e loja" | "CredCompras" | null;
   description: string;
   deadline?: string;
   action?: { label: string; href: string };
@@ -23,8 +23,8 @@ export function storeApplicationStep({ status, detailHref, resumeHref, approvalU
       description: resumeHref ? "Preencha os dados que faltam e envie para análise." : "Uma pessoa com permissão para criar solicitações precisa continuar o rascunho.",
       action: resumeHref ? { label: "Continuar preenchimento", href: resumeHref } : undefined,
     };
-    case "submitted": return { title: "Aguardando análise", owner: "CredMaisPay", description: "A equipe de crédito vai analisar a solicitação. A decisão aparece aqui." };
-    case "in_review": return { title: "Solicitação em análise", owner: "CredMaisPay", description: "A equipe confere os dados e os documentos antes de registrar a decisão." };
+    case "submitted": return { title: "Aguardando análise", owner: "CredCompras", description: "A equipe de crédito vai analisar a solicitação. A decisão aparece aqui." };
+    case "in_review": return { title: "Solicitação em análise", owner: "CredCompras", description: "A equipe confere os dados e os documentos antes de registrar a decisão." };
     case "needs_information": return {
       title: "Responder ao pedido da análise", owner: "Loja",
       description: resumeHref ? "Confira o pedido e envie as informações que faltam." : "Uma pessoa com permissão para complementar solicitações precisa responder ao pedido.",
@@ -32,10 +32,10 @@ export function storeApplicationStep({ status, detailHref, resumeHref, approvalU
     };
     case "approved": return approvalUntil
       ? { title: "Aprovação expirada", owner: "Loja", description: "Abra uma nova solicitação se o cliente quiser continuar com a compra." }
-      : { title: "Validade da aprovação indisponível", owner: "CredMaisPay", description: "Atualize a página para conferir as condições aprovadas antes de concluir a venda.", action: { label: "Conferir solicitação", href: detailHref } };
+      : { title: "Validade da aprovação indisponível", owner: "CredCompras", description: "Atualize a página para conferir as condições aprovadas antes de concluir a venda.", action: { label: "Conferir solicitação", href: detailHref } };
     case "rejected": return { title: "Solicitação recusada", owner: null, description: "A decisão e o histórico continuam disponíveis nesta ficha." };
     case "cancelled": return { title: "Solicitação cancelada", owner: null, description: "O motivo do cancelamento continua disponível no histórico." };
-    case "sale_completed": return { title: "Venda indisponível", owner: "CredMaisPay", description: "Se os dados da venda continuarem indisponíveis, fale com a CredMaisPay.", action: { label: "Conferir solicitação", href: detailHref } };
+    case "sale_completed": return { title: "Venda indisponível", owner: "CredCompras", description: "Se os dados da venda continuarem indisponíveis, fale com a CredCompras.", action: { label: "Conferir solicitação", href: detailHref } };
     default: return { title: "Situação da solicitação indisponível", owner: null, description: "Atualize a página para tentar consultar novamente.", action: { label: "Conferir solicitação", href: detailHref } };
   }
 }
@@ -86,8 +86,8 @@ export function storeSaleStep({
   };
   if (contractStatus !== "accepted") return {
     title: contractStatus === "cancelled" ? "Contrato cancelado" : "Contrato indisponível",
-    owner: "CredMaisPay",
-    description: "Peça à CredMaisPay para conferir a situação da venda.",
+    owner: "CredCompras",
+    description: "Peça à CredCompras para conferir a situação da venda.",
     action: { label: "Conferir contrato", href: `${detailHref}#contrato-status` },
   };
   if (sale.entry_cents > 0 && sale.entry_status === "pending") {
@@ -95,7 +95,7 @@ export function storeSaleStep({
     return {
       title: storeRemittance ? "Envio da entrada pendente" : "Entrada pendente",
       owner: storeRemittance ? "Loja" : "Cliente e loja",
-      description: !canComplete ? "Peça a uma pessoa com autorização para cuidar da entrada." : storeRemittance ? "A loja recebeu a entrada do cliente e precisa enviá-la à CredMaisPay." : "Confira as opções para o cliente pagar ou para registrar uma entrada recebida.",
+      description: !canComplete ? "Peça a uma pessoa com autorização para cuidar da entrada." : storeRemittance ? "A loja recebeu a entrada do cliente e precisa enviá-la à CredCompras." : "Confira as opções para o cliente pagar ou para registrar uma entrada recebida.",
       action: canComplete ? { label: storeRemittance ? "Enviar entrada" : "Ver opções da entrada", href: `${saleHref}#pagamento-entrada` } : undefined,
     };
   }
@@ -114,9 +114,9 @@ export function storeSaleStep({
   };
   if (advance) {
     const action = { label: "Ver antecipação", href: `${detailHref}#antecipacao` };
-    if (advance.unavailable) return { title: "Antecipação indisponível", owner: "CredMaisPay", description: "Consulte novamente a situação da antecipação.", action };
+    if (advance.unavailable) return { title: "Antecipação indisponível", owner: "CredCompras", description: "Consulte novamente a situação da antecipação.", action };
     const progress = advanceProgress({ sale, contract: { status: "accepted" }, payout: advance.status ? { status: advance.status } : null, hasPayoutAccount: !advance.missingAccount });
-    const owner = ["approval-no-account", "released-no-account"].includes(progress.key) ? "Loja" : ["completed", "cancelled"].includes(progress.key) ? null : "CredMaisPay";
+    const owner = ["approval-no-account", "released-no-account"].includes(progress.key) ? "Loja" : ["completed", "cancelled"].includes(progress.key) ? null : "CredCompras";
     return {
       title: "Acompanhar antecipação",
       owner,

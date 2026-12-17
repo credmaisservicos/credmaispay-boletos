@@ -91,7 +91,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   // Automatic confirmation to the customer (WhatsApp when connected, e-mail when given).
   const first = data.full_name.split(" ")[0];
   const uploadUrl = `${publicOrigin(request)}/enviar/${token}${company.value ? "?empresa=1" : ""}`;
-  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. Se ainda não mandou, envie as fotos dos documentos por aqui (o link vale 3 dias): ${uploadUrl} A loja vai entrar em contato. Se não foi você, ignore e não envie documentos. CredMaisPay`;
+  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. Se ainda não mandou, envie as fotos dos documentos por aqui (o link vale 3 dias): ${uploadUrl} A loja vai entrar em contato. Se não foi você, ignore e não envie documentos. CredCompras`;
   // Automated tests use names ending in "QA": never message them.
   if (!/\bQA$/.test(data.full_name) && await checkFichaConfirmationPhone(admin, data.phone) === "ok") {
     await sendCustomerMessage({ phone: data.phone, email: data.email || null, whatsappText: reply, emailSubject: "Recebemos sua ficha", emailText: reply, emailTitle: "Ficha recebida", emailTone: "good", idempotencyKey: `credmaispay-ficha-${outcome.id}` }).catch(() => undefined);

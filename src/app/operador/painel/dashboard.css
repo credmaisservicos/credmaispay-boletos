@@ -107,7 +107,7 @@ html:root .operator-dashboard .dashboard-actions .filter-chip { height: auto; mi
   .operator-dashboard .dashboard-stores-table tbody { display: grid; gap: 0; }
   .operator-dashboard .dashboard-stores-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
   .operator-dashboard .dashboard-stores-table td { display: block; padding: 0; border: 0; text-align: left; }
-  .operator-dashboard .dashboard-stores-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 5px; font-size: 11px; color: var(--muted); }
+  .operator-dashboard .dashboard-stores-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 5px; font-size: 13.5px; color: var(--muted); }
   .operator-dashboard .dashboard-stores-table td:first-child { max-width: none; font-size: 15px; grid-column: 1 / -1; }
   .operator-dashboard .dashboard-stores-table td:nth-child(2), .operator-dashboard .dashboard-stores-table td:nth-child(3), .operator-dashboard .dashboard-stores-table td:nth-child(4), .operator-dashboard .dashboard-stores-table td:nth-child(5), .operator-dashboard .dashboard-stores-table td:nth-child(7), .operator-dashboard .dashboard-stores-table td:nth-child(10) { display: none; }
   .operator-dashboard .dashboard-store-details { display: block; margin-top: 12px; }

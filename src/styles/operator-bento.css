@@ -66,7 +66,7 @@ a.ob-card:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ob-list .ob-ico { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); font-size: 12px; font-weight: 800; }
 .ob-list .ob-txt { display: grid; flex: 1; min-width: 0; }
 .ob-list .ob-txt strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.ob-list .ob-txt small { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.ob-list .ob-txt small { overflow: hidden; color: var(--muted); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .ob-list > li > a:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ob-bars { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ob-bars > li > :is(a, div) { display: grid; grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) 40px; align-items: center; gap: 10px; color: var(--ink); font-size: 12px; text-decoration: none; }
@@ -81,15 +81,15 @@ a.ob-card:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ob-ghost { display: grid; place-items: center; min-height: 64px; padding: 12px; border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, var(--surface)); border-radius: 12px; color: var(--muted); font-size: 12px; text-align: center; text-decoration: none; }
 a.ob-ghost:hover { border-color: var(--ink); color: var(--ink); }
 .ob-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ob-week li { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; background: var(--surface-soft); color: var(--muted); font-size: 11px; }
+.ob-week li { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; background: var(--surface-soft); color: var(--muted); font-size: 13.5px; }
 .ob-week li b { color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; }
 .ob-week li.is-today { background: var(--ink); color: color-mix(in srgb, var(--surface) 75%, transparent); }
 .ob-week li.is-today b { color: var(--surface); }
 .ob-ring { display: grid; place-items: center; width: 120px; height: 120px; margin: 4px auto; border-radius: 50%; background: conic-gradient(var(--ink) calc(var(--v, 0) * 1%), var(--surface-soft) 0); }
 .ob-ring > span { display: grid; place-items: center; align-content: center; width: 92px; height: 92px; border-radius: 50%; background: var(--surface); font-size: 22px; font-weight: 800; }
-.ob-ring small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.ob-ring small { color: var(--muted); font-size: 13.5px; font-weight: 600; }
 .ob-hist { display: flex; align-items: end; gap: 6px; height: 100px; margin: 0; padding: 0; list-style: none; }
-.ob-hist li { display: grid; flex: 1; align-content: end; justify-items: center; gap: 4px; height: 100%; color: var(--muted); font-size: 10px; }
+.ob-hist li { display: grid; flex: 1; align-content: end; justify-items: center; gap: 4px; height: 100%; color: var(--muted); font-size: 12.5px; }
 .ob-hist li i { width: 100%; min-height: 4px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 10%, var(--surface)); }
 .ob-hist li.is-on i { background: var(--ink); }
 .ob-hist li.is-current i { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 40%, var(--surface)) 4px 8px); }

@@ -1,6 +1,6 @@
 # Integrações por unidade
 
-A documentação da CredMaisPay fica em `/desenvolvedores`. O portal, o PDF, o [contrato OpenAPI 3.1](openapi.json) e a [coleção Postman 2.1](collection.postman.json) usam as mesmas operações e os mesmos exemplos. Atualize os esquemas das rotas e execute `node scripts/generate-store-api-docs.mjs` antes de registrar uma mudança. O teste `store-api-openapi.test.mjs` compara os arquivos versionados com as rotas e os esquemas.
+A documentação da CredCompras fica em `/desenvolvedores`. O portal, o PDF, o [contrato OpenAPI 3.1](openapi.json) e a [coleção Postman 2.1](collection.postman.json) usam as mesmas operações e os mesmos exemplos. Atualize os esquemas das rotas e execute `node scripts/generate-store-api-docs.mjs` antes de registrar uma mudança. O teste `store-api-openapi.test.mjs` compara os arquivos versionados com as rotas e os esquemas.
 
 Em produção, a base da API de parceiros é `https://api.credcompras.com/api/v1`; a especificação fica em `https://api.credcompras.com/api/v1/openapi.json`. O host também atende Supabase: `/auth/v1`, `/rest/v1`, `/storage/v1` e `/functions/v1` continuam encaminhados ao gateway. O acesso antigo `api.sejacredmais.com` permanece como alias para consumidores existentes.
 

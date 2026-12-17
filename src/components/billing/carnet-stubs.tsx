@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { Scissors } from "lucide-react";
 import { formatCalendarDate, formatCents } from "@/lib/format";
 import type { CarnetInstallment } from "@/components/billing/carnet-document";
@@ -28,7 +28,7 @@ export function CarnetStubs({ installments, installmentCount, storeName, custome
       const qr = qrSvgs[item.id];
       return <article key={item.id} className={`carnet-stub ${paid ? "is-paid" : ""}`}>
         <div className="stub-receipt">
-          <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={120} height={40} className="stub-logo" />
+          <CredComprasIdentity size="sm" />
           <p className="stub-caption">Recibo do cliente</p>
           <dl>
             <div><dt>Parcela</dt><dd>{number}</dd></div>
@@ -40,7 +40,7 @@ export function CarnetStubs({ installments, installmentCount, storeName, custome
         </div>
         <div className="stub-payment">
           <header>
-            <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} className="stub-logo" />
+            <CredComprasIdentity size="md" />
             <div className="stub-key"><span>Parcela</span><strong>{number}</strong></div>
             <div className="stub-key"><span>Vencimento</span><strong>{formatCalendarDate(item.due_on)}</strong></div>
             <div className="stub-key is-amount"><span>Valor</span><strong>{formatCents(item.amount_cents)}</strong></div>
@@ -51,7 +51,7 @@ export function CarnetStubs({ installments, installmentCount, storeName, custome
               <div><dt>Pagador</dt><dd>{customerName}{customerCpf ? ` · CPF ${formatCpf(customerCpf)}` : ""}</dd></div>
               <div><dt>Linha digitável</dt>{paid ? <dd>Parcela quitada</dd>
                 : item.digitable_line ? <dd className="stub-line">{item.digitable_line}</dd>
-                : <dd>{qr ? "Escaneie o QR code ao lado para abrir o boleto desta parcela." : "O boleto desta parcela é enviado pela CredMaisPay por WhatsApp ou e-mail e fica no link do cliente."}</dd>}</div>
+                : <dd>{qr ? "Escaneie o QR code ao lado para abrir o boleto desta parcela." : "O boleto desta parcela é enviado pela CredCompras por WhatsApp ou e-mail e fica no link do cliente."}</dd>}</div>
             </dl>
             {qr && !paid ? <div className="stub-qr" dangerouslySetInnerHTML={{ __html: qr }} aria-label="QR code do boleto" /> : null}
           </div>

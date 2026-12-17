@@ -17,9 +17,9 @@ async function answerOne(context: OperatorContext, id: string, response: string,
   if (error || !data) return null;
   const customer = data as { name: string; phone: string | null; email: string | null };
   const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
-  const text = `Olá, ${customer.name.split(" ")[0]}! A CredMaisPay respondeu seu pedido: ${response}${base ? `\n\nVeja no app: ${base}/cliente/atendimento` : ""}`;
-  const emailText = `Olá, ${customer.name.split(" ")[0]}! A CredMaisPay respondeu o seu pedido:\n\n${response}${base ? `\n\n${base}/cliente/atendimento` : ""}`;
-  return sendCustomerMessage({ phone: customer.phone, email: customer.email, whatsappText: text, emailSubject: "Resposta da CredMaisPay ao seu pedido", emailText, emailTitle: "Resposta ao seu pedido", emailButton: "Abrir o app", idempotencyKey: `credmaispay-request-${id}-${Date.now()}` });
+  const text = `Olá, ${customer.name.split(" ")[0]}! A CredCompras respondeu seu pedido: ${response}${base ? `\n\nVeja no app: ${base}/cliente/atendimento` : ""}`;
+  const emailText = `Olá, ${customer.name.split(" ")[0]}! A CredCompras respondeu o seu pedido:\n\n${response}${base ? `\n\n${base}/cliente/atendimento` : ""}`;
+  return sendCustomerMessage({ phone: customer.phone, email: customer.email, whatsappText: text, emailSubject: "Resposta da CredCompras ao seu pedido", emailText, emailTitle: "Resposta ao seu pedido", emailButton: "Abrir o app", idempotencyKey: `credmaispay-request-${id}-${Date.now()}` });
 }
 
 /** Operator answers a customer request; the customer is told by WhatsApp and e-mail. */

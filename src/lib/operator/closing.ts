@@ -20,7 +20,7 @@ export function closingLines(closing: Closing): [string, number, string?][] {
     ["Antecipações geradas às lojas", -Number(closing.payouts_generated_cents)],
     ["  comissão descontada nas antecipações", Number(closing.commission_cents)],
     ["Mensalidades e setup recebidos", Number(closing.fees_cents)],
-    ["Resultado bruto da CredMaisPay", closingResultCents(closing), "recebido líquido − antecipações + mensalidades"],
+    ["Resultado bruto da CredCompras", closingResultCents(closing), "recebido líquido − antecipações + mensalidades"],
     ["Antecipações efetivamente enviadas no mês", Number(closing.payouts_completed_cents)],
     ["Vendas no mês", Number(closing.sales_cents), `${closing.sales_count} venda(s) · ${formatCents(Number(closing.financed_cents))} financiado`],
     ["Vencido e não pago (hoje)", Number(closing.overdue_cents), `de ${formatCents(Number(closing.open_cents))} em aberto`],

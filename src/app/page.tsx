@@ -28,7 +28,7 @@ export default async function Home() {
     <section className="status-page-card">
       <CircleAlert className="mx-auto text-brand" size={32} aria-hidden />
       <h1>Acesso temporariamente indisponível</h1>
-      <p>Tente acessar novamente em instantes. Se o problema continuar, fale com a equipe CredMaisPay.</p>
+      <p>Tente acessar novamente em instantes. Se o problema continuar, fale com a equipe CredCompras.</p>
       <form method="get" action="/" className="status-page-actions">
         <button type="submit" className="button-primary">Tentar novamente</button>
       </form>

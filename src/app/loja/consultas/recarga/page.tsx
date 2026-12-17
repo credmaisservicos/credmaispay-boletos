@@ -21,7 +21,7 @@ import styles from "../consultas.module.css";
 
 const ERRORS: Record<string, string> = {
   valor: "Informe um valor de R$ 50,00 a R$ 10.000,00.", invalid: "Informe um valor de R$ 50,00 a R$ 10.000,00.",
-  not_configured: "A geração de Pix está indisponível. Fale com a CredMaisPay.",
+  not_configured: "A geração de Pix está indisponível. Fale com a CredCompras.",
   failed: "Não foi possível gerar o Pix agora. Confira os Pix disponíveis abaixo antes de tentar novamente.",
 };
 
@@ -88,7 +88,7 @@ export default async function StoreBureauTopupPage({ searchParams }: { searchPar
     {params.pix && !active.error && <p className="info-banner" role="status">Pix gerado. {activeRows.length ? "Abra o código em Pix disponíveis para pagar." : "Confira a situação no histórico de recargas."}</p>}
     {params.erro && !invalidAmount && <div className="form-error" role="alert">{ERRORS[params.erro] ?? ERRORS.failed}</div>}
     {balanceError && <ErrorNote retry>Não foi possível consultar o saldo. A geração de uma nova recarga fica indisponível até os dados carregarem.</ErrorNote>}
-    {!bankReady && <div className="info-banner">{preview ? "Demonstração: recargas e pagamentos estão desativados." : "A geração de Pix está indisponível no momento. Para recarregar, fale com a CredMaisPay."} <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredMaisPay</Link></div>}
+    {!bankReady && <div className="info-banner">{preview ? "Demonstração: recargas e pagamentos estão desativados." : "A geração de Pix está indisponível no momento. Para recarregar, fale com a CredCompras."} <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Falar com a CredCompras</Link></div>}
     <div className={`bureau-topup-grid ${styles.topupMain}`}>
       {showPixFirst ? <>{pixPanel}{createPanel}</> : <>{createPanel}{pixPanel}</>}
     </div>

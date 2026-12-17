@@ -161,7 +161,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
     <label htmlFor="f-visit">Quando prefere ir à loja?</label>
     <select id="f-visit" name="preferred_visit" defaultValue=""><option value="">Tanto faz</option><option>Hoje</option><option>Amanhã</option><option>Esta semana, de manhã</option><option>Esta semana, à tarde</option><option>No fim de semana</option><option>Prefiro que a loja me chame</option></select>
     </details>
-    <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> {company ? `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar a proposta de crédito da empresa que represento.` : `Autorizo a ${storeName} e a CredMaisPay a usar estes dados para analisar meu crédito.`}</label>
+    <label className="capp-check"><input type="checkbox" name="consent" value="yes" required /> {company ? `Autorizo a ${storeName} e a CredCompras a usar estes dados para analisar a proposta de crédito da empresa que represento.` : `Autorizo a ${storeName} e a CredCompras a usar estes dados para analisar meu crédito.`}</label>
     {turnstileSiteKey && <TurnstileChallenge key={challengeAttempt} siteKey={turnstileSiteKey} action="ficha" onToken={setChallenge} />}
     {message && <p className="capp-toast is-bad" role="alert">{message}</p>}
     <button className="capp-button" type="submit" disabled={busy}>{busy ? <><LoaderCircle size={18} className="spin" aria-hidden /> Enviando…</> : "Enviar ficha"}</button>

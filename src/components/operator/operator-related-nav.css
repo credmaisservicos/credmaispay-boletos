@@ -1,4 +1,4 @@
 .a2-related-nav { display: flex; flex-wrap: wrap; gap: 6px; }
-.a2-related-nav a { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-muted); background: var(--admin-surface); font-size: 11px; text-decoration: none; }
-.a2-related-nav a[aria-current="page"] { color: var(--admin-ink); background: var(--admin-hover); border-color: var(--admin-ink); }
-.a2-related-description { margin: 0; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
+.a2-related-nav a { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-muted); background: var(--admin-surface); font-size: 13.5px; text-decoration: none; }
+.a2-related-nav a[aria-current="page"] { color: var(--admin-ink); background: var(--admin-hover); border-color: var(--admin-navy, var(--admin-ink)); }
+.a2-related-description { margin: 0; color: var(--admin-muted); font-size: 13.5px; line-height: 1.5; }

@@ -29,7 +29,7 @@ export function salesResultLines(result: z.infer<typeof resultSchema>) {
   return [
     { label: "Vendas no crediário", cents: result.credit_cents },
     { label: "Vendas no balcão", cents: result.retail_cents },
-    { label: "Comissão CredMaisPay", cents: deduction(result.commission_cents) },
+    { label: "Comissão CredCompras", cents: deduction(result.commission_cents) },
     { label: "Mensalidades", cents: deduction(result.fee_cents) },
     { label: "Consultas de crédito", cents: deduction(result.consultation_cents) },
     { label: "Resultado após tarifas e consultas", cents: result.result_cents },

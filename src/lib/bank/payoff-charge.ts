@@ -80,7 +80,7 @@ export async function issuePayoffPix(token: string, saleId: string): Promise<Pay
   try {
     const charge = await createPixCharge(config, {
       amountCents, previousChargeId: previousChargeId ?? undefined,
-      description: `Quitacao ${payoff.protocol} - CredMaisPay`,
+      description: `Quitacao ${payoff.protocol} - CredCompras`,
       externalReference: `payoff:${payoff.sale_id}`,
       expiresInSeconds: 86_400,
       payer: { name: payoff.payer_name, email: payoff.payer_email ?? undefined, document: payoff.payer_cpf },

@@ -38,7 +38,7 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
   const isLow = (row: (typeof list)[number]) => row.store_stars <= 2 || row.service_stars <= 2;
   const low = totals?.find((row) => row.group_name === "low")?.total ?? 0;
   const ordered = [...list.filter(isLow), ...list.filter((row) => !isLow(row))];
-  const groups = [["store", "Lojas", "nas compras"], ["service", "CredMaisPay", "nas compras"], ["support", "Atendimento", "nos pedidos respondidos"]].map(([key, title, note]) => {
+  const groups = [["store", "Lojas", "nas compras"], ["service", "CredCompras", "nas compras"], ["support", "Atendimento", "nos pedidos respondidos"]].map(([key, title, note]) => {
     const rows = (totals ?? []).filter((row) => row.group_name === key);
     const buckets = STAR_VALUES.map((star) => ({ star, count: rows.find((row) => row.stars === star)?.total ?? 0 }));
     const count = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
@@ -46,7 +46,7 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
     return { title, note, buckets, count, average };
   });
   const filtered = Boolean(storeFilter || scoreFilter || onlyComments);
-  const csvRows = [["Data", "Loja", "Nota da loja", "Nota CredMaisPay", "Comentário"], ...list.map((row) => [formatDateTime(row.created_at), storeName.get(row.store_id) ?? "Loja", String(row.store_stars), String(row.service_stars), row.comment ?? ""])];
+  const csvRows = [["Data", "Loja", "Nota da loja", "Nota CredCompras", "Comentário"], ...list.map((row) => [formatDateTime(row.created_at), storeName.get(row.store_id) ?? "Loja", String(row.store_stars), String(row.service_stars), row.comment ?? ""])];
 
   return <AdminScreen>
     <AdminHeading title="Avaliações" description="Notas e comentários enviados pelos clientes depois da compra." actions={<AdminCsvButton filename="avaliacoes.csv" rows={csvRows} label="Exportar CSV" />} />
@@ -72,7 +72,7 @@ export default async function OperatorRatingsPage({ searchParams }: { searchPara
     {!error && <AdminPanel title="Compras avaliadas" description={`${list.length}${totalsError || !totals ? " avaliações neste recorte" : ` de ${groups[0].count}`} · até 300 avaliações recentes`}>
       {ordered.length === 0 ? <AdminEmpty title="Nenhuma avaliação encontrada" description={filtered ? "Remova algum filtro para ver outras avaliações." : "As avaliações enviadas pelos clientes aparecerão aqui."} /> : <ul className="a2-rating-list">{ordered.map((row) => <li key={row.id} className={isLow(row) ? "is-low" : undefined}>
         <div className="a2-rating-main"><div className="a2-rating-meta"><strong>{storeName.get(row.store_id) ?? "Loja"}</strong><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time></div>
-          <div className="a2-rating-scores"><span>Loja <b>{stars(row.store_stars)}</b></span><span>CredMaisPay <b>{stars(row.service_stars)}</b></span></div>
+          <div className="a2-rating-scores"><span>Loja <b>{stars(row.store_stars)}</b></span><span>CredCompras <b>{stars(row.service_stars)}</b></span></div>
           {row.comment && <blockquote>{row.comment}</blockquote>}
           {row.reply && <p className="a2-rating-reply"><strong>Resposta enviada</strong>{row.reply}{row.replied_at && <small>{formatDateTime(row.replied_at)}</small>}</p>}
           <div className="a2-option-row">{applicationBySale.get(row.sale_id) && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${applicationBySale.get(row.sale_id)}`}>Ver compra</Link>}<Link className="a2-button is-secondary" href={`/operador/lojas/${row.store_id}`}><Store size={14} /> Abrir loja</Link></div>

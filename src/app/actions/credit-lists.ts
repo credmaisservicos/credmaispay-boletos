@@ -167,7 +167,7 @@ export async function remindStoreAboutOffers(formData: FormData) {
   mine.sort((a, b) => a.valid_until.localeCompare(b.valid_until));
   if (!mine.length) redirect(withParam(to, "erro=aviso"));
   const lines = mine.slice(0, 20).map((row) => `- ${names.get(row.cpf)}: ${formatCents(Number(row.amount_cents))} até ${formatDay(row.valid_until)}`);
-  const body = `Olá! Estes clientes da sua loja têm crédito pré-aprovado em vigor na CredMaisPay:\n${lines.join("\n")}\n\nVale chamar para a próxima compra antes do vencimento. Cada compra continua passando pela análise normal.`;
+  const body = `Olá! Estes clientes da sua loja têm crédito pré-aprovado em vigor na CredCompras:\n${lines.join("\n")}\n\nVale chamar para a próxima compra antes do vencimento. Cada compra continua passando pela análise normal.`;
   const { data: ticket, error } = await context.client.rpc("open_support_ticket", { p_subject: "Clientes com crédito pré-aprovado para recompra", p_body: body, p_application_id: null, p_store_id: store.data });
   if (error || typeof ticket !== "string") redirect(withParam(to, "erro=aviso"));
   revalidatePath("/operador/suporte");

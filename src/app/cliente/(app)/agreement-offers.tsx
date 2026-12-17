@@ -9,15 +9,15 @@ type Offer = {
 };
 
 const RESULTS: Record<string, [string, boolean]> = {
-  requested: ["Pedido de acordo enviado. A CredMaisPay confere e confirma; os novos boletos aparecem aqui.", true],
-  already_requested: ["Você já pediu um acordo para esta compra. Aguarde a confirmação da CredMaisPay.", true],
-  proposal_pending: ["Há uma proposta da CredMaisPay esperando sua resposta. Veja na tela inicial.", false],
+  requested: ["Pedido de acordo enviado. A CredCompras confere e confirma; os novos boletos aparecem aqui.", true],
+  already_requested: ["Você já pediu um acordo para esta compra. Aguarde a confirmação da CredCompras.", true],
+  proposal_pending: ["Há uma proposta da CredCompras esperando sua resposta. Veja na tela inicial.", false],
   not_available: ["Esta oferta não está mais disponível. Os valores mudaram ou as parcelas foram pagas.", false],
   invalid_option: ["Escolha uma das opções de parcelamento.", false],
 };
 
-/** Ready agreement offers (fixed rules of CredMaisPay) for purchases with overdue installments; one tap sends the
- * request to the CredMaisPay team, who confirm it. Nothing is approved automatically. */
+/** Ready agreement offers (fixed rules of CredCompras) for purchases with overdue installments; one tap sends the
+ * request to the CredCompras team, who confirm it. Nothing is approved automatically. */
 export async function AgreementOffers({ token, saleId, result }: { token: string | null; saleId?: string; result?: string }) {
   const all = token ? (await customerRpc<Offer[]>("customer_agreement_offers", { p_token: token })) ?? [] : [];
   const offers = saleId ? all.filter((offer) => offer.sale_id === saleId) : all;
@@ -33,7 +33,7 @@ export async function AgreementOffers({ token, saleId, result }: { token: string
         <div><span>1º vencimento</span><strong>{dayLong(offer.first_due_on)}</strong></div>
       </div>
       {offer.requested
-        ? <p className="capp-muted">A CredMaisPay está conferindo o seu pedido. Você recebe um aviso quando o acordo for criado.</p>
+        ? <p className="capp-muted">A CredCompras está conferindo o seu pedido. Você recebe um aviso quando o acordo for criado.</p>
         : <form action={requestAgreementOffer} className="capp-offer-options">
           <input type="hidden" name="sale_id" value={offer.sale_id} />
           <input type="hidden" name="back" value={saleId ? "compra" : "inicio"} />
@@ -41,7 +41,7 @@ export async function AgreementOffers({ token, saleId, result }: { token: string
             {option.count}x de até <span className="sensitive-value">{money(option.part_cents)}</span>
           </button>)}
         </form>}
-      <small className="capp-muted">Ao tocar, o pedido vai para a equipe da CredMaisPay, que confirma o acordo. As parcelas em atraso são trocadas pelas do acordo.</small>
+      <small className="capp-muted">Ao tocar, o pedido vai para a equipe da CredCompras, que confirma o acordo. As parcelas em atraso são trocadas pelas do acordo.</small>
     </section>)}
   </>;
 }

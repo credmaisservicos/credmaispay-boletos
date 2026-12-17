@@ -18,7 +18,7 @@ function NoticeActions({ eventKey, at, preference, filter }: { eventKey: string;
   return <ActionMenu title="Organizar aviso"><form action={manageCustomerActivity} className="capp-form"><input type="hidden" name="event_key" value={eventKey} /><input type="hidden" name="event_at" value={at} /><input type="hidden" name="filtro" value={filter} /><button className="capp-button is-secondary" type="submit" name="operation" value={preference?.read_at ? "unread" : "read"}>{preference?.read_at ? "Marcar como não lido" : "Marcar como lido"}</button><button className="capp-button is-secondary" type="submit" name="operation" value={preference?.archived_at ? "restore" : "archive"}>{preference?.archived_at ? "Restaurar aviso" : "Arquivar aviso"}</button></form></ActionMenu>;
 }
 
-/** Notification center: announcements from CredMaisPay and the latest events of the customer's purchases. */
+/** Notification center: announcements from CredCompras and the latest events of the customer's purchases. */
 export default async function CustomerNoticesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; atualizado?: string; erro?: string }> }) {
   const params = await searchParams;
   const filter = params.filtro === "arquivadas" ? "arquivadas" : params.filtro === "nao-lidas" ? "nao-lidas" : "";
@@ -60,7 +60,7 @@ export default async function CustomerNoticesPage({ searchParams }: { searchPara
     <nav className="chip-row" aria-label="Organização dos avisos"><Link className="capp-chip" href="/cliente/avisos" aria-current={!filter ? "page" : undefined}>Ativos</Link><Link className="capp-chip" href="/cliente/avisos?filtro=nao-lidas" aria-current={filter === "nao-lidas" ? "page" : undefined}>Não lidos</Link><Link className="capp-chip" href="/cliente/avisos?filtro=arquivadas" aria-current={filter === "arquivadas" ? "page" : undefined}>Arquivados</Link></nav>
     <MarkNoticesSeen />
     {announcements.length > 0 && <section className="capp-section">
-      <div className="capp-section-head"><h2>Da CredMaisPay</h2></div>
+      <div className="capp-section-head"><h2>Da CredCompras</h2></div>
       {announcements.map((item) => <article key={item.id} className={`capp-notice is-${item.tone}`}>
         <Megaphone size={18} /><div><strong><SensitiveText>{item.title}</SensitiveText></strong><small>{dayLong(localDay(item.visible_from))}</small><p><SensitiveText>{item.body}</SensitiveText></p></div>
         <NoticeActions eventKey={`a-${item.id}`} at={item.visible_from} preference={preferenceFor(`a-${item.id}`, item.visible_from)} filter={filter} />

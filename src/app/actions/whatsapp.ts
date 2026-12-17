@@ -34,7 +34,7 @@ export async function sendWhatsAppTest() {
   const { data } = await context.client.rpc("operator_alert_phones");
   const phones = String(data ?? "").split(",").filter(Boolean);
   if (!phones.length) redirect("/operador/whatsapp?erro=sem-telefone");
-  const results = await Promise.all(phones.map((phone) => sendTextWithFallback(phone, "Teste CredMaisPay Boletos: os avisos de novas solicitações chegarão neste número.")));
+  const results = await Promise.all(phones.map((phone) => sendTextWithFallback(phone, "Teste CredCompras Boletos: os avisos de novas solicitações chegarão neste número.")));
   if (results.some((result) => result !== "accepted")) redirect("/operador/whatsapp?erro=envio");
   redirect("/operador/whatsapp?teste=1");
 }

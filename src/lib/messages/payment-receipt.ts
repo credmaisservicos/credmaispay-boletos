@@ -28,7 +28,7 @@ export function paymentReceiptValues(group: PaymentReceiptRow[], baseUrl: string
   const paid = group.reduce((total, row) => total + Number(row.paid_amount_cents ?? row.amount_cents), 0);
   const labels = group.map((row) => row.label);
   const paidAt = group.map((row) => row.paid_at).filter((value): value is string => Boolean(value)).sort().at(-1);
-  const method = group.every((row) => row.paid_method === "manual") ? "registrado pela loja ou pela CredMaisPay" : "boleto ou Pix";
+  const method = group.every((row) => row.paid_method === "manual") ? "registrado pela loja ou pela CredCompras" : "boleto ou Pix";
   const balance = Number(first.open_count) === 0 ? "Compra quitada. Não há mais parcelas em aberto."
     : `Ainda em aberto: ${first.open_count} ${Number(first.open_count) === 1 ? "parcela" : "parcelas"}, ${money(Number(first.open_cents))}.`
       + (first.next_due_on && first.next_amount_cents != null ? ` Próxima: ${money(Number(first.next_amount_cents))} em ${dueDay(first.next_due_on)}.` : "");

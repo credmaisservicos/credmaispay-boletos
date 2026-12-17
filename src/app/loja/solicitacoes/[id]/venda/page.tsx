@@ -35,7 +35,7 @@ const ENTRY_ERRORS: Record<string, string> = {
   "entrada-unsupported_frequency": "Pix Automático vale só para vendas mensais ou semanais.",
   "entrada-unsupported_amounts": "As parcelas têm valores diferentes. Use o Pix comum para pagar a entrada.",
   "entrada-failed": "O Asaas não gerou o Pix da entrada. Tente novamente em instantes.",
-  "entrada-uncertain": "O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredMaisPay para conferir a autorização antes de continuar.",
+  "entrada-uncertain": "O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredCompras para conferir a autorização antes de continuar.",
   "entrada-not_needed": "Esta venda não tem entrada pendente.",
 };
 /**
@@ -125,7 +125,7 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   const entryDone = !entryNeeded || entryPaid;
   const steps: SaleProgressStep[] = [
     { label: "Venda confirmada", status: sale?.status === "cancelled" ? "cancelled" : sale ? "done" : "pending" },
-    { label: !entryNeeded ? "Sem entrada" : sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Envio da entrada à CredMaisPay" : "Entrada recebida", status: !sale ? "unavailable" : entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
+    { label: !entryNeeded ? "Sem entrada" : sale?.entry_charge_method === "store_pix" && sale.entry_status !== "cancelled" ? "Envio da entrada à CredCompras" : "Entrada recebida", status: !sale ? "unavailable" : entryDone ? "done" : sale.entry_status === "cancelled" ? "cancelled" : "pending" },
     { label: "Aceite do contrato", status: accepted ? "done" : contract?.status === "cancelled" ? "cancelled" : sale && canReadContract && !contractError ? "pending" : "unavailable" },
     { label: "Carnê disponível ao cliente", status: sale?.status !== "active" || !canReadContract || contractError || contract?.status === "cancelled" ? "unavailable" : accepted ? "done" : "pending" },
     { label: automatic?.status === "active" ? "Pix Automático ativo" : "Primeiro boleto emitido", status: sale?.status !== "active" || firstInstallmentError || !firstInstallment || firstInstallment.status === "cancelled" ? "unavailable" : automatic?.status === "active" || firstBoletoReady ? "done" : firstInstallment.status === "paid" ? "unavailable" : "pending" },
@@ -154,8 +154,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       <h2>Confirmar a venda</h2>
       {payoutVerification.error || typeof payoutVerification.data !== "boolean" ? <ErrorNote retry>Não foi possível conferir a conta de recebimento. Atualize a página para continuar.</ErrorNote>
         : <p role="alert">A conta de recebimento precisa ser conferida antes de concluir a venda.
-          {membership.role === "store_admin" ? <> Consulte o <Link className="table-link" href="/loja/perfil#credenciamento">status do credenciamento</Link> e fale com a CredMaisPay.</>
-            : " Peça ao responsável da unidade para conferir o cadastro com a CredMaisPay."}</p>}
+          {membership.role === "store_admin" ? <> Consulte o <Link className="table-link" href="/loja/perfil#credenciamento">status do credenciamento</Link> e fale com a CredCompras.</>
+            : " Peça ao responsável da unidade para conferir o cadastro com a CredCompras."}</p>}
     </section>}
     {!sale && decision && canSensitive && !payoutBlocked && <section className="chronicle-widget request-card request-sale-stage" id="confirmar-venda" tabIndex={-1}>
       <h2>Confirmar a venda</h2>
@@ -181,8 +181,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
 
     {sale && <>
       {sale.status === "active" && contractError && <section className="chronicle-widget request-card" role="alert"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Não foi possível consultar o contrato</h2><p className="status-explainer">Atualize esta página antes de orientar o cliente.</p><a className="table-link" href={saleHref}>Tentar novamente</a></section>}
-      {sale.status === "active" && canReadContract && !contract && !contractError && <section className="chronicle-widget request-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato indisponível</h2><p className="status-explainer">Peça à CredMaisPay para conferir esta venda antes de enviar o link.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
-      {sale.status === "active" && contract?.status === "cancelled" && <section className="chronicle-widget request-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato cancelado</h2><p className="status-explainer">Peça à CredMaisPay para conferir a situação da venda.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
+      {sale.status === "active" && canReadContract && !contract && !contractError && <section className="chronicle-widget request-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato indisponível</h2><p className="status-explainer">Peça à CredCompras para conferir esta venda antes de enviar o link.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
+      {sale.status === "active" && contract?.status === "cancelled" && <section className="chronicle-widget request-card"><h2><FileSignature size={18} className="mr-1 inline" aria-hidden />Contrato cancelado</h2><p className="status-explainer">Peça à CredCompras para conferir a situação da venda.</p><Link className="button-secondary" href={`/loja/suporte?solicitacao=${id}#novo`}>Pedir ajuda com o contrato</Link></section>}
       {sale.status === "active" && contract?.status === "pending" && <section className="chronicle-widget request-card request-sale-stage" id="contrato" tabIndex={-1} aria-labelledby="await-accept">
         <div className="chronicle-widget-header"><h2 id="await-accept">Link de aceite</h2><span className="om-live" aria-hidden="true" /></div>
         {canAccept ? <>
@@ -200,13 +200,13 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
         <div className="chronicle-widget-header"><h2 id="accepted-title"><CheckCircle2 size={18} aria-hidden />Contrato aceito</h2></div>
         <p>Aceito em {formatDateTime(contract!.accepted_at!)} por <strong>{contract!.accepted_name}</strong>.</p>
         {entryNeeded && !entryPaid && sale.entry_status !== "cancelled"
-          ? <div className="request-sale-block" id="pagamento-entrada" tabIndex={-1}><h3>{sale.entry_charge_method === "store_pix" ? "Envio da entrada à CredMaisPay" : `Entrada de ${formatCents(sale.entry_cents)}`}</h3>
+          ? <div className="request-sale-block" id="pagamento-entrada" tabIndex={-1}><h3>{sale.entry_charge_method === "store_pix" ? "Envio da entrada à CredCompras" : `Entrada de ${formatCents(sale.entry_cents)}`}</h3>
             {entryIssue && <p className="status-explainer" role="status">{entryIssue}</p>}
             {canSensitive ? <EntryPaymentOptions sale={sale} applicationId={application.id} action={createSaleEntryPix} returnQuery={listQuery} automatic={automatic} automaticAvailable={sale.payment_frequency === "monthly" || sale.payment_frequency === "weekly"} /> : <p className="status-explainer">Seu acesso não permite cobrar a entrada. Fale com o responsável da loja.</p>}</div>
           : <div className="request-sale-block" id="carne" tabIndex={-1}><h3>Carnê e resumo da compra</h3>
             {entryNeeded && entryPaid && <p className="sale-complete-note"><CheckCircle2 size={16} /> Entrada recebida{sale.entry_paid_at ? ` em ${formatDateTime(sale.entry_paid_at)}` : ""}.</p>}
             <p>{automatic?.status === "active" ? "As parcelas são debitadas por Pix Automático. O carnê impresso serve de comprovante dos vencimentos." : boletoPending ? "A primeira parcela aguarda emissão do boleto. O carnê e o resumo já mostram os vencimentos." : "O cliente pode acompanhar as parcelas pelo app. Imprima o carnê ou envie o resumo se precisar."}</p>
-            <div className="chronicle-header-actions"><Link className="chronicle-button" data-primary href={`/crediario/carnes/${sale.id}`}><Printer size={16} className="shrink-0" aria-hidden /> Abrir carnê para imprimir</Link><Link className="chronicle-button" href={summaryHref}><ReceiptText size={16} aria-hidden /> {entryNeeded && entryPaid ? "Resumo e recibo" : "Resumo da compra"}</Link>{customerPhone.length >= 10 && <a className="chronicle-button" href={`https://wa.me/55${customerPhone}?text=${encodeURIComponent(`Obrigado pela compra na ${storeName}, ${customer.full_name.split(/\s+/)[0]}! ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), primeiro vencimento em ${formatDay(firstInstallment?.due_on ?? application.proposed_first_due_on)}. Confira no app da CredMaisPay os vencimentos e os meios de pagamento disponíveis.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></div>}
+            <div className="chronicle-header-actions"><Link className="chronicle-button" data-primary href={`/crediario/carnes/${sale.id}`}><Printer size={16} className="shrink-0" aria-hidden /> Abrir carnê para imprimir</Link><Link className="chronicle-button" href={summaryHref}><ReceiptText size={16} aria-hidden /> {entryNeeded && entryPaid ? "Resumo e recibo" : "Resumo da compra"}</Link>{customerPhone.length >= 10 && <a className="chronicle-button" href={`https://wa.me/55${customerPhone}?text=${encodeURIComponent(`Obrigado pela compra na ${storeName}, ${customer.full_name.split(/\s+/)[0]}! ${sale.installment_count}x de ${formatCents(sale.installment_cents)} (${frequencyLabel(sale.payment_frequency).toLowerCase()}), primeiro vencimento em ${formatDay(firstInstallment?.due_on ?? application.proposed_first_due_on)}. Confira no app da CredCompras os vencimentos e os meios de pagamento disponíveis.`)}`} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden /> Enviar no WhatsApp</a>}</div></div>}
       </section>}
       {sale.status === "active" && !accepted && entryNeeded && <section className="chronicle-widget request-card">
         <h2><QrCode size={18} className="mr-1 inline" aria-hidden />Entrada · {formatCents(sale.entry_cents)}</h2>

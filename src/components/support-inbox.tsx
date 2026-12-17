@@ -110,7 +110,7 @@ export async function SupportInbox({ client, area, query, userId, storeId, store
         {!operator && <Link className="button-secondary" href="/loja/ajuda">Guias do app</Link>}
         <Link className="button-primary" href={newHref}>{operator ? "Escrever para uma loja" : "Novo chamado"}</Link>
       </div>
-    </header> : <PageHeader title="Chamados de suporte" description="Abra um chamado ou acompanhe a conversa com a CredMaisPay."
+    </header> : <PageHeader title="Chamados de suporte" description="Abra um chamado ou acompanhe a conversa com a CredCompras."
       actions={<><Link className="chronicle-button" href="/loja/ajuda">Central de ajuda</Link>
         {canWrite && <Link className="chronicle-button" data-primary href={newHref}><Plus size={16} aria-hidden /> Novo chamado</Link>}</>} />)}
     {formError && <p className="form-error" role="alert">Não foi possível concluir a ação. Confira o chamado e tente novamente.</p>}

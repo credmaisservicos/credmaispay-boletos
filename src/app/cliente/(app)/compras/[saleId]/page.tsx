@@ -153,7 +153,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
     </section>
     {received.length > 0 && <p className="capp-toast is-good" role="status"><CheckCircle2 size={16} className="inline" aria-hidden /> Pagamento recebido: {received.map((item) => item.label).join(", ")}. Obrigado!</p>}
     {purchase.status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos dela.</p>}
-    {entryReceivedByStore && <p className="capp-toast is-info" role="status">Entrada de {money(purchase.entry_cents)} recebida pela loja. Não pague novamente; o repasse à CredMaisPay está pendente.</p>}
+    {entryReceivedByStore && <p className="capp-toast is-info" role="status">Entrada de {money(purchase.entry_cents)} recebida pela loja. Não pague novamente; o repasse à CredCompras está pendente.</p>}
 
     {justAccepted && <AcceptSuccess entry={entryPending && !paymentsPaused ? { cents: purchase.entry_cents, pix: purchase.entry_pix, expiresAt: purchase.entry_pix_expires_at, issue: entryIssue } : null}
       firstDue={firstOpen ? { dueOn: firstOpen.due_on, cents: firstOpen.amount_cents } : null}
@@ -299,7 +299,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
       {rated === "1" ? <p className="capp-toast is-good" role="status">Obrigado pela avaliação!</p> : <form action={ratePurchase} className="capp-form">
         <input type="hidden" name="sale_id" value={purchase.sale_id} />
         <Stars name="store_stars" legend="Atendimento da loja" required />
-        <Stars name="service_stars" legend="Atendimento da CredMaisPay" required />
+        <Stars name="service_stars" legend="Atendimento da CredCompras" required />
         <label htmlFor="rate-comment">Comentário (opcional)</label><textarea id="rate-comment" name="comment" rows={2} maxLength={1000} />
         <button className="capp-button is-secondary" type="submit">Enviar avaliação</button>
       </form>}
@@ -311,7 +311,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
           {unrecognized && <p className="capp-toast is-bad" role="alert">{unrecognized === "too_many" ? "Muitos pedidos hoje. Aguarde o nosso contato." : "Explique em poucas palavras (mínimo 3 letras)."}</p>}
           <form action={reportUnrecognizedPurchase} className="capp-form">
             <input type="hidden" name="sale_id" value={purchase.sale_id} />
-            <p className="capp-muted">Se você não fez esta compra, avise a CredMaisPay. Vamos analisar e falar com você. Não compartilhe códigos com ninguém.</p>
+            <p className="capp-muted">Se você não fez esta compra, avise a CredCompras. Vamos analisar e falar com você. Não compartilhe códigos com ninguém.</p>
             <label htmlFor="unrecognized-message">O que aconteceu?</label>
             <textarea id="unrecognized-message" name="message" rows={3} required minLength={3} maxLength={2000} placeholder="Ex.: não comprei nada nessa loja." />
             <button className="capp-button is-secondary" type="submit">Confirmar: não reconheço esta compra</button>

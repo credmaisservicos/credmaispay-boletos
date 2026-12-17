@@ -78,7 +78,7 @@
 .rp-next { margin: 8px 0 0; font-size: 13px; line-height: 1.45; }
 .rp-next small { display: block; color: var(--muted); font-size: 12px; }
 
-/* The two notes were inline and ran together ("...CredMaisPay.Falar com a"): one per line. */
+/* The two notes were inline and ran together ("...CredCompras.Falar com a"): one per line. */
 .rp-facts dd.rp-note { display: grid; gap: 4px; }
 .rp-facts dd.rp-note small { display: block; }
 .store-financial-table td:first-child { min-width: 170px; }

@@ -55,7 +55,7 @@ test("the local draft timestamp retains the device's date and time format", () =
 
 test("the carnê renders paid entry instants and settlement dates in their original formats", () => {
   const hide = () => null;
-  const shared = { "react/jsx-runtime": jsxRuntime, "next/image": { default: hide },
+  const shared = { "react/jsx-runtime": jsxRuntime, "next/image": { default: hide }, "@/components/credcompras-identity": { CredComprasIdentity: hide },
     "lucide-react": { ArrowLeft: hide, ExternalLink: hide, Scissors: hide }, "@/lib/format": format };
   const stubs = loadTs("src/components/billing/carnet-stubs.tsx", shared);
   const { CarnetDocument } = loadTs("src/components/billing/carnet-document.tsx", {

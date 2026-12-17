@@ -3,7 +3,7 @@ import { storeFilterDay, storeListPage } from "@/lib/store/list-filters";
 import { isFutureInstant } from "@/lib/ui/labels";
 import { openDocument, sealDocument } from "@/lib/security/document-ref.mjs";
 
-export const CREDIT_LEDGER_KINDS: Record<string, string> = { topup: "Recarga", consulta: "Consulta", estorno: "Estorno", ajuste: "Ajuste CredMaisPay" };
+export const CREDIT_LEDGER_KINDS: Record<string, string> = { topup: "Recarga", consulta: "Consulta", estorno: "Estorno", ajuste: "Ajuste CredCompras" };
 
 export function readBureauHistoryFilters(params: { filtro?: string; documento?: string; tipo?: string; de?: string; ate?: string; pagina?: string; extrato?: string; cpf?: string; busca?: string }) {
   const from = storeFilterDay(params.de), to = storeFilterDay(params.ate);

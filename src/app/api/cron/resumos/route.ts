@@ -74,7 +74,7 @@ export async function POST(request: Request) {
         ...(host ? { button: { label: store ? "Abrir o painel da loja" : "Abrir o fechamento", url: `https://${host}${store ? "/loja/relatorios" : `/operador/fechamento?mes=${report.month.slice(0, 7)}`}` } } : {}),
       });
       if (!await beginOperationalDelivery(admin, claim)) { totals.failed++; continue; }
-      const email = await sendDeliveryEmail({ to: report.emails, subject: `CredMaisPay: ${store ? "resumo" : "fechamento"} de ${label}`, html, idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
+      const email = await sendDeliveryEmail({ to: report.emails, subject: `CredCompras: ${store ? "resumo" : "fechamento"} de ${label}`, html, idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
       if (email === "accepted") totals.sent++;
       else totals.failed++;
       await finish(claim, { whatsapp: "skipped", email });

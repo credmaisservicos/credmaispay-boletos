@@ -34,12 +34,12 @@
 .osa-preview header p, .osa-customer-info { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .osa-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .osa-facts div { min-width: 0; padding: 9px; border-radius: 10px; background: var(--surface); }
-.osa-facts dt { color: var(--muted); font-size: 11px; }
+.osa-facts dt { color: var(--muted); font-size: 13.5px; }
 .osa-facts dd { margin: 3px 0 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .osa-installments { display: grid; gap: 4px; max-height: 330px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .osa-installments li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; padding: 8px; border-radius: 9px; background: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; }
 .osa-installments li b { grid-row: span 2; }
-.osa-installments li em { grid-column: 2 / -1; color: var(--muted); font-size: 11px; font-style: normal; }
+.osa-installments li em { grid-column: 2 / -1; color: var(--muted); font-size: 13.5px; font-style: normal; }
 .osa-installments li.is-late { box-shadow: inset 0 0 0 1px var(--bad); }
 .osa-installments li.is-late em { color: var(--bad); font-weight: 700; }
 .osa-installments li.is-paid em { color: var(--ink); }
@@ -62,7 +62,7 @@
   .osa-table-frame .a2-table tbody { display: grid; gap: 8px; }
   .osa-table-frame .a2-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
   .osa-table-frame .a2-table tbody td { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; font-size: 12px; }
-  .osa-table-frame .a2-table tbody td::before { content: attr(data-label); color: var(--muted); font-size: 10px; font-weight: 600; }
+  .osa-table-frame .a2-table tbody td::before { content: attr(data-label); color: var(--muted); font-size: 12.5px; font-weight: 600; }
   .osa-table-frame .a2-table tbody td:first-child, .osa-table-frame .a2-table tbody td:last-child { grid-column: 1 / -1; }
   .osa-table-frame .a2-table tbody td:first-child::before { margin-block-end: 2px; }
   .osa-table-frame .osa-customer { min-height: 0; }

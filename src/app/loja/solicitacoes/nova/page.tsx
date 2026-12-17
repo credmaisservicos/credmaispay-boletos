@@ -301,7 +301,7 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       <Suspense fallback={null}><QueuePauseNotice client={client} /><AnalysisTimeNote client={client} /></Suspense>
       {complementing && !requestedDocuments?.length && <div className="info-banner" role="status"><strong>Pedido da análise</strong><p>{requestReason ?? "Confira o histórico da solicitação para saber o que corrigir."}</p></div>}
       {!retomar && cliente && /^[0-9a-f-]{36}$/i.test(cliente) && <OtherLateNotice client={client} customerId={cliente} />}
-      {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredMaisPay para este CPF. A proposta passa pela análise normal.</div>}
+      {preapproval && <div className="info-banner" role="status"><PreapprovalBadge preapproval={preapproval as Preapproval} /> Oferta da CredCompras para este CPF. A proposta passa pela análise normal.</div>}
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
       {phoneUnitsError && <ErrorNote retry>Não foi possível carregar os aparelhos disponíveis. Atualize a tela antes de enviar a proposta.</ErrorNote>}

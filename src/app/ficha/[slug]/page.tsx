@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
@@ -9,7 +9,7 @@ import { storeLogoUrl } from "@/lib/store/store-logo";
 import { SelfServiceForm } from "./self-service-form";
 import { StoreFormVisit } from "./store-form-visit";
 
-export const metadata: Metadata = { title: "Ficha do crediário · CredMaisPay", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Ficha do crediário · CredCompras", robots: { index: false, follow: false } };
 
 type StorePage = { name: string; city: string | null; state: string | null; segment: string | null; whatsapp: string | null; logo_path?: string | null };
 
@@ -44,7 +44,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
 
   return <main className="capp capp-public">
     <StoreFormVisit slug={slug} source={ref} />
-    <header className="capp-top"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={130} height={44} className="capp-logo-small" priority /></header>
+    <header className="capp-top"><CredComprasIdentity size="sm" /></header>
     <div className="capp-main">
       <section className="capp-hero">
         <p className="capp-hero-hello">{logo
@@ -52,7 +52,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
           ? <img className="capp-store-logo" src={logo} alt={store.name} width={40} height={40} />
           : <span className="capp-store-logo" aria-hidden>{initials}</span>} {store.name}</p>
         <h1 className="capp-hero-title">Ficha do crediário</h1>
-        <span>Preencha sua ficha pelo celular. A loja recebe na hora e a CredMaisPay analisa sua proposta.{store.city ? ` ${store.city}${store.state ? `/${store.state}` : ""}.` : ""}</span>
+        <span>Preencha sua ficha pelo celular. A loja recebe na hora e a CredCompras analisa sua proposta.{store.city ? ` ${store.city}${store.state ? `/${store.state}` : ""}.` : ""}</span>
       </section>
       {referrer && <p className="capp-muted">Indicação de {referrer}</p>}
       <SelfServiceForm slug={slug} storeName={store.name} source={ref} referral={referrer ? code : ""} allowCompanyBuyer={store.segment === "pneus"} turnstileSiteKey={process.env.TURNSTILE_SITE_KEY} />
@@ -63,7 +63,7 @@ export default async function SelfServicePage({ params, searchParams }: { params
         </details>}
       </section>
       {phone.length >= 10 && <a className="capp-button is-secondary" href={`https://wa.me/55${phone}?text=${encodeURIComponent(`Olá! Quero comprar no crediário da ${store.name}.`)}`} target="_blank" rel="noreferrer">Falar com a loja no WhatsApp</a>}
-      <p className="capp-footnote">Seus dados vão só para a {store.name} e a CredMaisPay, para a análise de crédito. <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a></p>
+      <p className="capp-footnote">Seus dados vão só para a {store.name} e a CredCompras, para a análise de crédito. <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a></p>
     </div>
   </main>;
 }

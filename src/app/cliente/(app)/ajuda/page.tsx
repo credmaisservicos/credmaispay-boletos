@@ -10,19 +10,19 @@ const FAQ: [string, string][] = [
   ["Posso pagar antes do vencimento?", "Sim. Você pode pagar qualquer parcela a qualquer momento, inclusive adiantado."],
   ["Paguei atrasado. Quanto fica?", "O app mostra o valor atualizado do dia, com multa e juros previstos no contrato. Pague esse valor."],
   ["Quanto tempo leva para o pagamento aparecer?", "Normalmente até 2 dias úteis após o pagamento do boleto. Se passou disso, envie o comprovante pelo Atendimento."],
-  ["Não consigo pagar. E agora?", "Peça uma renegociação no Atendimento. A CredMaisPay propõe um acordo com parcelas que caibam no seu bolso."],
-  ["Quero mudar o dia de vencimento.", "Peça em Atendimento → “Mudar vencimento”. A CredMaisPay analisa e responde por aqui."],
-  ["Como cancelo ou devolvo a compra?", "Fale com a loja e peça também em Atendimento → “Cancelamento”. O cancelamento depende das regras da loja e da CredMaisPay."],
+  ["Não consigo pagar. E agora?", "Peça uma renegociação no Atendimento. A CredCompras propõe um acordo com parcelas que caibam no seu bolso."],
+  ["Quero mudar o dia de vencimento.", "Peça em Atendimento → “Mudar vencimento”. A CredCompras analisa e responde por aqui."],
+  ["Como cancelo ou devolvo a compra?", "Fale com a loja e peça também em Atendimento → “Cancelamento”. O cancelamento depende das regras da loja e da CredCompras."],
   ["Onde vejo meu contrato?", "Em Mais → Meus documentos, ou na página de cada compra."],
   ["Meus dados estão errados.", "Peça em Atendimento → “Atualizar meus dados”."],
   ["Como peço meus dados ou a exclusão (LGPD)?", "Peça em Atendimento. Alguns dados de contrato e pagamento precisam ser guardados pelo prazo legal."],
 ];
 
 const SCAMS = [
-  "A CredMaisPay nunca pede o código de acesso por telefone ou WhatsApp.",
+  "A CredCompras nunca pede o código de acesso por telefone ou WhatsApp.",
   "Não pague boletos recebidos por números desconhecidos. Confira abaixo se o código é seu.",
   "Desconfie de “descontos” para pagar na hora por Pix a uma pessoa física.",
-  "O beneficiário dos boletos é sempre a CredMaisPay. Confira o nome antes de pagar.",
+  "O beneficiário dos boletos é sempre a CredCompras. Confira o nome antes de pagar.",
   "Na dúvida, pague só pelos boletos que aparecem aqui no app.",
 ];
 
@@ -54,10 +54,10 @@ export default async function CustomerHelpPage() {
       <div className="capp-card-head"><ShieldCheck size={18} /><h2>Como reconhecer o link oficial</h2></div>
       {host && <p className="capp-muted">O app oficial fica somente em <strong>https://{host}/cliente</strong>. Confira esse endereço na barra do navegador antes de digitar seu CPF ou código de acesso.</p>}
       <ul className="capp-bullets">
-        <li>O endereço começa com <strong>https://</strong> e o nome termina exatamente {host ? <>em <strong>{host}</strong></> : "no domínio oficial da CredMaisPay"}, sem letras trocadas ou palavras a mais.</li>
+        <li>O endereço começa com <strong>https://</strong> e o nome termina exatamente {host ? <>em <strong>{host}</strong></> : "no domínio oficial da CredCompras"}, sem letras trocadas ou palavras a mais.</li>
         {host && <li>Endereços como “{host}.site.com” ou “{host.replace(".", "-")}.com”, ou com hífens e números extras, são falsos.</li>}
         <li>Links encurtados ou enviados por números desconhecidos podem levar a páginas falsas. Prefira abrir o app pelo ícone instalado no celular.</li>
-        <li>A CredMaisPay nunca pede senha do banco, cartão ou pagamento por Pix a pessoa física.</li>
+        <li>A CredCompras nunca pede senha do banco, cartão ou pagamento por Pix a pessoa física.</li>
       </ul>
     </section>
     <section className="capp-section">
@@ -65,7 +65,7 @@ export default async function CustomerHelpPage() {
       <FaqSearch items={FAQ} />
     </section>
     <section className="capp-card">
-      <h2 className="capp-form-title">Fale com a CredMaisPay</h2>
+      <h2 className="capp-form-title">Fale com a CredCompras</h2>
       {support && <p className="capp-muted">Atendimento {support.hours_days?.map((day) => days[day]).join(", ")}, das {support.hours_start}h às {support.hours_end}h. Pedidos feitos fora do horário são respondidos no próximo dia útil.</p>}
       <div className="capp-pay-actions">
         <Link className="capp-button" href="/cliente/atendimento">Abrir um pedido</Link>

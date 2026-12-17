@@ -5,9 +5,9 @@ import { LoginForm } from "./login-form";
 import { AuthCard } from "./auth-card";
 
 const NOTICES: Record<string, string> = {
-  convite: "O link de convite está indisponível. Se já criou a senha, entre normalmente. Para definir uma senha, use “Esqueci minha senha” com o e-mail que recebeu o convite. Se o link não chegar, fale com a CredMaisPay.",
+  convite: "O link de convite está indisponível. Se já criou a senha, entre normalmente. Para definir uma senha, use “Esqueci minha senha” com o e-mail que recebeu o convite. Se o link não chegar, fale com a CredCompras.",
   sessao: "Sua sessão terminou. Entre novamente para continuar.",
-  configuracao: "Não foi possível conectar ao serviço de acesso. Atualize a página e, se o problema continuar, fale com a equipe CredMaisPay.",
+  configuracao: "Não foi possível conectar ao serviço de acesso. Atualize a página e, se o problema continuar, fale com a equipe CredCompras.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; email?: string; unidade_aviso?: string | string[] }> }) {
@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <span className="auth-preview-account-action">Abrir painel</span>
       </Link>
       <Link href={operatorDemoHref} prefetch={false} className="auth-preview-link auth-preview-account">
-        <span className="auth-preview-account-info"><strong>DEMO · Operador</strong><small>CredMaisPay</small><small>operador@credmaispay.exemplo</small></span>
+        <span className="auth-preview-account-info"><strong>DEMO · Operador</strong><small>CredCompras</small><small>operador@credmaispay.exemplo</small></span>
         <span className="auth-preview-account-action">Abrir painel</span>
       </Link>
       <p className="auth-preview-summary">A loja tem 8 clientes, solicitações em vários status e 2 vendas concluídas com parcelas e repasses fictícios. Nenhuma alteração, cobrança ou mensagem é enviada.</p>

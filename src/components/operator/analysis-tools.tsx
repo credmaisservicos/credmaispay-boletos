@@ -40,7 +40,7 @@ export function ChecklistCard({ applicationId, checked, updatedAt, canEdit, comp
 export function NotesCard({ applicationId, notes }: { applicationId: string; notes: { id: string; body: string; created_at: string; mine: boolean }[] }) {
   return <section className="detail-card" id="notas">
     <h2><MessageSquareText size={15} className="mr-1 inline" />Notas internas</h2>
-    <p>Visíveis só para a equipe CredMaisPay.</p>
+    <p>Visíveis só para a equipe CredCompras.</p>
     {notes.length > 0 && <ol className="timeline mb-3">{notes.map((note) => <li key={note.id}><strong>{note.mine ? "Você" : "Operador"}</strong><small>{formatDateTime(note.created_at)}</small><span>{note.body}</span></li>)}</ol>}
     <form action={addApplicationNote} className="decision-form">
       <input type="hidden" name="application_id" value={applicationId} />

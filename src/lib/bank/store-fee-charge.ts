@@ -7,7 +7,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export type StoreFeeChargeResult = "created" | "active" | "not_open" | "not_configured" | "failed";
 
 /**
- * Creates the CredMaisPay Pix charge for a store fee (setup or monthly). The fee is read with the
+ * Creates the CredCompras Pix charge for a store fee (setup or monthly). The fee is read with the
  * caller's session (RLS proves access); only the server attaches the charge, with the service role.
  */
 export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string): Promise<StoreFeeChargeResult> {
@@ -32,7 +32,7 @@ export async function issueStoreFeeCharge(client: SupabaseClient, feeId: string)
   try {
     const charge = await createPixCharge(config, {
       amountCents: Number(fee.amount_cents), previousChargeId: fee.charge_id ?? undefined,
-      description: `Mensalidade CredMaisPay Boletos ${month} - ${store.name}`,
+      description: `Mensalidade CredCompras Boletos ${month} - ${store.name}`,
       externalReference: `fee:${fee.id}`,
       expiresInSeconds: 3 * 86_400,
       payer: [11, 14].includes(cnpj.length) ? { name: store.legal_name || store.name, document: cnpj, ...(store.email ? { email: store.email } : {}) } : undefined,

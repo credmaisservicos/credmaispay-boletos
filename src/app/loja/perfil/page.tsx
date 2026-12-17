@@ -39,7 +39,7 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
       <StoreToast message={query.salvo ? "Contatos salvos." : null} />
       <SettingsHeading title="Dados da loja" description="Confira o cadastro e os contatos exibidos aos clientes." />
 
-      <section className="settings-card" id="logo" aria-label="Marca e ficha online"><div><h2>Como o cliente vê sua loja</h2><p>Cabeçalho da ficha online. Boletos e carnê são da CredMaisPay, com a marca dela.</p></div>
+      <section className="settings-card" id="logo" aria-label="Marca e ficha online"><div><h2>Como o cliente vê sua loja</h2><p>Cabeçalho da ficha online. Boletos e carnê são da CredCompras, com a marca dela.</p></div>
         <div className="settings-hero pf-card">{store.logo_path
           // eslint-disable-next-line @next/next/no-img-element -- public storage URL.
           ? <img className="pf-logo is-image" src={storeLogoUrl(store.logo_path)} alt={`Logo da ${store.name}`} width={52} height={52} />
@@ -58,7 +58,7 @@ export default async function StoreProfilePage({ searchParams }: { searchParams:
       </div>}
       </section>
       <section className="settings-card" id="identificacao">
-        <div className="form-panel-heading"><span className="form-step"><Building2 size={15} aria-hidden /></span><div><h2>Cadastro oficial</h2><p>Usado nos contratos. Solicite uma correção à CredMaisPay pelo suporte.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step"><Building2 size={15} aria-hidden /></span><div><h2>Cadastro oficial</h2><p>Usado nos contratos. Solicite uma correção à CredCompras pelo suporte.</p></div></div>
         <dl className="pf-registration">
           <div><dt>Nome comercial</dt><dd>{store.name}</dd></div>
           <div><dt>Razão social</dt><dd>{store.legal_name || "Não informada"}</dd></div>

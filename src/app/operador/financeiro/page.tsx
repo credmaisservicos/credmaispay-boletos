@@ -7,7 +7,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { formatCents } from "@/lib/ui/labels";
 import "./operator-finance.css";
 
-export const metadata: Metadata = { title: "Financeiro · CredMaisPay" };
+export const metadata: Metadata = { title: "Financeiro · CredCompras" };
 
 type FinanceLink = { label: string; description: string; href: string };
 

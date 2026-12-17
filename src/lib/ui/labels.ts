@@ -111,10 +111,10 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "store.pix_change_activated": "Nova chave Pix de recebimento ativada",
   "store.credit_portfolio_changed": "Teto da carteira da loja alterado",
   "entry.charge_created": "Pix da entrada gerado",
-  "entry.paid": "Entrada paga à CredMaisPay",
-  "installment.paid": "Parcela paga à CredMaisPay",
+  "entry.paid": "Entrada paga à CredCompras",
+  "installment.paid": "Parcela paga à CredCompras",
   "payment.amount_mismatch": "Pagamento com valor diferente (revisão)",
-  "payment.needs_review": "Pagamento em revisão pela CredMaisPay",
+  "payment.needs_review": "Pagamento em revisão pela CredCompras",
   "reconciliation.reviewed": "Exceção de conciliação conferida",
   "payout.retry_requested": "Reenvio de antecipação solicitado",
   "application.cancelled": "Solicitação cancelada",
@@ -265,7 +265,7 @@ export const PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
 /** Store panel wording ("sua conta" is the store's account). */
 export const STORE_PAYOUT_STATUS: Record<string, { label: string; tone: string }> = {
   ...PAYOUT_STATUS,
-  awaiting_approval: { label: "Em aprovação pela CredMaisPay", tone: "status-pending" },
+  awaiting_approval: { label: "Em aprovação pela CredCompras", tone: "status-pending" },
   processing: { label: "Enviando para sua conta", tone: "status-review" },
 };
 

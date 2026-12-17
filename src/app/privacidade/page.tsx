@@ -4,13 +4,13 @@ import { connection } from "next/server";
 import { LegalPage, companyLine, contactLine, loadLegalInfo } from "@/components/legal-page";
 import { indexPublicPage } from "@/lib/public-site";
 
-export const metadata: Metadata = { ...indexPublicPage("/privacidade"), title: "Política de privacidade · CredMaisPay" };
+export const metadata: Metadata = { ...indexPublicPage("/privacidade"), title: "Política de privacidade · CredCompras" };
 
 export default async function PrivacyPage() {
   await connection();
   const info = await loadLegalInfo();
   return <LegalPage title="Política de privacidade" updated="26/11/2026" current="/privacidade">
-    <p>Esta política explica como a operação CredMaisPay trata os dados no crediário. A identificação cadastrada é {companyLine(info)}. Para pedidos de privacidade, use {contactLine(info)}.</p>
+    <p>Esta política explica como a operação CredCompras trata os dados no crediário. A identificação cadastrada é {companyLine(info)}. Para pedidos de privacidade, use {contactLine(info)}.</p>
     <nav className="inline-actions" aria-label="Nesta página"><a href="#dados">Dados que usamos</a><a href="#finalidade">Finalidades</a><a href="#biometria">Biometria</a><a href="#fornecedores">Fornecedores</a><a href="#retencao">Retenção</a><a href="#seus-direitos">Seus direitos</a></nav>
     <ol>
       <li id="dados"><strong>Dados que usamos.</strong> Tratamos dados de identificação, contatos, endereço, renda e documentos de clientes. Também registramos propostas, compras, pagamentos, sessões e aceites. No credenciamento, usamos os dados comerciais e bancários da unidade e os dados do titular ou representante. Para empresas, isso pode incluir o cartão CNPJ e a prova dos poderes de representação.</li>

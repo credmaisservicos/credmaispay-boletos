@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   if (!overview) return new Response("Entre no app para baixar seus documentos.", { status: 401 });
   const url = new URL(request.url);
   const kind = url.searchParams.get("tipo");
-  const support = overview.support?.legal_name ?? "CredMaisPay";
+  const support = overview.support?.legal_name ?? "CredCompras";
   const footer = `${support} · documento gerado em ${day(new Date().toISOString())}`;
   const respond = (body: Uint8Array, name: string) => new Response(Buffer.from(body), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
         `Parcelas contratadas: ${purchase.installment_count} · Total parcelado: ${money(purchase.total_installments_cents)}`,
         `Total da compra com parcelamento: ${money(purchase.entry_cents + purchase.total_installments_cents)}`,
         "",
-        "Consulte os vencimentos e os recibos de cada pagamento no app da CredMaisPay.",
+        "Consulte os vencimentos e os recibos de cada pagamento no app da CredCompras.",
       ].join("\n"),
       footer,
     }), `compra-${purchase.sale_id}.pdf`);
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
     const what = url.searchParams.has("acordo") ? (item.is_entry ? "à entrada do acordo de renegociação" : `à parcela ${item.number} do acordo de renegociação`) : "à entrada";
     return respond(textPdf({
       title: "Recibo de pagamento",
-      body: `Recebemos de ${overview.name}, CPF ${cpfText(overview.cpf)}, o valor de ${money(item.paid_amount_cents ?? item.amount_cents)} referente ${what} da compra "${purchase.product}" na ${purchase.store} (protocolo ${purchase.protocol}).\n\n${item.due_on ? `Vencimento: ${day(item.due_on)}\n` : ""}Pagamento registrado em: ${item.paid_at ? day(item.paid_at) : "—"}\n\nEste recibo foi gerado a partir do registro de pagamento no sistema CredMaisPay.`,
+      body: `Recebemos de ${overview.name}, CPF ${cpfText(overview.cpf)}, o valor de ${money(item.paid_amount_cents ?? item.amount_cents)} referente ${what} da compra "${purchase.product}" na ${purchase.store} (protocolo ${purchase.protocol}).\n\n${item.due_on ? `Vencimento: ${day(item.due_on)}\n` : ""}Pagamento registrado em: ${item.paid_at ? day(item.paid_at) : "—"}\n\nEste recibo foi gerado a partir do registro de pagamento no sistema CredCompras.`,
       footer,
     }), `recibo-${purchase.protocol}-${url.searchParams.has("acordo") ? `acordo-${item.number}` : "entrada"}.pdf`);
   }
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
     if (!purchase || !item) return new Response("Pagamento não encontrado.", { status: 404 });
     return respond(textPdf({
       title: "Recibo de pagamento",
-      body: `Recebemos de ${overview.name}, CPF ${cpfText(overview.cpf)}, o valor de ${money(item.paid_amount_cents ?? item.amount_cents)} referente à parcela ${item.number} de ${purchase.installment_count} da compra "${purchase.product}" na ${purchase.store} (protocolo ${purchase.protocol}).\n\nVencimento: ${day(item.due_on)}\nPagamento registrado em: ${item.paid_at ? day(item.paid_at) : "—"}\n\nEste recibo foi gerado a partir do registro de pagamento no sistema CredMaisPay.`,
+      body: `Recebemos de ${overview.name}, CPF ${cpfText(overview.cpf)}, o valor de ${money(item.paid_amount_cents ?? item.amount_cents)} referente à parcela ${item.number} de ${purchase.installment_count} da compra "${purchase.product}" na ${purchase.store} (protocolo ${purchase.protocol}).\n\nVencimento: ${day(item.due_on)}\nPagamento registrado em: ${item.paid_at ? day(item.paid_at) : "—"}\n\nEste recibo foi gerado a partir do registro de pagamento no sistema CredCompras.`,
       footer,
     }), `recibo-${purchase.protocol}-parcela-${item.number}.pdf`);
   }

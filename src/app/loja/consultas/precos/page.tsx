@@ -31,7 +31,7 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
   return <div className="chronicle-page chronicle-queue store-list-page bureau-module bureau-precos">
     <PageHeader title="Tabela de preços" description="Confira o valor por item. O total aparece antes da confirmação da consulta." lead={<StoreCrumb parent={canConsult ? "Consultas de crédito" : "Histórico e extrato"} href={canConsult ? "/loja/consultas" : "/loja/consultas/historico"}>Preços</StoreCrumb>} actions={canConsult && !catalog.loadError && catalog.storeEnabled && (catalog.configured || catalog.preview) && <Link className="chronicle-button" data-primary href="/loja/consultas#consultar">Escolher itens para consulta</Link>} />
     {catalog.loadError && <ErrorNote retry>Não foi possível consultar os itens ou as configurações de preço. Nenhum preço foi presumido.</ErrorNote>}
-    {!catalog.loadError && !catalog.configured && !catalog.preview && <div className="info-banner">Novas consultas estão indisponíveis. A tabela mostra somente os preços cadastrados; confirme a disponibilidade com a CredMaisPay.</div>}
+    {!catalog.loadError && !catalog.configured && !catalog.preview && <div className="info-banner">Novas consultas estão indisponíveis. A tabela mostra somente os preços cadastrados; confirme a disponibilidade com a CredCompras.</div>}
     {!catalog.loadError && !catalog.storeEnabled && <div className="info-banner">Novas consultas estão desativadas para as lojas. O histórico continua disponível.</div>}
     <section className={`chronicle-widget ${styles.filters}`}><div className="chronicle-widget-header"><div><h2>Encontrar itens de consulta</h2><p>A ordenação vale dentro de cada grupo.{catalog.updatedAt && ` Preços atualizados em ${formatDateTime(catalog.updatedAt)}.`}</p></div></div>
       <ListToolbar action="/loja/consultas/precos" label="Buscar item do catálogo"
@@ -45,7 +45,7 @@ export default async function StoreBureauPricesPage({ searchParams }: { searchPa
         clearHref={filtered ? "/loja/consultas/precos" : undefined} />
       {!catalog.loadError && <p className="store-result-summary" role="status">{items.length} de {catalog.items.length} itens do catálogo.</p>}
     </section>
-    {!catalog.loadError && items.length === 0 && <section className="queue-empty"><h2>{catalog.items.length ? "Nenhum item neste filtro" : "Catálogo vazio"}</h2><p>{catalog.items.length ? "Ajuste a busca ou limpe os filtros acima." : "Fale com a CredMaisPay para conferir a disponibilidade do catálogo."}</p>{!catalog.items.length && <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link>}</section>}
+    {!catalog.loadError && items.length === 0 && <section className="queue-empty"><h2>{catalog.items.length ? "Nenhum item neste filtro" : "Catálogo vazio"}</h2><p>{catalog.items.length ? "Ajuste a busca ou limpe os filtros acima." : "Fale com a CredCompras para conferir a disponibilidade do catálogo."}</p>{!catalog.items.length && <Link className="button-secondary" href="/loja/suporte?novo=1#novo">Pedir ajuda</Link>}</section>}
     {BUREAU_GROUPS.map(name => {
       const groupItems = items.filter(item => bureauGroup(item.code) === name);
       if (!groupItems.length) return null;

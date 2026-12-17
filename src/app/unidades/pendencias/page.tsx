@@ -8,7 +8,7 @@ import { NETWORK_PENDING_KINDS, networkPendingDetail, networkPendingKind } from 
 import { formatCents } from "@/lib/ui/labels";
 import { NetworkNavigation, networkUnitLabel, type NetworkUnit } from "../network-overview";
 
-export const metadata: Metadata = { title: "Pendências da rede · CredMaisPay" };
+export const metadata: Metadata = { title: "Pendências da rede · CredCompras" };
 
 type Count = { store_id: string; kind: string; count: number; cents: string };
 type Item = { store_id: string; kind: string; id: string; detail_id: string; reference: string | null; since: string | null; amount_cents: string | null; extra: number | null };
@@ -38,7 +38,7 @@ export default async function NetworkPendingPage({ searchParams }: { searchParam
     {units.length > 0 && <NetworkNavigation current="pendencias" />}
     {networkError && <p className="panel-error" role="alert">Não foi possível confirmar a administração da rede. <RetryButton /></p>}
     {!networkError && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
-      <p>Esta tela reúne as pendências das filiais para a conta autorizada pela CredMaisPay a administrar a rede.</p>
+      <p>Esta tela reúne as pendências das filiais para a conta autorizada pela CredCompras a administrar a rede.</p>
       <p><Link className="button-primary" href="/unidades">Voltar para Minhas unidades</Link></p></section>}
     {error && <p className="panel-error" role="alert">Não foi possível carregar as pendências agora. <RetryButton /></p>}
 

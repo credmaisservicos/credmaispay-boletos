@@ -18,7 +18,7 @@ test("the recurring late reminder describes the situation without claiming to be
 
 test("late reminder templates direct requests to customer support", () => {
   for (const key of ["email_overdue_2", "whatsapp_overdue_2", "email_overdue_3", "whatsapp_overdue_3"]) {
-    assert.match(DEFAULT_MESSAGES[key].body, /Atendimento no app da CredMaisPay/);
+    assert.match(DEFAULT_MESSAGES[key].body, /Atendimento no app da CredCompras/);
     assert.doesNotMatch(DEFAULT_MESSAGES[key].body, /responda/i);
   }
 });

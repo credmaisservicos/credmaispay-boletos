@@ -1,67 +1,67 @@
 .a2-billing-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--admin-line); }
-.a2-billing-tabs a { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 9px; border-radius: 6px; color: var(--admin-muted); font-size: 10px; text-decoration: none; }
+.a2-billing-tabs a { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 9px; border-radius: 6px; color: var(--admin-muted); font-size: 12.5px; text-decoration: none; }
 .a2-billing-tabs a[aria-current="page"] { color: var(--admin-ink); background: var(--admin-canvas); font-weight: 700; }
 .a2-billing-tabs span { font-variant-numeric: tabular-nums; }
 .a2-billing-filters { display: grid; grid-template-columns: minmax(200px, 1.3fr) minmax(150px, .8fr) minmax(145px, .7fr) auto auto; align-items: end; gap: 9px; padding-block: 12px; }
-.a2-billing-filters .a2-field :is(input, select), .a2-billing-action :is(input:not([type="checkbox"]):not([type="radio"]), select) { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 11px; }
+.a2-billing-filters .a2-field :is(input, select), .a2-billing-action :is(input:not([type="checkbox"]):not([type="radio"]), select) { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); font: inherit; font-size: 13.5px; }
 .a2-billing-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .a2-billing-saved > span { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--admin-line); border-radius: 7px; }
-.a2-billing-saved a { padding: 4px; color: var(--admin-ink); font-size: 10px; text-decoration: none; }
+.a2-billing-saved a { padding: 4px; color: var(--admin-ink); font-size: 12.5px; text-decoration: none; }
 .a2-billing-saved a[aria-current="true"] { font-weight: 700; }
 .a2-billing-saved form { display: inline-flex; }
 .a2-billing-saved .a2-button { min-height: 28px; padding-inline: 7px; }
-.a2-billing-saved small { color: var(--admin-muted); font-size: 10px; }
+.a2-billing-saved small { color: var(--admin-muted); font-size: 12.5px; }
 .a2-billing-customer { display: block; color: var(--admin-ink); font-weight: 700; text-decoration: none; }
 .a2-billing-customer:hover { text-decoration: underline; }
-.a2-table td small { display: block; margin-top: 3px; color: var(--admin-muted); font-size: 10px; }
+.a2-table td small { display: block; margin-top: 3px; color: var(--admin-muted); font-size: 12.5px; }
 .a2-billing-actions { display: flex; align-items: center; gap: 5px; }
 .a2-billing-actions .a2-button { min-height: 30px; padding-inline: 8px; white-space: nowrap; }
 .a2-billing-more { position: relative; }
 .a2-billing-more > div { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; display: grid; gap: 5px; width: min(300px, calc(100vw - 40px)); max-height: min(70vh, 560px); overflow: auto; padding: 9px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); box-shadow: 0 8px 22px #1219271f; }
 .a2-billing-more[open] > div > .a2-button { justify-content: flex-start; }
-.a2-billing-notices { display: grid; gap: 3px; padding: 8px; border-radius: 6px; background: var(--admin-canvas); color: var(--admin-muted); font-size: 10px; }
+.a2-billing-notices { display: grid; gap: 3px; padding: 8px; border-radius: 6px; background: var(--admin-canvas); color: var(--admin-muted); font-size: 12.5px; }
 .a2-billing-notices strong { color: var(--admin-ink); }
 .a2-billing-action { position: relative; }
 .a2-billing-action[open] > form { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--admin-line); border-radius: 7px; background: var(--admin-canvas); }
-.a2-billing-action form > p { margin: 0; color: var(--admin-muted); font-size: 10px; line-height: 1.45; }
-.a2-billing-action form > label { display: flex; align-items: flex-start; gap: 6px; font-size: 10px; }
+.a2-billing-action form > p { margin: 0; color: var(--admin-muted); font-size: 12.5px; line-height: 1.45; }
+.a2-billing-action form > label { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; }
 .a2-billing-action form > label:not(:has(input[type="checkbox"])) { display: grid; gap: 4px; }
 .a2-billing-action fieldset { display: grid; gap: 6px; margin: 0; padding: 8px; border: 1px solid var(--admin-line); border-radius: 6px; }
-.a2-billing-action legend { padding-inline: 4px; font-size: 10px; font-weight: 700; }
-.a2-billing-action fieldset > label { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+.a2-billing-action legend { padding-inline: 4px; font-size: 12.5px; font-weight: 700; }
+.a2-billing-action fieldset > label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .a2-billing-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .a2-billing-methods label { display: flex; align-items: flex-start; gap: 6px; padding: 6px; border: 1px solid var(--admin-line); border-radius: 6px; background: var(--admin-surface); }
 .a2-billing-methods label > span { display: grid; gap: 2px; }
-.a2-billing-methods strong { font-size: 10px; }
-.a2-billing-methods small { color: var(--admin-muted); font-size: 9px; }
+.a2-billing-methods strong { font-size: 12.5px; }
+.a2-billing-methods small { color: var(--admin-muted); font-size: 12px; }
 .a2-billing-agenda { border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); }
 .a2-billing-agenda > summary { padding: 12px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .a2-billing-agenda-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(250px, .8fr); gap: 12px; padding: 0 12px 12px; }
 .a2-billing-agenda-layout > * { min-width: 0; }
 .a2-billing-total { display: grid; gap: 2px; margin: 0 0 12px; }
 .a2-billing-total strong { font-size: 22px; font-variant-numeric: tabular-nums; }
-.a2-billing-total span, .a2-billing-note { color: var(--admin-muted); font-size: 10px; }
+.a2-billing-total span, .a2-billing-note { color: var(--admin-muted); font-size: 12.5px; }
 .a2-billing-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; list-style: none; }
 .a2-billing-week a { display: grid; justify-items: center; gap: 4px; padding: 8px 3px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); text-decoration: none; }
 .a2-billing-week a.is-today { border-color: var(--admin-ink); }
 .a2-billing-week a.is-picked { background: var(--admin-canvas); box-shadow: inset 0 0 0 1px var(--admin-ink); }
-.a2-billing-week small, .a2-billing-week span { color: var(--admin-muted); font-size: 8px; }
+.a2-billing-week small, .a2-billing-week span { color: var(--admin-muted); font-size: 12px; }
 .a2-billing-week strong { font-size: 15px; }
 .a2-billing-weeks { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
-.a2-billing-weeks li { display: grid; grid-template-columns: 1fr auto; gap: 6px; color: var(--admin-muted); font-size: 9px; }
-.a2-billing-weeks strong { color: var(--admin-ink); font-size: 9px; }
+.a2-billing-weeks li { display: grid; grid-template-columns: 1fr auto; gap: 6px; color: var(--admin-muted); font-size: 12px; }
+.a2-billing-weeks strong { color: var(--admin-ink); font-size: 12px; }
 .a2-billing-weeks i { grid-column: 1 / -1; height: 5px; overflow: hidden; border-radius: 99px; background: var(--admin-canvas); }
 .a2-billing-weeks i b { display: block; height: 100%; border-radius: inherit; background: var(--admin-ink); }
 .a2-billing-summary { display: grid; align-content: start; gap: 10px; }
 .a2-billing-summary dl { display: grid; gap: 8px; margin: 0; }
 .a2-billing-summary dl div { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--admin-line); }
-.a2-billing-summary dt { color: var(--admin-muted); font-size: 10px; }
-.a2-billing-summary dd { margin: 0; font-size: 10px; font-weight: 700; }
+.a2-billing-summary dt { color: var(--admin-muted); font-size: 12.5px; }
+.a2-billing-summary dd { margin: 0; font-size: 12.5px; font-weight: 700; }
 .a2-billing-unissued { font-size: 25px; }
-.a2-billing-summary > section > p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
+.a2-billing-summary > section > p { margin: 4px 0 0; color: var(--admin-muted); font-size: 12.5px; }
 .a2-billing-note { margin: 0; line-height: 1.5; }
 .a2-billing-tools { display: flex; flex-wrap: wrap; gap: 7px; }
-.a2-billing-tools a { color: var(--admin-muted); font-size: 10px; }
+.a2-billing-tools a { color: var(--admin-muted); font-size: 12.5px; }
 @media (max-width: 1100px) { .a2-billing-agenda-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 800px) { .a2-billing-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .a2-billing-actions { flex-wrap: wrap; } }
 @media (max-width: 560px) { .a2-billing-filters { grid-template-columns: minmax(0, 1fr); } .a2-billing-week { grid-template-columns: repeat(4, minmax(0, 1fr)); } .a2-billing-methods { grid-template-columns: minmax(0, 1fr); } }

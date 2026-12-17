@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "CredMaisPay API 1.1.0",
+    "name": "CredCompras API 1.1.0",
     "description": "Use apenas o ambiente autorizado e credenciais da unidade.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

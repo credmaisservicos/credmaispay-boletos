@@ -9,7 +9,7 @@ export const NETWORK_PENDING_KINDS = {
   contract_pending: { label: "Contrato sem aceite", action: "Abrir venda", destination: "solicitacao" },
   installments_due_today: { label: "Parcelas vencendo hoje", action: "Abrir venda", destination: "solicitacao" },
   delivery_pending: { label: "Entrega não registrada", action: "Registrar entrega", destination: "solicitacao" },
-  support_answered: { label: "Resposta da CredMaisPay no suporte", action: "Ler resposta", destination: "suporte" },
+  support_answered: { label: "Resposta da CredCompras no suporte", action: "Ler resposta", destination: "suporte" },
   form_waiting: { label: "Fichas sem atendimento", action: "Atender ficha", destination: "ficha" },
 };
 

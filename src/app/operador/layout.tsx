@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Lexend, Public_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
 import { AdminShell, type AdminNavGroup } from "@/components/operator/admin-shell";
@@ -20,10 +21,13 @@ import "@/styles/shadcn.css";
 import "@/styles/operator-typography.css";
 import "@/styles/operator-admin-v2.css";
 
+const display = Lexend({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-admin-display", display: "swap" });
+const text = Public_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-admin-text", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "CredMaisPay Boletos",
-  applicationName: "CredMaisPay Boletos",
-  icons: { icon: "/favicon.ico" },
+  title: "CredCompras · Administração",
+  applicationName: "CredCompras",
+  icons: { icon: "/brand/credcompras.ico" },
 };
 
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
@@ -43,10 +47,10 @@ export default async function OperatorLayout({ children }: { children: ReactNode
     items: group.items.map(({ icon: Icon, ...item }) => ({ ...item, icon: <Icon size={16} aria-hidden="true" /> })),
   }));
   const roleLabel = ({ admin: "Administrador", analyst: "Analista de crédito", finance: "Financeiro", support: "Atendimento", operator: "Operador" } as Record<string, string>)[operatorRole ?? ""] ?? "Operador";
-  return <AdminShell groups={groups} roleLabel={roleLabel} notice={notice} counts={counts} tools={<AdminDisplayPreferences />}>
+  return <div className={`${display.variable} ${text.variable}`} style={{ display: "contents" }}><AdminShell groups={groups} roleLabel={roleLabel} notice={notice} counts={counts} tools={<AdminDisplayPreferences />}>
     <RegisterServiceWorker area="panel" />
     <AdminPreviewNotice />
     <AdminDeadlineNotice />
     {children}
-  </AdminShell>;
+  </AdminShell></div>;
 }

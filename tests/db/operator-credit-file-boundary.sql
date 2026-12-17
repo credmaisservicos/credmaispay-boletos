@@ -61,7 +61,7 @@ set local role authenticated;
 do $$declare v_app uuid:=current_setting('qa.sm.app')::uuid; begin
   if not exists(select 1 from public.application_documents where id=current_setting('qa.credit_file.document')::uuid)
     or not exists(select 1 from public.application_message_attachments where application_id=v_app) then raise exception 'store owner lost scoped evidence'; end if;
-  if not exists(select 1 from public.application_document_access(v_app) where actor_kind='operator' and actor='CredMaisPay') then
+  if not exists(select 1 from public.application_document_access(v_app) where actor_kind='operator' and actor='CredCompras') then
     raise exception 'store audit lost scope or disclosed operator identity'; end if;
 end $$;
 reset role;

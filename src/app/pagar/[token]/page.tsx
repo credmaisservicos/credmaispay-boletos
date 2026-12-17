@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { connection } from "next/server";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import "@/styles/cliente-home.css";
@@ -13,7 +13,7 @@ import { ErrorNote } from "@/components/ui";
 import { FinanceSummary } from "@/components/finance-workspace";
 import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";
 
-export const metadata: Metadata = { title: "Pagar parcela · CredMaisPay", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Pagar parcela · CredCompras", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type Item = { number: number; due_on: string; amount_cents: number; updated_cents: number; boleto_url: string | null; digitable_line: string | null };
 type PayLink = {
@@ -25,7 +25,7 @@ type PayLink = {
 
 const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(".", ",")}%`;
 
-/** Boleto and digitable line of an item, when CredMaisPay registered them. */
+/** Boleto and digitable line of an item, when CredCompras registered them. */
 function BoletoActions({ boleto, line }: { boleto: string | null; line: string | null }) {
   if (!boleto && !line) return null;
   return <div className="capp-pay-actions">
@@ -52,7 +52,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
     <ReceiptList token={token} items={receipts.receipts} />
   </main>;
   if (!data) return <main className="portal-page">
-    <section className="portal-card"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
+    <section className="portal-card"><CredComprasIdentity size="lg" />
       {lookup?.status === "unavailable" ? <>
         <h1>Não foi possível carregar os pagamentos</h1>
         <ErrorNote retry>Tente abrir este mesmo link novamente. Você também pode consultar os pagamentos no app.</ErrorNote>
@@ -77,7 +77,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
 
   return <main className="portal-page">
     <section className="portal-card">
-      <Image src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} className="portal-logo" priority />
+      <CredComprasIdentity size="lg" />
       <h1>Pagamentos da compra</h1>
       <p><strong>{data.store_name}</strong> · Protocolo {data.protocol}{data.description ? ` · ${data.description}` : ""}</p>
       <FinanceSummary label="Situação da compra" metrics={[
@@ -90,8 +90,8 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
         : "Pagamentos pausados. Atualize este link ou consulte a situação no app do cliente."}</p>}
       {overdue.length > 0 && <p className="status-explainer">{overdue.length} parcela(s) vencida(s) da compra original. Após o vencimento incidem multa de {percent(data.late_fee_bps)} e juros de {percent(data.late_interest_monthly_bps)} ao mês.</p>}
       {!data.installments.length && !data.agreement_installments.length && <p role="status">Nenhuma parcela em aberto nesta compra.</p>}
-      {canPay && !first && (data.installments.length > 0 || data.agreement_installments.length > 0) && <p className="status-explainer">Ainda não há uma forma de pagamento disponível neste link. Consulte a situação no app ou fale com a CredMaisPay.</p>}
-      {canPay && !pix && (installments.length > 0 || agreements.length > 0) && <p className="status-explainer">O Pix está indisponível agora. Use o boleto, se houver, ou fale com a CredMaisPay.</p>}
+      {canPay && !first && (data.installments.length > 0 || data.agreement_installments.length > 0) && <p className="status-explainer">Ainda não há uma forma de pagamento disponível neste link. Consulte a situação no app ou fale com a CredCompras.</p>}
+      {canPay && !pix && (installments.length > 0 || agreements.length > 0) && <p className="status-explainer">O Pix está indisponível agora. Use o boleto, se houver, ou fale com a CredCompras.</p>}
     </section>
 
     {pix && bundleItems.length >= 2 && <section className="portal-card">
@@ -134,7 +134,7 @@ export default async function PayLinkPage({ params }: { params: Promise<{ token:
 
     <section className="portal-card portal-contact">
       <h2>Dúvidas sobre pagamento</h2>
-      <p>O Pix é da <strong>CredMaisPay</strong>. Se você acabou de pagar, aguarde a confirmação e consulte o app antes de pagar novamente.</p>
+      <p>O Pix é da <strong>CredCompras</strong>. Se você acabou de pagar, aguarde a confirmação e consulte o app antes de pagar novamente.</p>
       {(data.support_phone || data.support_email) && <p>Atendimento: {[data.support_phone, data.support_email].filter(Boolean).join(" · ")}</p>}
       <p>Quer ver todas as compras ou pedir um acordo? <a className="table-link" href="/cliente">Abra o app do cliente</a>.</p>
       <p className="privacy-note"><ShieldCheck size={14} /> Link pessoal, válido por 7 dias. Não compartilhe. <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a></p>

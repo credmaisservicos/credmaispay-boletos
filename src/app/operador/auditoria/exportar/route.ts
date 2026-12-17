@@ -57,7 +57,7 @@ export async function GET(request: Request) {
       const protocol = new Map(apps.data.map((row) => [row.id, row.protocol]));
       yield rows.map((row) => [
         csvDateTime(row.created_at), AUDIT_EVENT_LABELS[row.event_type] ?? row.event_type, row.event_type,
-        row.store_id ? storeName.get(row.store_id) ?? "" : "CredMaisPay",
+        row.store_id ? storeName.get(row.store_id) ?? "" : "CredCompras",
         row.application_id ? protocol.get(row.application_id) ?? "" : "", row.actor_id ?? "sistema", JSON.stringify(row.details ?? {}),
       ]);
       if (rows.length < BATCH_SIZE) return;

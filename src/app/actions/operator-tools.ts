@@ -155,7 +155,7 @@ export async function createAnnouncement(_previous: AnnouncementFormState, formD
     if (audience === "store") query = query.eq("id", storeId.data!);
     const { data: stores } = await query.limit(500);
     const base = process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : "";
-    const html = emailLayout({ title, paragraphs: body.split(/\n{2,}/), button: { label: "Abrir no painel da loja", url: `${base}/loja/comunicados` }, note: "Comunicado da CredMaisPay para as lojas parceiras." });
+    const html = emailLayout({ title, paragraphs: body.split(/\n{2,}/), button: { label: "Abrir no painel da loja", url: `${base}/loja/comunicados` }, note: "Comunicado da CredCompras para as lojas parceiras." });
     // An owner of several units appears in each of them: one e-mail per person.
     const sent = new Set<string>();
     for (const store of stores ?? []) {
@@ -166,7 +166,7 @@ export async function createAnnouncement(_previous: AnnouncementFormState, formD
       const response = await fetchProvider("resend", "https://api.resend.com/emails", {
         method: "POST", signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: emails.slice(0, 50), subject: `CredMaisPay: ${title}`.slice(0, 200), html }),
+        body: JSON.stringify({ from, to: emails.slice(0, 50), subject: `CredCompras: ${title}`.slice(0, 200), html }),
       }).catch(() => null);
       if (response?.ok) emailed++;
     }

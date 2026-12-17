@@ -66,11 +66,11 @@ export default async function StoreReportsPage({ searchParams }: { searchParams:
     </FinanceHeading>
     <nav className="finance-sections no-print" aria-label="Seções do relatório"><Link className="ob-chip" href="#carteira">Carteira hoje</Link><Link className="ob-chip" href="#resultados">Resultado do período</Link>{report?.financial_result && <Link className="ob-chip" href="#resultado-financeiro">Resultado financeiro</Link>}{report && <Link className="ob-chip" href="#vendas">Detalhes das vendas</Link>}<Link className="ob-chip" href="#referencias">Referências</Link></nav>
     <section className="chronicle-widget store-report-section" id="carteira">
-      <div className="chronicle-widget-header"><div><h2>Carteira hoje</h2><p>Parcelas dos clientes em {formatDay(today)}, no horário de Brasília. A CredMaisPay faz a cobrança.</p></div><Link className="button-secondary no-print" href="/loja/cobrancas">Clientes em atraso</Link></div>
+      <div className="chronicle-widget-header"><div><h2>Carteira hoje</h2><p>Parcelas dos clientes em {formatDay(today)}, no horário de Brasília. A CredCompras faz a cobrança.</p></div><Link className="button-secondary no-print" href="/loja/cobrancas">Clientes em atraso</Link></div>
       {!health ? <ErrorNote retry>Não foi possível consultar a carteira atual.</ErrorNote> : <FinanceSummary label="Parcelas do crediário em aberto" metrics={[
         { label: "Saldo da carteira em aberto", value: formatCents(Number(health.open_cents)), detail: "Parcelas a vencer e vencidas ainda em aberto" },
         { label: "Saldo vencido", value: formatCents(Number(health.overdue_cents)), detail: Number(health.open_cents) > 0 ? `${pct(delinquency)} do saldo em aberto` : "Nenhuma parcela em aberto" },
-        { label: "Clientes com atraso", value: String(health.late_customers), detail: "Cobrança pela CredMaisPay", href: "/loja/cobrancas" },
+        { label: "Clientes com atraso", value: String(health.late_customers), detail: "Cobrança pela CredCompras", href: "/loja/cobrancas" },
       ]} />}
       {portfolio && <details className="chronicle-widget ob-fold">
         <summary className="disclosure-button">Histórico mensal da inadimplência</summary>

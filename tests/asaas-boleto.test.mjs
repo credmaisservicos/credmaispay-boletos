@@ -27,8 +27,8 @@ test("carnet sync cancels boletos no longer owed and issues the waiting ones, re
   assert.deepEqual(await api.syncCarnetBoletos("2026-11-10"), { issued: 2, cancelled: 1, failed: 0 });
   assert.deepEqual(calls.filter((call) => call.update).map((call) => [call.id, call.update.result]), [["op-open", { carnet_check: "cancelled" }], ["op-paid", { a: 1, carnet_check: "settled" }]]);
   const [issue, agreementIssue] = calls.filter((call) => call.issue).map((call) => call.issue);
-  assert.equal(agreementIssue.description, "Acordo 1 - CredMaisPay"); assert.equal(agreementIssue.dueDate, "2026-12-21"); assert.equal(agreementIssue.externalReference, "agreement_installment:a");
-  assert.equal(issue.dueDate, "2026-12-09"); assert.equal(issue.description, "Parcela 2 - CredMaisPay"); assert.equal(issue.idempotencyKey, "boleto-installment-i");
+  assert.equal(agreementIssue.description, "Acordo 1 - CredCompras"); assert.equal(agreementIssue.dueDate, "2026-12-21"); assert.equal(agreementIssue.externalReference, "agreement_installment:a");
+  assert.equal(issue.dueDate, "2026-12-09"); assert.equal(issue.description, "Parcela 2 - CredCompras"); assert.equal(issue.idempotencyKey, "boleto-installment-i");
 });
 test("carnet sync reports selection RPC failures", async () => {
   const admin = {

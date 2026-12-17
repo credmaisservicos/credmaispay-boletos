@@ -12,8 +12,8 @@ import "./consult-form.css";
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
 /** Store form: document (CPF or CNPJ), items grouped with the store price, LGPD confirmation, total. */
-/** `bundles`: presets set by CredMaisPay ("Análise rápida", "Completa"); items that do not apply to the document are skipped. */
-/** Store mode pays from the prepaid balance; operator mode (the owner) is paid by CredMaisPay and states the purpose (LGPD). */
+/** `bundles`: presets set by CredCompras ("Análise rápida", "Completa"); items that do not apply to the document are skipped. */
+/** Store mode pays from the prepaid balance; operator mode (the owner) is paid by CredCompras and states the purpose (LGPD). */
 export function BureauConsultForm({ items, balanceCents, requestNonce, initialDocument = "", bundles = [], preview = false, operator = false }: { items: (BureauItem & { store_cents: number })[]; balanceCents: number; requestNonce: string; initialDocument?: string; bundles?: { name: string; items: string[] }[]; preview?: boolean; operator?: boolean }) {
   const [document, setDocument] = useState(initialDocument);
   const [cep, setCep] = useState("");
@@ -97,7 +97,7 @@ export function BureauConsultForm({ items, balanceCents, requestNonce, initialDo
       </p>
       <div className="bureau-submit">
         <PendingSubmit className="button-primary" pendingLabel="Consultando…" disabled={preview || !selected.length || short || !consent}><Search size={16} aria-hidden="true" /> Consultar · {money(total)}</PendingSubmit>
-        {operator ? <small className="text-muted">Custo pago pela CredMaisPay. Nenhuma loja é cobrada.</small>
+        {operator ? <small className="text-muted">Custo pago pela CredCompras. Nenhuma loja é cobrada.</small>
           : <small className={short ? "font-bold text-[var(--bad)]" : "text-muted"}>Saldo: {money(balanceCents)}{short ? " · saldo insuficiente, recarregue" : ""}</small>}
       </div>
     </div>

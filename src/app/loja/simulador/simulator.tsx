@@ -92,9 +92,9 @@ Opção escolhida: ${describe(shown)} ${unit}, total a prazo ${money.format((sho
           <span className="sim-range-scale" aria-hidden="true"><span>Sem entrada</span><span>{money.format(entryMax)}</span></span></div>
         <div className="form-field"><label htmlFor="sim-frequency">Frequência</label><select id="sim-frequency" value={frequency} onChange={(event) => setFrequency(event.target.value as PaymentFrequency)}>{PAYMENT_FREQUENCIES.map((item) => <option key={item} value={item}>{PAYMENT_FREQUENCY_LABELS[item]}</option>)}</select></div>
       </div>
-      {valid && <p className="status-explainer">Antecipação prevista à loja de {money.format(storeReceives / 100)} após o aceite e a confirmação da entrada, quando houver. A CredMaisPay envia o Pix em até 24 horas após aprovação do financeiro.</p>}
+      {valid && <p className="status-explainer">Antecipação prevista à loja de {money.format(storeReceives / 100)} após o aceite e a confirmação da entrada, quando houver. A CredCompras envia o Pix em até 24 horas após aprovação do financeiro.</p>}
       <details className="mt-2"><summary className="table-link cursor-pointer disclosure-button">Como o valor é calculado</summary>
-        <p className="status-explainer">Taxa {frequency === "monthly" ? "mensal" : frequency === "weekly" ? "semanal" : "quinzenal"} atual: {(rates[frequency] / 100).toFixed(2).replace(".", ",")}% por parcela sobre o valor da venda. Comissão da CredMaisPay: {(commissionRateBps / 100).toFixed(2).replace(".", ",")}% da venda.</p></details>
+        <p className="status-explainer">Taxa {frequency === "monthly" ? "mensal" : frequency === "weekly" ? "semanal" : "quinzenal"} atual: {(rates[frequency] / 100).toFixed(2).replace(".", ",")}% por parcela sobre o valor da venda. Comissão da CredCompras: {(commissionRateBps / 100).toFixed(2).replace(".", ",")}% da venda.</p></details>
     </section>
     <section className="chronicle-widget" aria-labelledby="sim-result-title">
       <div className="chronicle-widget-header"><h2 id="sim-result-title">Parcelas possíveis</h2></div>

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { PrintCarnetButton } from "@/components/billing/print-carnet-button";
@@ -17,7 +17,7 @@ export type CarnetSale = {
   entry_paid_at?: string | null;
 };
 
-/** CredMaisPay contact printed on the carnet (configured by the operator; empty fields are hidden). */
+/** CredCompras contact printed on the carnet (configured by the operator; empty fields are hidden). */
 export type CarnetBeneficiary = { legal_name: string; cnpj: string; phone: string; email: string; address?: string | null };
 
 export type CarnetCustomer = {
@@ -85,7 +85,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
 
     <article className="carnet-document">
       <div className="carnet-brandbar">
-        <Image className="carnet-credmais-logo" src="/brand/credmaispay.png" alt="CredMaisPay" width={2170} height={725} priority />
+        <CredComprasIdentity size="lg" />
         <div className="carnet-store-brand">
           <small>Compra realizada em</small>
           <span>{storeName}</span>
@@ -101,7 +101,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       </header>
 
       <section className="carnet-parties" aria-label="Dados da venda">
-        <div><span>Administradora do crediário</span><strong>CredMaisPay</strong>
+        <div><span>Administradora do crediário</span><strong>CredCompras</strong>
           {beneficiary?.legal_name && <small>{beneficiary.legal_name}</small>}
           {beneficiary?.cnpj && <small>CNPJ {formatCnpj(beneficiary.cnpj)}</small>}
           {beneficiary?.phone && <small>Atendimento {beneficiary.phone}</small>}
@@ -121,7 +121,7 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
 
       <section className="carnet-summary" aria-label="Resumo financeiro">
         <Summary label="Valor da compra" value={formatCents(sale.sale_amount_cents)} />
-        <Summary label={sale.entry_cents > 0 && sale.entry_status ? `Entrada (${sale.entry_status === "paid" ? `paga${sale.entry_paid_at ? ` em ${formatBrazilShortDate(sale.entry_paid_at)}` : ""}` : sale.entry_status === "cancelled" ? "cancelada" : "pendente, Pix da CredMaisPay"})` : "Entrada"} value={formatCents(sale.entry_cents)} />
+        <Summary label={sale.entry_cents > 0 && sale.entry_status ? `Entrada (${sale.entry_status === "paid" ? `paga${sale.entry_paid_at ? ` em ${formatBrazilShortDate(sale.entry_paid_at)}` : ""}` : sale.entry_status === "cancelled" ? "cancelada" : "pendente, Pix da CredCompras"})` : "Entrada"} value={formatCents(sale.entry_cents)} />
         <Summary label="Frequência" value={PAYMENT_FREQUENCY_LABELS[sale.payment_frequency]} />
         <Summary label={`Acréscimo por parcela (${percent.format(sale.addon_rate_bps / 10000)})`} value={formatCents(feePerInstallmentCents)} />
         <Summary label={`Acréscimo total (${sale.installment_count} parcelas)`} value={formatCents(addonCents)} />
@@ -163,8 +163,8 @@ export function CarnetDocument({ sale, customer, storeName, storeProfile, instal
       </section>}
       {!demo && <>
         <CarnetStubs installments={installments} installmentCount={sale.installment_count} storeName={storeName} customerName={customer.full_name} customerCpf={customer.cpf}
-          protocol={customer.protocol} beneficiaryName={beneficiary?.legal_name || "CredMaisPay"} latePolicy={latePolicy} qrSvgs={qrSvgs} />
-        <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos pela CredMaisPay, administradora do crediário, em nome da loja vendedora; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredMaisPay ou com a loja vendedora.{latePolicy && (latePolicy.lateFeeBps > 0 || latePolicy.lateInterestMonthlyBps > 0) ? ` Após o vencimento incidem multa de ${(latePolicy.lateFeeBps / 100).toFixed(2).replace(".", ",")}% e juros de ${(latePolicy.lateInterestMonthlyBps / 100).toFixed(2).replace(".", ",")}% ao mês, proporcionais aos dias de atraso.` : ""}</p>
+          protocol={customer.protocol} beneficiaryName={beneficiary?.legal_name || "CredCompras"} latePolicy={latePolicy} qrSvgs={qrSvgs} />
+        <p className="carnet-note">Este carnê é um demonstrativo da venda e das parcelas. Os boletos são emitidos pela CredCompras, administradora do crediário, em nome da loja vendedora; pague somente pelos boletos e linhas digitáveis indicados aqui. Em caso de dúvida sobre um pagamento, fale com a CredCompras ou com a loja vendedora.{latePolicy && (latePolicy.lateFeeBps > 0 || latePolicy.lateInterestMonthlyBps > 0) ? ` Após o vencimento incidem multa de ${(latePolicy.lateFeeBps / 100).toFixed(2).replace(".", ",")}% e juros de ${(latePolicy.lateInterestMonthlyBps / 100).toFixed(2).replace(".", ",")}% ao mês, proporcionais aos dias de atraso.` : ""}</p>
       </>}
       {!demo && installments.some((item) => item.digitable_line && item.status !== "paid" && item.status !== "cancelled") && <section className="carnet-lines" aria-label="Linhas digitáveis dos boletos">
         <h2>Linhas digitáveis</h2>

@@ -61,7 +61,7 @@ export default async function StoreTermsSettings({ searchParams }: { searchParam
     <AdminHeading eyebrow="Configurações · loja e atendimento" title="Contratos da loja" description="Revise minutas, publique versões e acompanhe contratos de credenciamento das unidades." actions={<Link className="a2-button" href="/operador/configuracoes/contratos-loja/filiais">Adesão de filiais</Link>} />
     {status && <AdminAlert tone="success">{status}</AdminAlert>}{error && <AdminAlert tone="danger">{error}</AdminAlert>}
     <AdminPanel title="Minutas para conferência" description="Uso interno. A liberação para aceite depende da confirmação da credora e da aprovação das condições de cada unidade.">
-      <div className="a2-terms-actions"><a className="a2-button" href="/operador/configuracoes/contratos-loja/minutas?contrato=credmaispay-loja">CredMaisPay e loja (PDF)</a><a className="a2-button" href="/operador/configuracoes/contratos-loja/minutas?contrato=loja-cliente">Loja e cliente (PDF)</a></div>
+      <div className="a2-terms-actions"><a className="a2-button" href="/operador/configuracoes/contratos-loja/minutas?contrato=credmaispay-loja">CredCompras e loja (PDF)</a><a className="a2-button" href="/operador/configuracoes/contratos-loja/minutas?contrato=loja-cliente">Loja e cliente (PDF)</a></div>
     </AdminPanel>
     <AdminPanel title="Preparar nova versão" description="A proposta será salva para revisão de outro administrador antes da publicação.">
       {preview ? <AdminAlert tone="info">As ações de publicação ficam disponíveis no ambiente autenticado.</AdminAlert> : <AdminSettingsForm formKey="storeTermsPublication" className="a2-terms-form" action={proposeStoreTermsPublication}>

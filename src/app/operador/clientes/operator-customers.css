@@ -5,7 +5,7 @@
 .a2-customer-search label > input { width: 100%; min-width: 0; padding: 10px 0; border: 0; outline: none; color: var(--admin-ink); background: transparent; }
 .a2-customer-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
 .a2-customer-tabs a { padding: 7px 10px; border-radius: 8px; color: var(--admin-muted); text-decoration: none; font-size: 12px; }
-.a2-customer-tabs a[aria-current="page"] { background: var(--admin-ink); color: white; }
+.a2-customer-tabs a[aria-current="page"] { background: var(--admin-navy, var(--admin-ink)); color: white; }
 .a2-customer-count { margin: 0 0 10px; color: var(--admin-muted); font-size: 12px; }
 .a2-customer-name { color: var(--admin-ink); font-weight: 650; }
 .a2-customer-profile { max-width: 720px; }

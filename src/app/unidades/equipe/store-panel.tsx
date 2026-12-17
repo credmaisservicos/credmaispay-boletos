@@ -13,7 +13,7 @@ type Activity = { id: string; event_type: string; created_at: string; actor_name
 export function StoreNumbers({ month, pending }: { month: MonthRow | undefined; pending: number | null }) {
   return <dl className="nt-numbers">
     <div><dt>Vendas no mês</dt><dd>{month ? formatCents(Number(month.sales_cents)) : "—"}</dd><dd>{month ? `${Number(month.sales_count)} venda(s)` : "Indisponível"}</dd></div>
-    <div><dt>Na análise</dt><dd>{month ? Number(month.applications_waiting) : "—"}</dd><dd>aguardando a CredMaisPay</dd></div>
+    <div><dt>Na análise</dt><dd>{month ? Number(month.applications_waiting) : "—"}</dd><dd>aguardando a CredCompras</dd></div>
     <div><dt>Pendências de hoje</dt><dd>{pending ?? "—"}</dd><dd>{pending === null ? "Indisponível" : pending ? "precisam de ação" : "tudo em dia"}</dd></div>
     <div><dt>Antecipação a receber</dt><dd>{month ? formatCents(Number(month.advances_open_cents)) : "—"}</dd><dd>em aberto</dd></div>
   </dl>;

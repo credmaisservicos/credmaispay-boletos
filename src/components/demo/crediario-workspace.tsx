@@ -298,7 +298,7 @@ export function CrediarioWorkspace() {
     }).installmentCents;
   } catch { /* The preview appears when the proposal fields are valid. */ }
 
-  return <DemoShell title={view === "operador" ? "An\u00e1lise de cr\u00e9dito" : "\u00c1rea da loja \u00b7 \u00d3tica Central"} view={view} active="home" onReset={resetDemo} description="Prévia interativa do CredMaisPay com dados fictícios guardados apenas neste navegador.">
+  return <DemoShell title={view === "operador" ? "An\u00e1lise de cr\u00e9dito" : "\u00c1rea da loja \u00b7 \u00d3tica Central"} view={view} active="home" onReset={resetDemo} description="Prévia interativa do CredCompras com dados fictícios guardados apenas neste navegador.">
     <div className="page-content">
           <section className="panel mb-4 p-4" aria-labelledby="demo-examples">
             <h1 id="demo-examples" className="text-xl font-bold">Escolha uma tarefa de exemplo</h1>

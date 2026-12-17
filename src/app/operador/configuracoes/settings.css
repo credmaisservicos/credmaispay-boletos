@@ -106,7 +106,7 @@
 /* Holidays: month grids with the marked days. */
 .holiday-calendar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .holiday-calendar .detail-card { min-width: 0; margin: 0; }
-.holiday-calendar h3::first-letter { text-transform: uppercase; }
+.holiday-calendar h3::first-letter { }
 .holiday-calendar h3 { margin: 0 0 10px; font-size: 15px; text-transform: none; }
 .holiday-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: 12px; }
 .holiday-grid > span { display: grid; place-items: center; min-height: 32px; border-radius: 10px; color: var(--ink); }
@@ -149,16 +149,16 @@
 .settings-directory-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
 .settings-directory-search input { flex: 1; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 14px; }
 .settings-directory-search button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 6px; color: var(--muted); background: transparent; cursor: pointer; }
-.settings-directory-count { margin: -16px 0 -8px; color: var(--muted); font-size: 11px; }
+.settings-directory-count { margin: -16px 0 -8px; color: var(--muted); font-size: 13.5px; }
 .settings-directory-empty { margin: 0; padding: 20px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); background: var(--surface); font-size: 13px; }
 .settings-directory-group { display: grid; gap: 10px; }
 .settings-directory-group > header h2 { margin: 0; font-size: 13px; font-weight: 700; }
-.settings-directory-group > header p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+.settings-directory-group > header p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
 .settings-directory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px; }
 .settings-directory-card { display: flex; min-height: 70px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--surface); text-decoration: none; }
 .settings-directory-card:hover { border-color: var(--accent); background: var(--surface-soft); }
 .settings-directory-card span { display: grid; gap: 4px; min-width: 0; }
 .settings-directory-card strong { font-size: 12px; line-height: 1.35; }
-.settings-directory-card small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.settings-directory-card small { color: var(--muted); font-size: 13.5px; line-height: 1.35; }
 .settings-directory-card > svg { flex: none; color: var(--muted); }
 .settings-directory-card:hover > svg { color: var(--accent); }

@@ -195,7 +195,7 @@ const rowIds = (tree) => renderedRows(tree).map((row) => row.key);
 test("the list and preview identify who needs to act using only the available journey state", async () => {
   const base = { ...applications().rows[0], customer_name: "Cliente QA" };
   const cases = [
-    ["submitted", {}, "CredMaisPay"],
+    ["submitted", {}, "CredCompras"],
     ["needs_information", {}, "Loja"],
     ["approved", {}, "Loja"],
     ["draft", { discarded_at: base.created_at }, null],

@@ -200,14 +200,14 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
           <ul className="vc-reminders" aria-label="Lembretes de atraso">{reminderDays.map((days) => <li key={days}>{days}d: {sentLate.has(`overdue_${days}`) ? "enviado" : picked.late >= days ? "pendente" : formatDay(addDays(picked.item.due_on, days))}</li>)}</ul>
           {canFinance && <form action={sendCollectionNow} className="vc-send">
             <input type="hidden" name="sale_id" value={picked.item.sale_id} /><input type="hidden" name="return_to" value={pickedReturn} />
-            <button className="a2-button is-primary" type="submit" name="channel" value="whatsapp" title="Envia pelo WhatsApp da CredMaisPay"><MessageCircle size={14} aria-hidden="true" /> Cobrar agora no WhatsApp</button>
+            <button className="a2-button is-primary" type="submit" name="channel" value="whatsapp" title="Envia pelo WhatsApp da CredCompras"><MessageCircle size={14} aria-hidden="true" /> Cobrar agora no WhatsApp</button>
             <button className="a2-button is-secondary" type="submit" name="channel" value="email"><Mail size={14} aria-hidden="true" /> Cobrar por e-mail</button>
           </form>}
           <details className="oo-more"><summary className="a2-button is-secondary">Mais ações</summary><div className="oo-more-items">
             {picked.sale && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${picked.sale.applicationId}`}>Abrir ficha</Link>}
             {canFinance && picked.sale && <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${picked.sale.applicationId}#acordo`}><Handshake size={14} aria-hidden="true" /> Fazer acordo</Link>}
             {boletoHref ? <a className="a2-button is-secondary" href={boletoHref} target="_blank" rel="noreferrer">2ª via do boleto</a> : <span className="oo-muted">Sem boleto registrado</span>}
-            {pickedPhone && <a className="a2-button is-secondary" href={`https://wa.me/${pickedPhone}?text=${encodeURIComponent(`Olá, ${picked.sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredMaisPay. A parcela ${picked.item.installment_number} da sua compra (protocolo ${picked.sale?.protocol ?? ""}) venceu em ${formatDay(picked.item.due_on)}, no valor de ${formatCents(picked.item.amount_cents)}. Podemos ajudar com o pagamento?`)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
+            {pickedPhone && <a className="a2-button is-secondary" href={`https://wa.me/${pickedPhone}?text=${encodeURIComponent(`Olá, ${picked.sale?.customerName.split(" ")[0] ?? ""}. Aqui é da CredCompras. A parcela ${picked.item.installment_number} da sua compra (protocolo ${picked.sale?.protocol ?? ""}) venceu em ${formatDay(picked.item.due_on)}, no valor de ${formatCents(picked.item.amount_cents)}. Podemos ajudar com o pagamento?`)}`} target="_blank" rel="noreferrer">Abrir conversa</a>}
             {pickedPhone && <a className="a2-button is-secondary" href={`tel:+${pickedPhone}`}><PhoneCall size={14} aria-hidden="true" /> Ligar</a>}
             {!pickedPhone && <span className="oo-muted">Sem telefone</span>}
           </div></details>

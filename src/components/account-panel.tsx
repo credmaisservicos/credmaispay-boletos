@@ -5,7 +5,7 @@ import { MessageFactorSettings } from "@/components/message-factor-settings";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push/send";
 
-const ROLE_LABELS: Record<string, string> = { operator: "Operador CredMaisPay", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" };
+const ROLE_LABELS: Record<string, string> = { operator: "Operador CredCompras", store_admin: "Responsável da loja", store_staff: "Funcionário da loja" };
 
 /** "Minha conta" content, shared by the store and operator panels (each has its own route). */
 export function AccountPanel({ email, role, storeName, since, phoneFactor = null, guidedMessageFactor = false }: { email: string; role: string; storeName?: string; since?: string; phoneFactor?: { id: string; createdAt: string; phone?: string } | null; guidedMessageFactor?: boolean }) {
@@ -14,7 +14,7 @@ export function AccountPanel({ email, role, storeName, since, phoneFactor = null
   return <div className={guidedMessageFactor ? "settings-stack" : "page-content pt-0"}>
     <div className={guidedMessageFactor ? "settings-stack" : "detail-main"}>
       <section className={card} id="dados-de-acesso">
-        <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dados de acesso</h2><p>Solicite a troca do seu e-mail abaixo. Para alterar o perfil, fale com o responsável da loja ou com a CredMaisPay.</p></div></div>
+        <div className="form-panel-heading"><span className="form-step"><UserRound size={15} /></span><div><h2>Dados de acesso</h2><p>Solicite a troca do seu e-mail abaixo. Para alterar o perfil, fale com o responsável da loja ou com a CredCompras.</p></div></div>
         <div className="detail-data-grid">
           <div className="data-item"><small>E-mail</small><strong>{email}</strong></div>
           <div className="data-item"><small>Perfil</small><strong>{ROLE_LABELS[role] ?? role}</strong></div>

@@ -7,7 +7,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { RetryButton } from "@/components/retry-button";
 import { ErrorNote } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Conferir identidade · CredMaisPay", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Conferir identidade · CredCompras", robots: { index: false, follow: false } };
 
 /** Page the customer opens from the link: the token (not a login) ties it to one proposal. No proposal data is shown. */
 export default async function IdentityCapturePage({ params }: { params: Promise<{ token: string }> }) {
@@ -32,6 +32,6 @@ export default async function IdentityCapturePage({ params }: { params: Promise<
         <CaptureForm token={token} />
       </>}
     </section>
-    <p className="form-microcopy">As fotos da câmera são comparadas na hora e descartadas: guardamos só o resultado da comparação. O resultado ajuda uma pessoa da CredMaisPay a conferir sua proposta; ele não aprova nem recusa sozinho. <a href="/privacidade">Política de privacidade</a></p>
+    <p className="form-microcopy">As fotos da câmera são comparadas na hora e descartadas: guardamos só o resultado da comparação. O resultado ajuda uma pessoa da CredCompras a conferir sua proposta; ele não aprova nem recusa sozinho. <a href="/privacidade">Política de privacidade</a></p>
   </main>;
 }

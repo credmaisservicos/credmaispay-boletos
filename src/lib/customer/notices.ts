@@ -20,7 +20,7 @@ export function noticeText(kind: CustomerNotice["kind"], details: Record<string,
   };
   if (kind === "referral_qualified") return {
     title: `${friend} comprou com a sua indicação`,
-    body: "A CredMaisPay vai entrar em contato para dar o seu benefício.", url: "/cliente/indique#minhas-indicacoes",
+    body: "A CredCompras vai entrar em contato para dar o seu benefício.", url: "/cliente/indique#minhas-indicacoes",
   };
   return { title: "Benefício da indicação concedido", body: `Obrigado por indicar ${friend}! O seu benefício foi registrado.`, url: "/cliente/indique#minhas-indicacoes" };
 }
@@ -69,7 +69,7 @@ export async function deliverCustomerNotices(admin: SupabaseClient) {
           const name = row.first_name && row.first_name !== "Titular" ? `, ${row.first_name}` : "";
           const delivery = await sendCustomerMessageDelivery({
             phone: row.whatsapp_phone, email: null, emailSubject: "", emailText: "", idempotencyKey: `credmaispay-preaprovado-${row.id}`,
-            whatsappText: `Olá${name}! A CredMaisPay liberou até ${money(row.details.amount_cents)} pré-aprovado para você comprar no crediário das lojas parceiras, válido até ${day(row.details.valid_until)}.\n\nAbra o app e mostre o cartão "Mostre na loja" no caixa: ${base}/cliente\n\nA compra ainda passa pela análise da CredMaisPay. Para não receber mensagens, ajuste em Segurança no app.`,
+            whatsappText: `Olá${name}! A CredCompras liberou até ${money(row.details.amount_cents)} pré-aprovado para você comprar no crediário das lojas parceiras, válido até ${day(row.details.valid_until)}.\n\nAbra o app e mostre o cartão "Mostre na loja" no caixa: ${base}/cliente\n\nA compra ainda passa pela análise da CredCompras. Para não receber mensagens, ajuste em Segurança no app.`,
           });
           outcome = delivery.whatsapp === "accepted" ? "sent" : delivery.whatsapp === "unknown" ? "unknown" : "retry";
         } catch { outcome = "unknown"; }

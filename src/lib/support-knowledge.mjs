@@ -99,7 +99,7 @@ export const HELP_GUIDES = {
   divulgacao: {
     category: "sistema", clues: ["divulgacao", "cartaz", "qr da loja", "marketing", "material", "materiais"],
     title: "Divulgação da loja",
-    answer: "Abra Divulgação para copiar o link da unidade e acessar o QR. Consulte Materiais para ver o que a CredMaisPay disponibilizou.",
+    answer: "Abra Divulgação para copiar o link da unidade e acessar o QR. Consulte Materiais para ver o que a CredCompras disponibilizou.",
     href: "/loja/divulgacao",
   },
   rua: {
@@ -174,8 +174,8 @@ export function makeHelpReply(selected, prepared, mode) {
     const guide = HELP_GUIDES[/** @type {keyof typeof HELP_GUIDES} */ (selected)];
     return { kind: "answer", text: guide.answer, title: guide.title, href: guide.href, mode, category: guide.category };
   }
-  const text = prepared.reason === "incidente" ? "Esse caso precisa de conferência da equipe. Se quiser, envie a descrição em um chamado para a CredMaisPay."
-    : prepared.reason === "pedido" ? "Você pode enviar sua dúvida à equipe da CredMaisPay em um chamado."
+  const text = prepared.reason === "incidente" ? "Esse caso precisa de conferência da equipe. Se quiser, envie a descrição em um chamado para a CredCompras."
+    : prepared.reason === "pedido" ? "Você pode enviar sua dúvida à equipe da CredCompras em um chamado."
     : "Não encontrei um guia que responda a isso com segurança. Você pode detalhar a dúvida ou enviar um chamado.";
   return { kind: "handoff", text, title: null, href: null, mode, category: prepared.category };
 }

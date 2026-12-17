@@ -31,7 +31,7 @@ export async function issueGroupedFeePayment(client: SupabaseClient, selection: 
   try {
     const charge = await createPixCharge(config, {
       amountCents: batch.amount_cents,
-      description: "Mensalidades CredMaisPay da rede",
+      description: "Mensalidades CredCompras da rede",
       externalReference: "fee_batch:" + batch.id,
       expiresInSeconds: 3 * 86_400,
       idempotencyKey: "mensalidades-rede-" + batch.id,

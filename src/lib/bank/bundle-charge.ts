@@ -75,7 +75,7 @@ export async function issueBundlePix(source: { token: string; saleId: string } |
   try {
     const charge = await createPixCharge(config, {
       amountCents, previousChargeId: previousChargeId ?? undefined,
-      description: `Parcelas ${reservedNumbers.join(", ")} ${quote.protocol} - CredMaisPay`,
+      description: `Parcelas ${reservedNumbers.join(", ")} ${quote.protocol} - CredCompras`,
       externalReference: `bundle:${quote.sale_id}`,
       expiresInSeconds: 86_400,
       payer: { name: quote.payer_name, email: quote.payer_email ?? undefined, document: quote.payer_cpf },

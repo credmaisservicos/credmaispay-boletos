@@ -53,8 +53,8 @@ export async function createCustomerPortalLink(_previous: PortalLinkState, formD
       body: JSON.stringify({
         from,
         to: [email],
-        subject: "Seu carnê CredMaisPay",
-        html: emailLayout({ title: "Seu carnê CredMaisPay", paragraphs: [`Olá, ${customer.full_name.split(" ")[0] || "cliente"}.`, `Acompanhe as parcelas da sua compra${application?.protocol ? ` (protocolo ${application.protocol})` : ""}, abra os boletos e copie a linha digitável pelo botão abaixo. Você pode pagar qualquer parcela a qualquer momento.`], button: { label: "Abrir meu carnê", url }, note: "Este link é pessoal. Não compartilhe." }),
+        subject: "Seu carnê CredCompras",
+        html: emailLayout({ title: "Seu carnê CredCompras", paragraphs: [`Olá, ${customer.full_name.split(" ")[0] || "cliente"}.`, `Acompanhe as parcelas da sua compra${application?.protocol ? ` (protocolo ${application.protocol})` : ""}, abra os boletos e copie a linha digitável pelo botão abaixo. Você pode pagar qualquer parcela a qualquer momento.`], button: { label: "Abrir meu carnê", url }, note: "Este link é pessoal. Não compartilhe." }),
       }),
     });
     if (!response.ok) {

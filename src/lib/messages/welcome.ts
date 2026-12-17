@@ -45,7 +45,7 @@ export async function sendSaleLinks(client: SupabaseClient, saleId: string, link
     const result = await sendCustomerMessageDelivery({
       phone: channel === "whatsapp" ? destination : null, email: channel === "email" ? destination : null,
       idempotencyKey: `credmaispay-sale-links-${saleId}-${channel}-${claim.delivery_id}`,
-      whatsappText: renderCustomerMessageBody("whatsapp_welcome", whatsapp.body, values), emailSubject: renderMessage(email.subject ?? "Seu contrato CredMaisPay", values), emailText: renderCustomerMessageBody("email_welcome", email.body, values),
+      whatsappText: renderCustomerMessageBody("whatsapp_welcome", whatsapp.body, values), emailSubject: renderMessage(email.subject ?? "Seu contrato CredCompras", values), emailText: renderCustomerMessageBody("email_welcome", email.body, values),
       emailTitle: "Sua compra foi aprovada", emailButton: "Abrir contrato", emailTone: "good",
     });
     await finishOperationalDelivery(admin, claim, result);

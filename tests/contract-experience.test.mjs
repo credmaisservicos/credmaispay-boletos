@@ -228,7 +228,7 @@ test("styled contract PDF preserves all clauses and prints the acceptance record
   assert.ok(bytes.includes("Rosângela"));
   assert.ok(bytes.includes(hash));
   assert.ok(bytes.includes("1. COMPRA"));
-  assert.match(bytes, /CredMaisPay/);
+  assert.match(bytes, /CredCompras/);
   assert.match(bytes, /0\.03 0\.4 0\.95/);
   assert.match(response.headers.get("cache-control"), /no-store/);
 });

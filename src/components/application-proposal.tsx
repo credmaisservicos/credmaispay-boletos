@@ -131,7 +131,7 @@ export function ApplicationProposal({
             : entryForIncome < cashPriceCents
               ? `Entrada sugerida para a parcela caber em 30% da renda: ${formatCents(entryForIncome)} (só uma referência; a análise é do operador).`
               : "Mesmo com entrada, a parcela passa de 30% da renda informada: considere mais parcelas."}</p>}
-          <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. Com a venda concluída, a loja recebe o valor menos a comissão de uma vez, por Pix, em até 24 horas; o cliente paga as parcelas à CredMaisPay.</p>
+          <p>{PAYMENT_FREQUENCY_LABELS[paymentFrequency]}. Taxa padrão; o operador confirma os valores finais. Com a venda concluída, a loja recebe o valor menos a comissão de uma vez, por Pix, em até 24 horas; o cliente paga as parcelas à CredCompras.</p>
         </> : <p>{commissionError ?? "Preencha o valor da venda, a entrada e as parcelas para ver a estimativa."}</p>}
       </aside>
     </div>

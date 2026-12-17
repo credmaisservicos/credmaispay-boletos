@@ -40,7 +40,7 @@ const MESSAGES: Record<string, string> = {
   permissao: "Só o financeiro ou um administrador reabre mensalidades.",
 };
 
-/** Monthly fees CredMaisPay charges each store for using the system. */
+/** Monthly fees CredCompras charges each store for using the system. */
 export default async function OperatorFeesPage({ searchParams }: { searchParams: Promise<{ filtro?: string; loja?: string; pagina?: string; pagina_historico?: string; erro?: string; pix?: string; boleto?: string; baixa?: string; cancelado?: string; reaberta?: string }> }) {
   const { client, membership } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
@@ -128,7 +128,7 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
         const statusTone = fee.status === "paid" ? "success" : fee.status === "open" ? "warning" : "neutral";
         const pixActive = Boolean(fee.pix_copy_paste) && isFutureInstant(fee.charge_expires_at);
         const phone = phoneOf.get(fee.store_id);
-        const chase = `Olá! A ${feeTitle(fee.kind, fee.reference_month)} da CredMaisPay, de ${formatCents(Number(fee.amount_cents))}, ${overdue ? "venceu" : "vence"} em ${formatDay(fee.due_on)}.${pixActive ? ` Pix copia e cola: ${fee.pix_copy_paste}` : " Se precisar da segunda via, é só responder esta mensagem."}`;
+        const chase = `Olá! A ${feeTitle(fee.kind, fee.reference_month)} da CredCompras, de ${formatCents(Number(fee.amount_cents))}, ${overdue ? "venceu" : "vence"} em ${formatDay(fee.due_on)}.${pixActive ? ` Pix copia e cola: ${fee.pix_copy_paste}` : " Se precisar da segunda via, é só responder esta mensagem."}`;
         return <li key={fee.id} className={`mn-row${overdue ? " is-late" : ""}`}>
           <div className="mn-who"><Link href={`/operador/lojas/${fee.store_id}`} className="row-title">{storeName.get(fee.store_id) ?? "Loja"}</Link><small>{feeTitle(fee.kind, fee.reference_month)}</small></div>
           <strong className="mn-amount">{formatCents(Number(fee.amount_cents))}</strong>

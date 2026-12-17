@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { CredComprasIdentity } from "@/components/credcompras-identity";
 import { connection } from "next/server";
 import { StoreRegistrationForm } from "@/components/store-registration-form";
 import { readPublicRpc } from "@/lib/supabase/public-rpc-view";
 import { ErrorNote } from "@/components/ui";
 import { registrationValues, type RegistrationValues, type StoreRegistrationRow } from "@/lib/store/registration";
 
-export const metadata: Metadata = { title: "Cadastro da loja · CredMaisPay", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Cadastro da loja · CredCompras", robots: { index: false, follow: false } };
 
 type InviteStatus = { valid: boolean; used: boolean; label?: string | null; segment?: string; segmentOther?: string | null; sharedPayout?: boolean; correction?: boolean; reason?: string | null; prefill?: Record<string, unknown> };
 
@@ -26,7 +26,7 @@ export default async function StoreSignupPage({ params, searchParams }: { params
   const status = (lookup?.status === "ok" ? lookup.data : null) ?? { valid: false, used: false };
 
   return <main className="signup-page">
-    <header className="signup-top"><Image src="/brand/credmaispay.png" alt="CredMaisPay" width={150} height={50} priority /></header>
+    <header className="signup-top"><CredComprasIdentity size="md" /></header>
     <div className="page-content signup-content">
       <div className="page-heading"><div><h1>{status.correction ? "Corrigir cadastro da loja" : "Cadastro da loja"}</h1>
         {status.valid && !status.correction && <p>Preencha os dados da loja e do responsável. Para empresas, anexe o cartão CNPJ.</p>}</div></div>
@@ -35,9 +35,9 @@ export default async function StoreSignupPage({ params, searchParams }: { params
         : lookup?.status === "unavailable"
           ? <ErrorNote retry>Não foi possível consultar o cadastro. Tente usar este mesmo link novamente.</ErrorNote>
         : !status.valid
-          ? <section className="detail-card"><h2>Link indisponível</h2><p>{status.used ? "Este link já foi usado para enviar um cadastro." : "Este link expirou, foi cancelado ou não existe."} Peça um novo link à CredMaisPay.</p></section>
+          ? <section className="detail-card"><h2>Link indisponível</h2><p>{status.used ? "Este link já foi usado para enviar um cadastro." : "Este link expirou, foi cancelado ou não existe."} Peça um novo link à CredCompras.</p></section>
           : <>
-            {status.correction && <section className="detail-card signup-correction-note" role="status"><h2>Ajuste pedido pela CredMaisPay</h2><p>{status.reason}</p><p>Revise os dados preenchidos da loja e do endereço. Para preservar a segurança do cadastro, informe novamente:</p><ul><li>CPF e e-mails do cadastro.</li>{!status.sharedPayout && <li>Chave Pix, se for usar no cadastro.</li>}{status.prefill?.person_type !== "pf" && <li>Cartão CNPJ.</li>}</ul></section>}
+            {status.correction && <section className="detail-card signup-correction-note" role="status"><h2>Ajuste pedido pela CredCompras</h2><p>{status.reason}</p><p>Revise os dados preenchidos da loja e do endereço. Para preservar a segurança do cadastro, informe novamente:</p><ul><li>CPF e e-mails do cadastro.</li>{!status.sharedPayout && <li>Chave Pix, se for usar no cadastro.</li>}{status.prefill?.person_type !== "pf" && <li>Cartão CNPJ.</li>}</ul></section>}
             <StoreRegistrationForm mode="signup" token={token} initial={status.correction ? prefillValues(status.prefill) : undefined}
               signupSegment={status.segment ?? "otica"} signupSegmentOther={status.segmentOther ?? ""} sharedPayout={status.sharedPayout === true} />
           </>}

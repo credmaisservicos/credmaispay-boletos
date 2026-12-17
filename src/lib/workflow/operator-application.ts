@@ -57,7 +57,7 @@ export function operatorApplicationWorkflow(input: OperatorApplicationWorkflowIn
       ? "Assuma a solicitação e confira documentos, capacidade e alertas antes de registrar a decisão."
       : input.assignedTo === "other"
         ? "A solicitação está atribuída. Confirme os documentos e as condições antes de registrar a decisão como administrador."
-        : "Confira os documentos e registre a decisão manual da CredMaisPay.";
+        : "Confira os documentos e registre a decisão manual da CredCompras.";
     steps.push(step("analysis", "Registrar decisão", false, "#analise", analysisHint, owner));
   }
 
@@ -76,6 +76,6 @@ export function operatorApplicationWorkflow(input: OperatorApplicationWorkflowIn
   const entryPending = input.entryCents > 0 && input.entryStatus !== "not_required" && input.entryStatus !== "paid";
   if (entryPending) steps.push(step("entry", "Aguardar pagamento da entrada", false, "?aba=venda#entrada", "A entrada ainda não foi confirmada. O pagamento deve ser verificado antes do repasse."));
 
-  if (input.openInstallments > 0) steps.push(step("collection", "Acompanhar cobranças", false, "?aba=cobranca#cobranca", "Há parcelas em aberto. Use o histórico de cobrança para acompanhar contatos e promessas.", "Financeiro da CredMaisPay"));
+  if (input.openInstallments > 0) steps.push(step("collection", "Acompanhar cobranças", false, "?aba=cobranca#cobranca", "Há parcelas em aberto. Use o histórico de cobrança para acompanhar contatos e promessas.", "Financeiro da CredCompras"));
   return { closed: false, steps };
 }

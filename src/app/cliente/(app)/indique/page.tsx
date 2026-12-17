@@ -39,7 +39,7 @@ export default async function CustomerReferralPage({ searchParams }: { searchPar
     <BackToAccount /><h1 className="capp-title">Indique e ganhe</h1>
     <section className="capp-card">
       <div className="capp-card-head"><h2><Gift size={18} className="inline" /> <SensitiveText>{program.benefit ?? "Indique um amigo"}</SensitiveText></h2></div>
-      <p className="capp-muted">Envie o link da ficha de uma loja parceira. Quando seu amigo fizer a primeira compra no crediário, a CredMaisPay entra em contato para dar o benefício.</p>
+      <p className="capp-muted">Envie o link da ficha de uma loja parceira. Quando seu amigo fizer a primeira compra no crediário, a CredCompras entra em contato para dar o benefício.</p>
       {slug ? <ReferralShare stores={partners} defaultSlug={slug} code={program.code} base={process.env.STORE_HOST ? `https://${process.env.STORE_HOST}` : ""} />
         : <p className="capp-muted">Nenhuma loja parceira disponível agora.</p>}
       <p className="capp-muted">Seu código: <strong>{program.code}</strong></p>

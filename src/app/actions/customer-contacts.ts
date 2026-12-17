@@ -97,8 +97,8 @@ export async function startCustomerContactChange(_previous: ContactChangeState, 
   } catch { return unavailable; }
   if (started.status !== "ok") return { error: true, message: RESULTS[started.status] ?? unavailable.message };
   const sendCode = (target: { phone?: string; email?: string }, otp: string, purpose: string) => sendCustomerMessage({
-    ...target, whatsappText: `CredMaisPay: código ${otp} para confirmar ${purpose}. Válido por 10 minutos. Não compartilhe com atendentes. Se não pediu a troca, ignore e fale com o atendimento.${recoveryLink ? `\nConfirme pessoalmente: ${recoveryLink}` : ""}`,
-    emailSubject: "Confirme a troca do seu contato CredMaisPay", emailText: `Seu código para confirmar ${purpose} é ${otp}. Válido por 10 minutos. Não compartilhe com atendentes. Se não pediu a troca, ignore e fale com o atendimento.${recoveryLink ? `\nConfirme pessoalmente: ${recoveryLink}` : ""}`,
+    ...target, whatsappText: `CredCompras: código ${otp} para confirmar ${purpose}. Válido por 10 minutos. Não compartilhe com atendentes. Se não pediu a troca, ignore e fale com o atendimento.${recoveryLink ? `\nConfirme pessoalmente: ${recoveryLink}` : ""}`,
+    emailSubject: "Confirme a troca do seu contato CredCompras", emailText: `Seu código para confirmar ${purpose} é ${otp}. Válido por 10 minutos. Não compartilhe com atendentes. Se não pediu a troca, ignore e fale com o atendimento.${recoveryLink ? `\nConfirme pessoalmente: ${recoveryLink}` : ""}`,
     emailCode: otp, emailTitle: "Confirme seu contato", idempotencyKey: `contact-${id}-${purpose === "o novo contato" ? "new" : "old"}-${sha256(target.phone ?? target.email ?? "")}`,
   });
   const state: ContactChangeState = { id, channel: started.channel, requiresOld: started.requires_old, expiresAt: started.expires_at };
@@ -117,8 +117,8 @@ export async function startCustomerContactChange(_previous: ContactChangeState, 
         ...[...new Set(started.old_contacts.map((target) => usableCustomerEmail(target.email)).filter((email): email is string => email !== null))].map((email) => ({ email, phone: undefined })),
       ];
       const alerts = await Promise.all(oldTargets.map((target) => sendCustomerMessage({ ...target,
-        whatsappText: "CredMaisPay: foi iniciada uma recuperação do seu contato de acesso pelo atendimento. Se não reconhece o pedido, fale com a CredMaisPay imediatamente.",
-        emailSubject: "Recuperação do contato de acesso CredMaisPay", emailText: "Foi iniciada uma recuperação do seu contato de acesso pelo atendimento. Se não reconhece o pedido, fale com a CredMaisPay imediatamente.",
+        whatsappText: "CredCompras: foi iniciada uma recuperação do seu contato de acesso pelo atendimento. Se não reconhece o pedido, fale com a CredCompras imediatamente.",
+        emailSubject: "Recuperação do contato de acesso CredCompras", emailText: "Foi iniciada uma recuperação do seu contato de acesso pelo atendimento. Se não reconhece o pedido, fale com a CredCompras imediatamente.",
         idempotencyKey: `contact-recovery-alert-${id}-${sha256(target.phone ?? target.email ?? "")}`,
       })));
       accepted = nextAccepted && alerts.every((result, index) => oldTargets[index].phone ? result.whatsapp : result.email);

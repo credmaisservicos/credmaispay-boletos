@@ -22,7 +22,7 @@ export function ApplicationReview({ values, buyerType, proposal, consentRequired
   return <section className="application-review form-panel lv-receipt">
     <div className="lv-receipt-head">
       <ReceiptText size={20} aria-hidden /><h2>Confira com o cliente</h2>
-      <p>Esta é a proposta enviada à análise. A CredMaisPay confirma as condições finais.</p>
+      <p>Esta é a proposta enviada à análise. A CredCompras confirma as condições finais.</p>
     </div>
     <div className="application-review-heading">
       <h3>{company ? "Empresa e representante" : "Cliente"}</h3>
@@ -56,7 +56,7 @@ export function ApplicationReview({ values, buyerType, proposal, consentRequired
     {children}
     <label className="consent-check">
       <input name="consent" type="checkbox" value="yes" required={consentRequired} />
-      <span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredMaisPay para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span>
+      <span>O cliente apresentou documento original com foto e autorizou o envio dos dados e documentos à CredCompras para análise, contrato e cobrança desta compra, e o contato por WhatsApp, SMS, e-mail e telefone (<a href="/privacidade" target="_blank" rel="noreferrer" className="underline">Política de privacidade</a>).</span>
     </label>
   </section>;
 }

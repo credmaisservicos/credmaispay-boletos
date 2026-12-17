@@ -117,8 +117,8 @@ async function deliverEmail(job: NotificationJob, contact: NoticeContact) {
     paragraphs: message.body.split(/\n{2,}/).filter((block) => block.trim() !== link),
     button: { label: links.boleto ? "Abrir boleto" : "Pagar com Pix", url: link },
     tone: overdue ? "warn" : "brand",
-    note: links.boleto ? "Pague somente pelo boleto enviado pela CredMaisPay. Se já pagou, desconsidere."
-      : "Pague somente pelo link enviado pela CredMaisPay. Se já pagou, desconsidere.",
+    note: links.boleto ? "Pague somente pelo boleto enviado pela CredCompras. Se já pagou, desconsidere."
+      : "Pague somente pelo link enviado pela CredCompras. Se já pagou, desconsidere.",
   });
   const response = await fetchProvider("resend", "https://api.resend.com/emails", {
     method: "POST",
@@ -127,7 +127,7 @@ async function deliverEmail(job: NotificationJob, contact: NoticeContact) {
     body: JSON.stringify({
       from,
       to: [email],
-      subject: message.subject.slice(0, 200) || "Lembrete de boleto CredMaisPay",
+      subject: message.subject.slice(0, 200) || "Lembrete de boleto CredCompras",
       html: finalHtml,
     }),
   });
@@ -390,7 +390,7 @@ async function sendPromiseReminders(admin: NonNullable<ReturnType<typeof createS
     const row = claim.payload;
     const pixLink = Boolean(row.pay_token && storeBase());
     const link = pixLink ? `${storeBase()}/pagar/${row.pay_token}` : `${storeBase()}/cliente`;
-    const text = `Olá, ${row.customer_name.split(" ")[0] || "cliente"}! Hoje é o dia combinado com a CredMaisPay para o pagamento da sua compra (protocolo ${row.protocol}). Valor em aberto hoje: ${money(Number(row.open_cents))}.
+    const text = `Olá, ${row.customer_name.split(" ")[0] || "cliente"}! Hoje é o dia combinado com a CredCompras para o pagamento da sua compra (protocolo ${row.protocol}). Valor em aberto hoje: ${money(Number(row.open_cents))}.
 
 ${pixLink ? "Pague por Pix, sem login:" : "Pague pelo app do cliente:"}
 
@@ -435,7 +435,7 @@ ${storeBase()}/loja/mensalidade`;
     await fetchProvider("resend", "https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `credmaispay-bloqueio-${row.fee_id}-${row.days_before}` },
-      body: JSON.stringify({ from, to, subject: `CredMaisPay: a loja será bloqueada ${when}`, html: emailFromText(text, { title: "Setup em aberto", buttonLabel: "Abrir Mensalidade", tone: "warn", code: pix ?? undefined }) }),
+      body: JSON.stringify({ from, to, subject: `CredCompras: a loja será bloqueada ${when}`, html: emailFromText(text, { title: "Setup em aberto", buttonLabel: "Abrir Mensalidade", tone: "warn", code: pix ?? undefined }) }),
     }).catch(() => null);
   }
 }
@@ -519,7 +519,7 @@ async function sendOperatorAlerts(admin: NonNullable<ReturnType<typeof createSup
   for (const alert of (data ?? []) as OperatorAlert[]) {
     const amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(alert.sale_amount_cents) / 100);
     const text = [
-      `${alert.resubmitted ? "Solicitação reenviada" : "Nova solicitação"} - CredMaisPay`,
+      `${alert.resubmitted ? "Solicitação reenviada" : "Nova solicitação"} - CredCompras`,
       `Loja: ${alert.store_name}`,
       `Protocolo: ${alert.protocol}`,
       `Cliente: ${alert.customer_first_name} · ${amount} em ${alert.installment_count}x`,
@@ -550,7 +550,7 @@ async function sendContractReminders(admin: NonNullable<ReturnType<typeof create
 
 ${base}/cliente
 
-Entre com o seu CPF e um código. Dúvidas? Fale com a CredMaisPay pelo app.`;
+Entre com o seu CPF e um código. Dúvidas? Fale com a CredCompras pelo app.`;
     const result = await sendCustomerMessageDelivery({ phone: row.phone, email: row.email, whatsappText: text, emailSubject: "Seu contrato está esperando o aceite", emailText: text, emailTitle: "Aceite o seu contrato", emailButton: "Abrir o app", idempotencyKey: `credmaispay-delivery-${claim.delivery_id}` });
     await finishOperationalDelivery(admin, claim, result);
   }

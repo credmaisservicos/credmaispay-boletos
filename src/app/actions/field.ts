@@ -98,7 +98,7 @@ async function persistFieldForm(formData: FormData, expectedAgent?: string): Pro
   const outcome = parsedResult.data;
   if (outcome.error || !outcome.id) return { error: outcome.error || "envio", values };
   const first = data.full_name.split(" ")[0];
-  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. CredMaisPay`;
+  const reply = `Olá, ${first}! Recebemos sua ficha para comprar no crediário da ${outcome.store_name ?? "loja"}. A loja vai entrar em contato. CredCompras`;
   // Automated tests use names ending in "QA". Reserve notices at most once, including after an unconfirmed submission.
   if (!/QA$/.test(data.full_name)) {
     try {

@@ -177,7 +177,7 @@ export async function NetworkSummary({ client, units, filters, invalidUnit }: {
             })}</tbody>
           </table>
         </TableScroll>
-        <p className="unit-scope">A aprovação usa decisões finais tomadas no período. O atraso mostra vendas ativas com parcelas do período que seguem vencidas. A CredMaisPay faz a cobrança.</p>
+        <p className="unit-scope">A aprovação usa decisões finais tomadas no período. O atraso mostra vendas ativas com parcelas do período que seguem vencidas. A CredCompras faz a cobrança.</p>
         {!preview && !filters.invalid && <>
           <div className="inline-actions">
             <a className="button-secondary" href={exportLink("csv")} download>Baixar comparativo CSV</a>

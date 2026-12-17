@@ -344,7 +344,6 @@ html[data-theme="dark"]:root body .store-shell :is(.promo-poster, .qr-fullscreen
   --surface: #fff; --surface-soft: #f4f6f9; --line: #e5e8ed; --ink: #0e1116; --muted: #5d6471; --brand: #0e1116; --on-brand: #fff;
   border-color: var(--line); background: #fff; color: var(--ink);
 }
-html[data-theme="dark"]:root body .store-shell .promo-poster img[src*="credmaispay.png"] { filter: none; }
 /* Floating layers: shadows vanish on a dark canvas, so a hairline outlines them. */
 html[data-theme="dark"]:root body .store-shell :is(.command-palette, .st-tour-card, .st-scan, .lv-drawer, .preview-chip-panel, .pr-hint) { outline: 1px solid var(--line); outline-offset: -1px; }
 html[data-theme="dark"]:root body .store-shell .mobile-tabbar { border-color: color-mix(in srgb, var(--ink) 16%, var(--surface)); }

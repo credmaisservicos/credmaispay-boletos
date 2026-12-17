@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, use, useRef, type ReactNode } from "react";
@@ -69,9 +70,9 @@ export function AdminShell({ children, groups, counts, roleLabel, notice, tools 
   return <div className="admin-console operator-shell">
     <a href="#conteudo" className="admin-skip-link">Pular para o conteúdo</a>
     <aside className="admin-sidebar" aria-label="Painel administrativo">
-      <Link className="admin-brand" href="/operador/caixa" aria-label="CredMaisPay, início">
-        <span className="admin-brand-mark" aria-hidden="true">C+</span>
-        <span><strong>CredMaisPay</strong><small>Operação</small></span>
+      <Link className="admin-brand" href="/operador/caixa" aria-label="CredCompras, início">
+        <Image className="admin-brand-mark" src="/brand/credcompras-192.png" alt="" width={36} height={36} />
+        <span><strong>CredCompras</strong><small>Operação</small></span>
       </Link>
       <AdminNavigation groups={groups} pathname={pathname} counts={counts} />
       <div className="admin-account">
@@ -81,7 +82,7 @@ export function AdminShell({ children, groups, counts, roleLabel, notice, tools 
     </aside>
 
     <dialog ref={mobileNavigation} className="admin-mobile-dialog" aria-label="Menu administrativo">
-      <div className="admin-mobile-heading"><Link className="admin-brand" href="/operador/caixa" onClick={() => mobileNavigation.current?.close()}><span className="admin-brand-mark" aria-hidden="true">C+</span><span><strong>CredMaisPay</strong><small>Operação</small></span></Link><button type="button" className="admin-signout" aria-label="Fechar menu" onClick={() => mobileNavigation.current?.close()}><X size={18} /></button></div>
+      <div className="admin-mobile-heading"><Link className="admin-brand" href="/operador/caixa" onClick={() => mobileNavigation.current?.close()}><Image className="admin-brand-mark" src="/brand/credcompras-192.png" alt="" width={36} height={36} /><span><strong>CredCompras</strong><small>Operação</small></span></Link><button type="button" className="admin-signout" aria-label="Fechar menu" onClick={() => mobileNavigation.current?.close()}><X size={18} /></button></div>
       <AdminNavigation groups={groups} pathname={pathname} counts={counts} closeMenu={() => mobileNavigation.current?.close()} />
       <div className="admin-account"><Link href="/operador/conta" className="admin-account-link" onClick={() => mobileNavigation.current?.close()}><span className="admin-account-avatar"><UserRound size={17} aria-hidden="true" /></span><span><strong>{roleLabel}</strong><small>Minha conta</small></span></Link></div>
     </dialog>

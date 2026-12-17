@@ -19,7 +19,7 @@ export function contactLinks(phone, name = "", message = "") {
   let digits = String(phone ?? "").replace(/\D/g, "");
   if (digits.length > 11 && digits.startsWith("55")) digits = digits.slice(2);
   if (!/^\d{10,11}$/.test(digits)) return null;
-  const text = message || `Olá${name ? `, ${name.split(" ")[0]}` : ""}! Aqui é a CredMaisPay. Estamos entrando em contato sobre o seu pedido no app.`;
+  const text = message || `Olá${name ? `, ${name.split(" ")[0]}` : ""}! Aqui é a CredCompras. Estamos entrando em contato sobre o seu pedido no app.`;
   return { tel: `tel:+55${digits}`, wa: `https://wa.me/55${digits}?text=${encodeURIComponent(text)}` };
 }
 

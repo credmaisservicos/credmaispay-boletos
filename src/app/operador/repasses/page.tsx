@@ -24,7 +24,7 @@ function PayoutDisclosure({ label, title, description, children, wide = false }:
 const ERROR_LABELS: Record<string, string> = {
   destination_missing: "Loja sem conta de recebimento",
   network_error: "Sem resposta do banco (verificar extrato)",
-  insufficient_funds: "Saldo insuficiente na conta Asaas da CredMaisPay",
+  insufficient_funds: "Saldo insuficiente na conta Asaas da CredCompras",
   pending_reconciliation: "Banco em conciliação (não reenviar com outra chave)",
 };
 
@@ -191,7 +191,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
               <input type="hidden" name="payout_id" value={row.id} />
               <dl className="advance-facts"><div><dt>Loja recebe</dt><dd>{formatCents(Number(row.amount_cents))}</dd></div><div><dt>Venda</dt><dd>{formatCents(Number(row.gross_cents))}</dd></div><div><dt>Comissão</dt><dd>{formatCents(Number(row.commission_cents))}</dd></div></dl>
               <p className="form-microcopy !m-0">Destino cadastrado nesta consulta: {row.payout_method === "pix" ? "chave Pix" : "conta Asaas"} {destinations.get(row.store_id) ?? "com identificação indisponível"}. <Link href={`/operador/lojas/${row.store_id}?aba=config#conta`} target="_blank" rel="noopener">Conferir cadastro da loja em nova aba</Link>.</p>
-              <p className="form-microcopy !m-0">{!reviewer && needsSecond ? "Depois deste aval, outro operador autorizado precisa confirmar o envio." : "O envio é feito pela conta Asaas da CredMaisPay. Depois de enviado, não dá para desfazer."}</p>
+              <p className="form-microcopy !m-0">{!reviewer && needsSecond ? "Depois deste aval, outro operador autorizado precisa confirmar o envio." : "O envio é feito pela conta Asaas da CredCompras. Depois de enviado, não dá para desfazer."}</p>
               <label className="cancel-confirm"><input type="checkbox" required /> Conferi a unidade, o valor líquido e o destino cadastrado</label>
               <PendingSubmit className="a2-button is-primary" pendingLabel="Registrando…">{actionLabel}</PendingSubmit>
             </form>
@@ -260,7 +260,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
       <div className="opd-indicator-content">
         <dl className="rp-facts">
           <div><dt>Vendas na fila de aprovação</dt><dd>{advanceError ? "—" : formatCents(advanceQueue.gross_cents)}</dd></div>
-          <div><dt>Comissão CredMaisPay</dt><dd>{advanceError ? "—" : formatCents(advanceQueue.commission_cents)}</dd></div>
+          <div><dt>Comissão CredCompras</dt><dd>{advanceError ? "—" : formatCents(advanceQueue.commission_cents)}</dd></div>
           <div className={lateAdvance ? "is-hot" : undefined}><dt>Espera mais longa</dt><dd>{oldestAdvance && !advanceError ? stuckHours(oldestAdvance) + " h" : "—"}</dd></div>
           <div><dt>Envios concluídos</dt><dd>{summaryError ? "—" : count("completed") + " · " + amount("completed")}</dd></div>
         </dl>

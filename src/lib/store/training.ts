@@ -8,7 +8,7 @@ export const TRAINING_QUIZ: Record<string, { question: string; options: string[]
     { question: "A aprovação…", options: ["Vale para sempre", "Tem validade", "Vale só no dia"], answer: 1 },
   ],
   cobranca: [
-    { question: "Quem cobra as parcelas?", options: ["A loja", "A CredMaisPay", "O vendedor"], answer: 1 },
+    { question: "Quem cobra as parcelas?", options: ["A loja", "A CredCompras", "O vendedor"], answer: 1 },
     { question: "Cliente atrasou. O que orientar?", options: ["Pagar no caixa da loja", "Pagar pelo app ou pedir acordo", "Esperar"], answer: 1 },
   ],
 };

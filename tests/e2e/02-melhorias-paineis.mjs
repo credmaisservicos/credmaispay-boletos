@@ -178,7 +178,7 @@ try {
   const opCsvAsStore = await fetch(`${ADMIN_HOST}/operador/vendas/exportar`, { headers: { cookie: cookie(S) } });
   check("loja não exporta vendas do operador", opCsvAsStore.status === 403, `HTTP ${opCsvAsStore.status}`);
   const manifest = await fetch(`${STORE_HOST}/manifest.webmanifest`);
-  check("app instalável (manifest)", manifest.status === 200 && (await manifest.text()).includes("CredMaisPay"));
+  check("app instalável (manifest)", manifest.status === 200 && (await manifest.text()).includes("CredCompras"));
 } catch (error) {
   check(`execução (${section})`, false, error instanceof Error ? error.stack?.slice(0, 300) : String(error));
 } finally {

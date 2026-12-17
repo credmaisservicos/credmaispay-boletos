@@ -102,7 +102,7 @@ const installmentCharge = (target: Target | undefined, number: number, log: Reco
   if (!target) return { ok: false, reason: "not_found" };
   if (target.has_boleto) return { ok: false, reason: "has_boleto" };
   return chargeTarget({ ...target, agreement_installment_id: target.installment_id, id: target.installment_id }, {
-    description: `Parcela ${number} ${target.protocol} - CredMaisPay`, reference: "installment", key: "parcela",
+    description: `Parcela ${number} ${target.protocol} - CredCompras`, reference: "installment", key: "parcela",
     log,
   });
 };
@@ -130,7 +130,7 @@ export async function issuePortalAgreementPix(portalToken: string, number: numbe
   const target = rows?.[0];
   if (!target) return { ok: false, reason: "not_found" };
   return chargeTarget({ ...target, id: target.agreement_installment_id }, {
-    description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
+    description: `Acordo ${number} ${target.protocol} - CredCompras`, reference: "agreement_installment", key: "acordo",
     log: { portal: true, agreementNumber: number },
   });
 }
@@ -147,7 +147,7 @@ export async function issuePayLinkAgreementPix(linkToken: string, number: number
   const target = rows?.[0];
   if (!target) return { ok: false, reason: "not_found" };
   return chargeTarget({ ...target, id: target.agreement_installment_id }, {
-    description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
+    description: `Acordo ${number} ${target.protocol} - CredCompras`, reference: "agreement_installment", key: "acordo",
     log: { payLink: true, agreementNumber: number },
   });
 }
@@ -161,7 +161,7 @@ export async function issueAgreementInstallmentPix(token: string, saleId: string
   const target = rows?.[0];
   if (!target) return { ok: false, reason: "not_found" };
   return chargeTarget({ ...target, id: target.agreement_installment_id }, {
-    description: `Acordo ${number} ${target.protocol} - CredMaisPay`, reference: "agreement_installment", key: "acordo",
+    description: `Acordo ${number} ${target.protocol} - CredCompras`, reference: "agreement_installment", key: "acordo",
     log: { saleId, agreementNumber: number },
   });
 }

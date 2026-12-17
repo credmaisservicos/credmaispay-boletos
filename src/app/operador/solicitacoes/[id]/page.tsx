@@ -125,7 +125,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
 
   const prioritized = application.operator_priority;
-  const storeLine = contactLinks(store?.whatsapp ?? store?.phone, "", "Olá! Aqui é a CredMaisPay, sobre uma solicitação da sua loja.");
+  const storeLine = contactLinks(store?.whatsapp ?? store?.phone, "", "Olá! Aqui é a CredCompras, sobre uma solicitação da sua loja.");
   // Carnê totals for the sheet (installments replaced by an agreement are counted in the agreement).
   const liveInstallments = (installments ?? []).filter((item) => item.status !== "cancelled" && !item.agreement_id);
   const paidCents = liveInstallments.filter((item) => item.status === "paid").reduce((sum, item) => sum + Number(item.amount_cents), 0);
@@ -167,12 +167,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   return <DetailNavigation current={tab} available={tabs.map(([name]) => name)} queueReturn={queueReturn}>
     <AdminScreen>
     <div className="osd-page">
-    <div className="sd-action-row sd-back"><Link href={queueReturn} className="a2-button is-secondary"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="a2-button is-secondary">Todas as solicitações</Link>}</div>
+    <div className="sd-action-row sd-back"><Link href={queueReturn} className="a2-button is-secondary"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="a2-button is-secondary">Todas as solicitações</Link>}
+      {canCredit && <div className="sd-manage"><ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/></div>}</div>
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
-    {canCredit && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/>}
 
     <AdminHeading eyebrow={application.protocol} title={company?.legal_name ?? customer.full_name}
       description={`${store?.name ?? "Loja"} · recebida ${formatDateTime(receivedAt)} (${waitLabel(receivedAt)})`}
@@ -241,7 +241,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
     {["atribuir", "checklist", "nota", "reabrir", "documento"].includes(query.erro ?? "") && <div className="form-error" role="alert">Não foi possível salvar. Confira os dados e tente de novo.</div>}
     {query.erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Confira a autorização no Asaas antes de tentar novamente ou liberar outra forma de pagamento.</div>}
     {query.erro === "contato" && <div className="form-error mb-4" role="alert">Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</div>}
-    {boleto && <div className="info-banner">Boleto registrado em nome da CredMaisPay. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
+    {boleto && <div className="info-banner">Boleto registrado em nome da CredCompras. O lembrete sai no vencimento quando os canais estiverem configurados.</div>}
     {query.contrato && <div className="info-banner" role="status">Contrato gerado com o modelo atual. O cliente aceita pelo link do cliente.</div>}
     {query.erro === "contrato" && <div className="form-error mb-4" role="alert">Não foi possível gerar o contrato (cadastre o modelo em Configurações; contratos aceitos não mudam).</div>}
     {query.acordo === "1" && <div className="info-banner" role="status">Acordo criado. As parcelas escolhidas foram substituídas pelas do acordo; o carnê do acordo é emitido automaticamente. Registre o boleto manualmente só se alguma parcela ficar sem emissão.</div>}
@@ -312,21 +312,25 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               const flag = flagByDocument.get(document.id);
               const before = previousVersion(document);
               const label = `${documentLabel(document.document_type)}${document.document_type === "bank_statement" && document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}`;
-              return <li key={document.id} className={`doc-item ${flag ? "is-flagged" : ""}`}>
-                <div className="document-link">
-                  <h3 className="document-link-main"><FileText size={15} aria-hidden="true" /><span>{label}</span></h3>
-                  <div className="inline-actions sd-document-actions"><DocumentPreview id={document.id} mime={document.mime_type} label={label} preview={preview} /><a className="table-link action-control" href={documentSrc(document.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Abrir em nova aba: ${label}`}>Abrir em nova aba</a></div>
+              return <li key={document.id} className={`doc-item sd-doc-row ${flag ? "is-flagged" : ""}`}>
+                <div className="sd-doc-main">
+                  <h3 className="document-link-main"><FileText size={16} aria-hidden="true" /><span>{label}</span>{flag && <em className="sd-doc-flag">Com problema</em>}</h3>
+                  {flag && <small className="document-flag">Problema informado à loja: {flag.issue}</small>}
+                  <DocumentPrecheckNote precheck={precheckOf.get(document.id)} compact />
+                  {before && <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={documentSrc(before.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Ver versão anterior de ${label} em nova aba (${formatDateTime(before.created_at)})`}>Ver versão anterior</a>}</small>}
                 </div>
-                {flag && <small className="document-flag">Problema informado à loja: {flag.issue}</small>}
-                <DocumentPrecheckNote precheck={precheckOf.get(document.id)} compact />
-                {before && <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={documentSrc(before.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Ver versão anterior de ${label} em nova aba (${formatDateTime(before.created_at)})`}>Ver versão anterior</a>}</small>}
-                {canCredit && <details className="boleto-details"><summary className="row-subtle-link">{flag ? "Alterar marcação" : "Marcar problema"}<span className="screen-reader-only"> em {label}</span></summary>
-                  <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
-                    <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
-                    <button className="a2-button is-secondary" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}
+                <div className="sd-doc-actions">
+                  <DocumentPreview id={document.id} mime={document.mime_type} label={label} preview={preview} />
+                  <a className="a2-button is-secondary" href={documentSrc(document.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Abrir em nova aba: ${label}`}>Abrir em nova aba</a>
+                  {canCredit && <ModalAction label={flag ? "Alterar problema" : "Marcar problema"} title={flag ? "Alterar problema do documento" : "Marcar problema no documento"} subtitle={label} triggerClassName="a2-button is-quiet">
+                    <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
+                      <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
+                      <button className="a2-button" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar problema"}</button></form>
+                  </ModalAction>}
+                </div>
               </li>;
             })}
-          </ul> : <p className="text-xs text-muted">Nenhum documento ativo.</p>}
+          </ul> : <p className="text-[13px] text-muted">Nenhum documento ativo.</p>}
           {canCredit && (inReview || waitingStore) && <div className="mt-3">
             <h3 className="insights-title">Conferência de identidade</h3>
             <IdentityLinkForm applicationId={application.id} canCapture={identityCaptureAvailable} />
@@ -418,7 +422,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <div className="sd-grid">
         <div className="sd-col">
         {sale && <section className="detail-card" id="venda">
-          <h2>Parcelas e boletos</h2><p>Os boletos são emitidos em nome da CredMaisPay e o carnê sai automaticamente depois do aceite do contrato. Registre aqui o link e a linha digitável só se a emissão estiver pendente ou tiver falhado.</p>
+          <h2>Parcelas e boletos</h2><p>Os boletos são emitidos em nome da CredCompras e o carnê sai automaticamente depois do aceite do contrato. Registre aqui o link e a linha digitável só se a emissão estiver pendente ou tiver falhado.</p>
           <div className="overflow-x-auto"><table className="installment-table min-w-[760px]"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Boleto</th><th>Pagamento</th></tr></thead><tbody>
             {(installments ?? []).map((item) => {
               const display = installmentDisplay(item.status, item.due_on, today);
@@ -458,7 +462,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     {tab === "antecipacao" && hasAdvance && <section className="detail-card" id="antecipacao" aria-labelledby="sale-payout-title">
       <h2 id="sale-payout-title">Antecipação desta venda</h2>
-      <p>Acompanhe no histórico o pagamento da CredMaisPay à loja.</p>
+      <p>Acompanhe no histórico o pagamento da CredCompras à loja.</p>
       {advanceError && <p className="panel-error" role="alert">Não foi possível consultar a referência da transferência.</p>}
       <div className="inline-actions">
         <Link className="a2-button is-secondary" href={`/operador/repasses?${new URLSearchParams({ loja: application.store_id, q: application.protocol })}#historico`}>Ver antecipação no histórico</Link>
@@ -518,9 +522,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <div className="sd-col">
         <section className="detail-card" id="historico">
           <h2>Histórico de atividade</h2><p>Eventos da solicitação para auditoria.</p>
-          {(audit ?? []).length === 0 && <p className="text-xs text-muted">Nenhum evento registrado.</p>}
+          {(audit ?? []).length === 0 && <p className="text-[13px] text-muted">Nenhum evento registrado.</p>}
           <ol className="timeline">{(audit ?? []).map((event) => <li key={event.id}><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><small>{formatDateTime(event.created_at)}</small></li>)}</ol>
-          {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-[11px] font-semibold text-muted disclosure-button">Decisões anteriores</summary>
+          {(decisions ?? []).length > 1 && <details className="mt-3"><summary className="cursor-pointer text-[13px] font-semibold text-muted disclosure-button">Decisões anteriores</summary>
             <ol className="timeline mt-2">{decisions!.slice(1).map((item) => <li key={item.id}><strong>{DECISION_LABELS[item.action] ?? item.action}</strong>{item.reason && <span>{item.reason}</span>}<small>{formatDateTime(item.created_at)}</small></li>)}</ol>
           </details>}
         </section>
@@ -528,7 +532,7 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       <aside className="sd-col">
         <section className="detail-card">
           <h2>Acessos aos documentos</h2><p>Quem abriu cada documento desta solicitação (últimos 200).</p>
-          {((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).length === 0 ? <p className="text-xs text-muted">Nenhum acesso registrado.</p>
+          {((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).length === 0 ? <p className="text-[13px] text-muted">Nenhum acesso registrado.</p>
             : <ol className="timeline">{((documentAccess ?? []) as { accessed_at: string; document_type: string | null; actor: string }[]).map((row, index) => <li key={`${row.accessed_at}-${index}`}><strong>{row.document_type ? DOCUMENT_LABELS[row.document_type] ?? row.document_type : "Documento"}</strong><span>{row.actor}</span><small>{formatDateTime(row.accessed_at)}</small></li>)}</ol>}
         </section>
       </aside>

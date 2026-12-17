@@ -30,7 +30,7 @@ export function OperatorSignupInvite({ stores, matrix }: { stores: { id: string;
     </form>
     {state.link && <AdminPanel title={`Link criado${state.label ? ` · ${state.label}` : ""}`} description={`Uso único${state.targetEmail ? ` · destinatário ${state.targetEmail}` : ""}`}>
       {state.targetEmail && <AdminAlert tone={state.emailAccepted ? "success" : "warning"}>{state.emailAccepted ? "O serviço de e-mail aceitou o envio; isso não confirma a entrega." : "O envio não foi confirmado. Copie o link e compartilhe por outro canal."}</AdminAlert>}
-      <code className="osi-link">{state.link}</code><div className="osi-actions"><button type="button" className="a2-button is-secondary" onClick={copyLink}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copiado" : "Copiar link"}</button><a className="a2-button is-secondary" href={`https://wa.me/?text=${encodeURIComponent(`Olá! Segue o link para cadastrar sua loja no crediário CredMaisPay: ${state.link}`)}`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp</a></div>
+      <code className="osi-link">{state.link}</code><div className="osi-actions"><button type="button" className="a2-button is-secondary" onClick={copyLink}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copiado" : "Copiar link"}</button><a className="a2-button is-secondary" href={`https://wa.me/?text=${encodeURIComponent(`Olá! Segue o link para cadastrar sua loja no crediário CredCompras: ${state.link}`)}`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp</a></div>
     </AdminPanel>}
   </div>;
 }

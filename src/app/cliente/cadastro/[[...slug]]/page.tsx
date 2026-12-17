@@ -7,7 +7,7 @@ import { AuthCard } from "@/app/entrar/auth-card";
 import { RegistrationForm } from "./registration-form";
 import "../../login.css";
 
-export const metadata = { title: "Cadastro de clientes · CredMaisPay", robots: { index: false, follow: false } };
+export const metadata = { title: "Cadastro de clientes · CredCompras", robots: { index: false, follow: false } };
 
 export default async function CustomerRegistrationPage({ params }: { params: Promise<{ slug?: string[] }> }) {
   await connection();
@@ -17,7 +17,7 @@ export default async function CustomerRegistrationPage({ params }: { params: Pro
   if (store?.status === "ok" && !store.data) notFound();
   const title = slug ? "Cadastro de clientes" : "Entrar com e-mail";
   const description = store?.status === "ok" && store.data
-    ? `Cadastre-se na ${store.data.name} para acessar o app CredMaisPay antes da primeira compra.`
+    ? `Cadastre-se na ${store.data.name} para acessar o app CredCompras antes da primeira compra.`
     : "Use o e-mail que você confirmou no cadastro enviado pela loja.";
   return <AuthCard title={title} description={store?.status === "unavailable" ? undefined : description} customer>
     {store?.status === "unavailable" ? <ErrorNote retry>Não foi possível carregar o cadastro da loja.</ErrorNote> : <RegistrationForm slug={slug} />}

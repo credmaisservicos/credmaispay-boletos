@@ -14,7 +14,7 @@ async function operatorContext() {
   return context;
 }
 
-/** The CredMaisPay team answers a customer's purchase rating. */
+/** The CredCompras team answers a customer's purchase rating. */
 export async function replyCustomerRating(formData: FormData) {
   const context = await operatorContext();
   const id = z.uuid().safeParse(field(formData, "id"));

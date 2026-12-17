@@ -9,7 +9,7 @@ import { RetryButton } from "@/components/retry-button";
 import { requireRole } from "@/lib/auth/access";
 import { NetworkNavigation } from "../network-overview";
 
-export const metadata: Metadata = { title: "Dados das filiais · CredMaisPay" };
+export const metadata: Metadata = { title: "Dados das filiais · CredCompras" };
 
 type UnitContact = { store_id: string; name: string; neighborhood: string | null; city: string | null; state: string | null;
   is_head_office: boolean; phone: string | null; email: string | null; whatsapp: string | null; address: string | null };
@@ -29,7 +29,7 @@ export default async function NetworkContactsPage({ searchParams }: { searchPara
     {units.length > 0 && <NetworkNavigation current="dados" />}
     {error && <p className="panel-error" role="alert">Não foi possível carregar as unidades. <RetryButton /></p>}
     {!error && units.length === 0 && <section className="units-panel" role="status"><h2>Disponível para a administração da rede</h2>
-      <p>Esta tela é da conta autorizada pela CredMaisPay a administrar a matriz e as filiais.</p>
+      <p>Esta tela é da conta autorizada pela CredCompras a administrar a matriz e as filiais.</p>
       <p><Link className="button-primary" href="/unidades">Voltar para Minhas unidades</Link></p></section>}
     <ul className="units-grid">{units.map((unit) => {
       const failed = query.unidade === unit.store_id && query.erro ? ERRORS[query.erro] ?? ERRORS.salvar : null;

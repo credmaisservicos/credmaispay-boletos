@@ -13,7 +13,7 @@ async function renderLink(item, overrides = {}) {
   }).outputText;
   const imports = {
     "react/jsx-runtime": jsx,
-    "next/image": { default: "Logo" },
+    "next/image": { default: "Logo" }, "@/components/credcompras-identity": { CredComprasIdentity: "Logo" },
     "next/server": { connection: async () => {} },
     "lucide-react": { ExternalLink: "ExternalLink", ShieldCheck: "ShieldCheck" },
     "@/styles/cliente-home.css": {},

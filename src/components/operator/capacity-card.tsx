@@ -94,7 +94,7 @@ export async function CapacityCard({ client, applicationId, back, canCredit, not
       <table className="data-table"><thead><tr><th>Categoria</th><th>Extratos</th><th>Declarado</th><th>Usado</th></tr></thead><tbody>
         {result.categories.map((row) => <tr key={row.category}><td>{EXPENSE_CATEGORIES[row.category]}</td><td>{formatCents(row.statementCents)}</td><td>{formatCents(row.declaredCents)}</td><td>{formatCents(row.usedCents)} <small>({row.source})</small></td></tr>)}
         {result.extraCents > 0 && <tr><td>Ajustes manuais do analista</td><td>—</td><td>—</td><td>{formatCents(result.extraCents)}</td></tr>}
-        {result.internalMonthlyCents > 0 && <tr><td>Parcelas ativas na CredMaisPay</td><td>—</td><td>—</td><td>{formatCents(result.internalMonthlyCents)}</td></tr>}
+        {result.internalMonthlyCents > 0 && <tr><td>Parcelas ativas na CredCompras</td><td>—</td><td>—</td><td>{formatCents(result.internalMonthlyCents)}</td></tr>}
       </tbody></table></div></details>}
 
     {result.perMonth.length > 0 && <details className="capacity-more"><summary>Valores por mês ({result.perMonth.length})</summary><div className="mt-2 overflow-x-auto">

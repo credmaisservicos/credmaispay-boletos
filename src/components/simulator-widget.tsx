@@ -9,7 +9,7 @@ const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const toCents = (value: string) => { const number = Number(value.replace(/\./g, "").replace(",", ".")); return Number.isFinite(number) ? Math.round(number * 100) : 0; };
 
-/** Installment simulation with the current CredMaisPay rates (estimate; the analysis defines the final terms). */
+/** Installment simulation with the current CredCompras rates (estimate; the analysis defines the final terms). */
 export function SimulatorWidget({ rates, maxInstallments = rates.max_installments, variant = "panel" }: { rates: SimulationRates; maxInstallments?: number; variant?: "panel" | "app" }) {
   const [amount, setAmount] = useState("1.000,00");
   const [entry, setEntry] = useState("0");
@@ -31,6 +31,6 @@ export function SimulatorWidget({ rates, maxInstallments = rates.max_installment
       <strong><span className="sensitive-value">{formatInstallmentBreakdown(option.count, option.totalCents, money)}</span></strong><small>total <span className="sensitive-value">{money(option.totalCents + entryCents)}</span></small>
       {app && <Link className="capp-button is-secondary" href={`/cliente/oportunidades?${new URLSearchParams({ valor: (sale / 100).toFixed(2), entrada: (entryCents / 100).toFixed(2), parcelas: String(option.count), frequencia: frequency })}`}>Tenho interesse em {option.count} parcelas</Link>}
     </li>)}</ul>}
-    <small className={app ? "capp-muted" : "text-muted"}>Simulação com as taxas atuais. As condições finais dependem da análise de crédito da CredMaisPay.</small>
+    <small className={app ? "capp-muted" : "text-muted"}>Simulação com as taxas atuais. As condições finais dependem da análise de crédito da CredCompras.</small>
   </div>;
 }

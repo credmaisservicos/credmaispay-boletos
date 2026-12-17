@@ -74,7 +74,7 @@ function renderContractPdf(contract: Contract) {
   const acceptance = contract.status === "accepted" && contract.accepted_at
     ? `\n\nACEITE ELETRÔNICO\nAceito em ${when(contract.accepted_at)}${contract.accepted_name ? ` por ${contract.accepted_name}` : ""}.\nVersão do modelo: ${contract.template_version}. Código de integridade do texto (SHA-256): ${contract.body_sha256}.`
     : `\n\nSITUAÇÃO: aguardando aceite do cliente pelo link da compra.\nCódigo de integridade do texto (SHA-256): ${contract.body_sha256}.`;
-  return textPdf({ title: "Termo de aceite do crediário", body: contract.body + acceptance, footer: `CredMaisPay · SHA-256 ${contract.body_sha256.slice(0, 16)}…`, layout: "contract" });
+  return textPdf({ title: "Termo de aceite do crediário", body: contract.body + acceptance, footer: `CredCompras · SHA-256 ${contract.body_sha256.slice(0, 16)}…`, layout: "contract" });
 }
 
 /** Load the immutable PDF from the private bucket; callers authorize the linked contract first. */
@@ -125,6 +125,6 @@ export function storeTermsEvidencePdf(evidence: StoreTermsEvidence) {
     `SHA-256 do documento base: ${evidence.document_sha256}\nSHA-256 do texto aceito: ${evidence.rendered_sha256}\n` +
     `SHA-256 do Anexo I: ${evidence.commercial_annex_sha256}`,
   ].join("\n\n");
-  const bytes = textPdf({ title: "Contrato de credenciamento", body, footer: `CredMaisPay · SHA-256 ${evidence.rendered_sha256.slice(0, 16)}…`, layout: "contract" });
+  const bytes = textPdf({ title: "Contrato de credenciamento", body, footer: `CredCompras · SHA-256 ${evidence.rendered_sha256.slice(0, 16)}…`, layout: "contract" });
   return { bytes, sha256: sha(bytes) };
 }

@@ -19,7 +19,7 @@ export function GET(request: NextRequest) {
   const link = request.nextUrl.searchParams.get("link");
   if (!exiting && link) {
     const left = demoTokenSecondsLeft(link);
-    if (!left) return new NextResponse("Este link de demonstração expirou. Peça um novo à CredMaisPay.", { status: 410, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (!left) return new NextResponse("Este link de demonstração expirou. Peça um novo à CredCompras.", { status: 410, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     const response = NextResponse.redirect(new URL("/loja", publicOrigin(request)));
     const options = { path: "/", sameSite: "lax" as const, secure };
     response.cookies.set(DEMO_PASS_COOKIE, link, { ...options, httpOnly: true, maxAge: left });

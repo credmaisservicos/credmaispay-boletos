@@ -37,7 +37,7 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
       { href: "/cliente/ajuda", icon: ShieldAlert, title: "Ajuda e proteção", text: "Confira boletos e links oficiais" },
     ] },
     { title: "Ofertas e indicações", items: [
-      { href: "/cliente/lojas", icon: Store, title: "Lojas parceiras", text: "Encontre onde comprar com a CredMaisPay" },
+      { href: "/cliente/lojas", icon: Store, title: "Lojas parceiras", text: "Encontre onde comprar com a CredCompras" },
       { href: "/cliente/oportunidades", icon: Store, title: "Minha próxima compra", text: "Salve intenções de compra e acompanhe o contato da loja" },
       { href: "/cliente/simular", icon: Calculator, title: "Simular uma compra", text: "Veja como as parcelas cabem no seu orçamento" },
       { href: "/cliente/financas", icon: BookOpen, title: "Organize suas finanças", text: "Seu orçamento e dicas para o dia a dia" },
@@ -49,7 +49,7 @@ export default async function CustomerMorePage({ searchParams }: { searchParams:
     {params.indicacao === "indisponivel" && <p className="capp-toast is-info" role="status">O programa de indicações está indisponível agora.</p>}
     <section className="capp-account-profile" aria-label="Seus dados">
       <span className="capp-avatar"><UserRound size={26} aria-hidden /></span>
-      <div><strong>{overview.name || "Cliente CredMaisPay"}</strong><p>CPF {maskCpf(overview.cpf)}</p></div>
+      <div><strong>{overview.name || "Cliente CredCompras"}</strong><p>CPF {maskCpf(overview.cpf)}</p></div>
     </section>
     {groups.map((group) => <section key={group.title} className="capp-section">
       <div className="capp-section-head"><h2>{group.title}</h2></div>
