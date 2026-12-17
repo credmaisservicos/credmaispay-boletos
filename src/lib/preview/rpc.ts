@@ -136,6 +136,8 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
   if (name === "operator_inactive_monthly_fees") return scope ? null : { data: { count: 0, items: [] } };
   if (name === "application_request_list") return previewApplicationRequestList(args, scope);
   // Network tools of the matrix: empty in the demo (no sale or stock movement happens there).
+  // Demo contacts behave as confirmed by the customer: the store sees them protected.
+  if (name === "customer_contact_locked") return { data: true };
   if (name === "unit_network_notices") return scope ? { data: [] } : null;
   if (name === "store_network_pending") return scope && networkAdmin ? { data: { today: new Date().toISOString().slice(0, 10), counts: [], items: [] } } : null;
   if (name === "store_network_stock") return scope && networkAdmin ? { data: { page: 1, total: 0, products: [] } } : null;
