@@ -361,8 +361,8 @@ html[data-theme="dark"] .status-info { color: var(--ink); }
 
 /* ---------- Fields, drop-down lists and dialogs ---------- */
 /* Focus on a field: black border and a soft ring (the offset outline stays for buttons and links). */
-:root :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .store-shell .theme-picker > select)):focus-visible,
-:root .store-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .store-shell .theme-picker > select)):focus-visible { border-color: var(--ink); outline: 3px solid color-mix(in srgb, var(--ink) 12%, transparent); outline-offset: 0; }
+:root :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .erp-bar .admin-global-search > input, .store-shell .theme-picker > select)):focus-visible,
+:root .store-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .erp-bar .admin-global-search > input, .store-shell .theme-picker > select)):focus-visible { border-color: var(--ink); outline: 3px solid color-mix(in srgb, var(--ink) 12%, transparent); outline-offset: 0; }
 
 /* Drop-down lists drawn by the page where the browser allows it (Chrome and Edge); others keep the native list.
    No open animation: the CSS parser used by the build rejects :popover-open after ::picker(). */

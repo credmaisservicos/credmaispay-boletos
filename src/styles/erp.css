@@ -1,0 +1,112 @@
+/* ERP skin (docs/design/erp/telas-erp.html): dense grids, square boxes, folder tabs and a status bar.
+   Scoped to .erp-shell so screens change by restyling the shared a2-* pieces instead of each page. */
+
+.admin-console.erp-shell {
+  --admin-ink: #1b2433;
+  --admin-muted: #5a6678;
+  --admin-line: #c9d1dc;
+  --admin-line-soft: #e3e8ef;
+  --admin-head: #eef2f7;
+  --admin-surface: #fff;
+  --admin-canvas: #e9edf2;
+  --admin-accent: #1559c9;
+  --admin-select: #d9e7ff;
+  font-size: 12.5px;
+}
+
+/* Module bar and open screens */
+.erp-shell .erp-bar { height: 42px; background: #0a2a5c; }
+.erp-shell .erp-module { height: 42px; border-radius: 0; color: #c9d6ee; font-size: 13px; }
+.erp-shell .erp-module:hover, .erp-shell .erp-module-menu[open] > .erp-module { background: #0d3473; }
+.erp-shell .erp-module[aria-current="page"] { color: #fff; background: #0d3473; box-shadow: inset 0 -3px 0 #4f93ff; }
+.erp-shell .erp-menu { top: 100%; border-radius: 0 0 4px 4px; }
+.erp-shell .erp-docs { align-items: flex-end; min-height: 32px; padding: 0 8px; gap: 2px; background: #d5dce6; border-bottom: 1px solid var(--admin-line); }
+.erp-shell .erp-doc { height: 26px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 5px 5px 0 0; color: var(--admin-muted); background: #c3ccd9; }
+.erp-shell .erp-doc:hover { background: #d0d8e4; }
+.erp-shell .erp-doc[data-current] { color: var(--admin-ink); background: var(--admin-surface); }
+.erp-shell .erp-doc a { font-size: 12.5px; }
+.erp-shell .erp-status { height: 24px; color: var(--admin-muted); background: #dfe5ed; font-size: 11px; }
+.erp-shell .erp-status > span { padding: 0 12px; }
+
+/* Sector tabs become folders */
+.erp-shell .admin-tabs-bar { background: var(--admin-head); border-bottom: 1px solid var(--admin-line); }
+.erp-shell .admin-tabs { min-height: 0; gap: 2px; padding: 6px 8px 0; border: 0; background: transparent; }
+.erp-shell .admin-tabs a { padding: 5px 12px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 4px 4px 0 0; color: var(--admin-muted); background: #dfe5ed; font-size: 12.5px; font-weight: 500; }
+.erp-shell .admin-tabs a:hover { color: var(--admin-ink); border-color: var(--admin-line); }
+.erp-shell .admin-tabs a[aria-current="page"] { margin-bottom: -1px; color: var(--admin-ink); background: var(--admin-surface); font-weight: 600; }
+
+/* Page area */
+.erp-shell .admin-content { max-width: none; padding: 8px 8px 16px; }
+.erp-shell .admin-notice { margin: 8px 8px 0; border-radius: 3px; font-size: 12.5px; }
+.erp-shell .a2-screen { gap: 8px; }
+.erp-shell .a2-screen.is-readable { max-width: 1100px; }
+
+/* Heading becomes the action band: title left, commands right */
+.erp-shell .a2-heading { align-items: center; padding: 7px 10px; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); }
+.erp-shell .a2-eyebrow { margin: 0 0 1px; font-size: 11px; font-weight: 600; }
+.erp-shell .a2-heading h1 { font-size: 16px; letter-spacing: -.01em; }
+.erp-shell .a2-description { margin-top: 2px; font-size: 12px; }
+
+/* Boxes with a grey title bar */
+.erp-shell .a2-panel { gap: 0; padding: 0; overflow: hidden; border-radius: 4px; }
+.erp-shell .a2-panel > * { margin: 10px; }
+.erp-shell .a2-panel > .a2-panel-heading { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--admin-line); background: var(--admin-head); }
+.erp-shell .a2-panel > .a2-table-frame { margin: 0; }
+.erp-shell .a2-panel > .a2-pagination { margin: 0; padding: 6px 10px; }
+.erp-shell .a2-panel-heading h2 { font-size: 12.5px; font-weight: 700; }
+.erp-shell .a2-panel-heading p { margin-top: 1px; font-size: 11.5px; }
+
+/* Metrics become one indicator strip */
+.erp-shell .a2-metrics { gap: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); }
+.erp-shell .a2-metric { gap: 1px; padding: 6px 10px; border: 0; border-right: 1px solid var(--admin-line-soft); border-radius: 0; }
+.erp-shell .a2-metric > div { font-size: 11px; }
+.erp-shell .a2-metric > strong { font-size: 16px; letter-spacing: 0; }
+.erp-shell .a2-metric > small { font-size: 11px; }
+
+/* Grid */
+.erp-shell .a2-table { font-size: 12.5px; }
+.erp-shell .a2-table th, .erp-shell .a2-table td { padding: 5px 8px; border: 1px solid var(--admin-line-soft); }
+.erp-shell .a2-table thead th { border-color: var(--admin-line); color: var(--admin-ink); background: var(--admin-head); font-size: 11.5px; white-space: nowrap; }
+.erp-shell .a2-table tbody tr:nth-child(even) td { background: #f7f9fc; }
+.erp-shell .a2-table tbody tr:hover td { background: var(--admin-select); }
+.erp-shell .a2-table tfoot td { border-color: var(--admin-line); background: var(--admin-head); font-weight: 700; }
+.erp-shell .a2-table td small { margin-top: 1px; font-size: 11px; }
+.erp-shell .a2-pagination { padding-top: 6px; font-size: 11.5px; }
+
+/* Controls */
+.erp-shell .a2-badge { min-height: 18px; padding: 1px 6px; border-radius: 3px; font-size: 11px; font-weight: 700; }
+.erp-shell .a2-button { min-height: 28px; padding: 0 12px; border-color: var(--admin-accent); border-radius: 3px; background: var(--admin-accent); font-size: 12.5px; }
+.erp-shell .a2-button.is-secondary { border-color: var(--admin-line); color: var(--admin-ink); background: #f6f8fb; }
+.erp-shell .a2-button.is-quiet { min-height: 24px; }
+.erp-shell .a2-field { gap: 3px; font-size: 11.5px; font-weight: 500; }
+.erp-shell :is(.a2-field, .a2-filter-form) :is(input, select, textarea) { min-height: 28px; border-color: var(--admin-line); border-radius: 3px; font-size: 12.5px; }
+.erp-shell .a2-filter-form select { min-height: 28px; border-radius: 3px; }
+.erp-shell .a2-form { gap: 10px; }
+.erp-shell .a2-alert { padding: 7px 10px; border-radius: 3px; font-size: 12.5px; }
+.erp-shell .a2-empty { padding: 16px 12px; border-radius: 3px; }
+.erp-shell .a2-text-link { padding: 4px; font-size: 12.5px; }
+.erp-shell .a2-two-column { gap: 8px; }
+.erp-shell .detail-card, .erp-shell .panel { border-radius: 4px; }
+
+/* Page-specific view tabs (a2-filter-tabs, *-tabs, *-views, *-filter-links) share one folder look. */
+.erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.admin-tabs, .admin-tabs-bar),
+.erp-shell #conteudo :is(nav, div)[class*="-views"],
+.erp-shell #conteudo nav[class*="filter-links"] { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 8px 0; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; background: var(--admin-head); }
+.erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.admin-tabs, .admin-tabs-bar) > :is(a, button),
+.erp-shell #conteudo :is(nav, div)[class*="-views"] > :is(a, button),
+.erp-shell #conteudo nav[class*="filter-links"] > :is(a, button) { display: inline-flex; min-height: 0; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 3px 3px 0 0; color: var(--admin-muted); background: #dfe5ed; box-shadow: none; font-size: 12.5px; font-weight: 500; }
+.erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.admin-tabs, .admin-tabs-bar) > :is(a, button):is([aria-current], [aria-selected="true"], [aria-pressed="true"], .is-active, .active),
+.erp-shell #conteudo :is(nav, div)[class*="-views"] > :is(a, button):is([aria-current], [aria-selected="true"], [aria-pressed="true"], .is-active, .active),
+.erp-shell #conteudo nav[class*="filter-links"] > :is(a, button):is([aria-current], [aria-selected="true"], .is-active, .active) { margin-bottom: -1px; color: var(--admin-ink); background: var(--admin-surface); font-weight: 600; }
+
+/* Form controls: compact and square (ID beats the global html:root input rules). */
+.erp-shell #conteudo :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select) { min-height: 28px; height: auto; padding-block: 3px; border-color: var(--admin-line); border-radius: 3px; font-size: 12.5px; }
+.erp-shell #conteudo textarea { border-color: var(--admin-line); border-radius: 3px; font-size: 12.5px; }
+.erp-shell #conteudo :is(button, a)[class*="button"]:not(.a2-text-link) { border-radius: 3px; }
+
+/* Sector "Mais" menu sits on the folder strip */
+.erp-shell .admin-tabs-more > summary { min-height: 0; padding: 4px 10px; border: 1px solid var(--admin-line); border-radius: 3px; background: #f6f8fb; font-size: 12.5px; }
+.erp-shell .admin-tabs { overflow-y: hidden; scrollbar-width: none; }
+.erp-shell .admin-tabs-more { align-self: center; padding-right: 8px; }
+.erp-shell .admin-tabs-more > div { border-radius: 4px; }
+.erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.admin-tabs, .admin-tabs-bar), .erp-shell #conteudo :is(nav, div)[class*="-views"] { overflow-y: hidden; scrollbar-width: none; }

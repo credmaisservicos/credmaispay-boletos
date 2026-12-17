@@ -1,0 +1,144 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:var(--font-sans,system-ui);color:var(--foreground,#171717);background:var(--background,#fff)}
+.cap{font-size:13px;color:var(--muted-foreground,#666);margin:0 0 8px}
+.erp{--hd:#0a2a5c;--hd2:#0d3473;--hdtx:#c9d6ee;--bg:#e9edf2;--pn:#fff;--ln:#c9d1dc;--ln2:#e3e8ef;--th:#eef2f7;--tx:#1b2433;--mu:#5a6678;--bl:#1559c9;--bls:#e6efff;--sel:#d9e7ff;
+ --ok:#1a7f45;--wn:#b26a00;--bad:#c0291f;font:12.5px/1.4 Inter,"Segoe UI",system-ui,sans-serif;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:var(--radius,6px);overflow:hidden;margin-bottom:24px}
+.erp *{box-sizing:border-box}
+.erp .hd{display:flex;align-items:center;height:42px;background:var(--hd);color:#fff;padding:0 12px;gap:14px}
+.erp .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding-right:14px;border-right:1px solid #24467f}
+.erp .logo i{width:22px;height:22px;border-radius:5px;background:#2f7bff;display:grid;place-items:center;font-style:normal;font-size:12px}
+.erp .mods{display:flex;height:100%}
+.erp .mods span{display:flex;align-items:center;padding:0 12px;color:var(--hdtx);font-weight:500}
+.erp .mods span.on{background:var(--hd2);color:#fff;box-shadow:inset 0 -3px 0 #4f93ff}
+.erp .hd .r{margin-left:auto;display:flex;gap:12px;align-items:center;color:var(--hdtx);font-size:12px}
+.erp .env{background:#1d8a4e;color:#fff;font-weight:700;font-size:10.5px;padding:2px 7px;border-radius:3px;letter-spacing:.04em}
+.erp .q{background:#14386f;border:1px solid #2a4d86;border-radius:4px;padding:4px 10px;width:250px;color:#8ea6cf}
+.erp .docs{display:flex;align-items:flex-end;height:32px;background:#d5dce6;padding:0 8px;gap:2px;border-bottom:1px solid var(--ln)}
+.erp .docs span{background:#c3ccd9;border:1px solid var(--ln);border-bottom:0;border-radius:5px 5px 0 0;padding:5px 12px;color:var(--mu);font-weight:500}
+.erp .docs span.on{background:var(--pn);color:var(--tx);font-weight:600}
+.erp .docs b{font-weight:400;margin-left:8px;color:#8b95a5}
+.erp .tb{display:flex;align-items:center;gap:2px;background:var(--pn);border-bottom:1px solid var(--ln);padding:5px 8px}
+.erp .tb .t{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:62px;padding:4px 6px;border:1px solid transparent;border-radius:4px;color:var(--tx);font-size:11.5px}
+.erp .tb .t i{width:18px;height:18px;border-radius:4px;border:1.6px solid var(--bl);display:block}
+.erp .tb .t.p{background:var(--bls);border-color:#b9cff5}
+.erp .tb .t.off{color:#a7b0bd}.erp .tb .t.off i{border-color:#c3cad5}
+.erp .tb .sep{width:1px;height:34px;background:var(--ln2);margin:0 6px}
+.erp .tb .title{margin-left:auto;text-align:right}.erp .tb .title strong{display:block;font-size:14px}.erp .tb .title small{color:var(--mu)}
+.erp .body{display:grid;grid-template-columns:230px 1fr;gap:8px;padding:8px}
+.erp .box{background:var(--pn);border:1px solid var(--ln);border-radius:4px}
+.erp .box h4{margin:0;padding:7px 10px;background:var(--th);border-bottom:1px solid var(--ln);font-size:12px;font-weight:700;display:flex;justify-content:space-between}
+.erp .flt{padding:8px 10px;display:grid;gap:7px}
+.erp label{display:grid;gap:3px;color:var(--mu);font-size:11.5px;font-weight:500}
+.erp .in{border:1px solid var(--ln);border-radius:3px;padding:4px 7px;color:var(--tx);background:#fff;min-height:26px;font-size:12.5px}
+.erp .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.erp .bt{border:1px solid var(--ln);background:#f6f8fb;border-radius:3px;padding:5px 12px;font-weight:600;text-align:center}
+.erp .bt.p{background:var(--bl);border-color:var(--bl);color:#fff}
+.erp .leg{display:grid;gap:4px;padding:8px 10px;border-top:1px solid var(--ln2);font-size:11.5px;color:var(--mu)}
+.erp .d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.erp .d.r{background:var(--bad)}.erp .d.w{background:#f0a500}.erp .d.g{background:var(--ok)}.erp .d.b{background:var(--bl)}
+.erp table{width:100%;border-collapse:collapse}
+.erp th{background:var(--th);border:1px solid var(--ln);padding:5px 7px;text-align:left;font-size:11.5px;font-weight:700;white-space:nowrap}
+.erp th u{text-decoration:none;color:#8b95a5;margin-left:4px}
+.erp td{border:1px solid var(--ln2);padding:5px 7px;white-space:nowrap}
+.erp tbody tr:nth-child(even) td{background:#f7f9fc}
+.erp tr.sel td{background:var(--sel)!important}
+.erp .n{text-align:right;font-variant-numeric:tabular-nums}
+.erp .ck{display:inline-block;width:12px;height:12px;border:1px solid #8f9bad;border-radius:2px;background:#fff;vertical-align:-2px}
+.erp tr.sel .ck{background:var(--bl);border-color:var(--bl)}
+.erp tfoot td{background:var(--th);font-weight:700;border:1px solid var(--ln)}
+.erp .pg{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;color:var(--mu);border-top:1px solid var(--ln)}
+.erp .pg span.bt{padding:2px 8px}
+.erp .sb{display:flex;gap:0;background:#dfe5ed;border-top:1px solid var(--ln);font-size:11px;color:var(--mu)}
+.erp .sb span{padding:4px 12px;border-right:1px solid var(--ln)}.erp .sb span:last-child{margin-left:auto;border:0}
+/* record view */
+.erp .rec{padding:8px;display:grid;gap:8px}
+.erp .fields{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 10px;padding:10px}
+.erp .fields .w2{grid-column:span 2}.erp .fields .w3{grid-column:span 3}
+.erp .ro{background:#f3f5f8}
+.erp .folders{display:flex;gap:2px;padding:6px 8px 0;background:var(--th);border-bottom:1px solid var(--ln)}
+.erp .folders span{padding:5px 12px;border:1px solid var(--ln);border-bottom:0;border-radius:4px 4px 0 0;background:#dfe5ed;color:var(--mu);font-weight:500}
+.erp .folders span.on{background:#fff;color:var(--tx);font-weight:600;margin-bottom:-1px}
+.erp .split{display:grid;grid-template-columns:1fr 300px;gap:8px}
+.erp .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;padding:10px}.erp .kv dt{color:var(--mu)}.erp .kv dd{margin:0;text-align:right;font-weight:600}
+.erp .tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px}
+.erp .tag.w{background:#fff1d6;color:var(--wn)}.erp .tag.g{background:#e3f4ea;color:var(--ok)}.erp .tag.r{background:#fde5e3;color:var(--bad)}
+</style></head><body>
+<p class="cap">ERP — lista de trabalho: Crédito › Fila de análise (1440 px). Barra de módulos no topo, abas de documentos abertos, faixa de ações, filtros à esquerda, grade com totais e barra de status.</p>
+<div class="erp">
+ <div class="hd"><div class="logo"><i>C</i>CredCompras</div>
+  <div class="mods"><span>Mesa</span><span class="on">Originação</span><span>Carteira</span><span>Relacionamento</span><span>Controle</span><span>Ajustes</span></div>
+  <div class="r"><span class="q">Buscar CPF, protocolo, loja…</span><span class="env">PRODUÇÃO</span><span>André Lopes · Gestor</span></div></div>
+ <div class="docs"><span>Minha mesa<b>×</b></span><span class="on">Crédito · Fila de análise<b>×</b></span><span>Ficha CMP-2026-01048<b>×</b></span><span>Lojas<b>×</b></span></div>
+ <div class="tb">
+  <span class="t p"><i></i>Analisar</span><span class="t"><i></i>Visualizar</span><span class="t"><i></i>Atribuir</span><span class="t off"><i></i>Aprovar</span><span class="t off"><i></i>Pendência</span>
+  <span class="sep"></span><span class="t"><i></i>Exportar</span><span class="t"><i></i>Imprimir</span><span class="t"><i></i>Atualizar</span>
+  <div class="title"><strong>Fila de análise</strong><small>Crédito · SLA 2 h · 9 registros</small></div>
+ </div>
+ <div class="body">
+  <div class="box"><h4>Filtros <span style="font-weight:500;color:#5a6678">▲</span></h4>
+   <div class="flt">
+    <label>Período de envio<div class="two"><span class="in">17/12/2026</span><span class="in">17/12/2026</span></div></label>
+    <label>Loja<span class="in">Todas as lojas ▾</span></label>
+    <label>Situação<span class="in">Aguardando análise ▾</span></label>
+    <label>Valor financiado<div class="two"><span class="in">De R$</span><span class="in">Até R$</span></div></label>
+    <label>Analista<span class="in">Qualquer ▾</span></label>
+    <div class="two"><span class="bt">Limpar</span><span class="bt p">Pesquisar</span></div>
+   </div>
+   <div class="leg"><strong style="color:#1b2433">Legenda</strong><span><i class="d r"></i>Prazo vencido</span><span><i class="d w"></i>Menos de 30 min</span><span><i class="d b"></i>No prazo</span><span><i class="d g"></i>Atribuída a mim</span></div>
+  </div>
+  <div class="box">
+   <table>
+    <thead><tr><th></th><th></th><th>Protocolo<u>▲</u></th><th>Cliente</th><th>CPF</th><th>Loja</th><th>Enviada</th><th>Espera<u>▼</u></th><th class="n">Entrada</th><th class="n">Financiado</th><th>Alçada</th><th>Analista</th></tr></thead>
+    <tbody>
+     <tr class="sel"><td><span class="ck"></span></td><td><i class="d r"></i></td><td>CMP-2026-01048</td><td>Rita Alves</td><td>482.***.***-10</td><td>Loja Centro</td><td>17/12 08:31</td><td>2h14</td><td class="n">400,00</td><td class="n">3.590,00</td><td>Supervisor</td><td>—</td></tr>
+     <tr><td><span class="ck"></span></td><td><i class="d r"></i></td><td>CMP-2026-01047</td><td>Juliana Costa</td><td>119.***.***-55</td><td>Móveis Silva</td><td>17/12 08:43</td><td>2h02</td><td class="n">190,00</td><td class="n">1.709,00</td><td>Analista</td><td>—</td></tr>
+     <tr><td><span class="ck"></span></td><td><i class="d w"></i></td><td>CMP-2026-01046</td><td>Pedro Rocha</td><td>903.***.***-27</td><td>Loja Norte</td><td>17/12 09:57</td><td>48 min</td><td class="n">0,00</td><td class="n">2.450,00</td><td>Analista</td><td>Ana</td></tr>
+     <tr><td><span class="ck"></span></td><td><i class="d g"></i></td><td>CMP-2026-01045</td><td>Fernanda Dias</td><td>771.***.***-08</td><td>Eletro Max</td><td>17/12 10:33</td><td>12 min</td><td class="n">1.000,00</td><td class="n">4.200,00</td><td>Supervisor</td><td>Você</td></tr>
+     <tr><td><span class="ck"></span></td><td><i class="d b"></i></td><td>CMP-2026-01044</td><td>Lucas Prado</td><td>345.***.***-91</td><td>Loja Centro</td><td>17/12 10:40</td><td>5 min</td><td class="n">90,00</td><td class="n">800,00</td><td>Analista</td><td>—</td></tr>
+     <tr><td><span class="ck"></span></td><td><i class="d b"></i></td><td>CMP-2026-01043</td><td>Marcos Lima</td><td>208.***.***-33</td><td>Ótica Visão</td><td>17/12 10:41</td><td>4 min</td><td class="n">150,00</td><td class="n">1.350,00</td><td>Analista</td><td>—</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="8">Total (9 registros)</td><td class="n">2.430,00</td><td class="n">18.399,00</td><td colspan="2"></td></tr></tfoot>
+   </table>
+   <div class="pg"><span>Registros 1–6 de 9 · 1 selecionado</span><span><span class="bt">‹</span> Página 1 de 2 <span class="bt">›</span></span></div>
+  </div>
+ </div>
+ <div class="sb"><span>Empresa: CredCompras</span><span>Unidade: Matriz</span><span>Usuário: andre.lopes</span><span>Data base: 17/12/2026</span><span>● Asaas conectado</span><span>v8eec589</span></div>
+</div>
+
+<p class="cap">ERP — registro: a ficha aberta como documento, com campos em grade, pastas e painel de decisão.</p>
+<div class="erp">
+ <div class="hd"><div class="logo"><i>C</i>CredCompras</div>
+  <div class="mods"><span>Mesa</span><span class="on">Originação</span><span>Carteira</span><span>Relacionamento</span><span>Controle</span><span>Ajustes</span></div>
+  <div class="r"><span class="q">Buscar CPF, protocolo, loja…</span><span class="env">PRODUÇÃO</span><span>André Lopes · Gestor</span></div></div>
+ <div class="docs"><span>Minha mesa<b>×</b></span><span>Crédito · Fila de análise<b>×</b></span><span class="on">Ficha CMP-2026-01048<b>×</b></span></div>
+ <div class="tb">
+  <span class="t p"><i></i>Aprovar</span><span class="t"><i></i>Pendência</span><span class="t"><i></i>Recusar</span><span class="sep"></span><span class="t"><i></i>Consultar CPF</span><span class="t"><i></i>Documentos</span><span class="t"><i></i>Histórico</span><span class="sep"></span><span class="t"><i></i>Anterior</span><span class="t"><i></i>Próxima</span>
+  <div class="title"><strong>CMP-2026-01048 · Rita Alves</strong><small><span class="tag w">Aguardando análise</span> · espera 2h14 · alçada Supervisor</small></div>
+ </div>
+ <div class="rec">
+  <div class="box"><h4>Dados da proposta</h4>
+   <div class="fields">
+    <label class="w2">Cliente<span class="in ro">Rita Alves</span></label><label>CPF<span class="in ro">482.***.***-10</span></label><label>Nascimento<span class="in ro">12/03/1988</span></label><label class="w2">Loja<span class="in ro">Loja Centro · Guarulhos/SP</span></label>
+    <label class="w2">Produto<span class="in ro">Notebook 15" i5</span></label><label>Valor da venda<span class="in ro n">3.990,00</span></label><label>Entrada<span class="in ro n">400,00</span></label><label>Parcelas<span class="in ro">12 × mensal</span></label><label>Valor da parcela<span class="in ro n">372,90</span></label>
+   </div></div>
+  <div class="split">
+   <div class="box">
+    <div class="folders"><span class="on">Renda e compromisso</span><span>Documentos (4)</span><span>Histórico do CPF</span><span>Referências</span><span>Notas</span></div>
+    <table><thead><tr><th>Item</th><th>Origem</th><th class="n">Valor</th><th>Conferência</th></tr></thead><tbody>
+     <tr><td>Renda declarada</td><td>Ficha</td><td class="n">3.200,00</td><td><span class="tag g">Comprovada</span></td></tr>
+     <tr><td>Renda do extrato (média 3 meses)</td><td>Extrato</td><td class="n">3.050,00</td><td><span class="tag g">Lida</span></td></tr>
+     <tr><td>Parcelas em aberto na CredCompras</td><td>Carteira</td><td class="n">0,00</td><td>—</td></tr>
+     <tr><td>Nova parcela</td><td>Proposta</td><td class="n">372,90</td><td>—</td></tr>
+    </tbody><tfoot><tr><td colspan="2">Comprometimento da renda</td><td class="n">12,2%</td><td>Limite da política: 30%</td></tr></tfoot></table>
+   </div>
+   <div class="box"><h4>Decisão</h4>
+    <dl class="kv"><dt>Exposição total do CPF</dt><dd>3.590,00</dd><dt>Sua alçada</dt><dd>até 8.000,00</dd><dt>Pagamentos anteriores</dt><dd>11 de 12 em dia</dd><dt>Restrições</dt><dd>Nenhuma</dd><dt>Sugestão da IA</dt><dd style="font-weight:500">Aprovar (apoio)</dd></dl>
+    <div style="padding:0 10px 10px;display:grid;gap:6px"><label>Observação da decisão<span class="in" style="min-height:44px"></span></label><div class="two"><span class="bt">Pendência</span><span class="bt p">Aprovar</span></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="sb"><span>Empresa: CredCompras</span><span>Unidade: Matriz</span><span>Usuário: andre.lopes</span><span>Política de crédito v3 (vigente desde 01/12/2026)</span><span>● Asaas conectado</span></div>
+</div>
+</body></html>

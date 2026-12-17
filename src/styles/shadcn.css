@@ -106,10 +106,10 @@ html:root body .status-pill { padding: 2px 8px; border: 1px solid transparent; b
 html:root body .nav-count { border-radius: 6px; font-weight: 600; }
 
 /* Fields: shadcn Input (h-9, rounded-md, border-input, shadow-xs, ring on focus). */
-html:root body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .store-shell .theme-picker > select)) {
+html:root body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .erp-bar .admin-global-search > input, .store-shell .theme-picker > select)) {
   border-color: var(--line); border-radius: 8px; background-color: var(--surface); box-shadow: var(--sh-shadow-xs);
 }
-html:root body :is(input, select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .store-shell .theme-picker > select)):focus-visible { border-color: var(--sh-ring); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sh-ring) 35%, transparent); }
+html:root body :is(input, select, textarea):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .erp-bar .admin-global-search > input, .store-shell .theme-picker > select)):focus-visible { border-color: var(--sh-ring); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sh-ring) 35%, transparent); }
 html:root body .ob-search { border-color: var(--line); border-radius: 8px; box-shadow: var(--sh-shadow-xs); }
 html:root body .ob-search:focus-within { border-color: var(--sh-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sh-ring) 35%, transparent); }
 html:root body .page-content .ob-search input:not([type="hidden"]) { box-shadow: none; }
