@@ -23,7 +23,7 @@ function BrandMark() {
 }
 
 const NAVIGATION_CHANGED = "cmp-navigation-changed";
-type NavTab = { href: string; label: string; contextual?: boolean; description?: string };
+type NavTab = { href: string; label: string; contextual?: boolean; more?: boolean; description?: string };
 export type ShellNavGroup = { label: string; tools?: true; focus?: true; collapsible?: true; items: { href: string; label: string; icon: ReactNode; mobileIcon?: ReactNode; tabs: NavTab[] }[] };
 const subscribeNavigation = (change: () => void) => {
   window.addEventListener("storage", change);
@@ -161,7 +161,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
   const currentGroup = routeGroups.find((group) => current && group.items.some((item) => item === current.item));
   const tabs = mobileHrefs.flatMap((href) => groups.flatMap((group) => group.items.filter((item) => item.href === href)));
   const moreIsCurrent = current && !tabs.includes(current.item);
-  const visibleTabs = current?.item.tabs.filter((tab) => !tab.contextual || tab === current.tab) ?? [];
+  const visibleTabs = current?.item.tabs.filter((tab) => (!tab.contextual && !tab.more) || tab === current.tab) ?? [];
 
   const settings = area === "store" && current?.item.label === "Configurações" && pathname === current.tab.href
     ? { tabs: visibleTabs.map(tab => ({ ...tab, badge: badge(tab.href) })), current: current.tab.href }

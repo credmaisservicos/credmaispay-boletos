@@ -821,3 +821,17 @@ html:not([data-theme="dark"]) .admin-console {
 
 /* Operator-only checkbox in the support reply form (the store CSS is not loaded here). */
 .admin-console .support-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+
+/* Module tab bar with a "Mais" menu for the occasional screens of the sector. */
+.admin-console .admin-tabs-bar { position: relative; z-index: 5; display: flex; align-items: stretch; border-bottom: 1px solid var(--admin-line); background: var(--admin-surface); }
+.admin-console .admin-tabs-bar .admin-tabs { flex: 1; min-width: 0; border-bottom: 0; }
+.admin-console .admin-tabs-more { position: relative; flex: none; display: flex; padding-right: clamp(16px, 2vw, 30px); }
+.admin-console .admin-tabs-more > summary { display: flex; align-items: center; gap: 4px; padding: 0 11px; color: var(--admin-muted); font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; }
+.admin-console .admin-tabs-more > summary::-webkit-details-marker { display: none; }
+.admin-console .admin-tabs-more > summary:hover, .admin-console .admin-tabs-more[open] > summary { color: var(--admin-ink); }
+.admin-console .admin-tabs-more > summary:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: -2px; }
+.admin-console .admin-tabs-more > div { position: absolute; top: calc(100% + 4px); right: clamp(16px, 2vw, 30px); display: grid; width: min(320px, calc(100vw - 32px)); padding: 6px; border: 1px solid var(--admin-line); border-radius: 10px; background: var(--admin-surface); box-shadow: 0 12px 32px rgb(16 24 40 / .12); }
+.admin-console .admin-tabs-more > div a { display: grid; gap: 2px; padding: 9px 10px; border-radius: 7px; color: var(--admin-ink); font-size: 14px; font-weight: 500; text-decoration: none; }
+.admin-console .admin-tabs-more > div a:hover, .admin-console .admin-tabs-more > div a:focus-visible { background: var(--admin-soft, #f3f5f8); outline: none; }
+.admin-console .admin-tabs-more > div small { color: var(--admin-muted); font-size: 12.5px; font-weight: 400; line-height: 1.4; }
+.admin-console .admin-tabs-more > summary::after { content: none; display: none; }
