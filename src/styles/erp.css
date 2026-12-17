@@ -382,3 +382,51 @@
 .erp-shell #conteudo .a2-screen > * + * { margin-top: 0; }
 .erp-shell #conteudo :is(.a2-screen, .chronicle-page) { gap: 10px; }
 .erp-shell #conteudo :is(.a2-helptext, .a2-description) { color: #5a6678; }
+
+/* Store lists (ListToolbar): filters move to a left column, tabs and results take the wide column. */
+@media (min-width: 1101px) {
+  .store-shell.erp-shell #conteudo :is(:has(> .list-toolbar), :has(> form.lt-form)) { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; gap: 8px; }
+  .store-shell.erp-shell #conteudo :is(:has(> .list-toolbar), :has(> form.lt-form)) > * { grid-column: 2; min-width: 0; }
+  .store-shell.erp-shell #conteudo :has(> .list-toolbar) > .list-toolbar { display: contents; }
+  .store-shell.erp-shell #conteudo .list-toolbar > .lt-tabs { grid-column: 2; margin: 0; }
+  .store-shell.erp-shell #conteudo :is(.list-toolbar > .lt-form, :has(> form.lt-form) > form.lt-form) { position: sticky; top: 8px; grid-column: 1; grid-row: 1 / span 30; display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 8px; margin: 0; padding: 38px 10px 10px; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); }
+  .store-shell.erp-shell #conteudo :is(.list-toolbar > .lt-form, :has(> form.lt-form) > form.lt-form)::before { content: "Filtros"; position: absolute; top: 0; right: 0; left: 0; padding: 7px 10px; border-bottom: 1px solid var(--admin-line); border-left: 3px solid #1559c9; color: #0a2a5c; background: var(--admin-head); font-size: 13px; font-weight: 800; }
+  .store-shell.erp-shell #conteudo :is(.list-toolbar > .lt-form, :has(> form.lt-form) > form.lt-form) > * { width: 100%; max-width: none; min-width: 0; flex: none; }
+  .store-shell.erp-shell #conteudo :is(.list-toolbar > .lt-form, :has(> form.lt-form) > form.lt-form) :is(button[type="submit"], .button-primary) { width: 100%; justify-content: center; }
+  /* "Filtros" opens inside the column instead of floating over the list. */
+  .store-shell.erp-shell #conteudo :is(.list-toolbar > .lt-form, :has(> form.lt-form) > form.lt-form) .lt-more > summary { width: 100%; justify-content: center; }
+  .store-shell.erp-shell #conteudo :is(.list-toolbar > .lt-form, :has(> form.lt-form) > form.lt-form) .lt-more > .lt-panel { position: static; display: grid; width: auto; max-width: none; margin-top: 8px; box-shadow: none; }
+}
+/* Store page headers: commands with an icon read as action-band tiles. */
+.store-shell.erp-shell #conteudo .chronicle-header-actions > :is(a, button):has(svg) { display: inline-flex; min-width: 66px; min-height: 48px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 8px; font-size: 11.5px; }
+.store-shell.erp-shell #conteudo .chronicle-header-actions > :is(a, button):has(svg) svg { width: 19px; height: 19px; }
+
+/* Store home as an ERP work center: day numbers on top as a compact strip, indicator boxes without empty space. */
+.store-shell.erp-shell #conteudo .store-home { display: flex; flex-direction: column; }
+.store-shell.erp-shell #conteudo .store-home > .chronicle-page-header { order: -3; }
+.store-shell.erp-shell #conteudo .store-home > .overview-metrics { order: -2; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); }
+.store-shell.erp-shell #conteudo .store-home > .overview-metrics > .chronicle-widget { border: 0; border-right: 1px solid var(--admin-line-soft); border-top: 3px solid transparent; border-radius: 0; }
+.store-shell.erp-shell #conteudo .store-home > .overview-metrics > .chronicle-widget:first-child { border-top-color: #1559c9; }
+.store-shell.erp-shell #conteudo .store-home > .overview-metrics .chronicle-widget-header { border: 0; background: transparent; }
+.store-shell.erp-shell #conteudo .store-home > .overview-metrics .chronicle-widget-header h2 { color: #5a6678; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; }
+.store-shell.erp-shell #conteudo .chronicle-widget-value { display: grid; gap: 2px; }
+.store-shell.erp-shell #conteudo .chronicle-widget-value strong { color: #0a2a5c; font-family: inherit; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.store-shell.erp-shell #conteudo .chronicle-widget-value span { color: #5a6678; font-family: inherit; font-size: 11.5px; }
+.store-shell.erp-shell #conteudo .overview-indicators { align-content: start; }
+.store-shell.erp-shell #conteudo .overview-indicators > .chronicle-widget { min-height: 0; height: auto; }
+.store-shell.erp-shell #conteudo .store-home :is(.chronicle-widget-value, .chronicle-widget-value *, .overview-metrics *) { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+
+/* Store sale form: steps as ERP folders, sections and side cards as ERP boxes. */
+.store-shell.erp-shell #conteudo .application-journey { padding: 0; border: 0; background: transparent; }
+.store-shell.erp-shell #conteudo .application-journey > :is(p, progress) { display: none; }
+.store-shell.erp-shell #conteudo .application-journey ol { display: flex; gap: 2px; margin: 0; padding: 6px 8px 0; border-bottom: 1px solid var(--admin-line); background: var(--admin-head); list-style: none; }
+.store-shell.erp-shell #conteudo .application-journey li { flex: 0 0 auto; }
+.store-shell.erp-shell #conteudo .application-journey button { display: flex; min-height: 0; align-items: center; gap: 7px; margin-bottom: -1px; padding: 6px 14px; border: 1px solid #b9cff5; border-bottom: 0; border-radius: 4px 4px 0 0; color: #1150b8; background: #e6efff; box-shadow: none; font-size: 12.5px; font-weight: 700; }
+.store-shell.erp-shell #conteudo .application-journey button > span { display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; color: #fff; background: #1559c9; font-size: 11px; }
+.store-shell.erp-shell #conteudo .application-journey button small { color: inherit; font-size: 10.5px; font-weight: 600; opacity: .8; }
+.store-shell.erp-shell #conteudo .application-journey button[aria-current] { border-color: #1150b8; color: #fff; background: #1559c9; }
+.store-shell.erp-shell #conteudo .application-journey button[aria-current] > span { color: #1559c9; background: #fff; }
+.store-shell.erp-shell #conteudo :is(.form-panel, .ob-card) { padding: 0 12px 12px; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 4px; color: var(--admin-ink); background: var(--admin-surface); box-shadow: none; }
+.store-shell.erp-shell #conteudo :is(.form-panel > .form-panel-heading, .ob-card > .ob-head) { margin: 0 -12px 12px; padding: 7px 12px; border-bottom: 1px solid var(--admin-line); border-left: 3px solid #1559c9; background: var(--admin-head); }
+.store-shell.erp-shell #conteudo :is(.form-panel-heading h2, .form-panel-heading h3, .ob-head h2, .ob-head h3) { color: #0a2a5c; font-size: 13px; font-weight: 800; }
+.store-shell.erp-shell #conteudo .form-field label, .store-shell.erp-shell #conteudo .form-field > span:first-child { color: #334155; font-size: 11.5px; font-weight: 700; }
