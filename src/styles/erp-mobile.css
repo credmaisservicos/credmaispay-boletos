@@ -24,3 +24,6 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp {
 .capp .capp-top .theme-picker select { color: #fff; background: transparent; border-color: #2a4d86; }
 .capp #conteudo .ob-card { border: 1px solid var(--c-line); border-radius: 4px; box-shadow: none; }
 .capp #conteudo .ob-btn { border-radius: 4px; }
+/* Strong buttons on the phone apps too. */
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp #conteudo .capp-button:not(.is-secondary, .capp-button-secondary) { border: 1px solid #1150b8; color: #fff; background: #1559c9; font-weight: 600; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp #conteudo :is(.capp-button.is-secondary, .capp-button-secondary) { border: 1px solid #1559c9; color: #1559c9; background: #fff; font-weight: 600; }
