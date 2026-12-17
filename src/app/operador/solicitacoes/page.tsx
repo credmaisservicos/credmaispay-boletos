@@ -1,6 +1,6 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
+import { ChartColumn, Download, Play, RefreshCw, Store, Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { positivePage } from "@/components/list-pagination";
@@ -14,7 +14,7 @@ import { parseUnitId } from "@/lib/store/active-unit.mjs";
 import { APPLICATION_STATUS_LABELS, formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { maskCpfLastTwo } from "@/lib/ui/masks";
 import { SearchForm } from "@/components/search-form";
-import { AdminAlert, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminEmpty, AdminPagination, AdminPanel, AdminScreen, AdminTool, AdminToolbar, AdminToolSeparator, AdminWorkspace } from "@/components/operator/admin-ui";
 import { OperatorApplicationTable, type ApplicationRow } from "./operator-application-table";
 import "./operator-applications.css";
 
@@ -83,28 +83,28 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
 
   return <AdminScreen>
     <div className="oa-page">
-    <AdminHeading eyebrow="Crédito" title="Solicitações" description="Acompanhe as fichas enviadas pelas lojas, filtre a fila e abra cada análise."
-      actions={<div className="oa-heading-actions">{storeFilter && <Link className="a2-button is-secondary" href="/operador/solicitacoes">Todas as lojas</Link>}{canCredit && firstOpen && <Link className="a2-button is-primary" href={`/operador/analise?${new URLSearchParams({ id: firstOpen, queue_return: returnTo })}`}>Iniciar análise</Link>}{canCredit && <a className="a2-button is-secondary" href={exportHref}>Exportar resultado</a>}</div>} />
+    <AdminToolbar eyebrow="Crédito" title="Solicitações" subtitle={result.error ? "Não foi possível carregar." : `${count} ${count === 1 ? "ficha" : "fichas"}${storeFilter ? ` · ${storeName ?? "loja selecionada"}` : ""}`}>
+      {canCredit && <AdminTool primary icon={<Play />} label="Iniciar análise" disabled={!firstOpen} href={firstOpen ? `/operador/analise?${new URLSearchParams({ id: firstOpen, queue_return: returnTo })}` : undefined} />}
+      {canCredit && <AdminTool icon={<Download />} label="Exportar" href={exportHref} download />}
+      <AdminToolSeparator />
+      {storeFilter && <AdminTool icon={<Store />} label="Todas as lojas" href="/operador/solicitacoes" />}
+      {!result.error && <AdminTool icon={<ChartColumn />} label="Indicadores" href={`${returnTo}#indicadores`} />}
+      <AdminTool icon={<RefreshCw />} label="Atualizar" href={returnTo} />
+    </AdminToolbar>
     {params.atribuidas && <AdminAlert tone="success">{params.atribuidas} solicitação(ões) assumida(s) por você.</AdminAlert>}
     {(params.salvo || params.removido) && <AdminAlert tone="success">{params.salvo ? "Visão salva." : "Visão removida."}</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">{params.erro === "selecao" ? "Marque ao menos uma solicitação." : params.erro === "filtro" ? "Não foi possível salvar ou remover a visão. Use um nome de até 40 caracteres (limite de 10 filtros por operador)." : "Não foi possível atribuir. Atualize a página e tente de novo."}</AdminAlert>}
-    <AdminPanel title="Fila de solicitações" description={storeFilter ? storeName ?? "Loja selecionada" : "Use os filtros para localizar uma ficha."} className="oa-list-panel">
-      <div className="oa-filters">
-        <nav className="oa-status-tabs" aria-label="Filtrar por situação">{GROUPS.map((item) => <Link key={item.key} href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "page" : undefined}>
-          {item.label}{!result.error && <span>{requestGroupCount(result.status_counts, item.statuses)}</span>}
-        </Link>)}</nav>
-        <SearchForm to="/operador/solicitacoes" className="oa-search" role="search" aria-label="Buscar solicitações">
+    <AdminWorkspace filters={<><AdminPanel title="Filtros">
+        <SearchForm to="/operador/solicitacoes" className="a2-filter-box" role="search" aria-label="Buscar solicitações">
           <input type="hidden" name="filtro" value={group.key === "todas" ? "" : group.key} />
           <input type="hidden" name="loja" value={storeFilter ?? ""} />
           {compare && <input type="hidden" name="comparar" value="1" />}{byStore && <input type="hidden" name="taxa" value="1" />}
-          <label><span className="screen-reader-only">Buscar ficha</span><input type="search" name="q" maxLength={100} defaultValue={ref && !canCredit ? "" : rawQuery} placeholder={canCredit ? "Cliente, telefone, CPF, protocolo ou loja" : "Cliente, telefone ou protocolo"} /></label>
-          <button className="a2-button is-primary" type="submit">Buscar</button>
+          <label>Cliente, CPF ou protocolo<input type="search" name="q" maxLength={100} defaultValue={ref && !canCredit ? "" : rawQuery} placeholder={canCredit ? "Cliente, telefone, CPF, protocolo ou loja" : "Cliente, telefone ou protocolo"} /></label>
+          <div className="a2-filter-actions"><Link className="a2-button is-secondary" href={storeFilter ? `/operador/solicitacoes?loja=${storeFilter}` : "/operador/solicitacoes"}>Limpar</Link><button className="a2-button is-primary" type="submit">Pesquisar</button></div>
         </SearchForm>
-      </div>
-      {(rawQuery || ref || group.key !== "todas") && <div className="oa-active-filters"><span>{ref && !canCredit ? "Busca informada" : rawQuery ? `Busca: ${rawQuery}` : "Filtro de situação aplicado"}</span><Link href={storeFilter ? `/operador/solicitacoes?loja=${storeFilter}` : "/operador/solicitacoes"}>Limpar filtros</Link></div>}
-      {!result.error && <p className="oa-result-count">{count} {count === 1 ? "solicitação encontrada" : "solicitações encontradas"}</p>}
-      <details className="sl-saved">
-        <summary className="a2-button is-secondary">Visões salvas</summary>
+    </AdminPanel>
+    <AdminPanel title="Visões salvas">
+      <div className="sl-saved">
         <div className="sl-views">
           {savedViewsError ? <p className="form-error" role="alert">Não foi possível carregar as visões salvas.</p> : (savedViews ?? []).map((view) => {
             const query = normalizeSavedRequestsView(view.query);
@@ -118,12 +118,23 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
               <input id="sl-view-name" name="name" required maxLength={40} placeholder="Ex.: abertas da loja X" /><input type="hidden" name="query" value={currentQuery} />
               <button className="a2-button is-primary" type="submit">Salvar visão atual</button></form></details>}
         </div>
-      </details>
+      </div>
+    </AdminPanel></>}>
+    <AdminPanel title="Fila de solicitações" description={storeFilter ? storeName ?? "Loja selecionada" : "Use os filtros para localizar uma ficha."} className="oa-list-panel">
+      <div className="oa-filters">
+        <nav className="oa-status-tabs" aria-label="Filtrar por situação">{GROUPS.map((item) => <Link key={item.key} href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "page" : undefined}>
+          {item.label}{!result.error && <span>{requestGroupCount(result.status_counts, item.statuses)}</span>}
+        </Link>)}</nav>
+
+      </div>
+      {(rawQuery || ref || group.key !== "todas") && <div className="oa-active-filters"><span>{ref && !canCredit ? "Busca informada" : rawQuery ? `Busca: ${rawQuery}` : "Filtro de situação aplicado"}</span><Link href={storeFilter ? `/operador/solicitacoes?loja=${storeFilter}` : "/operador/solicitacoes"}>Limpar filtros</Link></div>}
+      {!result.error && <p className="oa-result-count">{count} {count === 1 ? "solicitação encontrada" : "solicitações encontradas"}</p>}
       {result.error && <ErrorNote>Falha ao carregar solicitações.</ErrorNote>}
       {!result.error && tableRows.length === 0 ? <AdminEmpty title="Nenhuma ficha encontrada" description={rawQuery || group.key !== "todas" ? "Tente remover alguns filtros." : "As fichas enviadas pelas lojas aparecerão nesta lista."} />
         : !result.error && <OperatorApplicationTable rows={tableRows} canCredit={canCredit} userId={user.id} returnTo={returnTo} />}
       {!result.error && <AdminPagination page={page} count={count} pageSize={APPLICATION_PAGE_SIZE} href={(next) => hrefFor({ pagina: next })} label="Páginas de solicitações" />}
     </AdminPanel>
+    </AdminWorkspace>
     {!result.error && <details className="a2-panel oa-insights" id="indicadores" open={compare || byStore}>
       <summary>Indicadores das solicitações</summary>
       <div className="sl-insights-body">
