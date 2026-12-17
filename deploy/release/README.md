@@ -32,7 +32,7 @@ Quando a imagem publicada veio deste fluxo local e o pacote completo daquela ver
 py deploy/release/prepare.py --base $publicado --overlay-from $pacoteAnterior --overlay-image $digestPublicado --output $novoPacote
 ```
 
-Guarde localmente o `app.tar.gz` completo e seu manifesto para poder montar novos pacotes. Envie `app.overlay.tar.gz`, `app.sha256`, `manifest.json`, `Dockerfile`, `.dockerignore`, os scripts de release e `verify-overlay.cjs`. Confira `sha256sum -c app.sha256` e se o ID da imagem-base local coincide com `baseImage`. No diretório do release, monte a imagem com `docker build --pull=false --network=none`, o rótulo da revisão e a tag do manifesto. O Dockerfile incorpora o pacote incremental direto, sem descompactar o pacote completo na VPS.
+Guarde localmente o `app.tar.gz` completo e seu manifesto para poder montar novos pacotes. Envie `app.overlay.tar.gz`, `app.sha256`, `manifest.json`, `Dockerfile`, `.dockerignore`, os scripts de release e `verify-overlay.cjs`. Confira `sha256sum -c app.sha256` e se o ID da imagem-base local coincide com `baseImage`. No diretório do release, monte a imagem com `docker build --pull=false --network=none`, o rótulo da revisão e a tag do manifesto. Use o BuildKit (`DOCKER_BUILDKIT=1`): o construtor clássico ignora o `--chown` do `ADD` ao extrair o pacote incremental e o verificador recusa os arquivos como `root`. O Dockerfile incorpora o pacote incremental direto, sem descompactar o pacote completo na VPS.
 
 O verificador confere o digest e as camadas da base publicada, a configuração de execução e a árvore da aplicação contra o build completo. A homologação e os backups seguem o fluxo abaixo. Use a montagem completa se os aliases Linux mudarem ou se faltar um pacote-base verificável.
 
