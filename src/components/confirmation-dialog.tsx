@@ -1,5 +1,6 @@
 "use client";
 
+import "@/components/erp/erp-modal.css";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 type Confirmation = { title: string; detail: ReactNode; label: string; onConfirm: () => void };
