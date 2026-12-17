@@ -46,7 +46,7 @@ function mount(file, name, props, overrides = {}, globals = {}) {
     createContext(value) { return { value }; }, use(context) { return context.value; },
   };
   const jsx = (type, p) => ({ type, props: p });
-  const exports = loadModule(src(file), { react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" }, "lucide-react": {}, "next/image": { default: () => null }, ...overrides }, globals);
+  const exports = loadModule(src(file), { react, "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" }, "lucide-react": {}, "next/image": { default: () => null }, "@/components/credcompras-identity": { CredComprasIdentity: () => null }, ...overrides }, globals);
   const walk = (node) => !node || typeof node !== "object" ? [] : Array.isArray(node) ? node.flatMap(walk) : [node, ...walk(node.props?.children)];
   const text = (node) => node == null || typeof node === "boolean" ? "" : typeof node !== "object" ? String(node) : Array.isArray(node) ? node.map(text).join("") : text(node.props?.children);
   let tree;

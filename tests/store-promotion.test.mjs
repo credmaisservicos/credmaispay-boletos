@@ -9,7 +9,7 @@ test('o QR padrão identifica o canal e a página liga para o histórico existen
   const encoded = [];
   const nothing = () => null;
   const { default: Promotion } = loadTs('src/app/loja/divulgacao/page.tsx', {
-    'react/jsx-runtime': jsxRuntime, 'next/image': { default: nothing }, 'next/link': { default: 'a' },
+    'react/jsx-runtime': jsxRuntime, 'next/image': { default: nothing }, '@/components/credcompras-identity': { CredComprasIdentity: nothing }, 'next/link': { default: 'a' },
     qrcode: { default: { async toString(value) { encoded.push(value); return '<svg></svg>'; } } },
     'lucide-react': new Proxy({}, { get: () => nothing }),
     '@/components/chronicle/page-header': loadTs('src/components/chronicle/page-header.tsx', { 'react/jsx-runtime': jsxRuntime }),
