@@ -128,9 +128,9 @@ export default async function CustomerPaymentsPage({ searchParams }: { searchPar
       <form action="/cliente/pagamentos#lista" className="capp-form capp-period-filter">
         <input type="hidden" name="status" value={status} />
         <label htmlFor="payment-month">Mês de vencimento</label>
-        <input key={period ?? "all"} id="payment-month" type="month" name="periodo" defaultValue={period ?? ""} />
+        <input key={`periodo-${period ?? "all"}`} id="payment-month" type="month" name="periodo" defaultValue={period ?? ""} />
         <label htmlFor="payment-purchase">Compra</label>
-        <select id="payment-purchase" name="compra" key={scope?.sale_id ?? "all"} defaultValue={scope?.sale_id ?? ""}><option value="">Todas as compras</option>{purchases.map((purchase) => <option value={purchase.id} key={purchase.id}>{purchase.description}</option>)}</select>
+        <select id="payment-purchase" name="compra" key={`compra-${scope?.sale_id ?? "all"}`} defaultValue={scope?.sale_id ?? ""}><option value="">Todas as compras</option>{purchases.map((purchase) => <option value={purchase.id} key={purchase.id}>{purchase.description}</option>)}</select>
         <div className="capp-finance-toolbar"><button type="submit" className="capp-button is-secondary">Aplicar filtros</button>
           {(period || scope) && <Link className="capp-back-link action-control" href={paymentListHref({ status })}>Limpar filtros</Link>}
         </div>

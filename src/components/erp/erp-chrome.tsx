@@ -66,7 +66,10 @@ export function OpenDocuments({ pathname, fallbackLabel, storageKey }: { pathnam
   useEffect(() => {
     // The page title is read after it renders; detail pages are named by their own heading.
     const frame = requestAnimationFrame(() => {
-      const heading = document.querySelector("#conteudo h1")?.textContent?.trim();
+      // Decorative parts of the heading (e.g. avatar initials) are aria-hidden and stay out of the tab label.
+      const title = document.querySelector("#conteudo h1")?.cloneNode(true) as HTMLElement | undefined;
+      title?.querySelectorAll("[aria-hidden='true']").forEach((part) => part.remove());
+      const heading = title?.textContent?.trim();
       const label = (heading || fallbackLabel || "Tela").slice(0, 48);
       const next = [{ href: pathname, label }, ...readDocuments(storageKey).filter((item) => item.href !== pathname)].slice(0, 8);
       try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Private mode keeps the tabs for this page only. */ }

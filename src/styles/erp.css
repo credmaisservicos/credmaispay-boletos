@@ -459,3 +459,21 @@
 
 /* ERP figures use the interface font with aligned digits, not a code font. */
 :is(.store-shell, .admin-console).erp-shell :is(.chronicle-page, .units-main) { --chronicle-mono: Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+/* Store customer file (desktop): dense ERP boxes, small figures and a header-band disclosure; phones keep 44 px targets. */
+@media (min-width: 851px) {
+  .store-shell.erp-shell #conteudo .cf-page .disclosure-button { min-height: 28px; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-avatar { width: 36px; height: 36px; border-radius: 4px; font-size: 13px; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-contact-number { font-size: 20px; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-contact-acts .chronicle-button { min-height: 28px; }
+  .store-shell.erp-shell #conteudo .cf-page .detail-card { padding: 10px; border: 1px solid var(--admin-line); border-radius: 4px; box-shadow: none; background: var(--admin-surface); }
+  .store-shell.erp-shell #conteudo .cf-page .detail-card h2 { font-size: 13px; font-weight: 700; }
+  .store-shell.erp-shell #conteudo .cf-page :is(.data-item, .cf-money-row > div) { padding: 6px 10px; border: 1px solid var(--admin-line-soft); border-radius: 3px; background: var(--admin-head); }
+  .store-shell.erp-shell #conteudo .cf-page .data-item strong { font-size: 13px; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-money-row dd { font-size: 18px; letter-spacing: -.01em; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-money-bar { height: 8px; border-radius: 2px; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-registration > summary.disclosure-button { display: flex; justify-content: flex-start; width: 100%; margin: 0; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; color: var(--admin-ink); background: var(--admin-head); font-size: 12.5px; font-weight: 700; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-registration:not([open]) > summary.disclosure-button { border-bottom: 0; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-tag > a { line-height: 30px; }
+  .store-shell.erp-shell #conteudo .cf-page .cf-tag-x { width: 30px; height: 30px; }
+}
