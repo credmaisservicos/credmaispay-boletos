@@ -9,21 +9,21 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp {
 .capp .capp-top { color: #fff; background: #0a2a5c; border-bottom: 0; }
 .capp .capp-top :is(a, button, .capp-link-button) { color: #fff; border-color: #2a4d86; background: transparent; }
 
-.capp #conteudo :is(.capp-card, .capp-section, .capp-list, .capp-finance-section) { border: 1px solid var(--c-line); border-radius: 4px; box-shadow: none; }
-.capp #conteudo :is(.capp-card-head, .capp-section-head, .capp-finance-feature-head) { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--c-line); background: var(--c-soft); font-size: var(--c-text-sm); font-weight: 700; }
-.capp #conteudo .capp-row { border: 0; border-bottom: 1px solid #e3e8ef; border-radius: 0; box-shadow: none; }
-.capp #conteudo .capp-row:last-child { border-bottom: 0; }
-.capp #conteudo .capp-row-icon { border-radius: 4px; }
-.capp #conteudo .capp-button { min-height: 44px; border-radius: 4px; }
-.capp #conteudo :is(.capp-pill, .capp-chip) { border-radius: 3px; font-weight: 700; }
-.capp #conteudo :is(.capp-title, .capp-page-heading h1) { letter-spacing: -.01em; }
-.capp #conteudo :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { border-color: var(--c-line); border-radius: 4px; }
+.capp :is(#conteudo, #conteudo-cliente) :is(.capp-card, .capp-section, .capp-list, .capp-finance-section) { border: 1px solid var(--c-line); border-radius: 4px; box-shadow: none; }
+.capp :is(#conteudo, #conteudo-cliente) :is(.capp-card-head, .capp-section-head, .capp-finance-feature-head) { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--c-line); background: var(--c-soft); font-size: var(--c-text-sm); font-weight: 700; }
+.capp :is(#conteudo, #conteudo-cliente) .capp-row { border: 0; border-bottom: 1px solid #e3e8ef; border-radius: 0; box-shadow: none; }
+.capp :is(#conteudo, #conteudo-cliente) .capp-row:last-child { border-bottom: 0; }
+.capp :is(#conteudo, #conteudo-cliente) .capp-row-icon { border-radius: 4px; }
+.capp :is(#conteudo, #conteudo-cliente) .capp-button { min-height: 44px; border-radius: 4px; }
+.capp :is(#conteudo, #conteudo-cliente) :is(.capp-pill, .capp-chip) { border-radius: 3px; font-weight: 700; }
+.capp :is(#conteudo, #conteudo-cliente) :is(.capp-title, .capp-page-heading h1) { letter-spacing: -.01em; }
+.capp :is(#conteudo, #conteudo-cliente) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { border-color: var(--c-line); border-radius: 4px; }
 .capp .capp-nav { border-top: 1px solid var(--c-line); background: #fff; }
 .capp .capp-nav [aria-current="page"] { color: var(--c-brand); font-weight: 700; }
 .capp .capp-top .credcompras-identity { color: #fff; }
 .capp .capp-top .theme-picker select { color: #fff; background: transparent; border-color: #2a4d86; }
-.capp #conteudo .ob-card { border: 1px solid var(--c-line); border-radius: 4px; box-shadow: none; }
-.capp #conteudo .ob-btn { border-radius: 4px; }
+.capp :is(#conteudo, #conteudo-cliente) .ob-card { border: 1px solid var(--c-line); border-radius: 4px; box-shadow: none; }
+.capp :is(#conteudo, #conteudo-cliente) .ob-btn { border-radius: 4px; }
 /* Strong buttons on the phone apps too. */
-html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp #conteudo .capp-button:not(.is-secondary, .capp-button-secondary) { border: 1px solid #1150b8; color: #fff; background: #1559c9; font-weight: 600; }
-html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp #conteudo :is(.capp-button.is-secondary, .capp-button-secondary) { border: 1px solid #1559c9; color: #1559c9; background: #fff; font-weight: 600; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) .capp-button:not(.is-secondary, .capp-button-secondary) { border: 1px solid #1150b8; color: #fff; background: #1559c9; font-weight: 600; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) :is(.capp-button.is-secondary, .capp-button-secondary) { border: 1px solid #1559c9; color: #1559c9; background: #fff; font-weight: 600; }

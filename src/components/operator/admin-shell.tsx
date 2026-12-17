@@ -11,6 +11,7 @@ import { AdminRealtime } from "@/components/operator/admin-realtime";
 import type { NavCounts } from "@/lib/nav-counts";
 import { SETTINGS_SECTIONS, settingsHref } from "@/app/operador/configuracoes/sections";
 import { ErpModules, ErpStatus, OpenDocuments } from "@/components/erp/erp-chrome";
+import { FeedbackPop } from "@/components/erp/feedback-pop";
 
 export type AdminNavTab = { href: string; label: string; contextual?: boolean; more?: boolean; description?: string };
 export type AdminNavGroup = { label: string; collapsible?: boolean; tools?: boolean; items: { href: string; label: string; icon: ReactNode; tabs: AdminNavTab[] }[] };
@@ -116,6 +117,7 @@ export function AdminShell({ children, groups, counts, roleLabel, notice, tools 
         {children}
       </main>
     </div>
+    <Suspense fallback={null}><FeedbackPop /></Suspense>
     <ErpStatus trail={trail as string[]} company="CredCompras" user={roleLabel} area="Administração" />
   </div>;
 }
