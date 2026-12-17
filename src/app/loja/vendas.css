@@ -90,7 +90,7 @@
 .lv-ghost { display: grid; justify-items: center; gap: 10px; min-height: 120px; margin: 0 16px 16px; }
 
 /* Agenda: soft cards inside the white panel (the kit flattens nested cards), late ones flagged. */
-html:root body .store-shell .page-content .lv-cards > .detail-card.detail-card { display: grid; align-content: start; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--surface-soft); }
+:root .store-shell .page-content .lv-cards > .detail-card.detail-card { display: grid; align-content: start; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--surface-soft); }
 .lv-week-flag { color: var(--bad); font-size: 10px; font-weight: 700; }
 
 /* Bureau result being prepared: one shimmering row per item. */
@@ -131,7 +131,7 @@ html:root body .store-shell .page-content .lv-cards > .detail-card.detail-card {
 
 /* New request wizard (ApplicationForm, used only by the store): stepper as cards, each stage a white card,
    form on the left and a sticky side card (live summary, what you need, tutorial) on the right. */
-html:root body .store-shell .application-form { display: block; max-width: none; margin: 0; }
+:root .store-shell .application-form { display: block; max-width: none; margin: 0; }
 .lv-wizard { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); align-items: start; }
 .lv-wizard-main { display: grid; gap: 14px; min-width: 0; }
 .lv-wizard-side { position: sticky; top: 84px; display: grid; gap: 12px; min-width: 0; }
@@ -145,34 +145,34 @@ html:root body .store-shell .application-form { display: block; max-width: none;
 .lv-need li > svg { flex: none; margin-top: 2px; }
 .lv-wizard-guide { justify-content: center; background: var(--surface-soft); }
 
-html:root body .store-shell .application-journey { padding: 0; border: 0; }
-html:root body .store-shell .application-journey > p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 2px 8px; font-size: 14px; }
-html:root body .store-shell .application-journey > p > span { display: inline; margin: 0; font-size: 12px; }
-html:root body .store-shell .application-journey progress { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-html:root body .store-shell .application-journey ol { gap: 8px; }
-html:root body .store-shell .application-journey button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; min-height: 64px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--surface); transition: box-shadow .2s ease, transform .2s ease; }
-html:root body .store-shell .application-journey button:hover { transform: translateY(-2px); }
-html:root body .store-shell .application-journey button > span { grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px; min-width: 0; border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 13px; font-weight: 800; }
-html:root body .store-shell .application-journey button small { flex-basis: auto; font-size: 12px; }
-html:root body .store-shell .application-journey button.is-done > span { background: var(--ink); color: var(--surface); }
-html:root body .store-shell .application-journey button[aria-current="step"] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
-html:root body .store-shell .application-journey button[aria-current="step"] > span { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+:root .store-shell .application-journey { padding: 0; border: 0; }
+:root .store-shell .application-journey > p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 2px 8px; font-size: 14px; }
+:root .store-shell .application-journey > p > span { display: inline; margin: 0; font-size: 12px; }
+:root .store-shell .application-journey progress { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root .store-shell .application-journey ol { gap: 8px; }
+:root .store-shell .application-journey button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; min-height: 64px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--surface); transition: box-shadow .2s ease, transform .2s ease; }
+:root .store-shell .application-journey button:hover { transform: translateY(-2px); }
+:root .store-shell .application-journey button > span { grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px; min-width: 0; border-radius: 50%; background: var(--surface-soft); color: var(--ink); font-size: 13px; font-weight: 800; }
+:root .store-shell .application-journey button small { flex-basis: auto; font-size: 12px; }
+:root .store-shell .application-journey button.is-done > span { background: var(--ink); color: var(--surface); }
+:root .store-shell .application-journey button[aria-current="step"] { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
+:root .store-shell .application-journey button[aria-current="step"] > span { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 
-html:root body .store-shell .application-stage { padding: 0 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); scroll-margin-top: 96px; }
-html:root body .store-shell .application-stage > summary { min-height: 60px; padding: 16px 0; font-size: 15px; font-weight: 700; }
-html:root body .store-shell .application-stage:not([open]) > summary { color: var(--muted); }
-html:root body .store-shell .application-stage[open] { animation: om-rise .4s cubic-bezier(.2, .8, .2, 1) both; }
-html:root body .store-shell .application-stage > .form-panel { padding: 18px 0; background: transparent; }
-html:root body .store-shell .application-stage > .form-panel + .form-panel { border-top: 1px solid var(--line); }
-html:root body .store-shell .application-stage .form-panel-heading h2 { font-size: 15px; }
-html:root body .store-shell .application-stage .proposal-layout { grid-template-columns: minmax(0, 1fr); }
-html:root body .store-shell .application-stage .quote-card { border: 0; border-radius: 16px; background: var(--surface-soft); }
-html:root body .store-shell .application-stage .quote-card > small { letter-spacing: 0; text-transform: none; }
-html:root body .store-shell .application-stage .waiting-check { border-color: var(--line); background: var(--surface-soft); }
-html:root body .store-shell .application-form .consent-check { border-color: var(--line); background: var(--surface-soft); color: var(--ink); }
+:root .store-shell .application-stage { padding: 0 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); scroll-margin-top: 96px; }
+:root .store-shell .application-stage > summary { min-height: 60px; padding: 16px 0; font-size: 15px; font-weight: 700; }
+:root .store-shell .application-stage:not([open]) > summary { color: var(--muted); }
+:root .store-shell .application-stage[open] { animation: om-rise .4s cubic-bezier(.2, .8, .2, 1) both; }
+:root .store-shell .application-stage > .form-panel { padding: 18px 0; background: transparent; }
+:root .store-shell .application-stage > .form-panel + .form-panel { border-top: 1px solid var(--line); }
+:root .store-shell .application-stage .form-panel-heading h2 { font-size: 15px; }
+:root .store-shell .application-stage .proposal-layout { grid-template-columns: minmax(0, 1fr); }
+:root .store-shell .application-stage .quote-card { border: 0; border-radius: 16px; background: var(--surface-soft); }
+:root .store-shell .application-stage .quote-card > small { letter-spacing: 0; text-transform: none; }
+:root .store-shell .application-stage .waiting-check { border-color: var(--line); background: var(--surface-soft); }
+:root .store-shell .application-form .consent-check { border-color: var(--line); background: var(--surface-soft); color: var(--ink); }
 /* Address: two full rows on desktop (CEP, street, number / complement, district, city, state), no orphan cell. */
 @media (min-width: 761px) {
-  html:root body .store-shell .application-form .form-grid-address { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  :root .store-shell .application-form .form-grid-address { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .store-shell .form-grid-address > :nth-child(1) { grid-column: span 3; }
   .store-shell .form-grid-address > :nth-child(2) { grid-column: span 7; }
   .store-shell .form-grid-address > :nth-child(3) { grid-column: span 2; }
@@ -187,13 +187,13 @@ html:root body .store-shell .application-form .consent-check { border-color: var
   .lv-wizard-side { position: static; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 }
 @media (max-width: 760px) {
-  html:root body .store-shell .application-journey ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html:root body .store-shell .application-stage { padding: 0 14px; }
+  :root .store-shell .application-journey ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .store-shell .application-stage { padding: 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:root body .store-shell .application-stage[open] { animation: none; }
-  html:root body .store-shell .application-journey button { transition: none; }
-  html:root body .store-shell .application-journey button:hover { transform: none; }
+  :root .store-shell .application-stage[open] { animation: none; }
+  :root .store-shell .application-journey button { transition: none; }
+  :root .store-shell .application-journey button:hover { transform: none; }
 }
 
 /* Sale progress shows independent statuses, not an inferred next action. */
@@ -323,7 +323,7 @@ html:root body .store-shell .application-form .consent-check { border-color: var
 .lv-doc > :is(.status-pill, small) { flex: none; }
 
 /* New request, review step as a receipt: dashed paper, dotted rows and the estimated installment at the bottom. */
-html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-width: none; margin: 0 0 18px; padding: 22px 22px 18px; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, var(--surface)); border-radius: 16px; }
+:root .store-shell .application-stage > .form-panel.lv-receipt { max-width: none; margin: 0 0 18px; padding: 22px 22px 18px; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, var(--surface)); border-radius: 16px; }
 .lv-receipt-head { display: grid; justify-items: center; gap: 4px; padding-bottom: 14px; border-bottom: 1.5px dashed var(--line); text-align: center; }
 .lv-receipt-head h2 { margin: 0; }
 .lv-receipt-head p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -333,7 +333,7 @@ html:root body .store-shell .application-stage > .form-panel.lv-receipt { max-wi
 .lv-receipt-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 4px 0 16px; padding: 14px 0; border-block: 2px solid var(--ink); }
 .lv-receipt-total span { color: var(--muted); font-size: 13px; font-weight: 600; }
 .lv-receipt-total strong { font-size: clamp(24px, 3vw, 32px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-@media (max-width: 640px) { html:root body .store-shell .application-stage > .form-panel.lv-receipt { padding: 18px 14px 14px; } }
+@media (max-width: 640px) { :root .store-shell .application-stage > .form-panel.lv-receipt { padding: 18px 14px 14px; } }
 
 /* Simulator: two installment options side by side. */
 .lv-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

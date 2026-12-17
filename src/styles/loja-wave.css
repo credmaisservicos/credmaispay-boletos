@@ -114,57 +114,57 @@
 .loja-wave :is(.ob-list > li > a, .lv-quicklinks a):hover { transform: translateX(2px); }
 
 /* Charts in ink shades (the shared chart palette was blue, teal, yellow and orange; blue stripes too). */
-html:root body .store-shell {
+:root .store-shell {
   --chart-1: var(--ink); --chart-2: color-mix(in srgb, var(--ink) 62%, var(--surface)); --chart-3: color-mix(in srgb, var(--ink) 38%, var(--surface));
   --chart-4: color-mix(in srgb, var(--ink) 22%, var(--surface)); --chart-5: color-mix(in srgb, var(--ink) 12%, var(--surface));
   --hatch: repeating-linear-gradient(135deg, var(--ink) 0 3px, color-mix(in srgb, var(--ink) 30%, var(--surface)) 3px 6px);
 }
-html:root body .store-shell .cx-line-area { opacity: .06; }
+:root .store-shell .cx-line-area { opacity: .06; }
 
 /* Cards: white, no border, 20px radius, as .ob-card. */
-html:root body .store-shell .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
-html:root body .store-shell .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border-radius: 0; }
-html:root body .store-shell .page-content .panel-header { padding: 4px 0 12px; }
-html:root body .store-shell .page-content .panel-header h2 { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
+:root .store-shell .page-content :is(.panel, .detail-card, .form-panel) { padding: 18px; border: 0; border-radius: var(--radius-card, 20px); background: var(--surface); box-shadow: none; }
+:root .store-shell .page-content :is(.panel, .detail-card) :is(.panel, .detail-card) { padding: 0; border-radius: 0; }
+:root .store-shell .page-content .panel-header { padding: 4px 0 12px; }
+:root .store-shell .page-content .panel-header h2 { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 
 /* Old page headings read like .ob-hello: short context line, then the title. */
-html:root body .store-shell .page-content .page-heading { align-items: end; gap: 12px; margin: 0; padding: 4px 2px 0; }
-html:root body .store-shell .page-content .page-heading .eyebrow { margin: 0 0 2px; color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+:root .store-shell .page-content .page-heading { align-items: end; gap: 12px; margin: 0; padding: 4px 2px 0; }
+:root .store-shell .page-content .page-heading .eyebrow { margin: 0 0 2px; color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 
 /* Tables: muted small headers, hairline rows, soft hover (as the operator lists). */
-html:root body .store-shell .page-content .data-table th { padding: 10px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; }
-html:root body .store-shell .page-content .data-table td { padding: 10px; border-top: 1px solid var(--line); vertical-align: middle; }
-html:root body .store-shell .page-content .data-table tbody tr { transition: background .15s; }
-html:root body .store-shell .page-content .data-table tbody tr:hover { background: var(--surface-soft); }
+:root .store-shell .page-content .data-table th { padding: 10px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; }
+:root .store-shell .page-content .data-table td { padding: 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+:root .store-shell .page-content .data-table tbody tr { transition: background .15s; }
+:root .store-shell .page-content .data-table tbody tr:hover { background: var(--surface-soft); }
 
 /* Filter chips: outlined pills, the current one filled in ink (as .ob-chip). */
-html:root body .store-shell .page-content .filter-chip { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-weight: 600; }
-html:root body .store-shell .page-content .filter-chip:hover { border-color: var(--ink); color: var(--ink); }
-html:root body .store-shell .page-content .filter-chip:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"], .is-active) { border-color: var(--ink); background: var(--ink); color: var(--surface); }
-html:root body .store-shell .page-content .filter-chip:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"], .is-active) .chip-count { background: var(--surface); color: var(--ink); }
+:root .store-shell .page-content .filter-chip { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-weight: 600; }
+:root .store-shell .page-content .filter-chip:hover { border-color: var(--ink); color: var(--ink); }
+:root .store-shell .page-content .filter-chip:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"], .is-active) { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+:root .store-shell .page-content .filter-chip:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"], .is-active) .chip-count { background: var(--surface); color: var(--ink); }
 
 /* Action rows: soft rounded rows, as .ob-list. */
-html:root body .store-shell .page-content .action-list { display: grid; gap: 8px; }
-html:root body .store-shell .page-content .action-item { padding: 10px 14px; border: 0; border-radius: 14px; background: var(--surface-soft); }
+:root .store-shell .page-content .action-list { display: grid; gap: 8px; }
+:root .store-shell .page-content .action-item { padding: 10px 14px; border: 0; border-radius: 14px; background: var(--surface-soft); }
 
 @media (max-width: 640px) {
   /* Phone list cards: soft rows inside the white card instead of white boxes on white. */
-  html:root body .store-shell .page-content .data-table.store-cards tr { margin: 0 0 8px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--surface-soft); box-shadow: none; }
-  html:root body .store-shell .page-content .data-table.store-cards tbody tr:hover { background: var(--surface-soft); }
-  html:root body .store-shell .page-content .data-table.store-cards td { padding: 4px 0; border: 0; }
-  html:root body .store-shell .page-content .panel { padding: 16px; }
+  :root .store-shell .page-content .data-table.store-cards tr { margin: 0 0 8px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--surface-soft); box-shadow: none; }
+  :root .store-shell .page-content .data-table.store-cards tbody tr:hover { background: var(--surface-soft); }
+  :root .store-shell .page-content .data-table.store-cards td { padding: 4px 0; border: 0; }
+  :root .store-shell .page-content .panel { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .loja-wave .page-content > * { animation: none; }
-  .loja-wave :is(a.ob-card, .ob-list > li > a, .lv-quicklinks a, .lv-cards > a), html:root body .store-shell .page-content .data-table tbody tr { transition: none; }
+  .loja-wave :is(a.ob-card, .ob-list > li > a, .lv-quicklinks a, .lv-cards > a), :root .store-shell .page-content .data-table tbody tr { transition: none; }
   .loja-wave :is(a.ob-card, .lv-cards > a, .ob-list > li > a, .lv-quicklinks a):hover { transform: none; }
 }
 
 /* ---------- Store panel batch 2A: menu, counts, breadcrumb, tabs, demo chip, focus, touch, hints, help ---------- */
 
 /* One count badge everywhere (menu, sub-pages, tabs and the phone bar): ink pill, inverted on the selected item. */
-html:root body .store-shell .nav-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-html:root body .store-shell .mobile-tabbar .nav-count { box-shadow: 0 0 0 2px var(--surface); }
+:root .store-shell .nav-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+:root .store-shell .mobile-tabbar .nav-count { box-shadow: 0 0 0 2px var(--surface); }
 
 /* Breadcrumb above the title: the parent screen is a link. */
 .store-shell .st-crumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; color: var(--muted); font-size: 14px; list-style: none; }
@@ -191,21 +191,21 @@ html:root body .store-shell .mobile-tabbar .nav-count { box-shadow: 0 0 0 2px va
 @media (max-width: 850px) { .store-shell .preview-chip { margin: 10px 16px 0 auto; } }
 
 /* Same focus ring on every store button and link: 2px ink, 2px away. Inputs keep their field ring. */
-html:root body .store-shell :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: none; }
-html:root body .store-shell .store-toast > button:focus-visible { outline-color: var(--surface); outline-offset: -4px; }
+:root .store-shell :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: none; }
+:root .store-shell .store-toast > button:focus-visible { outline-color: var(--surface); outline-offset: -4px; }
 
 /* "O que é isto?" next to the main money numbers. */
 .store-shell .st-hint-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .store-shell .st-hint { position: relative; display: inline-block; flex: none; vertical-align: middle; }
-html:root body .store-shell .st-hint > summary { position: relative; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1; list-style: none; cursor: pointer; }
+:root .store-shell .st-hint > summary { position: relative; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1; list-style: none; cursor: pointer; }
 .store-shell .st-hint > summary::-webkit-details-marker { display: none; }
 .store-shell .st-hint > summary::after { content: none; display: none; }
 /* 44px touch area around the small circle. */
 .store-shell .st-hint > summary::before { content: ""; position: absolute; inset: -11px; }
 .store-shell .st-hint > summary:hover, .store-shell .st-hint[open] > summary { border-color: var(--ink); color: var(--ink); }
-html:root body .store-shell .st-hint > p { position: absolute; z-index: 30; top: calc(100% + 8px); left: -10px; width: min(280px, calc(100vw - 48px)); margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; letter-spacing: 0; line-height: 1.45; text-transform: none; white-space: normal; box-shadow: 0 10px 24px rgb(0 0 0 / 18%); }
+:root .store-shell .st-hint > p { position: absolute; z-index: 30; top: calc(100% + 8px); left: -10px; width: min(280px, calc(100vw - 48px)); margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; letter-spacing: 0; line-height: 1.45; text-transform: none; white-space: normal; box-shadow: 0 10px 24px rgb(0 0 0 / 18%); }
 /* Chrome keeps a layout box for closed <details> content (::details-content): hide the tip for real while closed. */
-html:root body .store-shell .st-hint:not([open]) > p { display: none; }
+:root .store-shell .st-hint:not([open]) > p { display: none; }
 
 /* Month change on the home "Vendas no mês". */
 .store-shell .st-change { color: var(--ink); font-weight: 700; }
