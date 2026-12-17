@@ -1577,6 +1577,8 @@ function fieldData(name: string, args: Record<string, unknown>): unknown {
         commission: { pending_cents: 3_540 + 2_360 + 3_750, month_cents: 3_540 + 2_360 + 3_750 + 2_940, paid_cents: 2_940 },
       };
     }
+    // Same sample forms as the panel; the real RPC pages them.
+    case "field_forms_page": return (fieldData("field_panel", args) as { forms: unknown[] }).forms;
     default: return undefined;
   }
 }
@@ -1596,6 +1598,7 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
       }).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
     }
     case "operator_reconciliation": return [];
+    case "list_contract_identity_reviews": return [];
     case "operator_task_queue": case "operator_task_queue_case": {
       const status = String(args.p_status ?? "open"), scopeName = String(args.p_scope ?? "responsible"), priority = String(args.p_priority ?? ""), query = lower(args.p_query), nowIso = new Date().toISOString();
       const caseId = name === "operator_task_queue_case" ? args.p_protocol_id : null;
