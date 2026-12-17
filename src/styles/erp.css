@@ -349,3 +349,20 @@
 /* Counters inside tabs become pills that stay readable on both states. */
 .erp-shell :is(.admin-tabs, #conteudo [class*="-tabs"], #conteudo [class*="-views"], #conteudo .module-tabs) > :is(a, button) > :is(span, em, b, small):last-child:not(:only-child) { display: inline-grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px; border-radius: 9px; color: #fff; background: #1559c9; font-size: 11px; font-weight: 700; }
 .erp-shell :is(.admin-tabs, #conteudo [class*="-tabs"], #conteudo [class*="-views"], #conteudo .module-tabs) > :is(a, button):is([aria-current], [aria-selected="true"], [aria-pressed="true"], .is-active, .active) > :is(span, em, b, small):last-child:not(:only-child) { color: #1559c9; background: #fff; }
+
+/* Every remaining page header reads as the ERP action band: commands on the left, title on the right. */
+.erp-shell #conteudo .a2-heading, .store-shell.erp-shell #conteudo .chronicle-page-header { flex-direction: row-reverse; align-items: center; justify-content: space-between; min-height: 52px; padding: 5px 10px; }
+.erp-shell #conteudo .a2-heading .a2-heading-copy, .store-shell.erp-shell #conteudo .chronicle-page-header > div:first-child { text-align: right; }
+.erp-shell #conteudo .a2-heading h1, .store-shell.erp-shell #conteudo .chronicle-page-header h1 { font-size: 15px; }
+.erp-shell #conteudo .a2-heading .a2-description, .store-shell.erp-shell #conteudo .chronicle-page-header p { max-width: 60ch; margin-left: auto; font-size: 11.5px; }
+.erp-shell #conteudo :is(.a2-heading-actions, .chronicle-header-actions) { justify-content: flex-start; gap: 4px; }
+@media (max-width: 680px) { .erp-shell #conteudo .a2-heading, .store-shell.erp-shell #conteudo .chronicle-page-header { flex-direction: column-reverse; align-items: stretch; } .erp-shell #conteudo .a2-heading .a2-heading-copy, .store-shell.erp-shell #conteudo .chronicle-page-header > div:first-child { text-align: left; } }
+
+/* Card lists read as grid lines (ul.*-rows, record and compact lists). */
+.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) { display: grid; gap: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 3px; list-style: none; background: var(--admin-surface); }
+.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li { margin: 0; border: 0; border-bottom: 1px solid var(--admin-line-soft); border-radius: 0; box-shadow: none; }
+.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:last-child { border-bottom: 0; }
+.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:nth-child(even) { background: #f7f9fc; }
+.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:hover { background: var(--admin-select); }
+.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "]) > li > :is(a, div, article) { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.erp-shell #conteudo [class*="tabs"] { scrollbar-width: none; }

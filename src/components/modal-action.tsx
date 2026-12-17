@@ -1,5 +1,6 @@
 "use client";
 
+import "@/components/erp/erp-modal.css";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 

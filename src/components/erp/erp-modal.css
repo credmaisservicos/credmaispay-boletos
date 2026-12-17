@@ -1,0 +1,42 @@
+/* ERP modal: navy title band with an icon, compact body and a footer band. Danger modals turn the band red. */
+dialog.record-actions-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); padding: 0; overflow: hidden; border: 1px solid #c9d1dc; border-radius: 6px; color: #1b2433; background: #fff; box-shadow: 0 24px 60px rgb(10 26 56 / 35%); font: 13px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
+dialog.record-actions-dialog.is-wide { width: min(760px, calc(100vw - 24px)); }
+dialog.record-actions-dialog::backdrop { background: rgb(10 26 56 / 48%); backdrop-filter: blur(2px); }
+dialog.record-actions-dialog .record-actions-surface { display: grid; max-height: inherit; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+dialog.record-actions-dialog .record-actions-surface > header { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; padding: 11px 44px 11px 14px; color: #fff; background: #0a2a5c; }
+dialog.record-actions-dialog .record-actions-surface > header::before { content: "i"; display: grid; width: 26px; height: 26px; flex: none; place-items: center; border-radius: 50%; color: #0a2a5c; background: #fff; font-weight: 800; font-size: 14px; }
+dialog.record-actions-dialog.is-danger .record-actions-surface > header { background: #c0291f; }
+dialog.record-actions-dialog.is-danger .record-actions-surface > header::before { content: "!"; color: #c0291f; }
+dialog.record-actions-dialog .record-actions-surface > header h2 { margin: 0; color: #fff; font-size: 15px; line-height: 1.25; }
+dialog.record-actions-dialog .record-actions-surface > header p { margin: 2px 0 0; color: #dbe4f5; font-size: 12px; }
+dialog.record-actions-dialog .record-actions-surface > header .sheet-cancel { display: none; }
+dialog.record-actions-dialog .record-actions-close { position: absolute; top: 50%; right: 8px; display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 4px; color: #fff; background: transparent; transform: translateY(-50%); cursor: pointer; }
+dialog.record-actions-dialog .record-actions-close:hover, dialog.record-actions-dialog .record-actions-close:focus-visible { background: rgb(255 255 255 / 18%); outline: none; }
+dialog.record-actions-dialog :is(.modal-action-body, .record-actions-surface > div:not(.inline-actions)) { min-height: 0; overflow: auto; padding: 14px 16px; }
+dialog.record-actions-dialog .modal-action-cancel, dialog.record-actions-dialog .record-actions-surface > .inline-actions { margin: 0; padding: 10px 16px; border-top: 1px solid #e3e8ef; background: #eef2f7; }
+dialog.record-actions-dialog .modal-action-cancel { justify-self: stretch; border-width: 1px 0 0; border-radius: 0; color: #1559c9; font-weight: 600; }
+dialog.record-actions-dialog .record-actions-surface > .inline-actions { display: flex; justify-content: flex-end; gap: 8px; }
+dialog.record-actions-dialog :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-height: 30px; border: 1px solid #c9d1dc; border-radius: 3px; font-size: 13px; }
+dialog.record-actions-dialog :is(.button-primary, .a2-button:not(.is-secondary, .is-danger)) { border: 1px solid #1150b8; border-radius: 3px; color: #fff; background: #1559c9; font-weight: 600; }
+dialog.record-actions-dialog :is(.button-secondary:not(.button-danger), .a2-button.is-secondary) { border: 1px solid #1559c9; border-radius: 3px; color: #1559c9; background: #fff; font-weight: 600; }
+dialog.record-actions-dialog :is(.button-danger, .a2-button.is-danger) { border: 1px solid #a5231a; border-radius: 3px; color: #fff; background: #c0291f; font-weight: 600; }
+dialog.record-actions-dialog .erp-modal-warning { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid #c0291f; border-radius: 3px; color: #7a1a13; background: #fde5e3; }
+dialog.record-actions-dialog .cancel-confirm { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; font-weight: 600; }
+dialog.record-actions-dialog form.a2-confirm-action-form { display: grid; gap: 4px; }
+dialog.record-actions-dialog form.a2-confirm-action-form > .a2-button { justify-self: end; min-height: 32px; padding: 0 16px; }
+/* Trigger of a danger modal is red too. */
+.is-danger[aria-haspopup="dialog"]:is(button, .disclosure-button) { border-color: #a5231a; color: #fff; background: #c0291f; }
+
+/* Inline action forms opened as modals (InlineModals). */
+details.erp-inline-modal[open] > form { position: fixed; z-index: 900; top: 50%; left: 50%; display: grid; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); gap: 10px; margin: 0; padding: 58px 16px 16px; overflow: auto; border: 1px solid #c9d1dc; border-radius: 6px; color: #1b2433; background: #fff; box-shadow: 0 24px 60px rgb(10 26 56 / 35%); font: 13px/1.45 Inter, "Segoe UI", system-ui, sans-serif; transform: translate(-50%, -50%); animation: erp-modal-in .26s cubic-bezier(.2, 1.3, .4, 1) both; }
+details.erp-inline-modal[open] > form::before { content: attr(data-title); position: absolute; top: 0; right: 0; left: 0; padding: 12px 48px 12px 14px; color: #fff; background: #0a2a5c; font-size: 15px; font-weight: 700; }
+details.erp-inline-modal:is(.is-danger, [class*="danger"])[open] > form::before { background: #c0291f; }
+details.erp-inline-modal[open] > form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { width: 100%; min-height: 30px; border: 1px solid #c9d1dc; border-radius: 3px; }
+details.erp-inline-modal[open] > form label { display: grid; gap: 4px; color: #5a6678; font-size: 12px; font-weight: 600; }
+details.erp-inline-modal[open] > form > :is(button[type="submit"], .a2-button):last-child { justify-self: end; min-height: 32px; padding: 0 16px; }
+.erp-inline-backdrop { position: fixed; z-index: 890; inset: 0; background: rgb(10 26 56 / 48%); pointer-events: none; animation: erp-modal-fade .2s ease-out both; }
+@keyframes erp-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+.erp-inline-close { position: fixed; z-index: 910; display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 4px; color: #fff; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; }
+.erp-inline-close:hover, .erp-inline-close:focus-visible { background: rgb(255 255 255 / 18%); outline: none; }
+@keyframes erp-modal-in { from { opacity: 0; transform: translate(-50%, -46%) scale(.95); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@media (prefers-reduced-motion: reduce) { .erp-inline-backdrop, details.erp-inline-modal[open] > form { animation: none; } }
