@@ -13,6 +13,7 @@ import "@/components/chronicle/theme.css";
 import "@/components/chronicle/settings.css";
 import "@/components/chronicle/queue.css";
 import "@/components/chronicle/finance.css";
+import "@/styles/erp.css";
 import { AppShell } from "@/components/app-shell";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { PreviewStrip } from "@/components/preview-strip";
