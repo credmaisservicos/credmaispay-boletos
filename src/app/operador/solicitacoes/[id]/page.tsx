@@ -312,18 +312,22 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
               const flag = flagByDocument.get(document.id);
               const before = previousVersion(document);
               const label = `${documentLabel(document.document_type)}${document.document_type === "bank_statement" && document.statement_month ? ` · ${formatStatementMonths(document)}` : ""}`;
-              return <li key={document.id} className={`doc-item ${flag ? "is-flagged" : ""}`}>
-                <div className="document-link">
-                  <h3 className="document-link-main"><FileText size={15} aria-hidden="true" /><span>{label}</span></h3>
-                  <div className="inline-actions sd-document-actions"><DocumentPreview id={document.id} mime={document.mime_type} label={label} preview={preview} /><a className="table-link action-control" href={documentSrc(document.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Abrir em nova aba: ${label}`}>Abrir em nova aba</a></div>
+              return <li key={document.id} className={`doc-item sd-doc-row ${flag ? "is-flagged" : ""}`}>
+                <div className="sd-doc-main">
+                  <h3 className="document-link-main"><FileText size={16} aria-hidden="true" /><span>{label}</span>{flag && <em className="sd-doc-flag">Com problema</em>}</h3>
+                  {flag && <small className="document-flag">Problema informado à loja: {flag.issue}</small>}
+                  <DocumentPrecheckNote precheck={precheckOf.get(document.id)} compact />
+                  {before && <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={documentSrc(before.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Ver versão anterior de ${label} em nova aba (${formatDateTime(before.created_at)})`}>Ver versão anterior</a>}</small>}
                 </div>
-                {flag && <small className="document-flag">Problema informado à loja: {flag.issue}</small>}
-                <DocumentPrecheckNote precheck={precheckOf.get(document.id)} compact />
-                {before && <small className="document-resent">Reenviado em {formatDateTime(document.created_at)} · {before.storage_removed_at ? <span>versão anterior removida pela política de retenção</span> : <a className="table-link action-control" href={documentSrc(before.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Ver versão anterior de ${label} em nova aba (${formatDateTime(before.created_at)})`}>Ver versão anterior</a>}</small>}
-                {canCredit && <details className="boleto-details"><summary className="row-subtle-link">{flag ? "Alterar marcação" : "Marcar problema"}<span className="screen-reader-only"> em {label}</span></summary>
-                  <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
-                    <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
-                    <button className="a2-button is-secondary" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar"}</button></form></details>}
+                <div className="sd-doc-actions">
+                  <DocumentPreview id={document.id} mime={document.mime_type} label={label} preview={preview} />
+                  <a className="a2-button is-secondary" href={documentSrc(document.id, document.mime_type, preview)} target="_blank" rel="noreferrer" aria-label={`Abrir em nova aba: ${label}`}>Abrir em nova aba</a>
+                  {canCredit && <ModalAction label={flag ? "Alterar problema" : "Marcar problema"} title={flag ? "Alterar problema do documento" : "Marcar problema no documento"} subtitle={label} triggerClassName="a2-button is-quiet">
+                    <form action={flagDocument} className="boleto-form"><input type="hidden" name="application_id" value={application.id} /><input type="hidden" name="document_id" value={document.id} />
+                      <label>Problema (a loja vê)<input name="issue" maxLength={300} defaultValue={flag?.issue ?? ""} placeholder="Ex.: arquivo ilegível, cortado ou de outra pessoa" /></label>
+                      <button className="a2-button" type="submit">{flag ? "Salvar (vazio remove)" : "Marcar problema"}</button></form>
+                  </ModalAction>}
+                </div>
               </li>;
             })}
           </ul> : <p className="text-xs text-muted">Nenhum documento ativo.</p>}
