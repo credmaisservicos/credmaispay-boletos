@@ -13,7 +13,7 @@ export function ButtonColors() {
   useEffect(() => {
     const tag = (root: ParentNode) => root.querySelectorAll<HTMLElement>(BUTTONS).forEach((button) => {
       if (button.dataset.intentLocked) return;
-      const intent = buttonIntent(button.textContent ?? "");
+      const intent = buttonIntent(button.textContent?.trim() || button.getAttribute("aria-label") || button.title || "");
       if (intent) button.dataset.intent = intent; else delete button.dataset.intent;
     });
     let frame = 0;
