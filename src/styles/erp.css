@@ -366,3 +366,19 @@
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:hover { background: var(--admin-select); }
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "]) > li > :is(a, div, article) { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .erp-shell #conteudo [class*="tabs"] { scrollbar-width: none; }
+
+/* Visual hierarchy: 1 screen title, 2 box titles with an accent bar, 3 key numbers, 4 labels and helper text. */
+.erp-shell #conteudo :is(.a2-toolbar-title h1, .a2-heading h1, .chronicle-page-header h1) { color: #0a2a5c; font-size: 17px; font-weight: 800; letter-spacing: -.015em; }
+.erp-shell #conteudo :is(.a2-toolbar-title small, .a2-eyebrow) { color: #5a6678; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.erp-shell #conteudo :is(.a2-panel > .a2-panel-heading, .chronicle-widget > .chronicle-widget-header, .detail-card > :is(h2, h3):first-child) { border-left: 3px solid #1559c9; }
+.erp-shell #conteudo :is(.a2-panel-heading h2, .chronicle-widget-header h2) { color: #0a2a5c; font-size: 13px; font-weight: 800; }
+.erp-shell #conteudo .a2-panel-heading p { color: #5a6678; }
+.erp-shell #conteudo .a2-metric > div { color: #5a6678; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.erp-shell #conteudo .a2-metric > strong { color: #0a2a5c; font-size: 20px; font-weight: 800; }
+.erp-shell #conteudo .a2-metric { border-top: 3px solid transparent; }
+.erp-shell #conteudo .a2-metric:first-child { border-top-color: #1559c9; }
+.erp-shell #conteudo :is(.a2-table, table) thead th { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #334155; }
+.erp-shell #conteudo :is(.a2-field, .a2-filter-box label, .a2-filter-form label) { color: #334155; font-size: 11px; font-weight: 700; }
+.erp-shell #conteudo .a2-screen > * + * { margin-top: 0; }
+.erp-shell #conteudo :is(.a2-screen, .chronicle-page) { gap: 10px; }
+.erp-shell #conteudo :is(.a2-helptext, .a2-description) { color: #5a6678; }

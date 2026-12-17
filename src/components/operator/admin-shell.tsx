@@ -12,6 +12,7 @@ import type { NavCounts } from "@/lib/nav-counts";
 import { SETTINGS_SECTIONS, settingsHref } from "@/app/operador/configuracoes/sections";
 import { ErpModules, ErpStatus, OpenDocuments } from "@/components/erp/erp-chrome";
 import { FeedbackPop } from "@/components/erp/feedback-pop";
+import { ButtonColors } from "@/components/erp/button-colors";
 import { InlineModals } from "@/components/erp/inline-modals";
 
 export type AdminNavTab = { href: string; label: string; contextual?: boolean; more?: boolean; description?: string };
@@ -118,7 +119,7 @@ export function AdminShell({ children, groups, counts, roleLabel, notice, tools 
         {children}
       </main>
     </div>
-    <Suspense fallback={null}><FeedbackPop /></Suspense><InlineModals />
+    <Suspense fallback={null}><FeedbackPop /></Suspense><InlineModals /><ButtonColors />
     <ErpStatus trail={trail as string[]} company="CredCompras" user={roleLabel} area="Administração" />
   </div>;
 }

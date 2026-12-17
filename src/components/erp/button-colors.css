@@ -1,0 +1,42 @@
+/* ERP button palette by intent (docs/design/erp/padrao-botoes.md).
+   Main buttons are solid in the intent color; secondary ones keep the intent color as outline and tint.
+   The doubled id outranks the older per-panel button rules without !important. */
+:root {
+  --intent-approve: #1a7f45; --intent-approve-dark: #146637; --intent-approve-tint: #e3f4ea;
+  --intent-danger: #c0291f; --intent-danger-dark: #a5231a; --intent-danger-tint: #fde5e3;
+  --intent-pending: #b45309; --intent-pending-dark: #92400e; --intent-pending-tint: #fff1d6;
+  --intent-contact: #0e7490; --intent-contact-dark: #0b5e75; --intent-contact-tint: #e0f4f8;
+  --intent-assign: #6d28d9; --intent-assign-dark: #5b21b6; --intent-assign-tint: #efe7fd;
+  --intent-file: #334155; --intent-file-dark: #1e293b; --intent-file-tint: #eef2f7;
+  --intent-navigate: #1559c9; --intent-navigate-dark: #0d3f94; --intent-navigate-tint: #e6efff;
+}
+[data-intent="approve"] { --c: var(--intent-approve); --cd: var(--intent-approve-dark); --ct: var(--intent-approve-tint); }
+[data-intent="danger"] { --c: var(--intent-danger); --cd: var(--intent-danger-dark); --ct: var(--intent-danger-tint); }
+[data-intent="pending"] { --c: var(--intent-pending); --cd: var(--intent-pending-dark); --ct: var(--intent-pending-tint); }
+[data-intent="contact"] { --c: var(--intent-contact); --cd: var(--intent-contact-dark); --ct: var(--intent-contact-tint); }
+[data-intent="assign"] { --c: var(--intent-assign); --cd: var(--intent-assign-dark); --ct: var(--intent-assign-tint); }
+[data-intent="file"] { --c: var(--intent-file); --cd: var(--intent-file-dark); --ct: var(--intent-file-tint); }
+[data-intent="navigate"] { --c: var(--intent-navigate); --cd: var(--intent-navigate-dark); --ct: var(--intent-navigate-tint); }
+
+/* Solid: main buttons of an action intent. */
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente, .record-actions-dialog.record-actions-dialog) :is(.a2-button:not(.is-secondary, .is-quiet), .button-primary, .chronicle-button[data-primary], .capp-button:not(.is-secondary), .a2-tool.is-primary):is([data-intent="approve"], [data-intent="danger"], [data-intent="pending"], [data-intent="contact"], [data-intent="assign"]) {
+  border-color: var(--cd); color: #fff; background: var(--c); box-shadow: 0 1px 2px color-mix(in srgb, var(--c) 30%, transparent);
+}
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente, .record-actions-dialog.record-actions-dialog) :is(.a2-button:not(.is-secondary, .is-quiet), .button-primary, .chronicle-button[data-primary], .capp-button:not(.is-secondary), .a2-tool.is-primary):is([data-intent="approve"], [data-intent="danger"], [data-intent="pending"], [data-intent="contact"], [data-intent="assign"]):hover { background: var(--cd); }
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) .a2-tool.is-primary[data-intent] svg { color: #fff; }
+
+/* Outline: secondary buttons, menus and action-band tiles keep the intent color. */
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente, .record-actions-dialog.record-actions-dialog) :is(.a2-button.is-secondary, .a2-button.is-quiet, .button-secondary, .chronicle-button:not([data-primary]), .capp-button.is-secondary, .disclosure-button, summary.a2-button, .a2-tool:not(.is-primary, .is-disabled))[data-intent],
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) :is(.a2-button, .button-primary, .chronicle-button, .capp-button):is([data-intent="file"], [data-intent="navigate"]) {
+  border-color: var(--c); color: var(--c); background: #fff; font-weight: 600; box-shadow: none;
+}
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) .a2-tool:not(.is-primary, .is-disabled)[data-intent] { border-color: color-mix(in srgb, var(--c) 35%, #fff); background: var(--ct); }
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) .a2-tool:not(.is-primary, .is-disabled)[data-intent] svg { color: var(--c); }
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente, .record-actions-dialog.record-actions-dialog) :is(.a2-button.is-secondary, .a2-button.is-quiet, .button-secondary, .chronicle-button:not([data-primary]), .capp-button.is-secondary, .disclosure-button, summary.a2-button, .a2-tool:not(.is-primary, .is-disabled))[data-intent]:hover,
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) :is(.a2-button, .button-primary, .chronicle-button, .capp-button):is([data-intent="file"], [data-intent="navigate"]):hover { border-color: var(--cd); color: var(--cd); background: var(--ct); }
+
+/* Page-specific buttons (own classes): colored outline by intent. */
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) :is(button, a)[data-intent]:not(.a2-button, .a2-tool, .button-primary, .button-secondary, .chronicle-button, .capp-button, .disclosure-button) {
+  border: 1px solid var(--c); border-radius: 3px; color: var(--c); background: #fff; font-weight: 600;
+}
+:is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) :is(button, a)[data-intent]:not(.a2-button, .a2-tool, .button-primary, .button-secondary, .chronicle-button, .capp-button, .disclosure-button):hover { color: var(--cd); background: var(--ct); }
