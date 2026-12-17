@@ -27,3 +27,11 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp {
 /* Strong buttons on the phone apps too. */
 html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) .capp-button:not(.is-secondary, .capp-button-secondary) { border: 1px solid #1150b8; color: #fff; background: #1559c9; font-weight: 600; }
 html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) :is(.capp-button.is-secondary, .capp-button-secondary) { border: 1px solid #1559c9; color: #1559c9; background: #fff; font-weight: 600; }
+/* Street team app: main buttons, active chips and the bottom tabs follow the ERP blue instead of black. */
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) .ob-btn.is-dark { border: 1px solid #1150b8; color: #fff; background: #1559c9; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) .ob-btn.is-dark:hover { background: #1150b8; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) .ob-chip.is-on { border-color: #1559c9; color: #fff; background: #1559c9; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp .rua-tabs { border: 1px solid var(--c-line); border-radius: 6px; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp .rua-tabs a { border-radius: 4px; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp .rua-tabs a[aria-current="page"] { color: #fff; background: #1559c9; }
+.capp .capp-top .theme-picker option { color: #1b2433; background: #fff; }

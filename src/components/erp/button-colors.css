@@ -40,3 +40,6 @@
   border: 1px solid var(--c); border-radius: 3px; color: var(--c); background: #fff; font-weight: 600;
 }
 :is(#conteudo#conteudo, #conteudo-cliente#conteudo-cliente) :is(button, a)[data-intent]:not(.a2-button, .a2-tool, .button-primary, .button-secondary, .chronicle-button, .capp-button, .disclosure-button):hover { color: var(--cd); background: var(--ct); }
+
+/* Keyboard focus stays visible on every colored button. */
+[data-intent]:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }

@@ -4,11 +4,11 @@
 .admin-console.erp-shell {
   --admin-ink: #1b2433;
   --admin-muted: #5a6678;
-  --admin-line: #c9d1dc;
-  --admin-line-soft: #e3e8ef;
-  --admin-head: #eef2f7;
+  --admin-line: #d3dae4;
+  --admin-line-soft: #e9edf3;
+  --admin-head: #f5f7fa;
   --admin-surface: #fff;
-  --admin-canvas: #e9edf2;
+  --admin-canvas: #f2f4f8;
   --admin-accent: #1559c9;
   --admin-select: #d9e7ff;
   font-size: 12.5px;
@@ -20,18 +20,18 @@
 .erp-shell .erp-module:hover, .erp-shell .erp-module-menu[open] > .erp-module { background: #0d3473; }
 .erp-shell .erp-module[aria-current="page"] { color: #fff; background: #0d3473; box-shadow: inset 0 -3px 0 #4f93ff; }
 .erp-shell .erp-menu { top: 100%; border-radius: 0 0 4px 4px; }
-.erp-shell .erp-docs { align-items: flex-end; min-height: 32px; padding: 0 8px; gap: 2px; background: #d5dce6; border-bottom: 1px solid var(--admin-line); }
-.erp-shell .erp-doc { height: 26px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 5px 5px 0 0; color: var(--admin-muted); background: #c3ccd9; }
-.erp-shell .erp-doc:hover { background: #d0d8e4; }
+.erp-shell .erp-docs { align-items: flex-end; min-height: 32px; padding: 0 8px; gap: 2px; background: #e6ebf2; border-bottom: 1px solid var(--admin-line); }
+.erp-shell .erp-doc { height: 26px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 5px 5px 0 0; color: var(--admin-muted); background: #f0f3f7; }
+.erp-shell .erp-doc:hover { background: #f7f9fb; }
 .erp-shell .erp-doc[data-current] { color: var(--admin-ink); background: var(--admin-surface); }
 .erp-shell .erp-doc a { font-size: 12.5px; }
-.erp-shell .erp-status { height: 24px; color: var(--admin-muted); background: #dfe5ed; font-size: 11px; }
+.erp-shell .erp-status { height: 24px; color: var(--admin-muted); background: #eef2f7; font-size: 11px; }
 .erp-shell .erp-status > span { padding: 0 12px; }
 
 /* Sector tabs become folders */
 .erp-shell .admin-tabs-bar { background: var(--admin-head); border-bottom: 1px solid var(--admin-line); }
 .erp-shell .admin-tabs { min-height: 0; gap: 2px; padding: 6px 8px 0; border: 0; background: transparent; }
-.erp-shell .admin-tabs a { padding: 5px 12px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 4px 4px 0 0; color: var(--admin-muted); background: #dfe5ed; font-size: 12.5px; font-weight: 500; }
+.erp-shell .admin-tabs a { padding: 5px 12px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 4px 4px 0 0; color: var(--admin-muted); background: #eef2f7; font-size: 12.5px; font-weight: 500; }
 .erp-shell .admin-tabs a:hover { color: var(--admin-ink); border-color: var(--admin-line); }
 .erp-shell .admin-tabs a[aria-current="page"] { margin-bottom: -1px; color: var(--admin-ink); background: var(--admin-surface); font-weight: 600; }
 
@@ -67,7 +67,7 @@
 .erp-shell .a2-table { font-size: 12.5px; }
 .erp-shell .a2-table th, .erp-shell .a2-table td { padding: 5px 8px; border: 1px solid var(--admin-line-soft); }
 .erp-shell .a2-table thead th { border-color: var(--admin-line); color: var(--admin-ink); background: var(--admin-head); font-size: 11.5px; white-space: nowrap; }
-.erp-shell .a2-table tbody tr:nth-child(even) td { background: #f7f9fc; }
+.erp-shell .a2-table tbody tr:nth-child(even) td { background: #fafbfd; }
 .erp-shell .a2-table tbody tr:hover td { background: var(--admin-select); }
 .erp-shell .a2-table tfoot td { border-color: var(--admin-line); background: var(--admin-head); font-weight: 700; }
 .erp-shell .a2-table td small { margin-top: 1px; font-size: 11px; }
@@ -94,7 +94,7 @@
 .erp-shell #conteudo nav[class*="filter-links"] { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 8px 0; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; background: var(--admin-head); }
 .erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.admin-tabs, .admin-tabs-bar) > :is(a, button),
 .erp-shell #conteudo :is(nav, div)[class*="-views"] > :is(a, button),
-.erp-shell #conteudo nav[class*="filter-links"] > :is(a, button) { display: inline-flex; min-height: 0; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 3px 3px 0 0; color: var(--admin-muted); background: #dfe5ed; box-shadow: none; font-size: 12.5px; font-weight: 500; }
+.erp-shell #conteudo nav[class*="filter-links"] > :is(a, button) { display: inline-flex; min-height: 0; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 3px 3px 0 0; color: var(--admin-muted); background: #eef2f7; box-shadow: none; font-size: 12.5px; font-weight: 500; }
 .erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.admin-tabs, .admin-tabs-bar) > :is(a, button):is([aria-current], [aria-selected="true"], [aria-pressed="true"], .is-active, .active),
 .erp-shell #conteudo :is(nav, div)[class*="-views"] > :is(a, button):is([aria-current], [aria-selected="true"], [aria-pressed="true"], .is-active, .active),
 .erp-shell #conteudo nav[class*="filter-links"] > :is(a, button):is([aria-current], [aria-selected="true"], .is-active, .active) { margin-bottom: -1px; color: var(--admin-ink); background: var(--admin-surface); font-weight: 600; }
@@ -183,8 +183,8 @@
 
 /* Store: the top bar becomes the ERP module bar on desktop; phones keep the drawer, the title bar and the tab bar. */
 .store-shell.erp-shell {
-  --admin-ink: #1b2433; --admin-muted: #5a6678; --admin-line: #c9d1dc; --admin-line-soft: #e3e8ef; --admin-head: #eef2f7;
-  --admin-surface: #fff; --admin-canvas: #e9edf2; --admin-accent: #1559c9; --admin-select: #d9e7ff;
+  --admin-ink: #1b2433; --admin-muted: #5a6678; --admin-line: #d3dae4; --admin-line-soft: #e9edf3; --admin-head: #f5f7fa;
+  --admin-surface: #fff; --admin-canvas: #f2f4f8; --admin-accent: #1559c9; --admin-select: #d9e7ff;
 }
 .store-shell.erp-shell .erp-brand .brand-mark { width: 24px; height: 24px; color: #2f7bff; }
 @media (min-width: 851px) {
@@ -204,15 +204,23 @@
   .store-shell.erp-shell .erp-module svg { width: 15px; height: 15px; }
   .store-shell.erp-shell .erp-module-menu > summary::after { content: none; display: none; }
   .store-shell.erp-shell .erp-menu { top: 100%; border-radius: 0 0 4px 4px; }
-  .store-shell.erp-shell .erp-docs { align-items: flex-end; min-height: 32px; padding: 0 8px; gap: 2px; background: #d5dce6; border-bottom: 1px solid var(--admin-line); }
-  .store-shell.erp-shell .erp-doc { height: 26px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 5px 5px 0 0; background: #c3ccd9; }
+  .store-shell.erp-shell .erp-docs { align-items: flex-end; min-height: 32px; padding: 0 8px; gap: 2px; background: #e6ebf2; border-bottom: 1px solid var(--admin-line); }
+  .store-shell.erp-shell .erp-doc { height: 26px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 5px 5px 0 0; background: #f0f3f7; }
   .store-shell.erp-shell .erp-doc[data-current] { color: var(--admin-ink); background: #fff; }
-  .store-shell.erp-shell .erp-status { height: 24px; color: var(--admin-muted); background: #dfe5ed; font-size: 11px; }
+  .store-shell.erp-shell .erp-status { height: 24px; color: var(--admin-muted); background: #eef2f7; font-size: 11px; }
   .store-shell.erp-shell .store-help-fab { bottom: 34px; }
 }
 @media (max-width: 850px) {
   .store-shell.erp-shell :is(.erp-brand, .erp-modules, .erp-docs, .erp-status) { display: none; }
 }
+/* 1281-1700 px: modules lose their icons and the search narrows, so the bar never overlaps itself. */
+@media (max-width: 1700px) and (min-width: 851px) {
+  .store-shell.erp-shell .erp-module { gap: 4px; padding: 0 8px; font-size: 12.5px; }
+  .store-shell.erp-shell .erp-module > svg:first-child { display: none; }
+  .store-shell.erp-shell .topbar :is(.store-topbar-search, .topbar-search) { flex: 0 1 190px; width: auto; min-width: 110px; }
+  .store-shell.erp-shell .topbar-actions { gap: 4px; }
+}
+@media (max-width: 1400px) and (min-width: 1281px) { .store-shell.erp-shell .erp-module { padding: 0 6px; } .store-shell.erp-shell .topbar :is(.store-topbar-search, .topbar-search) { flex-basis: 140px; } }
 @media (max-width: 1280px) and (min-width: 851px) { .store-shell.erp-shell .erp-module > span:not(.admin-count, [class*="count"]) { display: none; } }
 
 /* Store content: same dense ERP boxes, grids and controls (desktop and phone). */
@@ -235,14 +243,14 @@
 .store-shell.erp-shell #conteudo table { font-size: 12.5px; border-collapse: collapse; }
 .store-shell.erp-shell #conteudo table :is(th, td) { padding: 5px 8px; border: 1px solid var(--admin-line-soft); }
 .store-shell.erp-shell #conteudo table thead th { border-color: var(--admin-line); color: var(--admin-ink); background: var(--admin-head); font-size: 11.5px; white-space: nowrap; }
-.store-shell.erp-shell #conteudo table tbody tr:nth-child(even) td { background: #f7f9fc; }
+.store-shell.erp-shell #conteudo table tbody tr:nth-child(even) td { background: #fafbfd; }
 .store-shell.erp-shell #conteudo table tbody tr:hover td { background: var(--admin-select); }
 .store-shell.erp-shell #conteudo .status-pill { border-radius: 3px; font-weight: 700; }
 .store-shell.erp-shell #conteudo .info-banner { border-radius: 3px; }
 .store-shell.erp-shell #conteudo :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]), select) { min-height: 28px; height: auto; padding-block: 3px; border-color: var(--admin-line); border-radius: 3px; font-size: 12.5px; }
 .store-shell.erp-shell #conteudo textarea { border-color: var(--admin-line); border-radius: 3px; }
 .store-shell.erp-shell #conteudo .module-tabs { gap: 2px; margin: 0; padding: 6px 8px 0; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; background: var(--admin-head); }
-.store-shell.erp-shell #conteudo .module-tabs a { padding: 4px 12px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 3px 3px 0 0; color: var(--admin-muted); background: #dfe5ed; font-size: 12.5px; }
+.store-shell.erp-shell #conteudo .module-tabs a { padding: 4px 12px; border: 1px solid var(--admin-line); border-bottom: 0; border-radius: 3px 3px 0 0; color: var(--admin-muted); background: #eef2f7; font-size: 12.5px; }
 .store-shell.erp-shell #conteudo .module-tabs a[aria-current="page"] { margin-bottom: -1px; color: var(--admin-ink); background: #fff; font-weight: 600; }
 .store-shell.erp-shell #conteudo :is(nav, div)[class*="-tabs"]:not(.module-tabs) { gap: 2px; padding: 6px 8px 0; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; background: var(--admin-head); }
 
@@ -284,7 +292,7 @@
 /* Queue rows read as grid lines. */
 .erp-shell .a2-record-list { border: 1px solid var(--admin-line); border-radius: 3px; }
 .erp-shell .a2-queue-row { gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--admin-line-soft); }
-.erp-shell .a2-queue-row:nth-child(even) { background: #f7f9fc; }
+.erp-shell .a2-queue-row:nth-child(even) { background: #fafbfd; }
 .erp-shell .a2-queue-row:hover { background: var(--admin-select); }
 .erp-shell .a2-queue-row.is-waiting { border-left-width: 3px; }
 .erp-shell .credit-queue-page { gap: 8px; }
@@ -362,7 +370,7 @@
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) { display: grid; gap: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 3px; list-style: none; background: var(--admin-surface); }
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li { margin: 0; border: 0; border-bottom: 1px solid var(--admin-line-soft); border-radius: 0; box-shadow: none; }
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:last-child { border-bottom: 0; }
-.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:nth-child(even) { background: #f7f9fc; }
+.erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:nth-child(even) { background: #fafbfd; }
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) > li:hover { background: var(--admin-select); }
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "]) > li > :is(a, div, article) { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .erp-shell #conteudo [class*="tabs"] { scrollbar-width: none; }
@@ -448,3 +456,6 @@
 .store-shell.erp-shell #conteudo .request-sections > a { margin-bottom: -1px; padding: 5px 14px; border: 1px solid #b9cff5; border-bottom: 0; border-radius: 4px 4px 0 0; color: #1150b8; background: #e6efff; font-size: 12.5px; font-weight: 700; text-decoration: none; }
 .store-shell.erp-shell #conteudo .request-sections > a:is([aria-current], .is-active, :target) { border-color: #1150b8; color: #fff; background: #1559c9; }
 .store-shell.erp-shell #conteudo .request-sections > a:hover { background: #d3e3ff; }
+
+/* ERP figures use the interface font with aligned digits, not a code font. */
+:is(.store-shell, .admin-console).erp-shell :is(.chronicle-page, .units-main) { --chronicle-mono: Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
