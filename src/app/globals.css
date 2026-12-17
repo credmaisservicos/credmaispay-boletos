@@ -1751,9 +1751,9 @@ html[data-theme="dark"] :is(.info-banner) { background: #212121; color: #dfdfdf;
 html[data-theme="dark"] .capp-hero { box-shadow: none; }
 html[data-theme="dark"] :is(.capp-logo-small, .mobile-brand img, .sidebar-brand img) { padding: 5px; border-radius: 8px; background: #fff; filter: none; }
 
-html[data-theme="contrast"] :is(.detail-card, .panel, .metric-card, .capp-card, .capp-row, .capp-pay, .button-secondary, input, select, textarea, .filter-chip):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .store-shell .theme-picker > select)) { border: 2px solid #000 !important; color: #000; }
+html[data-theme="contrast"] :is(.detail-card, .panel, .metric-card, .capp-card, .capp-row, .capp-pay, .button-secondary, input, select, textarea, .filter-chip):not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .erp-bar .admin-global-search > input, .store-shell .theme-picker > select)) { border: 2px solid #000 !important; color: #000; }
 html[data-theme="contrast"] :is(a, .table-link) { text-decoration: underline; }
-html[data-theme="contrast"] :focus-visible:not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .store-shell .theme-picker > select)) { outline: 3px solid #ff8c00 !important; outline-offset: 2px; }
+html[data-theme="contrast"] :focus-visible:not(:where(:is(.store-shell, .units-page) :is(.lt-search, .store-topbar-search, .command-palette-field) > input, .erp-bar .admin-global-search > input, .store-shell .theme-picker > select)) { outline: 3px solid #ff8c00 !important; outline-offset: 2px; }
 html[data-theme="contrast"] .capp-hero { background: #000; color: #fff; }
 
 /* ---------- Wave 3 ---------- */
