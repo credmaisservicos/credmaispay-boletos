@@ -117,10 +117,13 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   const notices = [
     dueSetup && <div key="setup" className="form-error" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline action-control">Pagar agora</Link></div>,
     !dueSetup && dueFees.length > 0 && <div key="fees" className="form-error" role="alert"><span className="inline-flex" aria-hidden><Receipt size={18} /></span><span className="grid gap-1"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="chronicle-button">Pagar com Pix</Link></div>,
+  ];
+
+  const updates = [
     seesMoney && payoutInReview > 0 && <Link key="payout-review" href="/loja/repasses?filtro=revisao" className="info-banner">{formatCents(payoutInReview)} em recebimentos precisam de revisão. <strong>Abrir recebimentos</strong></Link>,
     canRead && Boolean(newForms) && <Link key="forms" href="/loja/fichas" className="info-banner">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`} aguardando atendimento. <strong>Abrir fichas</strong></Link>,
     !summaryUnavailable && lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner">{lateSales} venda(s) com parcela em atraso. A CredCompras está cobrando; se o cliente procurar a loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
-  ];
+  ].filter(Boolean);
 
   const caption = "As 5 solicitações mais recentes, conforme seu perfil";
 
@@ -141,6 +144,10 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <div><button className="chronicle-button" data-primary type="submit">Li e aceito</button></div>
       </form>}
       {notices}
+      {updates.length > 0 && <Widget className="overview-updates" aria-label="Avisos">
+        <WidgetHeader title="Avisos" />
+        <ul>{updates.map((item) => item && <li key={item.key}>{item}</li>)}</ul>
+      </Widget>}
     </div>
 
     <div className="overview-main">
