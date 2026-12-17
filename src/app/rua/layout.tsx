@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { CredComprasIdentity } from "@/components/credcompras-identity";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { LogOut, UserRound } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
@@ -14,6 +14,7 @@ import "@/styles/operator-motion.css";
 import "./rua.css";
 import "@/styles/shadcn.css";
 import "@/styles/erp-mobile.css";
+import { FeedbackPop } from "@/components/erp/feedback-pop";
 
 export const metadata: Metadata = { title: "Equipe de rua · CredCompras", robots: { index: false, follow: false } };
 export const viewport: Viewport = { themeColor: "#0a0a0a" };
@@ -30,6 +31,7 @@ export default async function FieldLayout({ children }: { children: ReactNode })
       <div className="capp-top-actions"><ThemeToggle className="capp-link-button" /><Link href="/rua/conta" className="capp-link-button" aria-label="Minha conta"><UserRound size={18} aria-hidden /></Link><form action={signOut}><button type="submit" className="capp-link-button" aria-label="Sair"><LogOut size={18} /></button></form></div>
     </header>
     <main id="conteudo" className="capp-main" tabIndex={-1}>{children}</main>
+    <Suspense fallback={null}><FeedbackPop /></Suspense>
     <FieldModuleNav />
   </div>;
 }

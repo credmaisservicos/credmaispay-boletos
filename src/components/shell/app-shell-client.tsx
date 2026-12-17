@@ -5,7 +5,7 @@ import { addRecent, allowedVisit, readNavigationPreferences } from "@/lib/ui/nav
 import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { CircleHelp, LogOut, Menu, Pin, Search, X, UserRound, LayoutGrid } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { CredComprasIdentity } from "@/components/credcompras-identity";
@@ -17,6 +17,7 @@ import { NavigationCount } from "@/components/shell/navigation-count";
 import type { NavCounts } from "@/lib/nav-counts";
 import { clearSettingsDrafts } from "@/lib/operator/settings-drafts";
 import { ErpModules, ErpStatus, OpenDocuments } from "@/components/erp/erp-chrome";
+import { FeedbackPop } from "@/components/erp/feedback-pop";
 
 /** Monochrome CredCompras mark (the "C+" of the logo), drawn in the current text color. */
 function BrandMark() {
@@ -253,6 +254,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
           {area === "store" && !blocked && currentGroup !== helpGroup && <Link href={storeHelpHref} className="store-help-fab" aria-label="Ajuda"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
           {storeTour}
         </main>
+        <Suspense fallback={null}><FeedbackPop /></Suspense>
         {erp && <ErpStatus trail={erpTrail} company={storeName ?? "Loja"} user={roleLabel} area="Loja" />}
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>

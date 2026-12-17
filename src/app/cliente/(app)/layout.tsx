@@ -24,6 +24,7 @@ import "@/styles/cliente-home.css";
 import "./customer-finance.css";
 import "@/styles/shadcn.css";
 import "@/styles/erp-mobile.css";
+import { FeedbackPop } from "@/components/erp/feedback-pop";
 
 export const metadata: Metadata = {
   title: "Minha conta · CredCompras", manifest: "/cliente/manifest.webmanifest", robots: { index: false, follow: false },
@@ -69,6 +70,7 @@ export default async function CustomerAppLayout({ children }: { children: ReactN
       <ConnectionNotice className="capp-toast is-bad capp-offline" message="Sem conexão com a internet. Os valores podem estar desatualizados e pagamentos feitos agora só aparecem quando a conexão voltar." />
       <OfflineCodeScope marker={demo ? undefined : jar.get(CUSTOMER_OFFLINE_COOKIE)?.value}>{children}</OfflineCodeScope>
     </main>
+    <Suspense fallback={null}><FeedbackPop rootId="conteudo-cliente" /></Suspense>
     <CustomerNav notice={notice} />
   </div>;
 }

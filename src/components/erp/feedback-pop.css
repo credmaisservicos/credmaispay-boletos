@@ -1,0 +1,36 @@
+/* Result pops: confirmation, refusal/error, attention and information, with an animated icon and a countdown bar. */
+.feedback-pop { position: fixed; z-index: 1000; top: 56px; left: 50%; display: grid; width: min(440px, calc(100vw - 24px)); gap: 8px; transform: translateX(-50%); pointer-events: none; }
+.feedback-pop-card { --tone: #1559c9; --tone-soft: #e6efff; position: relative; display: flex; align-items: flex-start; gap: 12px; overflow: hidden; padding: 12px 40px 14px 12px; border: 1px solid var(--tone); border-left-width: 5px; border-radius: 6px; color: #1b2433; background: #fff; box-shadow: 0 12px 32px rgb(10 42 92 / 22%); font: 13px/1.45 Inter, "Segoe UI", system-ui, sans-serif; pointer-events: auto; animation: feedback-pop-in .38s cubic-bezier(.2, 1.4, .4, 1) both; }
+.feedback-pop-card.is-success { --tone: #1a7f45; --tone-soft: #e3f4ea; }
+.feedback-pop-card.is-danger { --tone: #c0291f; --tone-soft: #fde5e3; animation: feedback-pop-in .38s cubic-bezier(.2, 1.4, .4, 1) both, feedback-pop-shake .42s .38s ease-in-out; }
+.feedback-pop-card.is-warning { --tone: #b26a00; --tone-soft: #fff1d6; }
+.feedback-pop-icon { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 50%; color: #fff; background: var(--tone); box-shadow: 0 0 0 0 var(--tone); animation: feedback-pop-ring 1.2s .2s ease-out; }
+.feedback-pop-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; stroke-dashoffset: 30; animation: feedback-pop-draw .45s .25s ease-out forwards; }
+.is-warning .feedback-pop-icon { animation: feedback-pop-pulse 1s .2s ease-in-out 2; }
+.feedback-pop-text { display: grid; min-width: 0; gap: 2px; }
+.feedback-pop-text strong { color: var(--tone); font-size: 14px; }
+.feedback-pop-text span { overflow-wrap: anywhere; }
+.feedback-pop-close { position: absolute; top: 6px; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 4px; color: #5a6678; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; }
+.feedback-pop-close:hover, .feedback-pop-close:focus-visible { color: #1b2433; background: var(--tone-soft); outline: none; }
+.feedback-pop-timer { position: absolute; bottom: 0; left: 0; height: 3px; width: 100%; background: var(--tone); transform-origin: left; animation: feedback-pop-timer linear forwards; }
+.feedback-pop-card:hover .feedback-pop-timer { animation-play-state: paused; }
+
+@keyframes feedback-pop-in { from { opacity: 0; transform: translateY(-14px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes feedback-pop-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@keyframes feedback-pop-draw { to { stroke-dashoffset: 0; } }
+@keyframes feedback-pop-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 55%, transparent); } to { box-shadow: 0 0 0 14px transparent; } }
+@keyframes feedback-pop-pulse { 50% { transform: scale(1.15); } }
+@keyframes feedback-pop-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Confirmation dialogs open with a zoom over a dimmed page; danger ones carry a red band. */
+dialog[open]:is(.record-actions-dialog, .modal-action-dialog, [class*="dialog"]) { animation: feedback-dialog-in .28s cubic-bezier(.2, 1.3, .4, 1) both; }
+dialog[open]:is(.record-actions-dialog, .modal-action-dialog, [class*="dialog"])::backdrop { background: rgb(10 26 56 / 45%); animation: feedback-backdrop-in .2s ease-out both; }
+details[open].a2-confirm-action > form { animation: feedback-dialog-in .24s ease-out both; border-top: 3px solid #c0291f; }
+@keyframes feedback-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes feedback-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .feedback-pop-card, .feedback-pop-icon, .feedback-pop-icon svg, dialog[open], dialog[open]::backdrop, details[open].a2-confirm-action > form { animation: none; }
+  .feedback-pop-icon svg { stroke-dashoffset: 0; }
+  .feedback-pop-timer { display: none; }
+}
