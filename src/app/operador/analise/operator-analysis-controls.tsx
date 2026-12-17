@@ -17,7 +17,7 @@ export function OperatorAnalysisControls({ nextHref, canDecide }: { nextHref: st
         const radio = document.querySelector<HTMLInputElement>(`.a2-decision-options input[name="action"][value="${CHOICES[key]}"]`);
         if (radio) { radio.click(); event.preventDefault(); requestAnimationFrame(() => document.querySelector<HTMLElement>(".a2-decision-form textarea[name=reason]")?.focus()); }
       } else if (key === "n" && nextHref) { event.preventDefault(); router.push(nextHref); }
-      else if (key === "d") { const tab = document.querySelector<HTMLButtonElement>(".a2-doc-tabs button[aria-selected=true]") ?? document.querySelector<HTMLButtonElement>(".a2-doc-tabs button"); if (tab) { event.preventDefault(); tab.focus(); } }
+      else if (key === "d") { const picker = document.querySelector<HTMLSelectElement>(".a2-doc-select select"); if (picker) { event.preventDefault(); picker.focus(); } }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
