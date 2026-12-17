@@ -11,7 +11,7 @@ import { AdminRealtime } from "@/components/operator/admin-realtime";
 import type { NavCounts } from "@/lib/nav-counts";
 import { SETTINGS_SECTIONS, settingsHref } from "@/app/operador/configuracoes/sections";
 
-export type AdminNavTab = { href: string; label: string; contextual?: boolean; description?: string };
+export type AdminNavTab = { href: string; label: string; contextual?: boolean; more?: boolean; description?: string };
 export type AdminNavGroup = { label: string; collapsible?: boolean; tools?: boolean; items: { href: string; label: string; icon: ReactNode; tabs: AdminNavTab[] }[] };
 
 function matchesPath(pathname: string, href: string) {
@@ -63,7 +63,9 @@ export function AdminShell({ children, groups, counts, roleLabel, notice, tools 
   const mobileNavigation = useRef<HTMLDialogElement>(null);
   const routes = groups.flatMap((group) => group.items.flatMap((item) => item.tabs.map((tab) => ({ group, item, tab }))));
   const current = routes.filter(({ tab }) => matchesPath(pathname, tab.href)).sort((a, b) => b.tab.href.length - a.tab.href.length)[0];
-  const tabs = current?.item.tabs.filter((tab) => !tab.contextual || tab.href === pathname) ?? [];
+  const open = (tab: AdminNavTab) => tab.href === pathname;
+  const tabs = current?.item.tabs.filter((tab) => (!tab.contextual && !tab.more) || open(tab)) ?? [];
+  const moreTabs = current?.item.tabs.filter((tab) => tab.more && !open(tab)) ?? [];
   const settingsSection = pathname.startsWith("/operador/configuracoes/");
   const setting = settingsSection ? SETTINGS_SECTIONS.filter((section) => matchesPath(pathname, settingsHref(section.slug))).sort((a, b) => b.slug.length - a.slug.length)[0] : undefined;
 
@@ -98,7 +100,13 @@ export function AdminShell({ children, groups, counts, roleLabel, notice, tools 
         </div>
       </header>
       {notice && <div className="admin-notice" role="status">{notice}</div>}
-      {tabs.length > 1 && !pathname.startsWith("/operador/configuracoes") && <nav className="admin-tabs" aria-label={current?.item.label}>{tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={pathname === tab.href ? "page" : undefined}>{tab.label}</Link>)}</nav>}
+      {tabs.length + moreTabs.length > 1 && !pathname.startsWith("/operador/configuracoes") && <div className="admin-tabs-bar">
+        <nav className="admin-tabs" aria-label={current?.item.label}>{tabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={pathname === tab.href ? "page" : undefined}>{tab.label}</Link>)}</nav>
+        {moreTabs.length > 0 && <details className="admin-tabs-more" key={pathname}>
+          <summary>Mais <ChevronDown size={14} aria-hidden="true" /></summary>
+          <div>{moreTabs.map((tab) => <Link key={tab.href} href={tab.href}>{tab.label}{tab.description && <small>{tab.description}</small>}</Link>)}</div>
+        </details>}
+      </div>}
       <main id="conteudo" className={`admin-content${settingsSection ? " is-settings" : ""}`} tabIndex={-1}>
         {children}
       </main>

@@ -16,7 +16,7 @@ A organização passa a seguir o ciclo de vida do crédito usado por financeiras
 4. **Decisão de crédito humana.** A IA e as regras só sugerem. A aprovação automática de casos fáceis continua desligada por padrão e só o administrador liga (regra do projeto).
 5. **Política versionada.** Política de crédito e régua de cobrança são configurações com versão, vigência e auditoria.
 6. **O sistema faz o repetitivo.** Lembretes, conciliação e avisos são automáticos; as pessoas tratam as exceções.
-7. **Esconder não é apagar.** Funções sem operação saem do menu e podem ser religadas em Configurações › Funções em teste. Rotas e dados continuam.
+7. **Esconder não é apagar.** Funções sem operação saem do dia a dia e ficam em Ajustes › Funções em espera, só para o administrador. Rotas e dados continuam.
 
 ## 3. Setores
 
@@ -95,7 +95,7 @@ Segregação obrigatória:
 
 ## 8. Mapa das telas — painel da administração
 
-Legenda: **Aba** = na faixa principal do setor; **Mais** = no menu "Mais" do setor; **Escondida** = fora do menu, religável em Funções em teste; **Juntar** = vira filtro ou parte de outra tela numa fase posterior. Uso = registros em produção em 17/12/2026.
+Legenda: **Aba** = na faixa principal do setor; **Mais** = no menu "Mais" do setor; **Escondida** = em Ajustes › Funções em espera (só administrador); **Juntar** = vira filtro ou parte de outra tela numa fase posterior. Uso = registros em produção em 17/12/2026.
 
 | Rota | Setor | Posição | Uso / observação |
 |---|---|---|---|
@@ -199,7 +199,7 @@ Perfis: **vendedor** (balcão), **caixa** (recebimentos e movimento do dia), **g
 | Fase | Entrega | Critério de conclusão |
 |---|---|---|
 | 0 | Este documento | Itens [a confirmar] respondidos |
-| 1 | Menu por setor, menu "Mais", funções sem uso escondidas, mesas de Formalização e Comercial | Cada setor com no máximo 4 abas visíveis; comparação visual sem regressão |
+| 1 | Menu por setor, menu "Mais", funções sem uso escondidas, mesas de Formalização e Comercial | Cada setor com no máximo 4 abas visíveis; comparação visual sem regressão. **Concluída em 17/12/2026** (grupos Mesa, Originação, Carteira, Relacionamento, Controle e Ajustes) |
 | 2 | Setor + nível, alçadas e segregação | Testes SQL de acesso por setor; papéis atuais convertidos sem perda |
 | 3 | Casos, transferência, promessas, indicadores | Toda fila mostra dono e prazo |
 | 4 | Política versionada e 2ª instância | Mudança de política exige duas pessoas e fica auditada |
