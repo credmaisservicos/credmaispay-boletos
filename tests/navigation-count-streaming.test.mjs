@@ -290,7 +290,7 @@ test("relatórios ocasionais ficam no menu Mais da Diretoria", () => {
   const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
   const tabs = operatorNavigation("admin").flatMap((group) => group.items).find((item) => item.label === "Diretoria").tabs;
   assert.equal(tabs.find((tab) => tab.href === "/operador/relatorios/montar")?.more, true);
-  assert.deepEqual(tabs.filter((tab) => !tab.more).map((tab) => tab.href), ["/operador/painel", "/operador/indicadores", "/operador/relatorios"]);
+  assert.deepEqual(tabs.filter((tab) => !tab.more).map((tab) => tab.href), ["/operador/painel", "/operador/indicadores", "/operador/indicadores/risco", "/operador/relatorios"]);
 });
 
 test("a administração das lojas abre o menu só para responsáveis com a rede confirmada", () => {
