@@ -16,6 +16,7 @@ import { CommandPalette, type PaletteEntry } from "@/components/shell/command-pa
 import { NavigationCount } from "@/components/shell/navigation-count";
 import type { NavCounts } from "@/lib/nav-counts";
 import { clearSettingsDrafts } from "@/lib/operator/settings-drafts";
+import { ErpModules, ErpStatus, OpenDocuments } from "@/components/erp/erp-chrome";
 
 /** Monochrome CredCompras mark (the "C+" of the logo), drawn in the current text color. */
 function BrandMark() {
@@ -175,7 +176,17 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
       ?? (pathname.startsWith("/operador/configuracoes") ? "Configurações" : pathname.startsWith("/operador/cpf/") ? "Ficha do cliente" : pathname.startsWith("/operador/renegociacoes/") ? "Renegociação" : undefined)
       ?? current?.tab.label ?? current?.item.label ?? (area === "operator" ? "Painel do operador" : storeName ?? "Área da loja");
 
-  return <div className={`dashboard-shell${area === "store" ? " store-shell" : area === "operator" ? " operator-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
+  // Desktop store: ERP module bar in the top bar, open screens and a status bar; phones keep the drawer and the tab bar.
+  const erp = area === "store" && !blocked;
+  // ERP modules: the daily entries stay direct links, except the sales screens, which share one "Vendas" menu.
+  const SALES = ["/loja/solicitacoes", "/loja/fichas", "/loja/pre-aprovados"];
+  const erpGroups = routeGroups.flatMap((group) => group.label !== "Dia a dia" ? [group]
+    : group.items.flatMap((item, index) => SALES.includes(item.href)
+      ? (group.items.findIndex((entry) => SALES.includes(entry.href)) === index ? [{ label: "Vendas", items: group.items.filter((entry) => SALES.includes(entry.href)) }] : [])
+      : [{ label: item.label, items: [item] }]));
+  const erpTrail = [erpGroups.find((group) => current && group.items.includes(current.item))?.label ?? currentGroup?.label, current?.item.label, current?.tab.label].filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index);
+
+  return <div className={`dashboard-shell${area === "store" ? " store-shell" : area === "operator" ? " operator-shell" : ""}${erp ? " erp-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
     <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">
@@ -223,10 +234,13 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
         <header className="topbar">
           <button type="button" className="mobile-menu-button" aria-label="Abrir menu" aria-controls="app-navigation" aria-expanded={menuOpen} onClick={openMenu}><Menu size={22} /></button>
           {area === "operator" && <Link href={homeHref} className="mobile-brand" aria-label="CredCompras, início"><BrandMark /><span className="brand-word" aria-hidden="true">cred<b>mais</b>pay</span></Link>}
+          {erp && <Link href={homeHref} className="erp-brand" aria-label="CredCompras, início"><BrandMark /><span>CredCompras</span></Link>}
+          {erp && <ErpModules groups={erpGroups} pathname={pathname} root="/loja" badge={(paths) => badge(...paths)} />}
           <div className="topbar-brand"><span className="topbar-caption">{area === "store" ? "CredCompras" : "CredCompras"}</span><span className="topbar-divider" /><strong suppressHydrationWarning>{title}</strong>{area === "store" && storeName && <span className="topbar-context" title={storeName}>{storeName}</span>}</div>
           <div className="topbar-actions">{topbarTools}
             {area === "store" && !blocked && <SearchForm to="/loja/busca" role="search" className="topbar-search store-topbar-search"><Search size={14} aria-hidden /><label className="screen-reader-only" htmlFor="store-search">Buscar cliente, protocolo ou venda</label><input ref={storeSearchRef} id="store-search" name="q" type="search" placeholder="Cliente, protocolo ou venda" minLength={2} maxLength={100} /></SearchForm>}{paletteEntries.length > 0 && <CommandPalette entries={paletteEntries} pinned={pinnedEntries} recent={recentEntries} onTogglePin={key ? togglePin : undefined} area={area} />}<RealtimeRefresh area={area} storeId={realtimeStoreId} />{area === "store" && <Link href="/loja/conta" className="store-account-button" aria-label="Minha conta"><UserRound size={20} /></Link>}<form action={signOut} onSubmit={clearSettingsDrafts} className="topbar-signout"><button className="button-secondary" type="submit"><LogOut size={14} /> Sair</button></form></div>
         </header>
+        {erp && <OpenDocuments pathname={pathname} fallbackLabel={title} storageKey="cc-store-open-documents" />}
         {notice && <p className="platform-notice" role="status">{notice}</p>}
         <main id="conteudo" tabIndex={-1}>
           {!settings && current && visibleTabs.length > 1 && (area === "store" ? pathname === current.tab.href : !pathname.startsWith("/operador/configuracoes")) && <>
@@ -239,6 +253,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
           {area === "store" && !blocked && currentGroup !== helpGroup && <Link href={storeHelpHref} className="store-help-fab" aria-label="Ajuda"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}
           {storeTour}
         </main>
+        {erp && <ErpStatus trail={erpTrail} company={storeName ?? "Loja"} user={roleLabel} area="Loja" />}
       </div>
       {tabs.length > 0 && <nav className="mobile-tabbar" aria-label="Atalhos" inert={mobileViewport && menuOpen} style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
         {tabs.map((item) => {
