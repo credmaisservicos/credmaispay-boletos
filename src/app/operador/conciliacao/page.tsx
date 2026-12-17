@@ -6,7 +6,7 @@ import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, RECONCILIATION_KIND_KEYS, isAsaasRefund, isReconciliationKind, outcomeLabel, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import type { Database } from "@/lib/supabase/database.types";
-import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { OperatorReconciliationActions, OperatorRecoverStuckPayout, OperatorReopenReview, OperatorUncertainChargeActions } from "./operator-reconciliation-actions";
 import type { RefundApproval } from "./operator-reconciliation-types";
 import "./operator-reconciliation.css";
@@ -110,10 +110,15 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const historyHref = (next = 1) => `/operador/conciliacao?${new URLSearchParams({ historico: "1", ...Object.fromEntries(Object.entries(historyFilters).filter(([, value]) => value)), ...(next > 1 ? { pagina: String(next) } : {}) })}`;
   const requestedAlert = !history && typeof params.alerta === "string" ? params.alerta : "";
   const requestedPage = typeof params.pagina === "string" && /^\d{1,7}$/.test(params.pagina) ? Math.max(1, Math.min(1000000, Number(params.pagina))) : 1;
-  const [{ data: summary, error: summaryError }, { data, error }] = await Promise.all([
+  const expenseMonth = `${todayInBrazil().slice(0, 7)}-01`;
+  const [{ data: summary, error: summaryError }, { data, error }, expensesResult] = await Promise.all([
     history ? Promise.resolve({ data: null, error: null }) : client.rpc("operator_reconciliation_summary"),
     history ? Promise.resolve({ data: null, error: null }) : client.rpc("operator_reconciliation_page", { p_kind: kind, p_page: requestedPage }),
+    canFinance && !history
+      ? client.from("operator_expenses").select("id,description,amount_cents,status").eq("competence", expenseMonth).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(5)
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  const expenses = (expensesResult.data ?? []) as { id: string; description: string; amount_cents: number; status: string }[];
   const totals = new Map(((summary ?? []) as { kind: string; item_count: number; amount_cents: number }[]).map((row) => [row.kind, { count: Number(row.item_count), amount: Number(row.amount_cents) }]));
   const open = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.count ?? 0), 0);
   const result = data as { items: ReconciliationRow[]; count: number; page: number; page_size: number } | null;
@@ -236,6 +241,9 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       {!historyError && historyCount !== null && <AdminPagination page={page} count={historyCount} pageSize={HISTORY_PAGE_SIZE} href={historyHref} label="Páginas do histórico" />}
     </AdminPanel> : <>
       <AdminMetrics><AdminMetric label="Exceções abertas" value={summaryError ? "—" : open} hint="Todos os tipos" /><AdminMetric label="Valor identificado" value={summaryError ? "—" : formatCents(totalCents)} hint="Somente eventos com valor conhecido" /><AdminMetric label="Neste filtro" value={unavailable ? "—" : result?.count ?? 0} hint={kind ? RECONCILIATION_KINDS[kind].label : "Todos os tipos"} /></AdminMetrics>
+      {canFinance && <AdminPanel title="Despesas administrativas" description="Lançamentos do mês; não fazem parte da fila de conciliação." actions={<Link className="a2-button" href="/operador/custos">Ver despesas</Link>}>
+        {expensesResult.error ? <AdminAlert tone="warning">Não foi possível carregar as despesas deste mês.</AdminAlert> : expenses.length === 0 ? <AdminEmpty title="Nenhuma despesa neste mês" /> : <AdminTable label="Despesas administrativas do mês"><thead><tr><th>Descrição</th><th>Situação</th><th>Valor</th></tr></thead><tbody>{expenses.map((expense) => <tr key={expense.id}><td>{expense.description}</td><td><AdminBadge tone={expense.status === "paid" ? "success" : expense.status === "planned" ? "warning" : "neutral"}>{expense.status === "paid" ? "Paga" : expense.status === "planned" ? "Prevista" : "Cancelada"}</AdminBadge></td><td>{formatCents(Number(expense.amount_cents))}</td></tr>)}</tbody></AdminTable>}
+      </AdminPanel>}
       <AdminPanel title="Fila de conferência" description={!unavailable && result ? result.count + " ocorrência(s)" + (!summaryError && !kind && open > 0 ? " · " + formatCents(totalCents) + " identificados" : "") : "Os itens de maior risco aparecem primeiro."}>
         <form id="cc-inbox-title" className="a2-recon-kind-filter" action="/operador/conciliacao" method="get"><label className="a2-field"><span>Tipo de exceção</span><select name="tipo" defaultValue={kind ?? ""}><option value="">Todos os tipos{!summaryError && " (" + open + ")"}</option>{RECONCILIATION_KIND_KEYS.map((key) => <option key={key} value={key}>{ALERT_LABELS[key] ?? RECONCILIATION_KINDS[key].label}{!summaryError && " (" + (totals.get(key)?.count ?? 0) + ")"}</option>)}</select></label><button className="a2-button is-primary" type="submit">Aplicar</button></form>
         {kind && <p className="a2-recon-note">{RECONCILIATION_KINDS[kind].help}</p>}
