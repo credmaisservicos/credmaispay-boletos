@@ -1,4 +1,4 @@
-.orr-page { display: grid; gap: 16px; width: min(100%, 1320px); margin-inline: auto; padding: 24px clamp(16px, 3vw, 36px) 40px; }
+.orr-page { display: grid; gap: 16px; width: 100%; }
 .orr-status { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .orr-status > a { color: var(--a2-accent, #2456d3); font-size: 13px; }
 .orr-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(330px, .8fr); align-items: start; gap: 16px; }
@@ -22,4 +22,4 @@
 .orr-confirm { display: flex; align-items: flex-start; gap: 9px; color: var(--a2-muted, #56606c); font-size: 12px; line-height: 1.45; }
 .orr-confirm input { margin-top: 2px; }
 @media (max-width: 900px) { .orr-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 620px) { .orr-page { padding: 16px 12px 28px; gap: 12px; } .orr-comparison { grid-template-columns: minmax(0, 1fr); } .orr-comparison > span { transform: rotate(90deg); justify-self: center; } .orr-difference { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 620px) { .orr-page { gap: 12px; } .orr-comparison { grid-template-columns: minmax(0, 1fr); } .orr-comparison > span { transform: rotate(90deg); justify-self: center; } .orr-difference { align-items: flex-start; flex-direction: column; } }

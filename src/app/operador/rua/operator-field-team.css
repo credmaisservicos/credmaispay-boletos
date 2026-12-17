@@ -1,4 +1,4 @@
-.oft-page { display: grid; gap: 16px; width: min(100%, 1480px); margin-inline: auto; padding: 24px clamp(16px, 3vw, 36px) 40px; }
+.oft-page { display: grid; gap: 16px; width: 100%; }
 .oft-team-panel { display: grid; gap: 15px; }
 .oft-search { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .oft-search input { flex: 1 1 240px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 9px; }
@@ -43,7 +43,7 @@
 .oft-note { margin: 12px 0 0; color: var(--a2-muted, #626b78); font-size: 12px; line-height: 1.5; }
 .oft-paid { display: grid; gap: 14px; }
 .oft-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
-.oft-tabs a[aria-current="page"] { background: var(--a2-ink, #151719); color: white; }
+.oft-tabs a[aria-current="page"] { background: var(--admin-navy, #0a1d4d); color: white; }
 .oft-paid .a2-table { min-width: 700px; }
 .oft-paid .a2-table td small { display: block; margin-top: 4px; color: var(--a2-muted, #626b78); }
 .oft-pagination { display: flex; gap: 7px; }
@@ -54,4 +54,4 @@
 .podium-steps small { color: var(--a2-muted, #626b78); font-size: 13.5px; }
 .podium-steps i { font-style: normal; font-weight: 700; }
 @media (max-width: 980px) { .oft-add-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 620px) { .oft-page { padding: 16px 12px 28px; gap: 12px; } .oft-add-form, .podium-steps { grid-template-columns: minmax(0, 1fr); } .podium-steps li, .podium-steps li.is-first { min-height: 0; } .rt-member { grid-template-columns: 36px minmax(0, 1fr); padding: 11px; } .rt-avatar { width: 34px; height: 34px; } }
+@media (max-width: 620px) { .oft-page { gap: 12px; } .oft-add-form, .podium-steps { grid-template-columns: minmax(0, 1fr); } .podium-steps li, .podium-steps li.is-first { min-height: 0; } .rt-member { grid-template-columns: 36px minmax(0, 1fr); padding: 11px; } .rt-avatar { width: 34px; height: 34px; } }

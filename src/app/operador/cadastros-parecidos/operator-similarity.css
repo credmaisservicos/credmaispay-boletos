@@ -11,7 +11,7 @@
 .a2-sim-undo { margin-top: 14px; }
 .a2-sim-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .a2-sim-tabs a { padding: 7px 10px; border-radius: 8px; color: var(--admin-muted); text-decoration: none; }
-.a2-sim-tabs a[aria-current="page"] { background: var(--admin-ink); color: white; }
+.a2-sim-tabs a[aria-current="page"] { background: var(--admin-navy, var(--admin-ink)); color: white; }
 .a2-sim-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .a2-sim-list a { display: grid; gap: 4px; padding: 13px 14px; border: 1px solid var(--admin-line); border-radius: 10px; color: var(--admin-ink); text-decoration: none; }
 .a2-sim-list a:hover { background: var(--admin-soft); }

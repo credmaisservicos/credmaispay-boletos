@@ -52,7 +52,7 @@
 .credit-analysis-page .a2-decision-note { margin: 0; color: var(--admin-muted); font-size: 14px; }
 .credit-analysis-page .a2-decision-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 4px; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--admin-ink) 5%, var(--admin-surface)); }
 .credit-analysis-page .a2-decision-options label { display: grid; min-height: 38px; place-items: center; padding: 4px; border-radius: 7px; color: var(--admin-muted); font-size: 14px; font-weight: 650; cursor: pointer; }
-.credit-analysis-page .a2-decision-options label.is-selected { color: var(--admin-surface); background: var(--admin-ink); }
+.credit-analysis-page .a2-decision-options label.is-selected { color: var(--admin-surface); background: var(--admin-navy, var(--admin-ink)); }
 .credit-analysis-page .a2-decision-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .credit-analysis-page .a2-decision-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .credit-analysis-page .a2-field { display: grid; min-width: 0; gap: 5px; color: var(--admin-ink); font-size: 14px; font-weight: 550; }

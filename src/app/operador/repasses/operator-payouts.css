@@ -1,4 +1,4 @@
-.opd-page { display: grid; gap: 16px; width: min(100%, 1540px); margin-inline: auto; padding: 24px clamp(16px, 3vw, 36px) 40px; }
+.opd-page { display: grid; gap: 16px; width: 100%; }
 .rp-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 12px; }
 .rp-board-title { grid-column: 1 / -1; margin: 0; font-size: 17px; }
 .rp-col { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 13px; border: 1px solid var(--a2-line, #e3e7ec); border-radius: 14px; background: var(--a2-surface, white); }
@@ -45,7 +45,7 @@
 .opd-history { display: grid; gap: 14px; }
 .opd-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
 .opd-tabs a { display: inline-flex; align-items: center; min-height: 35px; padding: 0 11px; border: 1px solid var(--a2-line, #e3e6ea); border-radius: 8px; color: var(--a2-muted, #626b78); font-size: 12px; text-decoration: none; }
-.opd-tabs a[aria-current="page"] { background: var(--a2-ink, #151719); border-color: var(--a2-ink, #151719); color: white; }
+.opd-tabs a[aria-current="page"] { background: var(--admin-navy, #0a1d4d); border-color: var(--admin-navy, #0a1d4d); color: white; }
 .opd-filter-form { display: grid; grid-template-columns: minmax(200px, 1.3fr) minmax(180px, 1fr) repeat(2, minmax(140px, .7fr)) auto auto; align-items: end; gap: 9px; }
 .opd-filter-form label { display: grid; gap: 5px; color: var(--a2-muted, #626b78); font-size: 13.5px; }
 .opd-filter-form input, .opd-filter-form select { width: 100%; min-height: 39px; padding: 7px 9px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 8px; background: white; }
@@ -72,4 +72,4 @@
 .opd-view-all { color: var(--a2-accent, #2456d3); font-size: 12px; }
 @media (max-width: 1250px) { .rp-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .opd-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .opd-indicator-content { grid-template-columns: 1fr; } }
-@media (max-width: 620px) { .opd-page { padding: 16px 12px 28px; gap: 12px; } .rp-board { grid-template-columns: minmax(0, 1fr); } .opd-filter-form { grid-template-columns: 1fr; } .opd-months { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .opd-page { gap: 12px; } .rp-board { grid-template-columns: minmax(0, 1fr); } .opd-filter-form { grid-template-columns: 1fr; } .opd-months { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

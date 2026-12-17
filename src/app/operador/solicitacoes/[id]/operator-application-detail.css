@@ -2,7 +2,7 @@
 .sd-page { display: contents; }
 .osd-page .sd-tabs, .osd-page .sd-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .osd-page .sd-tabs { overflow-x: auto; padding-bottom: 4px; }
-.osd-page .sd-tabs .a2-button[aria-current="page"] { color: var(--admin-ink); background: var(--admin-hover); border-color: var(--admin-ink); }
+.osd-page .sd-tabs .a2-button[aria-current="page"] { color: var(--admin-ink); background: var(--admin-hover); border-color: var(--admin-navy, var(--admin-ink)); }
 .osd-page .sd-muted { color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
 .osd-page .sd-status { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--admin-hover); color: var(--admin-muted); font-size: 12.5px; font-weight: 650; }
 .osd-page .sd-status.is-approved { color: var(--admin-success); }
@@ -95,3 +95,4 @@
 .osd-page .sd-doc-row.is-flagged { box-shadow: inset 3px 0 0 #d92d20; padding-left: 12px; }
 .osd-page .sd-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .osd-page .sd-doc-actions .a2-button { min-height: 36px; }
+.osd-page .sd-back > .sd-manage { margin-left: auto; }

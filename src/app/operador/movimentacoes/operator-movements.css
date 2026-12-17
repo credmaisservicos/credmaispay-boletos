@@ -1,6 +1,6 @@
 .a2-movement-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 3px; }
 .a2-movement-tabs a { display: inline-flex; min-height: 32px; align-items: center; padding: 0 10px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-muted); background: var(--admin-surface); font-size: 12.5px; text-decoration: none; }
-.a2-movement-tabs a[aria-current="page"] { border-color: var(--admin-ink); color: #fff; background: var(--admin-ink); }
+.a2-movement-tabs a[aria-current="page"] { border-color: var(--admin-navy, var(--admin-ink)); color: #fff; background: var(--admin-navy, var(--admin-ink)); }
 .a2-movement-filters, .a2-movement-purchase { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; }
 .a2-movement-filters .a2-field:first-of-type { min-width: 145px; }
 .a2-movement-filters .a2-field:nth-of-type(2) { min-width: min(300px, 100%); flex: 1; }

@@ -1,6 +1,6 @@
 .a2-delivery-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .a2-delivery-tabs a { padding: 7px 10px; border-radius: 8px; color: var(--admin-muted); text-decoration: none; font-size: 12px; }
-.a2-delivery-tabs a[aria-current="page"] { background: var(--admin-ink); color: #fff; }
+.a2-delivery-tabs a[aria-current="page"] { background: var(--admin-navy, var(--admin-ink)); color: #fff; }
 .a2-delivery-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .a2-delivery-card { display: grid; gap: 9px; padding: 15px; border: 1px solid var(--admin-line); border-radius: 11px; }
 .a2-delivery-card.is-alert { border-color: #dca8a2; }

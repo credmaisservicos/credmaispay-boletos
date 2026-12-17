@@ -4,7 +4,7 @@
 .a2-referral-config-link { margin: -4px 0 0; }
 .a2-referral-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 9px; border-bottom: 1px solid var(--admin-line); }
 .a2-referral-tabs a { display: inline-flex; min-height: 30px; align-items: center; padding: 0 9px; border: 1px solid var(--admin-line); border-radius: 6px; color: var(--admin-muted); font-size: 12.5px; text-decoration: none; }
-.a2-referral-tabs a[aria-current="page"] { border-color: var(--admin-ink); color: #fff; background: var(--admin-ink); }
+.a2-referral-tabs a[aria-current="page"] { border-color: var(--admin-navy, var(--admin-ink)); color: #fff; background: var(--admin-navy, var(--admin-ink)); }
 .a2-referral-muted { display: block; margin-top: 4px; color: var(--admin-muted); font-size: 12.5px; line-height: 1.45; }
 .a2-referral-muted a, .a2-referral-action a { color: var(--admin-accent); }
 .a2-referral-action { position: relative; min-width: 140px; }

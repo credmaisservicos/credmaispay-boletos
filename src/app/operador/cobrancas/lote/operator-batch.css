@@ -1,7 +1,7 @@
 .a2-batch-layout { display: grid; gap: 16px; }
 .a2-batch-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .a2-batch-options a { display: flex; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--admin-line); border-radius: 12px; color: var(--admin-ink); text-decoration: none; }
-.a2-batch-options a[aria-current="page"] { border-color: var(--admin-ink); background: var(--admin-soft); }
+.a2-batch-options a[aria-current="page"] { border-color: var(--admin-navy, var(--admin-ink)); background: var(--admin-soft); }
 .a2-batch-options span { display: grid; gap: 4px; }
 .a2-batch-options small, .a2-batch-columns { color: var(--admin-muted); }
 .a2-batch-columns { margin: 0; font-size: 13px; }

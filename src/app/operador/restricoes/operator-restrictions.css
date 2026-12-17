@@ -1,8 +1,8 @@
-.ors-page { display: grid; gap: 16px; width: min(100%, 1480px); margin-inline: auto; padding: 24px clamp(16px, 3vw, 36px) 40px; }
+.ors-page { display: grid; gap: 16px; width: 100%; }
 .ors-filter { display: grid; gap: 14px; }
 .ors-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
 .ors-tabs a { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 11px; border: 1px solid var(--a2-line, #e3e6ea); border-radius: 8px; color: var(--a2-muted, #626b78); font-size: 12px; text-decoration: none; }
-.ors-tabs a[aria-current="page"] { background: var(--a2-ink, #151719); border-color: var(--a2-ink, #151719); color: white; }
+.ors-tabs a[aria-current="page"] { background: var(--admin-navy, #0a1d4d); border-color: var(--admin-navy, #0a1d4d); color: white; }
 .ors-tabs span { opacity: .75; }
 .ors-filter-form { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; }
 .ors-filter-form label, .ors-add-form label, .ors-form label { display: grid; gap: 5px; min-width: min(240px, 100%); color: var(--a2-muted, #626b78); font-size: 12px; }
@@ -49,4 +49,4 @@
 .rs-import textarea, .rs-import input[type="file"] { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 9px; background: white; color: var(--a2-ink, #151719); font: inherit; }
 .rs-import textarea { resize: vertical; }
 @media (max-width: 1000px) { .ors-layout { grid-template-columns: minmax(0, 1fr); } .ors-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ors-side > :last-child { grid-column: 1 / -1; } }
-@media (max-width: 620px) { .ors-page { padding: 16px 12px 28px; gap: 12px; } .ors-side { grid-template-columns: minmax(0, 1fr); } .ors-side > :last-child { grid-column: auto; } .ors-filter-form { align-items: stretch; flex-direction: column; } .ors-filter-form label, .ors-filter-form > * { width: 100%; min-width: 0; } .ors-add-form { grid-template-columns: minmax(0, 1fr); } .ors-add-form .ors-wide { grid-column: auto; } }
+@media (max-width: 620px) { .ors-page { gap: 12px; } .ors-side { grid-template-columns: minmax(0, 1fr); } .ors-side > :last-child { grid-column: auto; } .ors-filter-form { align-items: stretch; flex-direction: column; } .ors-filter-form label, .ors-filter-form > * { width: 100%; min-width: 0; } .ors-add-form { grid-template-columns: minmax(0, 1fr); } .ors-add-form .ors-wide { grid-column: auto; } }

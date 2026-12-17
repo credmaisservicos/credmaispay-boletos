@@ -1,8 +1,8 @@
-.opa-page { display: grid; gap: 16px; width: min(100%, 1440px); margin-inline: auto; padding: 24px clamp(16px, 3vw, 36px) 40px; }
+.opa-page { display: grid; gap: 16px; width: 100%; }
 .opa-actions, .opa-filter-panel { display: grid; gap: 14px; }
 .opa-action-buttons, .opa-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .opa-tabs a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--a2-line, #e3e6ea); border-radius: 9px; color: var(--a2-muted, #626b78); text-decoration: none; font-size: 13px; }
-.opa-tabs a[aria-current="page"] { background: var(--a2-ink, #151719); border-color: var(--a2-ink, #151719); color: #fff; }
+.opa-tabs a[aria-current="page"] { background: var(--admin-navy, #0a1d4d); border-color: var(--admin-navy, #0a1d4d); color: #fff; }
 .opa-search { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; }
 .opa-search label, .opa-form label { display: grid; gap: 5px; min-width: min(330px, 100%); color: var(--a2-muted, #626b78); font-size: 12px; }
 .opa-page input:not([type="checkbox"]), .opa-page select, .opa-page textarea { min-height: 40px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 9px; padding: 8px 10px; background: white; color: var(--a2-ink, #151719); font: inherit; }
@@ -45,4 +45,4 @@
 .opa-person { display: grid; gap: 3px; }
 .opa-person small { color: var(--a2-muted, #69727d); }
 @media (max-width: 900px) { .opa-page .pa-stores li { grid-template-columns: minmax(0, 1fr) 40px; } .opa-page .opa-track { grid-column: 1 / -1; order: 3; } }
-@media (max-width: 620px) { .opa-page { padding: 16px 12px 28px; gap: 12px; } .opa-search, .opa-search label { width: 100%; } .opa-search > * { flex: 1; } .opa-page .pa-stores li { grid-template-columns: minmax(0, 1fr); } .opa-page .pa-stores li > b { text-align: left; } .opa-page .opa-track { grid-column: auto; } .opa-suggestions > li > div { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 620px) { .opa-page { gap: 12px; } .opa-search, .opa-search label { width: 100%; } .opa-search > * { flex: 1; } .opa-page .pa-stores li { grid-template-columns: minmax(0, 1fr); } .opa-page .pa-stores li > b { text-align: left; } .opa-page .opa-track { grid-column: auto; } .opa-suggestions > li > div { align-items: flex-start; flex-direction: column; } }

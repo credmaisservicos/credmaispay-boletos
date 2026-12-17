@@ -167,12 +167,12 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
   return <DetailNavigation current={tab} available={tabs.map(([name]) => name)} queueReturn={queueReturn}>
     <AdminScreen>
     <div className="osd-page">
-    <div className="sd-action-row sd-back"><Link href={queueReturn} className="a2-button is-secondary"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="a2-button is-secondary">Todas as solicitações</Link>}</div>
+    <div className="sd-action-row sd-back"><Link href={queueReturn} className="a2-button is-secondary"><ArrowLeft size={16} aria-hidden="true" />{queueReturnLabel(queueReturn)}</Link>{queueReturnLabel(queueReturn) !== "Voltar às solicitações" && <Link href="/operador/solicitacoes" className="a2-button is-secondary">Todas as solicitações</Link>}
+      {canCredit && <div className="sd-manage"><ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/></div>}</div>
     {query.gestao && <p className="info-banner" role="status">Proposta atualizada.</p>}
     {query.erro === "gestao" && <p className="form-error" role="alert">Não foi possível concluir. Só propostas encerradas podem ser arquivadas; descarte exige rascunho sem histórico enviado. Para duplicar, restaure primeiro o cadastro do cliente.</p>}
     {application.archived_at && <p className="info-banner" role="status">Proposta arquivada. Contratos, cobranças e saldos permanecem disponíveis.</p>}
     {application.discarded_at && <p className="info-banner" role="status">Rascunho descartado. Restaure pelo menu Ações antes de continuar.</p>}
-    {canCredit && <ApplicationManagementMenu id={application.id} status={application.status} archived={Boolean(application.archived_at)} discarded={Boolean(application.discarded_at)} operator/>}
 
     <AdminHeading eyebrow={application.protocol} title={company?.legal_name ?? customer.full_name}
       description={`${store?.name ?? "Loja"} · recebida ${formatDateTime(receivedAt)} (${waitLabel(receivedAt)})`}
