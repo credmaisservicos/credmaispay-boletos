@@ -233,7 +233,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
             <nav ref={tabBarRef} className="module-tabs" aria-label={current.item.label}>
               {visibleTabs.map((tab) => <Link key={tab.href} href={tab.href} aria-current={tab === current.tab ? "page" : undefined}>{tab.label}{badge(tab.href)}</Link>)}
             </nav>
-            {current.tab.description && <p className="module-purpose">{current.tab.description}</p>}
+            {area !== "store" && current.tab.description && <p className="module-purpose">{current.tab.description}</p>}
           </>}
           {settings ? <SettingsFrame {...settings}>{children}</SettingsFrame> : children}
           {area === "store" && !blocked && currentGroup !== helpGroup && <Link href={storeHelpHref} className="store-help-fab" aria-label="Ajuda"><CircleHelp size={20} aria-hidden /><span>Ajuda</span></Link>}

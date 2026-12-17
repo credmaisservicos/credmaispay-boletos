@@ -395,3 +395,14 @@ html[data-theme="contrast"] .store-shell #conteudo progress {
   :is(.store-shell, .units-page) .lt-search { flex-basis: 100%; }
   .store-shell .lt-panel { position: fixed; top: auto; right: 12px; bottom: 72px; left: 12px; width: auto; max-height: min(72vh, 560px); overflow: auto; }
 }
+
+/* Module navigation: underlined tabs, distinct from the pill filters inside each page. */
+:root .store-shell .module-tabs { display: flex; flex-wrap: nowrap; gap: 4px; width: auto; max-width: none; margin: 0; padding: 0 clamp(16px, 2vw, 28px); overflow-x: auto; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface); box-shadow: none; scrollbar-width: thin; }
+:root .store-shell .module-tabs a[href] { flex: none; height: 46px; min-height: 46px; margin: 0; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
+:root .store-shell .module-tabs a[href]:hover:not([aria-current="page"]) { border-bottom-color: var(--line-strong); background: transparent; color: var(--ink); }
+:root .store-shell .module-tabs a[href][aria-current="page"] { border-bottom-color: var(--accent); background: transparent; color: var(--ink); font-weight: 600; }
+:root .store-shell .module-tabs a[href][aria-current="page"] .nav-count { background: var(--accent); color: #fff; }
+:root .store-shell .module-tabs a[href]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* One primary action per page heading: earlier primaries render as secondary. */
+:root .store-shell .chronicle-header-actions > :is(.button-primary, .chronicle-button[data-primary]):has(~ :is(.button-primary, .chronicle-button[data-primary])) { border-color: var(--line); background: var(--surface); color: var(--ink); }

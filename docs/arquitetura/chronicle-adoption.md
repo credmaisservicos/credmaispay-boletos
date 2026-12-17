@@ -71,3 +71,9 @@ A revisão percorreu as telas internas junto às listas de cada módulo. Incluiu
 - Navegação, ações, permissões, estados vazios/erro/carregamento e layout móvel continuam funcionais.
 - Lint, tipos, testes, build e snapshots relevantes passam no sandbox, ou cada exceção tem causa identificada e documentada.
 - A URL pública `credcompras.com` aponta para o sandbox. A ativação em produção usa o artefato validado e o digest aprovado.
+
+## Andamento em 17/12/2026
+
+- O branch `feat/redesign-store-dashboard` ficou obsoleto: o painel Chronicle foi publicado pelo `main` em 11/12 (`bd2699ee`), numa versão mais completa. O plano de 03/12 de simplificar o menu também foi superado pelos grupos atuais (Administração, Dia a dia, Mais ferramentas).
+- As abas de cada módulo viraram navegação sublinhada, separada dos filtros em pílula dentro da página. A descrição repetida sob as abas foi retirada da loja.
+- Cada cabeçalho de página mantém um único botão principal. No Início, só cobranças vencidas ficam como alerta; os demais avisos ficam no bloco "Avisos".
