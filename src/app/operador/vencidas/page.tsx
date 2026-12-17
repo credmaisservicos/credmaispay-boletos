@@ -170,7 +170,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
         <div className="oo-age-tabs" aria-label="Filtrar por dias de atraso">{BUCKETS.map((item) => <Link key={item.key} href={`${hrefFor(item.key)}#lista-vencidas`} aria-current={item.key === bucket.key ? "page" : undefined}>{OVERDUE_FILTER_LABELS[item.key]}</Link>)}</div>
         <form method="get" action="/operador/vencidas#lista-vencidas" className="oo-filter-form">
           {bucket.key !== "todas" && <input type="hidden" name="faixa" value={bucket.key} />}{params.mes && <input type="hidden" name="mes" value={recoveryPeriod.month} />}{recoveryView && <input type="hidden" name="visao" value={recoveryView} />}
-          <label className="oo-search"><span className="screen-reader-only">Buscar cliente, protocolo ou loja</span><input type="search" name="q" value={rawQuery} placeholder="Cliente, protocolo ou loja" /></label>
+          <label className="oo-search"><span className="screen-reader-only">Buscar cliente, protocolo ou loja</span><input type="search" name="q" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" /></label>
           <label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
           <button className="a2-button is-primary" type="submit">Buscar</button>
           {(rawQuery || storeFilter || bucket.key !== "todas") && <Link className="oo-clear" href="/operador/vencidas#lista-vencidas">Limpar filtros</Link>}

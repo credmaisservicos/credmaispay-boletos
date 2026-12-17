@@ -49,7 +49,7 @@ export function ContractAcceptForm({ token, sha256 }: { token: string; sha256: s
   }
 
   return <form onSubmit={submit} className="acc-form" aria-busy={busy}>
-    <div className="acc-form-heading"><h3>Confirme seu aceite</h3><p>Leia o termo, confira seu nome e confirme se estiver de acordo.</p></div>
+    <div className="acc-form-heading"><h3>Confirme seu aceite</h3></div>
     <label className="acc-check"><input type="checkbox" name="accepted" required disabled={busy} /> <span>Li o termo completo e concordo com as condições da compra e do crédito.</span></label>
     <div className="acc-field"><label htmlFor="contract-name">Seu nome completo, como no documento</label><input id="contract-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" /></div>
     <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>

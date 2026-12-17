@@ -38,7 +38,7 @@ function chain(result) { return new Proxy({}, { get: (_, key) => key === "then" 
 test("reconciliation uses a database page and its filtered total, including the last page", async () => {
   const calls = [];
   const page = load("../src/app/operador/conciliacao/page.tsx", {
-    "@/lib/operator/context": { requireOperator: async () => ({ membership: { operator_role: "admin" }, client: { rpc: async (name, params) => { calls.push({ name, params }); return name === "operator_reconciliation_page" ? { data: { count: 225, page: 3, page_size: 100, items: [] }, error: null } : { data: [{ kind: "unknown_charge", item_count: 225, amount_cents: 22500 }], error: null }; } } }) },
+    "@/lib/operator/context": { requireOperator: async () => ({ membership: { operator_role: "admin" }, client: { from: () => chain({ data: [], error: null }), rpc: async (name, params) => { calls.push({ name, params }); return name === "operator_reconciliation_page" ? { data: { count: 225, page: 3, page_size: 100, items: [] }, error: null } : { data: [{ kind: "unknown_charge", item_count: 225, amount_cents: 22500 }], error: null }; } } }) },
     "@/lib/operator/permissions": { operatorCan: () => true }, "@/lib/ui/labels": labels,
     "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], outcomeLabel: String, isReconciliationKind: kind => kind === "unknown_charge" },
   }).default;
