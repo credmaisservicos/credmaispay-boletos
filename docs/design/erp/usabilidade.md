@@ -39,7 +39,13 @@ Riscos e recomendações (decisão de produto, não aplicadas):
 - Paleta suavizada: bordas, cabeçalhos de caixa, faixa de abas e listras das tabelas com cinzas mais claros.
 - Prévia: Identidade no aceite e fichas da equipe de rua deixaram de mostrar erro por falta de dados fictícios.
 
+## Rodada de 18/12
+
+- App do cliente conferido a 390 px (12 telas, sem rolagem lateral) e ficha do cliente na loja a 1600 px.
+- Botões `button-primary`/`button-secondary` da loja ficavam com 44 px no desktop por uma regra global de toque; com mouse voltam a 28 px, como o restante do ERP. No celular continuam com 44 px.
+- Cartão "Próximo passo" do cliente: faixa do título com texto claro sobre o azul-marinho.
+- Tela da solicitação aguardando aceite deixa de recarregar após 30 minutos, e a consulta ao contrato é registrada uma vez a cada 10 minutos por pessoa e venda.
+
 ## Não verificado
 
-- App do cliente e ficha do cliente na loja não foram conferidos visualmente nesta rodada.
 - Sem teste com usuários reais; a avaliação é heurística.

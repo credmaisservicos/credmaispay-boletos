@@ -37,3 +37,5 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp .rua-tabs a[ari
 .capp .capp-top .theme-picker option { color: #1b2433; background: #fff; }
 /* Customer home: the payment ticket uses the ERP navy instead of black. */
 html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp .capp-home-hero:not(.is-clear) { border-radius: 6px; background: #0a2a5c; }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp :is(#conteudo, #conteudo-cliente) .capp-home-hero:not(.is-clear) .capp-finance-feature-head { border-bottom-color: rgb(255 255 255 / 18%); background: rgb(255 255 255 / 8%); }
+html:not([data-theme="dark"]):not([data-theme="contrast"]) .capp .capp-home-hero:not(.is-clear) .customer-dashboard-ticket-label { color: #e6edf7; }
