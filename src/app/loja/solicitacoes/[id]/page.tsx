@@ -181,7 +181,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
   const justSent = Boolean(enviada) && ["submitted", "in_review"].includes(application.status);
 
   return <div className="chronicle-page request-flow lv-page">
-    {awaitingAccept && <AutoRefresh seconds={8} />}
+    {awaitingAccept && <AutoRefresh seconds={8} forSeconds={1800} />}
     <div className="no-print"><StoreCrumb parent={fichasQuery ? "Fichas online" : "Solicitações"} href={fichasQuery ? fichasListHref(fichasQuery) : applicationListHref(listQuery)}>{application.protocol}</StoreCrumb></div>
     {justSent && <section className="chronicle-widget request-card request-success lv-sent" role="status" aria-labelledby="sent-title">
       <div className="chronicle-widget-header"><h2 id="sent-title"><CheckCircle2 size={18} aria-hidden /> Solicitação enviada para análise</h2></div>
