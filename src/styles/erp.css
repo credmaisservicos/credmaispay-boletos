@@ -239,6 +239,10 @@
 .store-shell.erp-shell #conteudo :is(.chronicle-button[data-primary], .button-primary) { border: 1px solid #1150b8; color: #fff; background: #1559c9; font-weight: 600; box-shadow: 0 1px 2px rgb(17 80 184 / 25%); }
 .store-shell.erp-shell #conteudo :is(.chronicle-button:not([data-primary]), .button-secondary) { border: 1px solid #1559c9; color: #1559c9; background: #fff; font-weight: 600; }
 .store-shell.erp-shell #conteudo :is(.chronicle-button:not([data-primary]), .button-secondary):hover { color: #0d3f94; background: #e6efff; }
+/* action-controls.css forces 44px touch targets with !important; with a mouse the ERP keeps one 28px row height. */
+@media (min-width: 851px) and (pointer: fine) {
+  .store-shell.erp-shell #conteudo :is(button, a):is(.button-primary, .button-secondary) { min-height: 28px !important; }
+}
 .store-shell.erp-shell #conteudo .lt-more > summary { border: 1px solid #1559c9; color: #1559c9; background: #fff; font-weight: 600; }
 .store-shell.erp-shell #conteudo table { font-size: 12.5px; border-collapse: collapse; }
 .store-shell.erp-shell #conteudo table :is(th, td) { padding: 5px 8px; border: 1px solid var(--admin-line-soft); }

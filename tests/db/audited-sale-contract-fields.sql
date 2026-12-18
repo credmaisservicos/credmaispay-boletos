@@ -32,6 +32,8 @@ begin
   if v_body is null or v_ip is not null or v_agent is not null then
     raise exception 'authorized store projection has the wrong fields';
   end if;
+  -- A page refresh within 10 minutes reads again without a second audit row.
+  perform public.read_audited_sale_contract(sale);
 
   perform set_config('request.jwt.claims',jsonb_build_object(
     'sub',current_setting('qa.contract.foreign_reader'),'role','authenticated','aal','aal2')::text,true);
@@ -54,7 +56,7 @@ begin
   end if;
   if (select count(*) from public.audit_events e
     where e.event_type = 'contract.accessed' and e.details->>'sale_id'=current_setting('qa.contract.sale')) <> 2 then
-    raise exception 'the two authorized reads must be audited and the denied attempt excluded';
+    raise exception 'one row per authorized reader; repeat reads and the denied attempt excluded';
   end if;
 end;
 $$;
