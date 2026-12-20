@@ -11,7 +11,7 @@ const RULES: [ButtonIntent, RegExp][] = [
   ["contact", /^(cobrar|enviar|reenviar|whatsapp|ligar|abrir conversa|conversa|mensagem|lembrete|responder|notificar|e-?mail|registrar contato|negociar|enviar link)/],
   ["assign", /^(assumir|atribuir|pegar para mim|distribuir|transferir)/],
   ["file", /^(exportar|imprimir|baixar(?! como)|extrato|relat[oó]rio|planilha|csv|pdf|2[ªa] via|emitir|carn[eê])/],
-  ["navigate", /^(abrir|ver|visualizar|pr[eé]via|voltar|mais|filtros|detalhes|ficha|todas|todos|colunas|vis[oõ]es|hist[oó]rico|eventos|financeiro|concilia[cç][aã]o|auditoria|tesouraria|calend[aá]rio|painel)/],
+  ["navigate", /^(abrir|ver|visualizar|pr[eé]via|voltar|mais|filtros|detalhes|ficha|todas|todos|colunas|vis[oõ]es|hist[oó]rico|eventos|financeiro|concilia[cç][aã]o|auditoria|tesouraria|calend[aá]rio|painel|[←→‹›]|m[eê]s anterior|pr[oó]ximo m[eê]s|em aberto|avisos|sa[uú]de|cobran[cç]a de hoje|entregas)/],
 ];
 
 /** Intent of a button by its label (accents and case ignored at the start of the text). */
