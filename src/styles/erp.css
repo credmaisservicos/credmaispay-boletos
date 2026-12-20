@@ -594,3 +594,10 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .ad
 .erp-shell #conteudo .a2-receivables-filters > button { flex: none; width: auto; }
 .erp-shell #conteudo td.a2-forecast-bar { width: 40%; }
 .erp-shell #conteudo td.a2-forecast-bar > span { display: block; height: 10px; min-width: 2px; border-radius: 2px; background: #1559c9; }
+
+/* Store finance tools list: square ERP box with a title band, like the other panels. */
+@media (min-width: 851px) {
+  .store-shell.erp-shell #conteudo .finance-tools { padding: 0; border: 1px solid var(--admin-line); border-radius: 4px; box-shadow: none; overflow: hidden; }
+  .store-shell.erp-shell #conteudo .finance-tools > h2 { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--admin-line); border-left: 3px solid #1559c9; background: var(--admin-head); font-size: 13px; font-weight: 700; }
+  .store-shell.erp-shell #conteudo .finance-tools a { padding-block: 8px; }
+}

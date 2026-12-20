@@ -92,3 +92,7 @@ Na VPS, configure os routers dos hosts novos pela rede `crediario_edge`, com mid
 Inclua os hosts web novos e aliases nos redirecionamentos permitidos do Supabase Auth. O widget Turnstile deve aceitar os hosts de operador, loja e cliente novos e os antigos enquanto ativos. Confira login, MFA, recuperação de senha, passkeys, OpenAPI, `/rest/v1/` anônimo (401), site, sitemap e aliases. Passkeys existentes continuam vinculadas ao host antigo; no novo host o cliente entra por código e cadastra outra.
 
 Confira também `/.well-known/assetlinks.json` e os certificados dos pacotes Android antes da distribuição assinada. Gere a atualização mantendo IDs e certificados existentes e homologue os retornos em aparelho real. Consulte [instalação Android](../../apps/android/README.md).
+
+## Retenção
+
+`prune-releases.sh` mantém os 6 releases mais recentes em `/opt/crediario/releases` e as tags `release-*` e `rollback-pre-*` deles. Nunca remove a imagem do contêiner em uso nem `crediario-boletos:latest`. Sem `--apply`, só lista o que removeria. Use `--keep N` para mudar a quantidade (mínimo 3).
