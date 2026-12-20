@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
+import { RECEIVABLE_VIEWS as VIEWS, receivableView } from "@/lib/operator/receivables";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { parseUnitId } from "@/lib/store/active-unit.mjs";
@@ -8,18 +10,13 @@ import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 type Installment = { id: string; store_id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number; status: string };
 
-/** The three views of the money the network receives: what is due next, what is late and what was paid. */
-const VIEWS = [
-  { key: "proximos", filter: "proximas", label: "Próximos pagamentos", empty: "Nenhuma parcela a vencer." },
-  { key: "atrasados", filter: "vencidas", label: "Atrasados", empty: "Nenhuma parcela em atraso." },
-  { key: "pagos", filter: "pagas", label: "Pagos", empty: "Nenhuma parcela paga ainda." },
-] as const;
 
 export default async function OperatorReceivablesPage({ searchParams }: { searchParams: Promise<{ ver?: string; loja?: string; pagina?: string }> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canExport = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const today = todayInBrazil();
-  const view = VIEWS.find((item) => item.key === params.ver) ?? VIEWS[0];
+  const view = receivableView(params.ver);
   const store = parseUnitId(params.loja) ?? "";
   const requestedPage = Math.max(1, Math.floor(Number(params.pagina)) || 1);
   const [{ data: summaryRows, error: summaryError }, { data: page, error: listError }, { data: stores }] = await Promise.all([
@@ -47,9 +44,19 @@ export default async function OperatorReceivablesPage({ searchParams }: { search
     return query ? `/operador/financeiro/recebimentos?${query}` : "/operador/financeiro/recebimentos";
   };
   const totals = { proximos: upcoming, atrasados: overdue, pagos: paid };
+  // Network view: the same three totals for every store, so the stores can be compared side by side.
+  type Totals = { upcoming: number; overdue: number; paid: number; count: number };
+  const byStore: { id: string; name: string; totals: Totals }[] = store ? [] : (await Promise.all((stores ?? []).map(async (row) => {
+    const { data } = await client.rpc("billing_summary", { p_store_id: row.id });
+    const buckets = new Map(((data ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).map((item) => [item.bucket, item]));
+    const cents = (bucket: string) => Number(buckets.get(bucket)?.amount_cents ?? 0);
+    return { id: row.id, name: row.name as string, totals: { upcoming: Math.max(0, cents("open") - cents("overdue")), overdue: cents("overdue"), paid: cents("paid"), count: Number(buckets.get("all")?.installment_count ?? 0) } };
+  }))).filter((row) => row.totals.count > 0 || row.totals.upcoming + row.totals.overdue + row.totals.paid > 0)
+    .sort((a, b) => b.totals.overdue - a.totals.overdue || b.totals.upcoming - a.totals.upcoming || a.name.localeCompare(b.name, "pt-BR"));
+  const exportHref = `/operador/financeiro/recebimentos/exportar?${new URLSearchParams({ ver: view.key, ...(store ? { loja: store } : {}) })}`;
 
   return <AdminScreen>
-    <AdminHeading eyebrow="Financeiro" title="Recebimentos" description="Parcelas dos clientes de toda a rede: o que vence, o que está em atraso e o que já foi pago." />
+    <AdminHeading eyebrow="Financeiro" title="Recebimentos" description="Parcelas dos clientes de toda a rede: o que vence, o que está em atraso e o que já foi pago." actions={canExport ? <a className="a2-button" href={exportHref}>Exportar {view.label.toLowerCase()} (CSV)</a> : undefined} />
     <AdminMetrics>
       {VIEWS.map((item) => <AdminMetric key={item.key} label={item.label} value={<Link href={href({ ver: item.key })}>{formatCents(totals[item.key].cents)}</Link>} hint={`${totals[item.key].count} parcela(s)`} />)}
     </AdminMetrics>
@@ -79,5 +86,10 @@ export default async function OperatorReceivablesPage({ searchParams }: { search
       <AdminPagination page={current} count={count} pageSize={50} href={(next) => href({ pagina: next })} label="Páginas de recebimentos" />
       {view.key === "atrasados" && rows.length > 0 && <p className="a2-helptext">Para cobrar, abra a <Link href="/operador/cobranca-hoje">Cobrança de hoje</Link> ou <Link href="/operador/vencidas">Em atraso e acordos</Link>.</p>}
     </AdminPanel>
+    {byStore.length > 0 && <AdminPanel title="Por loja" description="Ordenado pelo valor em atraso. Escolha uma loja para ver as parcelas dela.">
+      <AdminTable label="Recebimentos por loja"><thead><tr><th scope="col">Loja</th><th scope="col">Próximos pagamentos</th><th scope="col">Atrasados</th><th scope="col">Pagos</th></tr></thead><tbody>
+        {byStore.map((row) => <tr key={row.id}><td><Link href={`/operador/financeiro/recebimentos?${new URLSearchParams({ ...(view.key !== VIEWS[0].key ? { ver: view.key } : {}), loja: row.id })}`}>{row.name}</Link></td><td>{formatCents(row.totals.upcoming)}</td><td>{row.totals.overdue > 0 ? <AdminBadge tone="danger">{formatCents(row.totals.overdue)}</AdminBadge> : formatCents(0)}</td><td>{formatCents(row.totals.paid)}</td></tr>)}
+      </tbody></AdminTable>
+    </AdminPanel>}
   </AdminScreen>;
 }
