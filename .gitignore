@@ -57,3 +57,4 @@ graphify-out/
 
 # Visual regression screenshots (scripts/visual-snapshots.mjs)
 .visual/
+__pycache__/
