@@ -19,11 +19,12 @@ export async function GET(request: Request) {
   const view = receivableView(params.get("ver") ?? undefined);
   const store = parseUnitId(params.get("loja") ?? undefined) ?? null;
   const period = receivablePeriod(params.get("de"), params.get("ate"));
+  const search = (params.get("q") ?? "").trim().slice(0, 100);
   const today = todayInBrazil();
   const { client } = context;
   const rows: Installment[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const { data, error } = await client.rpc("operator_billing_installment_page", { p_today: today, p_store_id: store, p_day: null, p_filter: view.filter, p_query: "", p_page: page, p_from: period.from || null, p_to: period.to || null });
+    const { data, error } = await client.rpc("operator_billing_installment_page", { p_today: today, p_store_id: store, p_day: null, p_filter: view.filter, p_query: search, p_page: page, p_from: period.from || null, p_to: period.to || null });
     if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
     const batch = (data?.rows ?? []) as Installment[];
     rows.push(...batch);
