@@ -116,7 +116,8 @@ def build_overlay(directory, full, previous, revision, image):
             size += length
         if line != command:
             lines.append(line)
-    lines += ["ADD --chown=app:app app.overlay.tar.gz /", "USER app"]
+    # Coolify's daily Docker cleanup removes every image without this label, even the one in use.
+    lines += ["ADD --chown=app:app app.overlay.tar.gz /", "USER app", "LABEL coolify.managed=true"]
     (directory / "Dockerfile").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     (directory / ".dockerignore").write_text("*\n!Dockerfile\n!app.overlay.tar.gz\n", encoding="ascii", newline="\n")
     return patch, {"artifactFormat": "overlay-v1", "baseImage": image,

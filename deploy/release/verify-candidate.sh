@@ -32,6 +32,7 @@ layers = base["RootFS"]["Layers"]
 assert layers and candidate["RootFS"]["Layers"][:len(layers)] == layers, "candidate does not derive from the published image"
 for image in (base, candidate):
     image["Config"]["Labels"].pop("org.opencontainers.image.revision")
+    image["Config"]["Labels"].pop("coolify.managed", None)
 assert base["Config"] == candidate["Config"], "candidate changes the published runtime configuration"
 PY
   docker run --pull never --rm --network none --read-only --no-healthcheck --memory 256m --entrypoint node -i "$digest" - "$runtime_tree_sha" < "$release_tools/verify-overlay.cjs"

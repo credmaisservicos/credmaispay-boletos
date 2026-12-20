@@ -21,4 +21,6 @@ USER vision
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 \
   CMD ["python", "-c", "import os,urllib.request;r=urllib.request.Request('http://127.0.0.1:8080/readyz',headers={'Authorization':'Bearer '+os.environ['VISION_TOKEN']});urllib.request.urlopen(r,timeout=12)"]
+# Coolify's daily Docker cleanup removes every image without this label, even the one in use.
+LABEL coolify.managed=true
 CMD ["python", "app.py"]

@@ -61,6 +61,7 @@ class OverlayTests(unittest.TestCase):
         dockerfile = (self.root / "Dockerfile").read_text()
         self.assertIn("RUN rm -f -- /app/.next/static/old/_manifest.js", dockerfile)
         self.assertIn("RUN rmdir -- /app/.next/static/old", dockerfile)
+        self.assertTrue(dockerfile.endswith("LABEL coolify.managed=true\n"))
         self.assertEqual(manifest["baseImage"], IMAGE)
         self.assertEqual(manifest["fullArtifactSha256"], overlay.file_sha256(self.full))
         self.assertEqual(manifest["runtimeTreeSha256"], overlay.fingerprint(overlay.catalog(self.full)))
