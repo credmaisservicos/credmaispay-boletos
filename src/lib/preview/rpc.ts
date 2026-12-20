@@ -1492,6 +1492,12 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
     ] } };
   }
 
+  // Store screens that share the operator's sample answers, limited to the active store.
+  if (scope !== null && (name === "store_pix_change_status" || name === "commercial_funnel")) {
+    return { data: operatorData(name, name === "commercial_funnel" ? { ...args, p_store: scope } : args) };
+  }
+  if (scope === null && name === "operator_settings_history") return { data: { count: 0, items: [] } };
+
   // Operator-only screens: figures over the same fictitious rows. Never provider (Asaas) results.
   if (scope === null) {
     const data = name.startsWith("field_") ? fieldData(name, args) : operatorData(name, args);

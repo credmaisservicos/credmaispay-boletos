@@ -330,6 +330,25 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 - Lint, typecheck e build de 329 rotas passaram no sandbox. A tela de ficha fictícia foi conferida em celular. O modo de demonstração omite a capacidade financeira; por isso a disposição final desse bloco ainda requer validação visual autenticada.
 - Nenhuma migration, regra de crédito ou permissão foi alterada. A atualização ainda não está publicada em produção.
 
+## Fechamento da rodada de ERP — 20/12/2026
+
+- Produção na versão da `main`, saudável. Rotinas automáticas sem falha desde as trocas de contêiner do dia; backup diário com restauração verificada.
+- Entregue entre 17 e 20/12:
+  - ERP no computador em todo o app (densidade, cores por intenção, contraste AA, navegação e organização por módulo);
+  - Recebimentos no Financeiro do operador (próximos, atrasados e pagos, por loja e período, previsão por mês, CSV);
+  - clientes por loja;
+  - cobrança preventiva na mesa;
+  - visibilidade de eventos da loja calculada por consulta (Histórico de 6 s para 70 ms);
+  - imagens de release protegidas da limpeza do Coolify.
+- Falhas do servidor: navegação com cabeçalho malformado (robôs) deixa de contar como falha do app; páginas 404 normais respondem 404.
+- Retenção de releases: `deploy/release/prune-releases.sh` mantém os 6 últimos releases e as imagens deles, nunca a imagem em uso nem `latest`. Roda em modo de simulação; só remove com `--apply`.
+
+Pendências que dependem do responsável:
+1. Cópia de backup fora da VPS (`offsite=not_configured`): escolher o destino e criar a credencial.
+2. RX12 CELULARES com 25 fichas online sem atendimento.
+3. Ótica Lustosa: três cadastros de loja com o mesmo nome; o cliente da venda de R$ 400 precisa reenviar a identidade (captura vencida em 17/12).
+4. `unzipper` (via `exceljs`) com alerta alto: o app não usa o caminho afetado; atualizar exige nova imagem base.
+
 ## Definition of done antes de outra feature
 
 1. O ciclo principal tem uma prova automatizada e uma prova de navegador quando a mudança for visual.

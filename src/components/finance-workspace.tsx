@@ -34,7 +34,7 @@ export function FinanceSummary({ label, metrics }: { label: string; metrics: Met
 type Tool = { label: string; description: string; href: string };
 
 export function FinanceTools({ title, items }: { title: string; items: Tool[] }) {
-  return <section className={styles.tools} aria-label={title}>
+  return <section className={`${styles.tools} finance-tools`} aria-label={title}>
     <h2>{title}</h2>
     <ul>{items.map((item) => <li key={item.href}>
       <Link href={item.href}>
