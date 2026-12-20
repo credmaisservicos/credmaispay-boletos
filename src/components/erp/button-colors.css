@@ -49,3 +49,8 @@
 #conteudo#conteudo :is(li, td) :is(.a2-button, .button-primary)[data-intent="danger"]:not(dialog *):not(:hover, :focus-visible) {
   border-color: var(--c); color: var(--c); background: #fff; box-shadow: none;
 }
+
+/* Amount columns (tagged data-num by ButtonColors) read right-aligned with aligned digits on desktop. */
+@media (min-width: 851px) {
+  :is(#conteudo, #conteudo-cliente) table :is(td, th)[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
+}
