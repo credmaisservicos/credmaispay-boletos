@@ -74,6 +74,11 @@ export function OpenDocuments({ pathname, fallbackLabel, storageKey }: { pathnam
       const section = [...document.querySelectorAll<HTMLElement>("#conteudo nav[class*='settings'] a[aria-current='page'] > *, #conteudo nav[class*='settings'] a[aria-current='page']")]
         .map((node) => [...node.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.textContent).join("").trim()).find(Boolean);
       const label = ((section && section !== heading ? section : heading) || fallbackLabel || "Tela").slice(0, 48);
+      // Creation screens (…/nova, …/novo) start with the cursor in the first empty field when a mouse and keyboard are used.
+      if (/\/nov[ao]$/.test(pathname) && matchMedia("(min-width: 851px) and (pointer: fine)").matches && document.activeElement === document.body) {
+        [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("#conteudo form :is(input:not([type=hidden], [type=checkbox], [type=radio], [type=file], [type=search]), select)")]
+          .find((field) => field.offsetParent && !field.disabled && !field.hasAttribute("readonly") && !field.value)?.focus();
+      }
       const next = [{ href: pathname, label }, ...readDocuments(storageKey).filter((item) => item.href !== pathname)].slice(0, 8);
       try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Private mode keeps the tabs for this page only. */ }
       setDocuments(next);
