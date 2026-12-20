@@ -521,3 +521,21 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .ad
   .store-shell.erp-shell #conteudo .store-cards tbody td > .inline-actions > * { flex: 1 1 calc(50% - 6px); justify-content: center; }
   .store-shell.erp-shell #conteudo .store-cards tbody td.text-right { text-align: left; }
 }
+
+/* Desktop work screens. */
+@media (min-width: 851px) {
+  /* Analysis decision: the selected option takes the decision's color instead of near-black. */
+  .erp-shell #conteudo .a2-decision-options label.is-selected:has(input[value="approved"]) { border-color: #1a7f45; color: #fff; background: #1a7f45; }
+  .erp-shell #conteudo .a2-decision-options label.is-selected:has(input[value="needs_information"]) { border-color: #b45309; color: #fff; background: #b45309; }
+  .erp-shell #conteudo .a2-decision-options label.is-selected:has(input[value="rejected"]) { border-color: #c0291f; color: #fff; background: #c0291f; }
+  /* Store request page: section shortcuts at row height, readable chat width, ERP blue progress, square header controls. */
+  .store-shell.erp-shell #conteudo .request-sections > a[href] { height: 30px; min-height: 30px; }
+  .store-shell.erp-shell #conteudo .app-chat .chat-list li { max-width: min(760px, 72%); border-radius: 6px; }
+  .store-shell.erp-shell #conteudo .app-chat .chat-list li.is-mine { justify-self: end; align-self: flex-end; margin-left: auto; }
+  .store-shell.erp-shell #conteudo .app-chat .chat-list li.is-theirs { justify-self: start; align-self: flex-start; margin-right: auto; }
+  .store-shell.erp-shell #conteudo .lv-vtimeline .is-done .lv-vt-dot { background: #1559c9; color: #fff; }
+  .store-shell.erp-shell #conteudo .lv-vtimeline li.is-done:not(:last-child)::after { background: #1559c9; }
+  .store-shell.erp-shell #conteudo .lv-steps :is(.is-done, .is-current) { border-top-color: #1559c9; color: #0d3f94; }
+  .store-shell.erp-shell #conteudo .lv-copy.ob-chip { min-height: 28px; height: 28px; padding: 0 10px; border: 1px solid #1559c9; border-radius: 3px; color: #1559c9; background: #fff; font-size: 12.5px; font-weight: 600; }
+  .store-shell.erp-shell #conteudo :not(td) > .icon-action { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border: 1px solid #1559c9; border-radius: 3px; color: #1559c9; background: #fff; }
+}
