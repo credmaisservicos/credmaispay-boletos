@@ -29,6 +29,8 @@ type PreApplication = { id: string; status: string; full_name: string; cpf: stri
 
 /** Where the form came from, in plain words (the link's ?ref= is free text chosen by the store). */
 const SOURCE_LABELS: Record<string, string> = { equipe_rua: "equipe de rua", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", qr: "cartaz (QR code)", cartaz: "cartaz", outros: "Outras origens" };
+// Whole days a form has waited, shown so the oldest ones get attention first.
+const waitingDays = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
 const sourceLabel = (source: string) => Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source] : source.replace(/[-_]/g, " ");
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -189,7 +191,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
         <td role="cell" data-label="Produto e valor">{row.product || "Produto não informado"}<small>{row.amount_cents !== null ? formatCents(Number(row.amount_cents)) : "Valor não informado"}{row.preferred_visit ? ` · visita: ${row.preferred_visit}` : ""}</small></td>
         <td role="cell" data-label="Situação"><span className={`status-pill ${status.tone}`}>{status.label}</span>
           {row.status === "discarded" && <small>Fora da fila. Restaure só se o cliente quiser continuar.</small>}</td>
-        <td role="cell" data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small></td>
+        <td role="cell" data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small>{!application && !converted && ["new", "opened"].includes(row.status) && waitingDays(row.created_at) >= 2 && <small className="fichas-waiting">aguardando há {waitingDays(row.created_at)} dias</small>}</td>
         {canReadDocuments && <td role="cell" data-label="Documentos"><span className="inline-flex items-center gap-1"><Camera size={14} aria-hidden />{filesError ? "Indisponível" : photos === 0 ? "Nenhum arquivo enviado" : `${photos} ${photos === 1 ? "arquivo recebido" : "arquivos recebidos"}`}</span>
           {!converted && row.status !== "discarded" && <small>{filesError ? "Tente novamente antes de orientar o cliente." : photos === 0 ? "Peça os documentos ou fotografe na loja." : missingDocs.length ? `Confira as pendências: ${missingDocs.join(", ")}.` : "Revise os arquivos antes de enviar."}</small>}</td>}
         <td role="cell" className="text-right"><div className="inline-actions !flex-wrap">
@@ -197,7 +199,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
             : converted ? <Link className="button-secondary" href={`/loja/solicitacoes?q=${encodeURIComponent(row.full_name)}`}>Buscar solicitação</Link>
             : !relatedUnavailable && (row.status === "discarded"
               ? canComplement && <form action={restorePreApplication}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-secondary" pendingLabel="Restaurando…">Restaurar</PendingSubmit></form>
-              : canSell && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-primary" pendingLabel="Abrindo ficha…">{row.status === "opened" ? "Continuar atendimento" : "Abrir ficha"}</PendingSubmit></form>)}
+              : canSell && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-primary" pendingLabel="Abrindo ficha…">{row.status === "opened" ? "Continuar atendimento" : "Atender ficha"}</PendingSubmit></form>)}
           {(phone || canAssign || canDiscard) && <ActionMenu key={`${row.status}:${row.assigned_staff_id ?? ""}`} title={`Ficha de ${row.full_name}`}>
           {canAssign && <ModalAction label="Atribuir responsável" subtitle={row.full_name} triggerClassName="button-secondary">
             <form action={assignStorePreApplication} className="grid gap-3">

@@ -2,7 +2,6 @@ import { ListToolbar } from "@/components/ui/list-toolbar";
 import { PageHeader } from "@/components/chronicle/page-header";
 import { StoreCrumb } from "@/components/store/store-crumb";
 import { StoreResultSummary } from "@/components/store/list-controls";
-import { ModalAction } from "@/components/modal-action";
 import { ListPagination } from "@/components/list-pagination";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -51,19 +50,17 @@ export default async function IncompleteCustomersPage({ searchParams }: {
       {!error && rows?.length ? <StoreResultSummary page={current} count={rows.length} total={total} /> : null}
       {error ? <p className="form-error" role="alert">Não foi possível carregar a lista. Atualize a página.</p>
         : !rows?.length ? <div className="queue-empty"><p>{query ? "Nenhum nome corresponde à busca." : "Nenhum cadastro a completar."}</p></div>
-        : <ul className="customer-results">{rows.map((row) => {
+        : <ul className="customer-results">{rows.map((row, index) => {
           const hidden = { id: row.id, q: query, pagina: String(current) };
           return <li key={row.id} className="customer-result-row chronicle-widget">
             <div className="min-w-0"><strong>{row.name}</strong>{row.email && <small>{row.email}</small>}</div>
             {canEdit && <div className="chronicle-header-actions">
-              <ModalAction label="Completar cadastro" title={`Completar cadastro de ${row.name}`} triggerClassName="chronicle-button">
-              <form action={completeIncompleteCustomer} className="decision-form">
+              <form action={completeIncompleteCustomer} className="incomplete-inline-form" aria-label={`Completar cadastro de ${row.name}`}>
                 {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-                <label className="form-field">CPF ou CNPJ<input name="document" required maxLength={20} autoComplete="off" aria-label={`CPF ou CNPJ de ${row.name}`} /></label>
-                <label className="form-field">Telefone com DDD<input name="phone" type="tel" maxLength={16} autoComplete="off" defaultValue={row.phone ?? ""} aria-label={`Telefone com DDD de ${row.name}`} /></label>
+                <input name="document" required maxLength={20} autoComplete="off" placeholder="CPF ou CNPJ" aria-label={`CPF ou CNPJ de ${row.name}`} autoFocus={Boolean(params.salvo) && index === 0} />
+                <input name="phone" type="tel" maxLength={16} autoComplete="off" placeholder="Telefone com DDD" defaultValue={row.phone ?? ""} aria-label={`Telefone com DDD de ${row.name}`} />
                 <PendingSubmit className="chronicle-button" data-primary pendingLabel="Salvando…">Completar</PendingSubmit>
               </form>
-              </ModalAction>
               <ConfirmAction action={removeIncompleteCustomer} hidden={hidden} label="Remover" warning={`${row.name} sai desta lista. Não dá para desfazer.`} confirmLabel="Quero remover este nome" />
             </div>}
           </li>;

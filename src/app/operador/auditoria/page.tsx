@@ -9,7 +9,7 @@ import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatDay, todayInBraz
 import { AUDIT_FINANCIAL_SCOPES, auditFinancialTypes, auditReferenceFilter, readAuditFinancialScope, readAuditReference } from "./financial-scope";
 import "./operator-audit.css";
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 40;
 const DETAIL_LABELS: Record<string, string> = {
   reason: "Motivo", note: "Observação", method: "Forma", paid_on: "Pago em", installment_number: "Parcela",
   payout_cents: "Repasse", expected_cents: "Esperado", received_cents: "Recebido", role: "Perfil", active: "Ativo",
