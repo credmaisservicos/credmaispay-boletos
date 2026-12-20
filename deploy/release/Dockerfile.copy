@@ -7,3 +7,5 @@ RUN set -eu; set -- /app/node_modules/.pnpm/pino@*/node_modules/pino; test "$#" 
       [ -e "$alias" ] || continue; rm -rf "$alias"; ln -s "$1" "$alias"; \
     done
 USER app
+# Coolify's daily Docker cleanup removes every image without this label, even the one in use.
+LABEL coolify.managed=true
