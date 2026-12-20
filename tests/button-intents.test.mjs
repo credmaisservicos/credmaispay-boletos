@@ -13,6 +13,7 @@ test("button colors follow the action intent written on the button", () => {
     "Assumir": "assign", "Atribuir": "assign", "Pegar para mim": "assign",
     "Exportar CSV": "file", "Imprimir": "file", "2ª via": "file", "Baixar planilha": "file",
     "Abrir ficha": "navigate", "Prévia": "navigate", "Voltar": "navigate", "Mais": "navigate",
+    "Histórico": "navigate", "Financeiro": "navigate", "Eventos": "navigate",
   };
   for (const [label, intent] of Object.entries(cases)) assert.equal(buttonIntent(label), intent, label);
   for (const label of ["Analisar", "Pegar próxima", "Salvar", "", "   "]) assert.equal(buttonIntent(label), null, label);

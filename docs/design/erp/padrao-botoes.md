@@ -11,7 +11,7 @@ A cor do botão diz o que ele faz. A intenção vem do texto do botão (`src/com
 | Verde-azulado | `contact` | Cobrar, Enviar, WhatsApp, Ligar, Abrir conversa, Lembrete, Responder, Negociar |
 | Roxo | `assign` | Assumir, Atribuir, Pegar para mim, Transferir |
 | Cinza-escuro (contorno) | `file` | Exportar, Imprimir, Baixar, Extrato, Relatório, 2ª via, Emitir |
-| Azul (contorno) | `navigate` | Abrir, Ver, Prévia, Voltar, Mais, Filtros, Detalhes |
+| Azul (contorno) | `navigate` | Abrir, Ver, Prévia, Voltar, Mais, Filtros, Detalhes, Histórico, Eventos e nomes de telas (Financeiro, Conciliação, Auditoria) |
 
 Botão principal da tela fica cheio na cor da intenção; botão secundário, menu e bloco da faixa de ações ficam com contorno e fundo claro da mesma cor. Para fixar uma cor manualmente, use `data-intent` e `data-intent-locked` no elemento.
 
