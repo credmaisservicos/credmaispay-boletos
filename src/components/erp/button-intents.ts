@@ -7,7 +7,7 @@ export type ButtonIntent = "approve" | "danger" | "pending" | "contact" | "assig
 const RULES: [ButtonIntent, RegExp][] = [
   ["danger", /^(recusar|excluir|cancelar|desfazer|remover|bloquear|suspender|estornar|descartar|revogar|desativar|desconectar|apagar|negar|arquivar|baixar como perda|tirar)/],
   ["approve", /^(aprovar|concluir|confirmar|registrar pagamento|dar baixa|marcar como pago|liberar|ativar|aceitar|finalizar|pagar|quitar|conferir)/],
-  ["pending", /^(pend[eê]ncia|pedir|solicitar|adiar|lembrar|pausar|retomar|reagendar|prometeu|promessa|registrar promessa|ver pend[eê]ncia)/],
+  ["pending", /^(pend[eê]ncia|pedir|solicitar|adiar|lembrar|pausar|retomar|reagendar|prometeu|promessa|registrar promessa|ver pend[eê]ncia|\+\s?\d+\s?dias?|segunda|amanh[aã]|pr[oó]xima semana)/],
   ["contact", /^(cobrar|enviar|reenviar|whatsapp|ligar|abrir conversa|conversa|mensagem|lembrete|responder|notificar|e-?mail|registrar contato|negociar|enviar link)/],
   ["assign", /^(assumir|atribuir|pegar para mim|distribuir|transferir)/],
   ["file", /^(exportar|imprimir|baixar(?! como)|extrato|relat[oó]rio|planilha|csv|pdf|2[ªa] via|emitir|carn[eê])/],
