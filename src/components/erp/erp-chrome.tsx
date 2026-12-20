@@ -70,7 +70,10 @@ export function OpenDocuments({ pathname, fallbackLabel, storageKey }: { pathnam
       const title = document.querySelector("#conteudo h1")?.cloneNode(true) as HTMLElement | undefined;
       title?.querySelectorAll("[aria-hidden='true']").forEach((part) => part.remove());
       const heading = title?.textContent?.trim();
-      const label = (heading || fallbackLabel || "Tela").slice(0, 48);
+      // Settings pages share one heading; the open section ("Equipe e acessos") names the tab instead.
+      const section = [...document.querySelectorAll<HTMLElement>("#conteudo nav[class*='settings'] a[aria-current='page'] > *, #conteudo nav[class*='settings'] a[aria-current='page']")]
+        .map((node) => [...node.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.textContent).join("").trim()).find(Boolean);
+      const label = ((section && section !== heading ? section : heading) || fallbackLabel || "Tela").slice(0, 48);
       const next = [{ href: pathname, label }, ...readDocuments(storageKey).filter((item) => item.href !== pathname)].slice(0, 8);
       try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Private mode keeps the tabs for this page only. */ }
       setDocuments(next);

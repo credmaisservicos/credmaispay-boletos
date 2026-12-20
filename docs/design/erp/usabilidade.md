@@ -49,3 +49,31 @@ Riscos e recomendações (decisão de produto, não aplicadas):
 ## Não verificado
 
 - Sem teste com usuários reais; a avaliação é heurística.
+
+## Diagnóstico por módulo — 20/12 (computador)
+
+Medição automática a 1600 px em 61 telas da loja e 82 do operador: botões cheios por tela, posição da primeira ação, altura da página, campos, busca, erros e estados vazios. Uso real em produção na data: 6 lojas, 11 usuários de loja, 1 operador, 11 solicitações, 25 fichas online e 1 venda.
+
+### Operador
+
+| Módulo | Situação | Feito nesta rodada | Ainda a fazer |
+| --- | --- | --- | --- |
+| Minha mesa (Caixa de entrada) | Tela inicial; colunas vazias ocupavam 1/3; ação do cartão era texto miúdo | Colunas vazias somem; cartões lado a lado; ação em azul com seta | "Adiar" e "Lembrar depois" fazem quase o mesmo: decidir se viram um só menu |
+| Crédito (Fila, Análise) | Faixa de decisão saía toda azul | Cores de decisão (verde, âmbar, vermelho) | Cartões do topo da análise ainda arredondados |
+| Formalização | Sem problemas medidos | — | — |
+| Cobrança | Muitos botões cheios por linha, mas são a ação da linha (Cobrar) | — | — |
+| Financeiro | Navegação aparecia como ação principal | Setas de período e links de tela em contorno | — |
+| Atendimento | Sem ação principal em Atendimento e Cancelamentos (listas de consulta) | — | — |
+| Controle (Auditoria) | 66 eventos em cartões, 6.678 px | Uma linha por evento (4.095 px) | Paginação menor por padrão |
+| Ajustes | Telas de configuração longas com ação no fim (Parcelamento, Contrato) | — | Botão salvar fixo no rodapé das configurações longas |
+
+### Loja
+
+| Módulo | Situação | Feito nesta rodada | Ainda a fazer |
+| --- | --- | --- | --- |
+| Início e Vendas | Hierarquia boa (1–2 ações principais) | — | Converter fichas online em solicitação é o gargalo de uso (25 sem atendimento) |
+| Clientes | Lista densa, busca presente | — | 1.438 cadastros a completar sem atalho de lote |
+| Produtos | Estoque sem busca | — | Busca no estoque |
+| Financeiro | Movimento do dia mostrava erro na demonstração | Dado simulado corrigido | — |
+| Configurações | Seis telas com o mesmo título na barra de telas abertas | A aba mostra a seção ("Equipe e acessos") | — |
+| Ajuda e Tutorial | Tutorial com 3.726 px e 1.421 palavras | — | Dividir o tutorial por tarefa |

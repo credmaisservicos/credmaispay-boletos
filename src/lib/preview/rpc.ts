@@ -870,6 +870,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       cancellations: total(mine("sales").filter(row => row.status === "cancelled" && mine("audit_events").some(event => event.event_type === "sale.cancelled" && onDay(event.created_at) && (event.details as Row | null)?.sale_id === row.id)), row => Number(row.sale_amount_cents)),
       payouts_created: total(mine("store_payouts").filter(row => row.status !== "cancelled" && onDay(row.created_at)), row => Number(row.amount_cents)),
       payouts_completed: total(mine("store_payouts").filter(row => row.status === "completed" && onDay(row.completed_at)), row => Number(row.amount_cents)),
+      retail_sales: (() => { const retail = mine("store_retail_sales").filter(row => onDay(row.paid_at)); return { ...total(retail, row => Number(row.total_cents)), methods: methods(retail, "payment_method", row => Number(row.total_cents)) }; })(),
       sellers: [...sellers].map(([id, rows]) => { const member = members.find(row => row.user_id === id); return { name: String(member?.display_name ?? member?.email ?? "Sem vendedor"), ...total(rows, row => Number(row.sale_amount_cents)) }; }).sort((a, b) => b.amount_cents - a.amount_cents),
     } };
   }
