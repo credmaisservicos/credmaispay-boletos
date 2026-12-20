@@ -3,6 +3,8 @@
 .a2-customer-search { display: flex; align-items: center; gap: 8px; }
 .a2-customer-search label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 0 10px; border: 1px solid var(--admin-line); border-radius: 9px; }
 .a2-customer-search label > input { width: 100%; min-width: 0; padding: 10px 0; border: 0; outline: none; color: var(--admin-ink); background: transparent; }
+.a2-customer-search label.a2-customer-store { flex: 0 0 240px; padding: 0; border: 0; }
+.a2-customer-search label.a2-customer-store > select { width: 100%; }
 .a2-customer-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
 .a2-customer-tabs a { padding: 7px 10px; border-radius: 8px; color: var(--admin-muted); text-decoration: none; font-size: 12px; }
 .a2-customer-tabs a[aria-current="page"] { background: var(--admin-navy, var(--admin-ink)); color: white; }

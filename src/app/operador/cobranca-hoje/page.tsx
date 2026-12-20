@@ -11,6 +11,7 @@ import { COLLECTION_REASONS, collectionReason, isCollectionReason } from "@/lib/
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
+import { loadSaleContexts } from "@/lib/queries/billing";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { OperatorCollectionContact, OperatorCollectionFeedback, OperatorManualPayment } from "./operator-collection-interactions";
@@ -30,13 +31,19 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
   const canSend = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const today = todayInBrazil();
-  const [{ data, error }, { data: policyRow, error: policyError }, { data: offerRows, count: offerCount, error: offersError }, { data: realized, error: realizedError }] = await Promise.all([
+  const [{ data, error }, { data: policyRow, error: policyError }, { data: offerRows, count: offerCount, error: offersError }, { data: realized, error: realizedError }, { data: dueSoonPage }] = await Promise.all([
     client.rpc("collection_queue_today"),
     client.rpc("collection_policy_calendar"),
     // Agreement offers the customer asked for in the app: terms already filled in, waiting for a person to confirm.
     client.from("agreement_proposals").select("id, sale_id, installment_count, part_cents, total_cents, first_due_on, created_at, installment_ids", { count: "exact" }).eq("origin", "customer").eq("status", "accepted").order("created_at").order("id").limit(50),
     client.rpc("financial_report", { p_from: today, p_to: today }).maybeSingle<{ installments_received_cents: number; entries_received_cents: number }>(),
+    // Preventive collection: what falls due in the next seven days, before it becomes overdue.
+    client.rpc("operator_billing_installment_page", { p_today: today, p_store_id: null, p_day: null, p_filter: "semana", p_query: "", p_page: 1 })
   ]);
+  const dueSoonRows = ((dueSoonPage?.rows ?? []) as { id: string; sale_id: string; installment_number: number; due_on: string; amount_cents: number }[]);
+  const dueSoon = dueSoonRows.slice(0, 10);
+  const dueSoonTotal = Number(dueSoonPage?.total ?? dueSoonRows.length);
+  const dueSoonSales = await loadSaleContexts(client, dueSoon.map((item) => item.sale_id));
   const offers = (offerRows ?? []) as OfferRequest[];
   const { data: offerSales } = offers.length ? await client.from("sales").select("id, application_id").in("id", offers.map((row) => row.sale_id)) : { data: [] as { id: string; application_id: string }[] };
   const { data: offerApps } = offerSales?.length ? await client.from("applications").select("id, protocol, customer_id").in("id", offerSales.map((row) => row.application_id)) : { data: [] as { id: string; protocol: string; customer_id: string }[] };
@@ -161,6 +168,9 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
 
       {offers.length > 0 && <div id="pedidos-acordo"><AdminPanel title="Pedidos de acordo pelo app" description={offerCount !== null && offerCount > offers.length ? `Mostrando os ${offers.length} pedidos mais antigos de ${offerCount}.` : `${offers.length} pedido(s) aguardam decisão.`} className="a2-collection-offers"><ul>{offers.map((offer) => { const info = offerContext(offer.sale_id); return <li key={offer.id}><div>{info.applicationId ? <Link href={`/operador/solicitacoes/${info.applicationId}#acordo`}><strong>{info.name}</strong></Link> : <strong>{info.name}</strong>}<small>{info.protocol} · {offer.installment_ids.length} vencida(s) · {offer.installment_count}x de até {formatCents(Number(offer.part_cents))} · total {formatCents(Number(offer.total_cents))} · primeira em {formatDay(offer.first_due_on)} · pedido {formatDateTime(offer.created_at)}</small></div>{canSend && <div className="a2-collection-offer-actions"><details><summary className="a2-button is-primary">Conferir e criar acordo</summary><form action={confirmAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="back" value="/operador/cobranca-hoje" /><p>Total de <strong>{formatCents(Number(offer.total_cents))}</strong> em {offer.installment_count} parcela(s), primeira em {formatDay(offer.first_due_on)}.</p><label className="a2-collection-confirm"><input type="checkbox" required /> Conferi as condições aceitas pelo cliente no app</label><AdminSubmit className="is-primary" pendingLabel="Criando acordo…">Criar acordo</AdminSubmit></form></details><form action={withdrawAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="return_to" value={returnTo} /><label className="a2-field"><span>Motivo da recusa</span><input name="reason" required minLength={3} maxLength={300} /></label><button className="a2-button" type="submit">Recusar</button></form></div>}</li>; })}</ul></AdminPanel></div>}
 
+      {dueSoon.length > 0 && <AdminPanel title="Vencem nos próximos 7 dias" description={`${dueSoonTotal} parcela(s) a vencer: um lembrete antes do vencimento evita o atraso.`} actions={<Link className="a2-button" href="/operador/financeiro/recebimentos">Ver todos os recebimentos</Link>}>
+        <AdminTable label="Parcelas que vencem nos próximos 7 dias"><thead><tr><th scope="col">Cliente</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th></tr></thead><tbody>{dueSoon.map((item) => { const sale = dueSoonSales.get(item.sale_id); return <tr key={item.id}><td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : "Cliente"}<small>{sale?.protocol ?? ""}</small></td><td>{item.installment_number} / {sale?.installmentCount ?? "—"}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td></tr>; })}</tbody></AdminTable>
+      </AdminPanel>}
       <div className="a2-collection-secondary"><AdminPanel title="Atraso por período"><AdminTable label="Saldo vencido por faixa de atraso"><thead><tr><th>Faixa</th><th>Vendas</th><th>Saldo original</th></tr></thead><tbody>{ranges.map((range) => <tr key={range.label}><th scope="row">{range.label}</th><td>{range.count}</td><td>{formatCents(range.cents)}</td></tr>)}</tbody></AdminTable></AdminPanel><AdminPanel title="Canais e recebimentos" description="Valores recebidos hoje em todas as lojas."><p>WhatsApp · {whatsappState === "open" ? "conectado" : whatsapp ? "desconectado" : "não configurado"}</p><p>E-mail · {emailReady ? "pronto" : "não configurado"}</p><p>{offersError || offerCount === null ? "Pedidos de acordo: indisponível" : `Pedidos de acordo pelo app: ${offerCount}`}</p><p className="a2-helptext">Promessas futuras e acordos ativos não aparecem na fila. A prioridade considera promessas não cumpridas, promessas de hoje, contato recente e dias de atraso.</p></AdminPanel></div>
     </OperatorCollectionFeedback>
   </AdminScreen>;

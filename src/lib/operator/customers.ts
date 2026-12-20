@@ -19,8 +19,8 @@ type CustomerRow = { cpf: string; customer_id?: string | null; name: string; pho
  * database (operator_customer_list), so the list is complete however many customers there are.
  * `raw` is an already sanitized search.
  */
-export async function loadOperatorCustomers(client: SupabaseClient, raw: string, filter: string, limit: number, offset: number) {
-  const { data, error } = await client.rpc("operator_customer_list", { p_search: raw.length >= 2 ? raw : null, p_filter: filter || null, p_limit: limit, p_offset: offset });
+export async function loadOperatorCustomers(client: SupabaseClient, raw: string, filter: string, limit: number, offset: number, storeId: string | null = null) {
+  const { data, error } = await client.rpc("operator_customer_list", { p_search: raw.length >= 2 ? raw : null, p_filter: filter || null, p_limit: limit, p_offset: offset, ...(storeId ? { p_store_id: storeId } : {}) });
   const result = (data ?? { total: 0, rows: [] }) as { total: number; rows: CustomerRow[] };
   const rows: OperatorCustomer[] = result.rows.map((row) => ({
     cpf: row.cpf, customerId: row.customer_id, name: row.name, phone: row.phone, city: row.city ?? "", birthDate: row.birth_date, stores: new Set(row.store_ids),

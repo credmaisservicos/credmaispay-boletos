@@ -1071,6 +1071,7 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         if (filter === "futuras" && (!isOpen(row) || dueOn <= addDays(start, 30))) return false;
         if (filter === "vencidas" && (!isOpen(row) || dueOn >= start)) return false;
         if (filter === "semana" && (!isOpen(row) || dueOn < start || dueOn > end)) return false;
+        if (filter === "proximas" && (!isOpen(row) || dueOn < start)) return false;
         if (filter === "sem-boleto" && (row.status !== "scheduled" || row.boleto_url != null)) return false;
         if (filter === "pagas" && row.status !== "paid") return false;
       } else if ((args.p_status && row.status !== args.p_status) || (args.p_channel && row.channel !== args.p_channel)) {
@@ -1783,7 +1784,9 @@ function operatorData(name: string, args: Record<string, unknown>): unknown {
     case "operator_customer_list": {
       const query = lower(args.p_search), digits = digitsOf(args.p_search), filter = String(args.p_filter ?? "");
       const byCpf = new Map<string, Row[]>();
-      for (const customer of table("customers")) byCpf.set(String(customer.cpf), [...(byCpf.get(String(customer.cpf)) ?? []), customer]);
+      // Like the database: with p_store_id only that store's records (and so its sales) count.
+      const storeId = args.p_store_id ? String(args.p_store_id) : "";
+      for (const customer of table("customers").filter((row) => !storeId || row.store_id === storeId)) byCpf.set(String(customer.cpf), [...(byCpf.get(String(customer.cpf)) ?? []), customer]);
       const people = [...byCpf].flatMap(([cpf, list]) => {
         const latest = [...list].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
         if (query && !lower(latest.full_name).includes(query) && !(digits.length >= 3 && (cpf.includes(digits) || digitsOf(latest.phone).includes(digits)))) return [];

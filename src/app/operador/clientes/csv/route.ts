@@ -14,7 +14,8 @@ export async function GET(request: Request) {
   const raw = (openDocument(params.get("ref")) ?? params.get("q") ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 100);
   const filter = params.get("filtro") ?? "";
   const knownFilter = Object.hasOwn(CUSTOMER_FILTERS, filter) ? filter : "";
-  const { rows, storeName, error } = await loadOperatorCustomers(context.client, raw, knownFilter, 50000, 0);
+  const store = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.get("loja") ?? "") ? params.get("loja") : null;
+  const { rows, storeName, error } = await loadOperatorCustomers(context.client, raw, knownFilter, 50000, 0, store);
   if (error) return new Response("Não foi possível gerar o arquivo.", { status: 500 });
 
   const header = ["Cliente", "CPF", "Telefone", "Cidade", "Nascimento", "Lojas", "Compras ativas", "Compras quitadas", "Parcelas pagas em dia", "Em aberto (R$)", "Vencido (R$)", "Bom pagador"];
