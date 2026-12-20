@@ -19,6 +19,8 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 - Build: `pnpm.cmd build`
 - Tudo: `pnpm.cmd check` (lint, tipos e build)
 
+**Versão 1.0 com escopo fechado desde 20/12/2026:** só entram defeitos de uso real, pedidos de loja ou operador com o problema descrito, e obrigações legais ou de segurança. Ideias vão para a revisão mensal. Veja [`docs/VERSAO-1.0.md`](docs/VERSAO-1.0.md).
+
 Antes de iniciar uma nova feature, consulte [`docs/SAUDE-PLATAFORMA.md`](docs/SAUDE-PLATAFORMA.md) e atualize o baseline quando uma validação, pendência ou decisão de produto mudar.
 
 ## Sandbox de desenvolvimento
