@@ -508,3 +508,16 @@
 .erp-shell #conteudo nav.otq-related > a { min-height: 28px; padding: 4px 12px; border: 1px solid #b9cff5; border-radius: 3px; color: #1150b8; background: #e6efff; font-size: 12.5px; font-weight: 600; }
 .erp-shell #conteudo nav.otq-related > a:hover { border-color: #1559c9; color: #0d3f94; background: #d3e3ff; }
 .erp-shell #conteudo nav.otq-related > a[aria-current] { border-color: #1150b8; color: #fff; background: #1559c9; }
+
+/* Secondary text reaches WCAG AA (4.5:1) on the ERP's light grey bands; dark and contrast themes keep their own greys. */
+html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .admin-console).erp-shell { --muted: #636363; --a2-muted: #5f6873; }
+
+/* Phone card lists: actions side by side across the card and the row checkbox in the card's corner, not on its own row. */
+@media (max-width: 850px) {
+  .store-shell.erp-shell #conteudo .store-cards tbody tr:has(> td.lv-check-cell) { position: relative; }
+  .store-shell.erp-shell #conteudo .store-cards tbody td.lv-check-cell { position: absolute; top: 6px; right: 6px; z-index: 1; padding: 0; border: 0; background: none; }
+  .store-shell.erp-shell #conteudo .store-cards tbody tr:has(> td.lv-check-cell) > td:nth-child(2) { padding-right: 60px; }
+  .store-shell.erp-shell #conteudo .store-cards tbody td > .inline-actions { display: flex; flex-wrap: wrap; gap: 6px; width: 100% !important; max-width: none; margin-inline: 0; }
+  .store-shell.erp-shell #conteudo .store-cards tbody td > .inline-actions > * { flex: 1 1 calc(50% - 6px); justify-content: center; }
+  .store-shell.erp-shell #conteudo .store-cards tbody td.text-right { text-align: left; }
+}

@@ -7,7 +7,7 @@ A cor do botão diz o que ele faz. A intenção vem do texto do botão (`src/com
 | Azul cheio | principal / avançar (sem intenção) | Analisar, Pegar próxima, Salvar, Continuar, Pesquisar |
 | Verde | `approve` | Aprovar, Concluir, Confirmar, Dar baixa, Registrar pagamento, Liberar, Ativar, Pagar |
 | Vermelho | `danger` | Recusar, Excluir, Cancelar, Desfazer, Remover, Bloquear, Estornar, Descartar, Revogar |
-| Âmbar | `pending` | Pendência, Pedir, Solicitar, Adiar, Lembrar, Pausar, Retomar, Promessa |
+| Âmbar | `pending` | Pendência, Pedir, Solicitar, Adiar, Lembrar, Pausar, Retomar, Promessa, +1 dia, Segunda, Amanhã |
 | Verde-azulado | `contact` | Cobrar, Enviar, WhatsApp, Ligar, Abrir conversa, Lembrete, Responder, Negociar |
 | Roxo | `assign` | Assumir, Atribuir, Pegar para mim, Transferir |
 | Cinza-escuro (contorno) | `file` | Exportar, Imprimir, Baixar, Extrato, Relatório, 2ª via, Emitir |

@@ -8,7 +8,7 @@ test("button colors follow the action intent written on the button", () => {
   const cases = {
     "Aprovar": "approve", "Concluir venda": "approve", "Confirmar baixa": "approve",
     "Recusar": "danger", "Excluir loja": "danger", "Desfazer baixa manual": "danger", "Baixar como perda": "danger",
-    "Pendência": "pending", "Pedir documentos": "pending", "Adiar": "pending", "Lembrar depois": "pending",
+    "Pendência": "pending", "Pedir documentos": "pending", "+1 dia": "pending", "Segunda": "pending", "Adiar": "pending", "Lembrar depois": "pending",
     "Cobrar": "contact", "Abrir conversa": "contact", "Enviar link de aceite": "contact", "Ligar": "contact",
     "Assumir": "assign", "Atribuir": "assign", "Pegar para mim": "assign",
     "Exportar CSV": "file", "Imprimir": "file", "2ª via": "file", "Baixar planilha": "file",
