@@ -13,7 +13,9 @@ export function ButtonColors() {
   useEffect(() => {
     const tag = (root: ParentNode) => root.querySelectorAll<HTMLElement>(BUTTONS).forEach((button) => {
       if (button.dataset.intentLocked) return;
-      const intent = buttonIntent(button.textContent?.trim() || button.getAttribute("aria-label") || button.title || "");
+      // Shortcut hints (<kbd>A</kbd>Aprovar) are not part of the label.
+      const words = [...button.childNodes].filter((node) => !(node instanceof HTMLElement && node.tagName === "KBD")).map((node) => node.textContent).join("").trim();
+      const intent = buttonIntent(words || button.getAttribute("aria-label") || button.title || "");
       if (intent) button.dataset.intent = intent; else delete button.dataset.intent;
     });
     let frame = 0;
