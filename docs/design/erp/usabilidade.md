@@ -58,22 +58,24 @@ Medição automática a 1600 px em 61 telas da loja e 82 do operador: botões ch
 
 | Módulo | Situação | Feito nesta rodada | Ainda a fazer |
 | --- | --- | --- | --- |
-| Minha mesa (Caixa de entrada) | Tela inicial; colunas vazias ocupavam 1/3; ação do cartão era texto miúdo | Colunas vazias somem; cartões lado a lado; ação em azul com seta | "Adiar" e "Lembrar depois" fazem quase o mesmo: decidir se viram um só menu |
-| Crédito (Fila, Análise) | Faixa de decisão saía toda azul | Cores de decisão (verde, âmbar, vermelho) | Cartões do topo da análise ainda arredondados |
+| Minha mesa (Caixa de entrada) | Tela inicial; colunas vazias ocupavam 1/3; ação do cartão era texto miúdo | Colunas vazias somem; cartões lado a lado; ação em azul com seta; "Adiar" e "Lembrar depois" num só menu (tirar da lista ou criar lembrete) | — |
+| Crédito (Fila, Análise) | Faixa de decisão saía toda azul | Cores de decisão (verde, âmbar, vermelho); cartões do topo retos | — |
 | Formalização | Sem problemas medidos | — | — |
 | Cobrança | Muitos botões cheios por linha, mas são a ação da linha (Cobrar) | — | — |
 | Financeiro | Navegação aparecia como ação principal | Setas de período e links de tela em contorno | — |
 | Atendimento | Sem ação principal em Atendimento e Cancelamentos (listas de consulta) | — | — |
-| Controle (Auditoria) | 66 eventos em cartões, 6.678 px | Uma linha por evento (4.095 px) | Paginação menor por padrão |
-| Ajustes | Telas de configuração longas com ação no fim (Parcelamento, Contrato) | — | Botão salvar fixo no rodapé das configurações longas |
+| Controle (Auditoria) | 66 eventos em cartões, 6.678 px | Uma linha por evento; 40 eventos por página | — |
+| Ajustes | Telas de configuração longas com ação no fim (Parcelamento, Contrato) | Botão salvar fixo no rodapé das configurações longas | — |
 
 ### Loja
 
 | Módulo | Situação | Feito nesta rodada | Ainda a fazer |
 | --- | --- | --- | --- |
-| Início e Vendas | Hierarquia boa (1–2 ações principais) | — | Converter fichas online em solicitação é o gargalo de uso (25 sem atendimento) |
-| Clientes | Lista densa, busca presente | — | 1.438 cadastros a completar sem atalho de lote |
-| Produtos | Estoque sem busca | — | Busca no estoque |
+| Início e Vendas | Hierarquia boa (1–2 ações principais) | Fichas: "Atender ficha" como ação principal e "aguardando há N dias" a partir de 2 dias | — |
+| Clientes | Lista densa, busca presente | Cadastros a completar: CPF, telefone e Completar na própria linha; após salvar, o cursor vai ao próximo nome | — |
+| Produtos | Estoque sem busca | Estoque já filtra o histórico por produto e motivo (a medição não reconhecia filtros em lista) | — |
 | Financeiro | Movimento do dia mostrava erro na demonstração | Dado simulado corrigido | — |
 | Configurações | Seis telas com o mesmo título na barra de telas abertas | A aba mostra a seção ("Equipe e acessos") | — |
-| Ajuda e Tutorial | Tutorial com 3.726 px e 1.421 palavras | — | Dividir o tutorial por tarefa |
+| Ajuda e Tutorial | Tutorial com 3.726 px e 1.421 palavras | Tutorial já é dividido por seção e tarefa; busca corrigida para uma linha | — |
+
+Comercial e Ajustes conferidos em 20/12 (14 telas): sem desvios além de "Comissões" como navegação. Os alertas de Monitoramento e WhatsApp na demonstração são esperados (rotinas sem execução e número não conectado).

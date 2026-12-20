@@ -560,3 +560,22 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .ad
   .erp-shell #conteudo .audit-event-copy details { flex-basis: 100%; margin-top: 2px; }
   .erp-shell #conteudo .audit-event-link { min-height: 26px; align-self: center; }
 }
+
+@media (min-width: 851px) {
+  /* Analysis header cards: square ERP boxes. */
+  .erp-shell #conteudo .credit-analysis-overview > * { border-radius: 4px; }
+  /* Long settings forms keep their save button in view at the bottom of the window. */
+  .erp-shell #conteudo form.a2-form:has(> :nth-child(8)) > button[type="submit"]:last-child { position: sticky; bottom: 34px; z-index: 3; justify-self: start; box-shadow: 0 0 0 6px #fff, 0 -8px 16px rgb(15 23 42 / 10%); }
+}
+
+/* Store "Cadastros a completar": CPF, phone and Completar in the row itself, so many names are completed in sequence. */
+.store-shell.erp-shell #conteudo .incomplete-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.store-shell.erp-shell #conteudo .incomplete-inline-form input { width: 170px; min-height: 30px; }
+.store-shell.erp-shell #conteudo .fichas-waiting { display: block; color: #b42318; font-weight: 600; }
+
+/* Store tutorial search: icon, field and button on one row at ERP height. */
+@media (min-width: 851px) {
+  .store-shell.erp-shell #conteudo form.tu-search { display: flex; align-items: center; gap: 6px; max-width: 640px; }
+  .store-shell.erp-shell #conteudo form.tu-search > input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 30px; }
+  .store-shell.erp-shell #conteudo form.tu-search > button { flex: none; width: auto; }
+}

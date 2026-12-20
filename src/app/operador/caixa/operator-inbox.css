@@ -59,3 +59,6 @@
 .a2-inbox-shortcuts a:hover, .a2-text-link:hover { text-decoration: underline; }
 @media (max-width: 1120px) { .a2-inbox-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } .a2-inbox-columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .a2-inbox-next-content { display: grid; } .a2-inbox-filters, .a2-inbox-secondary { grid-template-columns: minmax(0, 1fr); } .a2-inbox-document-search input { width: 115px; } }
+.a2-inbox-item-actions details > div > .a2-inbox-later-label { margin: 4px 6px 0; color: var(--admin-muted); font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.a2-inbox-item-actions details > div > .a2-inbox-later-label:first-child { margin-top: 0; }
+.a2-inbox-item-actions .a2-inbox-later[open] > div { min-width: 190px; }
