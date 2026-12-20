@@ -579,3 +579,11 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .ad
   .store-shell.erp-shell #conteudo form.tu-search > input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 30px; }
   .store-shell.erp-shell #conteudo form.tu-search > button { flex: none; width: auto; }
 }
+
+/* New request form: the address uses the two-row 12-column layout of vendas.css (an older auto-fill grid rule overrode it). */
+@media (min-width: 851px) {
+  .store-shell.erp-shell #conteudo .application-form .form-grid-address { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+}
+@media (min-width: 851px) {
+  .store-shell.erp-shell #conteudo form :is(fieldset, .form-panel) { border-radius: 4px; }
+}
