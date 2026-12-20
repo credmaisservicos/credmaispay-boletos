@@ -242,6 +242,15 @@
 /* action-controls.css forces 44px touch targets with !important; with a mouse the ERP keeps one 28px row height. */
 @media (min-width: 851px) and (pointer: fine) {
   .store-shell.erp-shell #conteudo :is(button, a):is(.button-primary, .button-secondary) { min-height: 28px !important; }
+  /* List toolbar ("Buscar", "Filtros", sort) and section tabs at the same row height as the rest of the ERP. */
+  .store-shell.erp-shell #conteudo .lt-form :is(.lt-submit, .lt-more > summary, .lt-sort select) { min-height: 30px; height: 30px; border-radius: 3px; font-size: 12.5px; }
+  .store-shell.erp-shell #conteudo .module-tabs a[href] { height: 30px; min-height: 30px; }
+  /* Names in tables are plain links, not grey pills. */
+  .store-shell.erp-shell #conteudo table :is(a, button).table-link:not([data-intent]) { min-height: 0 !important; padding: 0; border: 0; border-radius: 0; color: var(--admin-ink); background: none; text-decoration: none; }
+  .store-shell.erp-shell #conteudo table :is(a, button).table-link:not([data-intent]):hover { color: #1559c9; text-decoration: underline; }
+  /* Row icon actions (WhatsApp, Ligar): square ERP buttons in the contact color. */
+  .store-shell.erp-shell #conteudo td .icon-action { width: 28px; min-width: 28px; height: 28px; min-height: 28px; border: 1px solid #0e7490; border-radius: 3px; color: #0e7490; background: #fff; }
+  .store-shell.erp-shell #conteudo td .icon-action:hover { color: #fff; background: #0e7490; }
 }
 .store-shell.erp-shell #conteudo .lt-more > summary { border: 1px solid #1559c9; color: #1559c9; background: #fff; font-weight: 600; }
 .store-shell.erp-shell #conteudo table { font-size: 12.5px; border-collapse: collapse; }
@@ -481,3 +490,7 @@
   .store-shell.erp-shell #conteudo .cf-page .cf-tag > a { line-height: 30px; }
   .store-shell.erp-shell #conteudo .cf-page .cf-tag-x { width: 30px; height: 30px; }
 }
+
+/* Operator payouts board and preview notice: square ERP boxes instead of rounded cards. */
+.erp-shell #conteudo :is(.rp-col, .rp-card, .a2-preview-notice) { border-radius: 4px; }
+.erp-shell #conteudo .rp-split { border-radius: 3px; }
