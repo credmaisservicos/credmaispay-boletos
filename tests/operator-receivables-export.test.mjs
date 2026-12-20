@@ -32,3 +32,22 @@ test("receivables export follows the chosen view and store", async () => {
   assert.equal(body.filename, "recebimentos-atrasados.csv");
   assert.deepEqual(body.rows[0], ["Rafael", "CMP-1", "Loja Um", "2/10", "25/12/2026", "137,43", "A vencer"]);
 });
+
+test("receivable period accepts ISO days only and swaps an inverted range", () => {
+  assert.deepEqual(receivables.receivablePeriod("2027-01-31", "2027-01-01"), { from: "2027-01-01", to: "2027-01-31" });
+  assert.deepEqual(receivables.receivablePeriod("31/01/2027", "x"), { from: "", to: "" });
+  assert.deepEqual(receivables.receivablePeriod("2027-01-01", null), { from: "2027-01-01", to: "" });
+});
+
+test("receivable totals add the network and each store", () => {
+  const { network, byStore } = receivables.receivableTotals([
+    { store_id: "a", view: "proximos", installment_count: 2, amount_cents: 1000 },
+    { store_id: "b", view: "proximos", installment_count: 1, amount_cents: 500 },
+    { store_id: "a", view: "atrasados", installment_count: 1, amount_cents: 300 },
+    { store_id: "a", view: "outro", installment_count: 9, amount_cents: 9 },
+  ]);
+  assert.deepEqual(network.proximos, { count: 3, cents: 1500 });
+  assert.deepEqual(network.atrasados, { count: 1, cents: 300 });
+  assert.deepEqual(byStore.get("a").proximos, { count: 2, cents: 1000 });
+  assert.equal(byStore.has("b"), true);
+});

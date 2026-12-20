@@ -1072,6 +1072,10 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
         if (filter === "vencidas" && (!isOpen(row) || dueOn >= start)) return false;
         if (filter === "semana" && (!isOpen(row) || dueOn < start || dueOn > end)) return false;
         if (filter === "proximas" && (!isOpen(row) || dueOn < start)) return false;
+        // Period: payment date for paid installments, due date for the others (like the database).
+        const periodDay = filter === "pagas" ? (row.paid_at ? brazilDay(row.paid_at) : "") : dueOn;
+        if (args.p_from && periodDay < String(args.p_from)) return false;
+        if (args.p_to && periodDay > String(args.p_to)) return false;
         if (filter === "sem-boleto" && (row.status !== "scheduled" || row.boleto_url != null)) return false;
         if (filter === "pagas" && row.status !== "paid") return false;
       } else if ((args.p_status && row.status !== args.p_status) || (args.p_channel && row.channel !== args.p_channel)) {
@@ -1122,6 +1126,20 @@ export function previewRpc(name: string, args: Record<string, unknown>, scope: s
       totals.set(key, entry);
     }
     return { data: [...totals.values()] };
+  }
+
+  if (name === "operator_receivables_summary") {
+    const day = today();
+    const groups = new Map<string, Row[]>();
+    for (const row of table("installments").filter(inScope)) {
+      if (args.p_store_id && row.store_id !== args.p_store_id) continue;
+      const view = row.status === "paid" ? "pagos" : row.status === "cancelled" ? "" : String(row.due_on) < day ? "atrasados" : "proximos";
+      const periodDay = row.status === "paid" ? (row.paid_at ? brazilDay(row.paid_at) : "") : String(row.due_on);
+      if (!view || (args.p_from && periodDay < String(args.p_from)) || (args.p_to && periodDay > String(args.p_to))) continue;
+      const key = `${row.store_id}|${view}`;
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+    return { data: [...groups].map(([key, items]) => { const [store_id, view] = key.split("|"); return { store_id, view, installment_count: items.length, amount_cents: cents(items) }; }) };
   }
 
   if (name === "billing_summary") {
