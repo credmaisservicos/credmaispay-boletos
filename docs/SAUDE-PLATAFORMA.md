@@ -330,6 +330,8 @@ O candidato `82bdbaed` está publicado em [CredCompras sandbox](https://credcomp
 - Lint, typecheck e build de 329 rotas passaram no sandbox. A tela de ficha fictícia foi conferida em celular. O modo de demonstração omite a capacidade financeira; por isso a disposição final desse bloco ainda requer validação visual autenticada.
 - Nenhuma migration, regra de crédito ou permissão foi alterada. A atualização ainda não está publicada em produção.
 
+> Versão 1.0 registrada em 20/12/2026: escopo fechado e condições de conclusão em [VERSAO-1.0.md](VERSAO-1.0.md).
+
 ## Fechamento da rodada de ERP — 20/12/2026
 
 - Produção na versão da `main`, saudável. Rotinas automáticas sem falha desde as trocas de contêiner do dia; backup diário com restauração verificada.
