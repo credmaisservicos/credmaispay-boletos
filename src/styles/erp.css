@@ -539,3 +539,24 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .ad
   .store-shell.erp-shell #conteudo .lv-copy.ob-chip { min-height: 28px; height: 28px; padding: 0 10px; border: 1px solid #1559c9; border-radius: 3px; color: #1559c9; background: #fff; font-size: 12.5px; font-weight: 600; }
   .store-shell.erp-shell #conteudo :not(td) > .icon-action { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border: 1px solid #1559c9; border-radius: 3px; color: #1559c9; background: #fff; }
 }
+
+@media (min-width: 851px) {
+  /* Operator inbox: only columns with work; a wide column lays its cards side by side; the card's action reads as a link. */
+  .erp-shell #conteudo .a2-inbox-columns { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .erp-shell #conteudo .a2-inbox-columns > section { border-radius: 4px; }
+  .erp-shell #conteudo .a2-inbox-columns ul { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; }
+  .erp-shell #conteudo .a2-inbox-columns li { border-radius: 4px; }
+  .erp-shell #conteudo .a2-inbox-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: #1559c9; font-size: 12.5px; font-weight: 600; }
+  .erp-shell #conteudo .a2-inbox-row:hover .a2-inbox-go { text-decoration: underline; }
+  /* Audit timeline: one dense row per event instead of a card. */
+  .erp-shell #conteudo .audit-timeline { gap: 12px; }
+  .erp-shell #conteudo .audit-day > ol { gap: 0; border: 1px solid var(--admin-line); border-radius: 4px; background: #fff; }
+  .erp-shell #conteudo .audit-day > ol > li { align-items: center; gap: 10px; padding: 5px 10px; border: 0; border-bottom: 1px solid #e8edf3; border-radius: 0; background: none; }
+  .erp-shell #conteudo .audit-day > ol > li:last-child { border-bottom: 0; }
+  .erp-shell #conteudo .audit-day > ol > li:nth-child(even) { background: #f8fafc; }
+  .erp-shell #conteudo .audit-day time { padding-top: 0; }
+  .erp-shell #conteudo .audit-event-copy { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+  .erp-shell #conteudo .audit-event-copy > p { margin: 0; font-size: 12.5px; }
+  .erp-shell #conteudo .audit-event-copy details { flex-basis: 100%; margin-top: 2px; }
+  .erp-shell #conteudo .audit-event-link { min-height: 26px; align-self: center; }
+}
