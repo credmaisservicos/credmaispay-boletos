@@ -3,8 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Self-contained server for the Docker image (see Dockerfile).
   output: "standalone",
-  // No "x-powered-by: Next.js" header: it only advertises the stack.
-  poweredByHeader: false,
   // ExcelJS uses the native Node loader for optional integrations.
   serverExternalPackages: ["exceljs"],
   outputFileTracingIncludes: {

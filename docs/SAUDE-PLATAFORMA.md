@@ -348,6 +348,7 @@ Pendências que dependem do responsável:
 2. RX12 CELULARES com 25 fichas online sem atendimento.
 3. Ótica Lustosa: três cadastros de loja com o mesmo nome; o cliente da venda de R$ 400 precisa reenviar a identidade (captura vencida em 17/12).
 4. `unzipper` (via `exceljs`) com alerta alto: o app não usa o caminho afetado; atualizar exige nova imagem base.
+5. Esconder o cabeçalho `x-powered-by` (`poweredByHeader: false`) muda `next.config.ts` e também exige nova imagem base; fazer junto com o item 4.
 
 ## Definition of done antes de outra feature
 
