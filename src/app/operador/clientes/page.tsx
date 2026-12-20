@@ -12,7 +12,7 @@ import { formatCents, formatCpf } from "@/lib/ui/labels";
 import "./operator-customers.css";
 
 const PAGE = 50;
-export default async function OperatorCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; pagina?: string; ver?: string; ref?: string }> }) {
+export default async function OperatorCustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; filtro?: string; loja?: string; pagina?: string; ver?: string; ref?: string }> }) {
   const { client, membership } = await requireOperator();
   const canExport = operatorCan(membership.operator_role, "admin");
   const canReadCpf = operatorCan(membership.operator_role, "credit");
@@ -22,8 +22,11 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
   const searchFields = canReadCpf ? "Nome, CPF ou telefone" : "Nome ou telefone";
   const filter = typeof params.filtro === "string" && Object.hasOwn(CUSTOMER_FILTERS, params.filtro) ? params.filtro : "";
   const page = Math.max(1, Math.floor(Number(params.pagina)) || 1);
-  const { rows, total, storeName, error } = await loadOperatorCustomers(client, raw, filter, PAGE, (page - 1) * PAGE);
-  const href = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const query = search.toString(); return query ? `/operador/clientes?${query}` : "/operador/clientes"; };
+  const { data: storeRows } = await client.from("stores").select("id, name").order("name");
+  const stores = (storeRows ?? []) as { id: string; name: string }[];
+  const store = stores.some((row) => row.id === params.loja) ? params.loja! : "";
+  const { rows, total, storeName, error } = await loadOperatorCustomers(client, raw, filter, PAGE, (page - 1) * PAGE, store || null);
+  const href = (extra: Record<string, string>) => { const search = new URLSearchParams(); if (ref) search.set("ref", ref); else if (raw) search.set("q", raw); if (filter) search.set("filtro", filter); if (store) search.set("loja", store); for (const [key, value] of Object.entries(extra)) { if (value) search.set(key, value); else search.delete(key); } const query = search.toString(); return query ? `/operador/clientes?${query}` : "/operador/clientes"; };
   const selected = canReadCpf ? openDocument(params.ver) ?? params.ver : params.ver;
   const chosen = selected ? rows.find((row) => (canReadCpf ? row.cpf : row.customerId) === selected) : undefined;
   const cpfLabel = (row: OperatorCustomer) => {
@@ -31,20 +34,20 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
     const digits = row.cpf.replace(/\D/g, "");
     return digits.length >= 2 ? `***.***.***-${digits.slice(-2)}` : "—";
   };
-  const exportHref = href({ pagina: "" });
+  const exportHref = href({ pagina: "" }).replace(/^\/operador\/clientes/, "/operador/clientes/csv");
 
   return <AdminScreen>
     <AdminHeading title="Clientes" description="Consulte o histórico de compras por CPF em todas as lojas." actions={canExport ? <div className="a2-customer-export"><a className="a2-button" href={exportHref}><Download size={14} aria-hidden="true" /> Exportar CSV</a><a className="a2-button" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></div> : undefined} />
     <AdminPanel title="Cadastros" description="Um registro por CPF em toda a rede.">
       <div className="a2-customer-filters">
-        <OperatorCustomerSearch query={canReadCpf || !ref ? raw : ""} filter={filter} placeholder={searchFields} />
+        <OperatorCustomerSearch query={canReadCpf || !ref ? raw : ""} filter={filter} store={store} stores={stores} placeholder={searchFields} />
         <nav className="a2-customer-tabs" aria-label="Filtrar clientes">
           {[...[ ["", "Todos"] as const ], ...Object.entries(CUSTOMER_FILTERS)].map(([key, label]) => <Link key={key} href={href({ filtro: key, pagina: "" })} aria-current={filter === key ? "page" : undefined}>{label}</Link>)}
         </nav>
       </div>
       {filter === "bons" && <AdminAlert>Clientes sem parcelas vencidas e com compra quitada ou pelo menos {ON_TIME_MIN} parcelas pagas em dia.</AdminAlert>}
       {error && <AdminAlert tone="danger">Não foi possível carregar os clientes. Atualize para tentar novamente.</AdminAlert>}
-      {!error && <p className="a2-customer-count">{total} {total === 1 ? "cliente" : "clientes"}{(raw || filter) && <> · <Link href="/operador/clientes">Limpar filtros</Link></>}</p>}
+      {!error && <p className="a2-customer-count">{total} {total === 1 ? "cliente" : "clientes"}{store && ` em ${storeName.get(store) ?? stores.find((row) => row.id === store)?.name ?? "uma loja"}`}{(raw || filter || store) && <> · <Link href="/operador/clientes">Limpar filtros</Link></>}</p>}
       {!error && rows.length === 0 && <AdminEmpty title={raw || filter ? "Nenhum cliente encontrado" : "Nenhum cliente cadastrado"} description={raw || filter ? `Confira a busca por ${searchFields.toLowerCase()} ou retire o filtro.` : "Os clientes aparecem quando as lojas enviam a primeira ficha."} action={(raw || filter) ? <Link className="a2-button" href="/operador/clientes">Ver todos</Link> : undefined} />}
       {rows.length > 0 && <AdminTable label="Clientes encontrados"><thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col">Em aberto</th><th scope="col">Vencido</th></tr></thead><tbody>{rows.map((row, index) => {
         const rowRef = canReadCpf ? sealDocument(row.cpf) : row.customerId;

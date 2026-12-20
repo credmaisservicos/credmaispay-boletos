@@ -9348,6 +9348,7 @@ export type Database = {
           p_limit: number
           p_offset: number
           p_search: string
+          p_store_id?: string
         }
         Returns: Json
       }

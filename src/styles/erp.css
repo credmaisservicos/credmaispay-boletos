@@ -587,3 +587,8 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .ad
 @media (min-width: 851px) {
   .store-shell.erp-shell #conteudo form :is(fieldset, .form-panel) { border-radius: 4px; }
 }
+
+/* Financeiro > Recebimentos: store filter on one row. */
+.erp-shell #conteudo .a2-receivables-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.erp-shell #conteudo .a2-receivables-filters .a2-field { flex: 0 1 300px; }
+.erp-shell #conteudo .a2-receivables-filters > button { flex: none; width: auto; }
