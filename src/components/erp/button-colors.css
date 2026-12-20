@@ -43,3 +43,9 @@
 
 /* Keyboard focus stays visible on every colored button. */
 [data-intent]:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+
+/* Danger repeated on every list row or card is an outline, so the row's main action leads; it fills on hover.
+   The confirmation inside a dialog stays solid. */
+#conteudo#conteudo :is(li, td) :is(.a2-button, .button-primary)[data-intent="danger"]:not(dialog *):not(:hover, :focus-visible) {
+  border-color: var(--c); color: var(--c); background: #fff; box-shadow: none;
+}
