@@ -1,62 +1,25 @@
 import Link from "next/link";
-import { Download, FileCheck2, ReceiptText } from "lucide-react";
-import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatCents } from "@/lib/ui/labels";
+import { Icon } from "@/components/op/icon";
 import { OperatorBatchImport } from "./operator-batch-import";
-import "./operator-batch.css";
 
 type Kind = "boletos" | "baixas";
-const KINDS: Record<Kind, { title: string; icon: typeof ReceiptText; when: string; columns: string; template: string }> = {
-  boletos: { title: "Registrar boletos", icon: ReceiptText, when: "Parcelas sem boleto registrado.", columns: "link_boleto e, se disponível, linha_digitavel", template: "Modelo de parcelas sem boleto" },
-  baixas: { title: "Registrar pagamentos", icon: FileCheck2, when: "Pagamentos feitos fora do Asaas.", columns: "data_pagamento (dd/mm/aaaa) e, se necessário, valor_recebido", template: "Modelo de parcelas em aberto" },
-};
+const KINDS: Record<Kind, { title: string; when: string; columns: string; template: string }> = { boletos: { title: "Registrar boletos", when: "Parcelas sem boleto registrado.", columns: "link_boleto e, se disponível, linha_digitável", template: "Modelo de parcelas sem boleto" }, baixas: { title: "Registrar pagamentos", when: "Pagamentos feitos fora do Asaas.", columns: "data_pagamento (dd/mm/aaaa) e, se necessário, valor_recebido", template: "Modelo de parcelas em aberto" } };
 
 export default async function OperatorBatchPage({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
   const { client, membership } = await requireOperator();
-  const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
-  const { data: summaryRows, error: summaryError } = await client.rpc("billing_summary", { p_store_id: null });
+  const canFinance = operatorCan(membership.operator_role, "finance");
+  const { data: summaryRows, error } = await client.rpc("billing_summary", { p_store_id: null });
   const summary = new Map(((summaryRows ?? []) as { bucket: string; installment_count: number; amount_cents: number }[]).map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
-  const noBoleto = summary.get("no_boleto"), open = summary.get("open"), overdue = summary.get("overdue");
-  const kind: Kind = params.tipo === "baixas" || params.tipo === "boletos" ? params.tipo : (noBoleto?.count ?? 0) > 0 || !summaryRows ? "boletos" : "baixas";
+  const kind: Kind = params.tipo === "baixas" || params.tipo === "boletos" ? params.tipo : "boletos";
   const task = KINDS[kind];
-
-  return <AdminScreen>
-    <AdminHeading title="Cobrança em lote" description="Atualize boletos ou pagamentos por planilha, confira cada linha e aplique os registros." actions={<Link className="a2-button" href="/operador/cobrancas">Ver cobranças</Link>} />
-    <AdminMetrics>
-      <AdminMetric label="Sem boleto" value={summaryError ? "Indisponível" : noBoleto?.count ?? 0} hint="Parcelas que precisam de link" />
-      <AdminMetric label="Em aberto" value={summaryError ? "Indisponível" : open?.count ?? 0} hint="Parcelas aguardando pagamento" />
-      <AdminMetric label="Vencidas" value={summaryError ? "Indisponível" : overdue?.count ?? 0} hint={summaryError ? undefined : formatCents(overdue?.cents ?? 0)} />
-    </AdminMetrics>
-    {summaryError && <AdminAlert tone="warning">Não foi possível carregar o resumo das parcelas. Você ainda pode preparar uma planilha.</AdminAlert>}
-
-    <AdminPanel title="O que você precisa atualizar" description="Escolha uma operação. O modelo já vem com as parcelas correspondentes.">
-      <nav className="a2-batch-options" aria-label="Tipo de atualização">
-        {(Object.keys(KINDS) as Kind[]).map((key) => { const Icon = KINDS[key].icon; return <Link key={key} href={`/operador/cobrancas/lote?tipo=${key}`} aria-current={key === kind ? "page" : undefined}>
-          <Icon size={18} aria-hidden="true" /><span><strong>{KINDS[key].title}</strong><small>{KINDS[key].when}</small></span>
-        </Link>; })}
-      </nav>
-    </AdminPanel>
-
-    <div className="a2-batch-layout">
-      <AdminPanel title="1. Baixe e preencha o modelo" description="A planilha contém um identificador por parcela. Complete apenas os campos da operação escolhida." actions={<a className="a2-button is-primary" href={`/operador/cobrancas/lote/modelo?tipo=${kind}`}><Download size={15} aria-hidden="true" /> {task.template}</a>}>
-        <p className="a2-batch-columns">Colunas necessárias: <strong>{task.columns}</strong>. Você também pode identificar a parcela com <strong>protocolo + parcela</strong>. Arquivos CSV aceitam separador ponto e vírgula ou vírgula.</p>
-      </AdminPanel>
-      <AdminPanel title="2. Envie, confira e aplique" description="A prévia mostra o resultado de cada linha; uma falha não impede as outras de serem processadas.">
-        {canFinance ? <OperatorBatchImport key={kind} kind={kind} /> : <AdminAlert tone="warning">Seu perfil permite baixar o modelo. Para aplicar a planilha, peça a um operador financeiro ou administrador.</AdminAlert>}
-      </AdminPanel>
-    </div>
-
-    <details className="a2-batch-rules"><summary>Regras e conferências</summary><ul>
-      <li>Até 500 linhas e 2 MB por arquivo.</li>
-      <li>Informe datas no formato dd/mm/aaaa.</li>
-      <li>Confirme os dados antes de aplicar. Baixas em lote respeitam o valor devido da parcela, incluindo multa e juros na data.</li>
-      <li>Linhas rejeitadas podem ser baixadas para correção e reenvio.</li>
-    </ul></details>
-    <nav className="a2-batch-related" aria-label="Outras ferramentas financeiras">
-      <Link href="/operador/cobrancas">Abrir cobranças</Link><Link href="/operador/conciliacao">Abrir conciliação</Link>
-    </nav>
-  </AdminScreen>;
+  return <>
+    <div className="views-bar"><span className="v-label">Cobrança</span><Link className="btn btn-sm" href="/operador/cobrancas"><Icon name="arrowL" size={13} />Voltar às parcelas</Link></div>
+    <div className="screen-head"><div className="titles"><h1>Importar planilha</h1><div className="lede">Traga parcelas de fora do sistema para cobrar junto com as demais. Confira a prévia e os erros antes de importar.</div></div><div className="head-actions"><Link className="btn" href={`/operador/cobrancas/lote/modelo?tipo=${kind}`}><Icon name="download" size={14} />Baixar modelo CSV</Link></div></div>
+    <div className="metrics"><div className="metric"><div className="m-label">Sem boleto</div><div className="m-value">{error ? "—" : summary.get("no_boleto")?.count ?? "—"}</div><div className="m-note">Parcelas que precisam de link</div></div><div className="metric"><div className="m-label">Em aberto</div><div className="m-value">{error ? "—" : summary.get("open")?.count ?? "—"}</div><div className="m-note">Parcelas aguardando pagamento</div></div><div className="metric"><div className="m-label">Vencidas</div><div className="m-value">{error ? "—" : summary.get("overdue")?.count ?? "—"}</div><div className="m-note">{error ? "indisponível" : formatCents(summary.get("overdue")?.cents ?? 0)}</div></div></div>
+    <div className="card"><div className="toolbar"><nav className="tabs" aria-label="Tipo de atualização">{(Object.keys(KINDS) as Kind[]).map((key) => <Link className={`tab${key === kind ? " active" : ""}`} key={key} href={`/operador/cobrancas/lote?tipo=${key}`}>{KINDS[key].title}</Link>)}</nav></div><div className="d-section"><h3>1. Baixe e preencha o modelo</h3><p>Colunas necessárias: <strong>{task.columns}</strong>. Arquivos CSV aceitam ponto e vírgula ou vírgula.</p><a className="btn btn-primary" href={`/operador/cobrancas/lote/modelo?tipo=${kind}`}><Icon name="download" size={14} />{task.template}</a></div><div className="d-section"><h3>2. Envie, confira e aplique</h3>{canFinance ? <OperatorBatchImport key={kind} kind={kind} /> : <p className="notice warning">Seu perfil pode baixar o modelo, mas não aplicar a planilha.</p>}</div></div>
+  </>;
 }

@@ -1,26 +1,18 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireOperatorPermission } from "@/lib/operator/context";
-import { SETTINGS_SECTIONS, legacySettingsSection, settingsHref, type SettingsSection } from "./sections";
+import { SETTINGS_SECTIONS, legacySettingsSection, settingsHref } from "./sections";
 import { loadSettingsSummaries } from "./settings-summary";
 import { SettingsDirectory } from "./settings-directory";
-import { AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminScreen } from "@/components/operator/admin-ui";
+import { ProtoCard, ProtoHead } from "@/components/op/proto-primitives";
 
 export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  // Old action redirects and saved links still open the corresponding section.
-  const key = typeof params.erro === "string" ? params.erro : Object.keys(params).find((key) => legacySettingsSection(key));
+  const key = typeof params.erro === "string" ? params.erro : Object.keys(params).find((item) => legacySettingsSection(item));
   const section = key ? legacySettingsSection(key) : undefined;
-  if (section) {
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) if (typeof value === "string") query.set(key, value);
-    redirect(`${settingsHref(section.slug)}?${query}`);
-  }
-
+  if (section) { const query = new URLSearchParams(); for (const [name, value] of Object.entries(params)) if (typeof value === "string") query.set(name, value); redirect(`${settingsHref(section.slug)}?${query}`); }
   const summaries = await loadSettingsSummaries(client);
-  const visibleSummaries = Object.fromEntries(SETTINGS_SECTIONS.map(({ slug }) => [slug, summaries[slug]])) as Partial<Record<SettingsSection, string>>;
-  return <AdminScreen>
-    <AdminHeading title="Configurações" description="Encontre as regras pelo assunto e abra apenas o ajuste necessário." />
-    <SettingsDirectory summaries={visibleSummaries} />
-  </AdminScreen>;
+  return <AdminScreen><ProtoHead title="Configurações" lede="Regras gerais da operação: prazos, limites e o que acontece sozinho." /><SettingsDirectory summaries={summaries} /></AdminScreen>;
 }

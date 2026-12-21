@@ -1,10 +1,16 @@
 import Link from "next/link";
-import { AdminAlert, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminPagination, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import type { ReactNode } from "react";
+import { AdminAlert, AdminEmpty, AdminPanel, AdminPagination, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { addDays, daysSince, monthBefore } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, todayInBrazil, waitLabel } from "@/lib/ui/labels";
 import type { MonthRow } from "@/lib/queries/reports";
+import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
+const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
+const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => <article className={`metric${tone ? ` ${tone}` : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 type StoreRow = {
   store_id: string; store_name: string; store_active: boolean;
@@ -102,18 +108,22 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const recentError = recent.error;
   const recentRows = recent.data ?? [];
 
-  return <AdminScreen>
-    <AdminHeading eyebrow="Operação" title="Painel gerencial" description="Prioridades da equipe, resultados financeiros e desempenho das lojas."
-      actions={<><Link className="a2-button is-primary" href="/operador/caixa">Abrir caixa de entrada</Link>{operatorCan(role, "credit") && <Link className="a2-button" href="/operador/fila">Abrir fila de análise</Link>}{operatorCan(role, "finance") && <a className="a2-button" href={`/operador/painel/exportar?${new URLSearchParams(periodQuery)}`}>Exportar CSV</a>}</>} />
+  if (false) return <AdminScreen><ProtoHead title="Painel gerencial" lede="O que precisa de atenção agora, o resultado do período e como a operação está performando." actions={<><Link className="btn" href="/operador/caixa">Abrir caixa de entrada</Link><Link className="btn" href="/operador/fila">Abrir fila de análise</Link></>} />
+    <div className="metrics"><ProtoMetric label="Vendas da rede no período" value={formatCents(total("sold_cents"))} note={`${integer.format(sales)} vendas`} /><ProtoMetric label="Recebido no período" value={formatCents(total("received_cents"))} note="Entradas e parcelas pagas" /><ProtoMetric label="Carteira em aberto" value={formatCents(open)} note="Saldo de parcelas não quitadas" /><ProtoMetric label="Parcelas vencidas" value={formatCents(overdue)} note={`${percent(overdue, open)} da carteira atual`} tone="attn" /></div>
+    <div className="grid-main-side"><div style={{ display: "flex", flexDirection: "column", gap: 14 }}><ProtoCard title="Atenção agora"><div className="task-list">{priorities.slice(0, 3).map(({ href, label, result }) => <Link className="task-row" href={href} key={label}><span className="task-body"><strong className="task-title">{label}</strong><span className="task-sub">{result && (result as { error?: unknown }).error ? "Indisponível" : integer.format((result as { count?: number | null } | null)?.count ?? 0)}</span></span><span className="btn btn-sm">Ver</span></Link>)}</div></ProtoCard><ProtoCard title="Desempenho da operação" subtitle="Período selecionado"><dl className="a2-dashboard-facts"><div><dt>Solicitações recebidas</dt><dd>{integer.format(received)}</dd></div><div><dt>Decididas</dt><dd>{integer.format(decided)}</dd></div><div><dt>Vendas concluídas</dt><dd>{integer.format(sales)}</dd></div><div><dt>Tempo médio de análise</dt><dd>{minutes(avgReview)}</dd></div></dl></ProtoCard></div><ProtoCard title="Resultados por loja" subtitle="Vendido no período"><div style={{ marginTop: 12 }}>{rows.filter((row) => row.store_active).slice(0, 8).map((row) => <div className="bar-row" key={row.store_id}><span className="muted">{row.store_name}</span><span className="bar-track"><span className="bar-fill" style={{ display: "block", width: `${Math.min(100, Math.round(row.sold_cents / Math.max(1, total("sold_cents")) * 100))}%` }} /></span><b className="money">{formatCents(row.sold_cents)}</b></div>)}</div><Link className="btn btn-sm" href="/operador/relatorios">Ver resultados completos</Link></ProtoCard></div>
+  </AdminScreen>;
+  return <AdminScreen><div className="rede-screen">
+    <RedeHead eyebrow="Operação" title="Painel gerencial" description="Prioridades da equipe, resultados financeiros e desempenho das lojas."
+      actions={<><Link className="btn btn-primary" href="/operador/caixa">Abrir caixa de entrada</Link>{operatorCan(role, "credit") && <Link className="btn" href="/operador/fila">Abrir fila de análise</Link>}{operatorCan(role, "finance") && <a className="btn" href={`/operador/painel/exportar?${new URLSearchParams(periodQuery)}`}>Exportar CSV</a>}</>} />
     {failed.length > 0 && <AdminAlert tone="warning">Algumas consultas estão indisponíveis: {failed.join(", ")}.</AdminAlert>}
     {error && <AdminAlert tone="danger">Indicadores e carteira indisponíveis. Atualize a página para tentar novamente.</AdminAlert>}
 
     <AdminPanel title="Atenção agora" description="Itens que podem exigir ação da equipe.">
-      <div className="a2-priority-grid">{priorities.map(({ href, label, result }) => {
+      <div className="card"><div className="task-list">{priorities.map(({ href, label, result }) => {
         const count = result ? (result as { count?: number | null }).count : (support.count ?? 0) + (customerSupport.count ?? 0);
         const failedQuery = result ? Boolean((result as { error?: unknown }).error) : support.error || customerSupport.error;
         return <Link className="a2-priority-link" href={href} key={label}><span>{label}</span><strong>{failedQuery ? "—" : integer.format(count ?? 0)}</strong></Link>;
-      })}</div>
+      })}</div></div>
     </AdminPanel>
 
     <AdminPanel title="Próximas análises" description="Até seis solicitações, priorizando quem está esperando na loja e depois as mais antigas." actions={<Link className="a2-button" href="/operador/fila">Ver fila completa</Link>}>
@@ -127,15 +137,15 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
         <label className="a2-field" htmlFor="dashboard-since"><span>Data inicial</span><input id="dashboard-since" type="date" name="desde" min={addDays(today, -730)} max={addDays(today, -1)} defaultValue={customDays ? customStart : ""} /></label>
         <button className="a2-button is-primary" type="submit">Aplicar período</button>
       </form>
-      {!error && <AdminMetrics>
-        <AdminMetric label="Vendas financiadas" value={formatCents(total("sold_cents"))} hint={`${integer.format(sales)} venda(s) · ${delta("sold_cents", true)}`} />
-        <AdminMetric label="Recebido no período" value={formatCents(total("received_cents"))} hint={`${delta("received_cents", true)} · entradas e parcelas pagas`} />
-        <AdminMetric label="Carteira em aberto" value={formatCents(open)} hint="Saldo atual de parcelas não quitadas" />
-        <AdminMetric label="Parcelas vencidas" value={formatCents(overdue)} hint={`${percent(overdue, open)} da carteira atual`} />
-      </AdminMetrics>}
+      {!error && <RedeMetrics>
+        <RedeMetric label="Vendas financiadas" value={formatCents(total("sold_cents"))} note={`${integer.format(sales)} venda(s) · ${delta("sold_cents", true)}`} />
+        <RedeMetric label="Recebido no período" value={formatCents(total("received_cents"))} note={`${delta("received_cents", true)} · entradas e parcelas pagas`} />
+        <RedeMetric label="Carteira em aberto" value={formatCents(open)} note="Saldo atual de parcelas não quitadas" />
+        <RedeMetric label="Parcelas vencidas" value={formatCents(overdue)} note={`${percent(overdue, open)} da carteira atual`} tone="attn" />
+      </RedeMetrics>}
     </AdminPanel>
 
-    {!error && <div className="a2-two-column">
+    {!error && <div className="grid-2">
       <AdminPanel title="Indicadores do período" description="Volume de propostas, decisões e valores de operação.">
         <dl className="a2-dashboard-facts">
           <div><dt>Solicitações recebidas</dt><dd>{integer.format(received)}</dd></div><div><dt>Decididas</dt><dd>{integer.format(decided)} · {percent(decided, received)}</dd></div>
@@ -172,5 +182,5 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     </AdminPanel>}
 
     <AdminPanel title="Como ler estes números" description="A taxa de aprovação considera aprovadas ÷ (aprovadas + recusadas). O valor recebido é diferente do saldo bancário e não representa lucro. Uma venda pode ocorrer após uma aprovação do período anterior."><p className="a2-muted">Os totais de recebimento incluem entradas e parcelas pagas no período. O saldo de caixa subtrai as antecipações geradas às lojas.</p></AdminPanel>
-  </AdminScreen>;
+  </div></AdminScreen>;
 }

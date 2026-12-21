@@ -1,7 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { SIGNUP_CHECKS, SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, signupBlocks, type SignupRequest } from "../signup-data";
@@ -11,6 +12,9 @@ import { reanalyzeStoreSignup } from "@/app/actions/admin-management";
 import { ErrorNote } from "@/components/ui";
 import { OperatorSignupCorrection } from "./operator-signup-correction";
 import "./operator-store-signup-review.css";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
+const RedeMetric = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => <article className="metric"><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 export default async function StoreSignupReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { client } = await requireOperatorPermission("admin");
@@ -44,11 +48,11 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
   const historyEntries = (history ?? []) as { id: string; operation: string; reason: string | null; created_at: string }[];
   const tone = status.tone === "status-approved" ? "success" : status.tone === "status-declined" ? "danger" : "warning";
 
-  return <AdminScreen>
-    <AdminHeading eyebrow={`Cadastro de loja · ${originLabel(request)}`} title={String(data.name ?? "Loja")} description={`Enviado ${formatDateTime(request.submitted_at)}${request.reviewed_at ? ` · decidido ${formatDateTime(request.reviewed_at)}` : ""}`} actions={<><AdminBadge tone={tone}>{status.label}</AdminBadge><Link className="a2-button is-secondary" href="/operador/lojas/cadastros">Todos os cadastros</Link></>} />
+  return <AdminScreen><div className="rede-screen">
+    <RedeHead eyebrow={`Cadastro de loja · ${originLabel(request)}`} title={String(data.name ?? "Loja")} description={`Enviado ${formatDateTime(request.submitted_at)}${request.reviewed_at ? ` · decidido ${formatDateTime(request.reviewed_at)}` : ""}`} actions={<><AdminBadge tone={tone}>{status.label}</AdminBadge><Link className="btn" href="/operador/lojas/cadastros">Todos os cadastros</Link></>} />
     {request.parent_request_id && <AdminAlert tone="info">Este envio corrige um cadastro anterior. <Link href={`/operador/lojas/cadastros/${request.parent_request_id}`}>Abrir envio anterior</Link></AdminAlert>}
     {request.reason && request.status !== "pending" && <AdminAlert tone={request.status === "rejected" ? "danger" : "warning"}>{request.status === "needs_correction" ? "Correção solicitada" : request.status === "rejected" ? "Motivo da recusa" : "Observação"}: {request.reason}</AdminAlert>}
-    <AdminMetrics><AdminMetric label="Dados conferidos" value={`${done} de ${SIGNUP_CHECKS.length}`} hint="Identificação, responsável, contato, endereço e recebimento" /><AdminMetric label="Origem" value={originLabel(request)} hint={`Enviado em ${formatDateTime(request.submitted_at)}`} /><AdminMetric label="Situação" value={status.label} hint={request.reviewed_at ? `Decisão em ${formatDateTime(request.reviewed_at)}` : "Aguardando decisão do operador"} /></AdminMetrics>
+    <div className="metrics"><RedeMetric label="Dados conferidos" value={`${done} de ${SIGNUP_CHECKS.length}`} note="Identificação, responsável, contato, endereço e recebimento" /><RedeMetric label="Origem" value={originLabel(request)} note={`Enviado em ${formatDateTime(request.submitted_at)}`} /><RedeMetric label="Situação" value={status.label} note={request.reviewed_at ? `Decisão em ${formatDateTime(request.reviewed_at)}` : "Aguardando decisão do operador"} /></div>
     <nav className="osr-review-nav" aria-label="Seções do cadastro">{steps.map((name, index) => <a key={name} href={`#passo-${index + 1}`}><b>{index + 1}</b>{name}</a>)}<a href="#decisao">{request.status === "pending" ? "Decisão" : "Próximos passos"}</a></nav>
     <div className="osr-review-layout">
       <main className="osr-review-data">
@@ -67,5 +71,5 @@ export default async function StoreSignupReviewPage({ params }: { params: Promis
         <AdminPanel title="Histórico de análise" description="Registro das ações e motivos associados a este cadastro.">{historyEntries.length ? <ol className="osr-history">{historyEntries.map(entry => <li key={entry.id}><div><strong>{entry.operation}</strong><time>{formatDateTime(entry.created_at)}</time></div>{entry.reason && <p>{entry.reason}</p>}</li>)}</ol> : <AdminEmpty title="Sem alterações registradas" />}</AdminPanel>
       </aside>
     </div>
-  </AdminScreen>;
+  </div></AdminScreen>;
 }

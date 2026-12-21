@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import type { ReactNode } from "react";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { AUDIT_GROUPS, auditGroupTypes, isAuditGroup } from "@/lib/operator/audit-groups";
 import { requireOperator } from "@/lib/operator/context";
@@ -8,6 +9,9 @@ import { groupByDay } from "@/lib/operator/system-module";
 import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { AUDIT_FINANCIAL_SCOPES, auditFinancialTypes, auditReferenceFilter, readAuditFinancialScope, readAuditReference } from "./financial-scope";
 import "./operator-audit.css";
+import { ProtoCard, ProtoHead } from "@/components/op/proto-primitives";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
 
 const PAGE_SIZE = 40;
 const DETAIL_LABELS: Record<string, string> = {
@@ -94,8 +98,10 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   const timeline = groupByDay(events ?? [], (event) => event.created_at);
   const exportHref = `/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`;
 
-  return <AdminScreen>
-    <AdminHeading
+  return <AdminScreen><ProtoHead title="Auditoria" lede="Quem fez o quê e quando — incluindo acessos a documentos de clientes. Nada aqui pode ser editado ou apagado." actions={operatorCan(membership.operator_role, "admin") ? <a className="btn" href={exportHref}>Exportar registro</a> : undefined} /><ProtoCard><form method="get" action="/operador/auditoria" className="search-box"><input name="referencia" placeholder="Pessoa, ação ou área" defaultValue={reference ?? ""} /><button className="btn btn-sm" type="submit">Buscar</button></form></ProtoCard><ProtoCard title="Linha do tempo" subtitle={error || count === null ? "Contagem indisponível" : `${count} evento(s)`}>{error ? <AdminAlert tone="danger">Não foi possível carregar a auditoria.</AdminAlert> : timeline.length === 0 ? <AdminEmpty title="Nenhum evento registrado ainda" /> : <div className="audit-timeline">{timeline.map((day) => <section key={day.day} className="audit-day"><header><h3>{formatDay(day.day)}</h3></header><ol>{day.rows.map((event) => <li key={event.id}><time>{timeFormat.format(new Date(event.created_at))}</time><div className="audit-event-copy"><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><p>{event.actor_id ? emailById.get(event.actor_id) ?? `Usuário …${String(event.actor_id).slice(-6)}` : "Sistema / banco"}{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</p>{detailText(event.details) && <small>{detailText(event.details)}</small>}</div></li>)}</ol></section>)}</div>}<AdminPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação da auditoria" /></ProtoCard></AdminScreen>;
+  /* legacy body retained below for the action/query migration
+  return <AdminScreen><div className="rede-screen">
+    <RedeHead
       eyebrow={financial ? "Financeiro" : "Sistema"}
       title={financial ? "Histórico de alterações financeiras" : "Auditoria"}
       description={financial ? "Consulte quem registrou cada conferência, correção, baixa ou antecipação." : "Consulte eventos registrados pelo sistema, incluindo decisões, acessos e movimentações financeiras."}
@@ -126,7 +132,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
           <div className="audit-filter-actions"><button className="a2-button" type="submit">Aplicar filtros</button>{filtered && <Link className="a2-button is-secondary" href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"}>Limpar filtros</Link>}</div>
         </div>
       </form>
-      <nav className="audit-area-tabs" aria-label="Área da auditoria">
+      <nav className="tabs audit-area-tabs" aria-label="Área da auditoria">
         <span>Área</span>
         <Link href={groupHref("")} aria-current={!group ? "page" : undefined}>Todas as áreas</Link>
         {AUDIT_GROUPS.map((item) => <Link key={item.key} href={groupHref(item.key)} aria-current={group === item.key ? "page" : undefined}>{item.key === "dinheiro" ? "Financeiro" : item.label}</Link>)}
@@ -148,7 +154,7 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
       {!error && operatorCan(membership.operator_role, "admin") && <p className="audit-export-note">{(count ?? 0) > 10_000 ? "O recorte passa de 10 mil eventos. O arquivo traz os 10 mil mais recentes." : "O arquivo usa os filtros selecionados nesta consulta."}</p>}
       {error && <AdminAlert tone="danger">{invalidFinancialScope ? "Recorte financeiro inválido. Revise a referência e os filtros." : "Não foi possível carregar a auditoria. Atualize o recorte antes de exportar."}</AdminAlert>}
       {!error && (events ?? []).length === 0 && <AdminEmpty title={filtered ? "Nenhum evento com esses filtros" : "Nenhum evento registrado ainda"} description={filtered ? "Remova algum filtro para consultar outros registros." : "As ações do sistema aparecerão aqui assim que acontecerem."} action={filtered ? <Link className="a2-button is-secondary" href={financial ? "/operador/auditoria?grupo=dinheiro" : "/operador/auditoria"}>Limpar filtros</Link> : undefined} />}
-      {!error && timeline.length > 0 && <div className="audit-timeline">{timeline.map((day) => <section key={day.day} className="audit-day">
+      {!error && timeline.length > 0 && <div className="card audit-timeline">{timeline.map((day) => <section key={day.day} className="audit-day">
         <header><h3>{formatDay(day.day)}</h3><AdminBadge>{day.rows.length} evento(s)</AdminBadge></header>
         <ol>{day.rows.map((event) => <li key={event.id}>
           <time dateTime={event.created_at} title={formatDateTime(event.created_at)}>{timeFormat.format(new Date(event.created_at))}</time>
@@ -174,5 +180,6 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
       </div>}
     </details>
     <p className="audit-footnote">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
-  </AdminScreen>;
+  </div></AdminScreen>;
+  */
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Headset, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
+import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileSignature, FileText, Headset, IdCard, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
 import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminLiveRefresh } from "@/components/operator/admin-live-refresh";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
@@ -10,6 +10,9 @@ import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
+import { Icon } from "@/components/op/icon";
+import { HeroSearch } from "@/components/op/hero-search";
+import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { selectByIds } from "@/lib/queries/batch";
@@ -18,7 +21,7 @@ import { OperatorInboxDocumentSearch, OperatorInboxLive } from "./operator-inbox
 import "./operator-inbox.css";
 
 type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string; storeId?: string; applicationId?: string; owner?: string; deadline?: string };
-type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
+type Params = { ver?: string; lista?: string; tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
 const ROUTINE = [
   { item: "fila", href: "/operador/fila", label: "Fila de análise", hint: "solicitações aguardando decisão" },
   { item: "antecipacoes", href: "/operador/repasses", label: "Antecipações", hint: "a loja recebe em até 24 h" },
@@ -43,6 +46,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const storeFilter = typeof params.loja === "string" && /^[0-9a-f-]{36}$/.test(params.loja) ? params.loja : "";
   const atStore = params.naloja === "1";
   const showSnoozed = params.adiados === "1";
+  const listView = params.lista === "1";
   const canCommercial = operatorCan(membership.operator_role, "admin");
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const canCredit = operatorCan(membership.operator_role, "credit");
@@ -59,28 +63,32 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     client.rpc("operator_reconciliation", { p_kind: null, p_limit: 100 }),
     canCommercial ? client.from("operator_prospects").select("id, name, stage, next_contact_on", {count:"exact"}).not("stage", "in", "(closed,lost)").lte("next_contact_on", today).order("next_contact_on").order("id").limit(100) : Promise.resolve({data:[],error:null,count:0}),
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("source", "advance").eq("status", "awaiting_approval").order("created_at").limit(100),
+    canCredit ? client.rpc("list_contract_identity_reviews") : Promise.resolve({ data: [], error: null }),
+    client.from("sale_contracts").select("sale_id, store_id, created_at").eq("status", "pending").lte("created_at", new Date(Date.parse(nowIso()) - 172_800_000).toISOString()).order("created_at").limit(100),
   ]);
-  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }, { data: prospects }, { data: advances }] = results;
-  const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "antecipações com falha", "LGPD", "conciliação", "retornos comerciais", "antecipações a aprovar"];
+  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }, { data: prospects }, { data: advances }, { data: identities }, { data: staleContracts }] = results;
+  const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "antecipações com falha", "LGPD", "conciliação", "retornos comerciais", "antecipações a aprovar", "identidades", "aceites parados"];
   const failedSources = results.flatMap((result, index) => result.error ? [sourceLabels[index]] : []);
   const limited = results.some(result => Array.isArray(result.data) && result.data.length >= 100);
   // Page of each source, same order as sourceLabels (messages have no list of their own).
-  const sourceHrefs = ["/operador/suporte", "/operador/atendimentos", "", "/operador/cancelamentos", "/operador/pendencias", "/operador/fila", "/operador/repasses", "/operador/lgpd", "/operador/conciliacao", "/operador/prospeccao", "/operador/repasses"];
+  const sourceHrefs = ["/operador/suporte", "/operador/atendimentos", "", "/operador/cancelamentos", "/operador/pendencias", "/operador/fila", "/operador/repasses", "/operador/lgpd", "/operador/conciliacao", "/operador/prospeccao", "/operador/repasses", "/operador/identidade", "/operador/contratos"];
   const cutSources = results.flatMap((result, index) => Array.isArray(result.data) && result.data.length >= 100 && sourceHrefs[index] ? [index] : []);
   const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
   const mine = `assignee_id.eq.${user.id},and(assignee_id.is.null,created_by.eq.${user.id})`;
   // Side cards: my tasks done today against the open ones, job health and stores blocking advances.
-  const [{ count: doneToday }, { count: openTasks }, { data: beats }, { count: storesWithoutAccount }, { data: snoozeRows }, { data: routineRows }] = await Promise.all([
+  const [{ count: doneToday }, { count: openTasks }, { data: beats }, { count: storesWithoutAccount }, { data: snoozeRows }, { data: routineRows }, { data: queueSettings }, { data: unreadRows, count: unreadCount }] = await Promise.all([
     client.from("operator_tasks").select("id", { count: "exact", head: true }).or(mine).gte("done_at", todayStart),
     client.from("operator_tasks").select("id", { count: "exact", head: true }).or(mine).is("done_at", null),
     client.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
     client.from("stores").select("id", { count: "exact", head: true }).eq("active", true).is("payout_method", null),
     client.from("operator_inbox_snoozes").select("item_key, until").eq("user_id", user.id).gt("until", nowIso()),
     client.from("operator_routine_checks").select("item").eq("user_id", user.id).eq("day", today),
+    client.from("platform_settings").select("response_target_minutes").eq("singleton", true).maybeSingle(),
+    client.from("user_notifications").select("id, event_type, application_id, href, details, read_at, created_at", { count: "exact" }).eq("user_id", user.id).is("read_at", null).is("archived_at", null).order("created_at", { ascending: false }).limit(3),
   ]);
   const snoozed = new Map(((snoozeRows ?? []) as { item_key: string; until: string }[]).map((row) => [row.item_key, row.until]));
   const routineDone = new Set(((routineRows ?? []) as { item: string }[]).map((row) => row.item));
-  const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string; payout_method: string | null }>(client, "stores", "id, name, payout_method", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id), ...(advances ?? []).map(row => row.store_id)]);
+  const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string; payout_method: string | null }>(client, "stores", "id, name, payout_method", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id), ...(advances ?? []).map(row => row.store_id), ...(staleContracts ?? []).map(row => row.store_id)]);
   if (storesError) failedSources.push("nomes das lojas");
   const ownerIds = [...(tickets ?? []), ...(requests ?? [])].flatMap(row => row.assignee_id ? [row.assignee_id] : []);
   const { data: owners } = await selectByIds<{ user_id: string; display_name: string | null }>(client, "user_memberships", "user_id, display_name", ownerIds, "user_id");
@@ -102,6 +110,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: `/operador/atendimentos?pedido=${row.id}`, action: "Ver atendimentos", owner: ownerName(row.assignee_id) })),
     ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map(row => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={20} aria-hidden="true" />, applicationId: row.application_id, title: `${row.store_name} · ${row.protocol}`, detail: row.body ?? "", at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa`, action: "Abrir conversa" })),
     ...(cancellations ?? []).map(row => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos", action: canFinance ? "Analisar pedidos" : "Ver pedidos" })),
+    ...((identities ?? []) as { id: string; signer_name: string; store_name: string; document_type: string; consented_at: string }[]).map(row => ({ key: `i-${row.id}`, group: "clientes", kind: "Identidade a conferir", icon: <IdCard size={20} aria-hidden="true" />, title: row.signer_name, detail: `${row.store_name} · ${row.document_type.toUpperCase()} e captura facial`, at: row.consented_at, href: "/operador/identidade", action: "Conferir identidade" })),
+    ...(staleContracts ?? []).map(row => ({ key: `s-${row.sale_id}`, group: "clientes", kind: "Aceite parado", icon: <FileSignature size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", detail: "Contrato aguardando o aceite do cliente há mais de 2 dias.", at: row.created_at, href: "/operador/contratos", action: "Lembrar cliente" })),
     ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, applicationId: row.application_id ?? undefined, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?filtro=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa", owner: "Você", deadline: formatDateTime(row.due_at) })),
   ];
   const loaded = all;
@@ -121,6 +131,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     if (storeFilter) next.set("loja", storeFilter);
     if (atStore) next.set("naloja", "1");
     if (showSnoozed) next.set("adiados", "1");
+    next.set("lista", "1");
     if (targetPage > 1) next.set("pagina", String(targetPage));
     return `/operador/caixa${next.size ? `?${next}` : ""}`;
   };
@@ -153,13 +164,110 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const routineLeft = ROUTINE.filter((row) => !routineDone.has(row.item)).length;
   const storeOptions = [...new Map(loaded.filter((item) => item.storeId).map((item) => [item.storeId!, storeName.get(item.storeId!) ?? "Loja"])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
   const flash = Object.keys(FLASH).find((key) => params[key as keyof Params] === "1");
+  const hour = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date(now)));
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  // "Precisa de você": one row per kind of work, the most urgent item first, with the button that resolves it.
+  const reminders = active.filter((item) => item.group === "meus");
+  const needs = NEED_KINDS.flatMap((kind) => {
+    const rows = active.filter((item) => (kind.kinds as readonly string[]).includes(item.kind) && item.group !== "meus")
+      .sort((a, b) => Number(b.kind === "Cliente aguardando na loja") - Number(a.kind === "Cliente aguardando na loja") || Date.parse(a.at) - Date.parse(b.at));
+    return rows.length ? [{ ...kind, first: rows[0], count: rows.length }] : [];
+  });
+  const needTotal = needs.reduce((sum, need) => sum + need.count, 0);
+  // Deadline of each kind of work: the queue's response target for credit, 24 h for money and conversations, 2 days for the rest.
+  const responseTarget = Number(queueSettings?.response_target_minutes ?? 30) * 60_000;
+  const deadline = (item: Item) => item.group === "analise" ? responseTarget
+    : ["Antecipação a aprovar", "Antecipação com falha", "Pedido do cliente", "Suporte da loja", "Mensagem na solicitação"].includes(item.kind) ? 86_400_000
+      : item.kind === "Aceite parado" ? 0 : 172_800_000;
+  const sla = (item: Item) => waited(item) > deadline(item) ? "is-bad" : waited(item) > deadline(item) * 0.75 ? "is-warn" : "is-ok";
+  const unread = ((unreadRows ?? []) as NotificationItem[]);
+  const slaClass = (item: Item) => sla(item) === "is-bad" ? "sla-bad" : sla(item) === "is-warn" ? "sla-warn" : "sla-ok";
+  const taskRow = (item: Item, kindKey: string) => {
+    const look = KIND_LOOK[kindKey] ?? KIND_LOOK.lgpd;
+    const button = kindKey === "analise" && item.kind !== "Cliente aguardando na loja" ? "btn-primary" : look.button;
+    return <div className="task-row" key={item.key}>
+      <div className="task-icon" style={{ background: look.bg, color: look.fg }}><Icon name={look.icon} size={19} /></div>
+      <div className="task-body"><div className="task-title">{look.verb}: {item.title}</div><div className="task-sub">{item.detail || item.kind}</div></div>
+      <span className={`sla ${slaClass(item)}`} title={formatDateTime(item.at)}><Icon name="clock" size={12} />{item.kind === "Aceite parado" ? "parado" : "esperando"} {waitLabel(item.at)}{sla(item) === "is-bad" ? " · SLA estourado" : ""}</span>
+      <Link className={`btn ${button}`} href={item.href} prefetch={false}>{item.action}</Link>
+    </div>;
+  };
+  const expandedKind = typeof params.ver === "string" ? params.ver : "";
+  if (!listView) {
+    const kindRows = NEED_KINDS.flatMap((kind) => {
+      const rows = active.filter((item) => (kind.kinds as readonly string[]).includes(item.kind) && item.group !== "meus")
+        .sort((a, b) => Number(b.kind === "Cliente aguardando na loja") - Number(a.kind === "Cliente aguardando na loja") || Date.parse(a.at) - Date.parse(b.at));
+      return rows.length ? [{ key: kind.key, rows }] : [];
+    });
+    const onReminders = group === "meus";
+    return <>
+      <AdminLiveRefresh seconds={60} /><OperatorInboxLive />
+      <div className="screen-head"><div className="titles"><h1>Precisa de você</h1><div className="lede">{greeting}. Isto é o que espera ação sua hoje — cada item se resolve no botão, sem trocar de tela.</div></div></div>
+      {flash && <AdminAlert tone="success">{FLASH[flash]}</AdminAlert>}
+      {params.erro && ERRORS[params.erro] && <AdminAlert tone="danger">{ERRORS[params.erro]}</AdminAlert>}
+      {failedSources.length > 0 && <AdminAlert tone="warning">Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores podem estar incompletos.</AdminAlert>}
+      <HeroSearch />
+      <div style={{ marginBottom: 12 }}><div className="tabs" role="tablist">
+        <Link className={`tab${onReminders ? "" : " active"}`} href="/operador/caixa" role="tab" aria-selected={!onReminders}>Precisa de você<span className="t-count">{needTotal}</span></Link>
+        <Link className={`tab${onReminders ? " active" : ""}`} href="/operador/caixa?tipo=meus" role="tab" aria-selected={onReminders}>Meus lembretes<span className="t-count">{reminders.length}</span></Link>
+        <Link className="tab" href="/operador/caixa?lista=1" role="tab" aria-selected={false}>Lista completa<span className="t-count">{active.length}</span></Link>
+      </div></div>
+      <div className="grid-main-side">
+        <div className="card"><div className="task-list">
+          {onReminders
+            ? (reminders.length ? reminders.map((item) => <div className="task-row" key={item.key}>
+                <div className="task-icon" style={{ background: "var(--neutral-bg)", color: "var(--muted)" }}><Icon name="clock" size={19} /></div>
+                <div className="task-body"><div className="task-title">{item.title}</div><div className="task-sub">{item.deadline ?? waitLabel(item.at)}</div></div>
+                <Link className="btn btn-primary" href={item.href} prefetch={false}>{item.action}</Link>
+              </div>) : <div className="empty"><h3>Nenhum lembrete vencido</h3><p>Os lembretes criados por você aparecem aqui quando chega o horário.</p></div>)
+            : (kindRows.length ? kindRows.map((kind) => {
+                const open = expandedKind === kind.key;
+                return <div key={kind.key}>
+                  {(open ? kind.rows : kind.rows.slice(0, 1)).map((item) => taskRow(item, kind.key))}
+                  {kind.rows.length > 1 && <div className="task-more-row"><Link className="btn btn-sm btn-ghost" href={open ? "/operador/caixa" : `/operador/caixa?ver=${kind.key}`} scroll={false}>{open ? "Mostrar só o primeiro" : `Ver todos os ${kind.rows.length} desta categoria`}</Link></div>}
+                </div>;
+              }) : <div className="empty"><h3>Nada esperando por você</h3><p>Quando uma ficha, antecipação, cobrança ou conversa precisar de ação, ela aparece aqui com o botão que resolve.</p></div>)}
+        </div></div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="card card-pad">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><h2 className="section-title" style={{ flex: 1 }}>Avisos</h2>{unreadCount ? <span className="badge b-red">{unreadCount} não lido(s)</span> : <span className="badge b-green">Tudo lido</span>}</div>
+            {unread.length ? <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>{unread.map((item) => <Link key={item.id} href={notificationHref(item, "operator")} prefetch={false} style={{ color: "inherit", textDecoration: "none" }}><b>{notificationText(item, "operator")}</b><div className="small muted">{waitLabel(item.created_at)}</div></Link>)}</div>
+              : <p className="small muted" style={{ margin: "8px 0 0" }}>Nada novo esperando você.</p>}
+            <Link className="btn btn-sm" style={{ marginTop: 12 }} href="/operador/notificacoes"><Icon name="bell" size={14} />Abrir central de avisos</Link>
+          </div>
+          <div className="card card-pad"><h2 className="section-title">Hoje na operação</h2><div className="section-sub">Atualizado a cada minuto</div>
+            <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 9, fontSize: 13.5 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Itens abertos</span><b>{active.length}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Esperando há mais de 2 dias</span><b>{old}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Clientes aguardando na loja</span><b>{inStore}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Dinheiro aguardando</span><b>{money(moneyWaiting)}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Rotinas automáticas</span><b style={jobProblems.length ? { color: "var(--red)" } : undefined}>{jobProblems.length ? `${jobProblems.length} com problema` : "Em dia"}</b></div>
+            </div></div>
+          <div className="card card-pad"><h2 className="section-title">Atalhos</h2>
+            <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: 13, color: "var(--muted)" }}>
+              <div><span className="kbd">Ctrl K</span>&nbsp; buscar qualquer tela, cliente ou ação</div>
+              <div><span className="kbd">J</span> <span className="kbd">K</span>&nbsp; navegar nas filas</div>
+              <div><span className="kbd">A</span> <span className="kbd">I</span> <span className="kbd">R</span>&nbsp; selecionar decisão na análise</div>
+              <div><span className="kbd">Esc</span>&nbsp; fechar painel</div>
+            </div></div>
+        </div>
+      </div>
+    </>;
+  }
   return <AdminScreen>
     <AdminLiveRefresh seconds={60} /><OperatorInboxLive />
-    <AdminHeading eyebrow={new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(now))} title="Caixa de entrada" description="Trabalho que precisa de uma pessoa, ordenado pelo tempo de espera." actions={<><OperatorInboxDocumentSearch className="a2-inbox-document-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={15} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="a2-button" type="submit">Consultar</button></OperatorInboxDocumentSearch><Link className="a2-button is-primary" href={next?.href ?? "/operador/fila"} prefetch={false}><Play size={14} aria-hidden="true" />{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link></>} />
+    <AdminHeading title="Precisa de você" description={`${greeting}. Isto é o que espera ação sua hoje: cada item se resolve no botão.`} actions={<><OperatorInboxDocumentSearch className="a2-inbox-document-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={15} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="a2-button" type="submit">Consultar</button></OperatorInboxDocumentSearch><Link className="a2-button is-primary" href={next?.href ?? "/operador/fila"} prefetch={false}><Play size={14} aria-hidden="true" />{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link></>} />
     {flash && <AdminAlert tone="success">{FLASH[flash]}</AdminAlert>}
     {params.erro && ERRORS[params.erro] && <AdminAlert tone="danger">{ERRORS[params.erro]}</AdminAlert>}
     {failedSources.length > 0 && <AdminAlert tone="warning">Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores podem estar incompletos.</AdminAlert>}
     {limited && <AdminAlert tone="warning">Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte.{cutSources.map(index => <Link key={index} className="a2-text-link" href={sourceHrefs[index]}> Abrir {sourceLabels[index]}</Link>)}</AdminAlert>}
+
+
+    <nav className="op-need-tabs" aria-label="Visões da caixa">
+      <Link href="/operador/caixa" aria-current={!listView && group !== "meus" ? "page" : undefined}>Precisa de você<span>{needTotal}</span></Link>
+      <Link href="/operador/caixa?tipo=meus" aria-current={!listView && group === "meus" ? "page" : undefined}>Meus lembretes<span>{reminders.length}</span></Link>
+      <Link href="/operador/caixa?lista=1" aria-current={listView ? "page" : undefined}>Lista completa<span>{active.length}</span></Link>
+    </nav>
 
     <AdminMetrics>
       <AdminMetric label="Itens abertos" value={active.length} hint={`${groupCounts.filter((row) => row.count).length} áreas com pendências`} />
@@ -175,6 +283,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     <AdminPanel title="Lista de trabalho" description={`${group ? `${GROUPS[group]} · ` : ""}${filtered.length} ${filtered.length === 1 ? "item" : "itens"}`}>
       <nav className="a2-inbox-tabs" aria-label="Filtrar por área">{[{ key: "", label: "Todas", count: active.length }, ...groupCounts].map((tab) => <Link key={tab.key || "all"} href={href(tab.key)} aria-current={(tab.key === group) ? "page" : undefined}>{tab.label}<span>{tab.count}</span></Link>)}</nav>
       <form action="/operador/caixa" method="get" role="search" aria-label="Filtrar lista de trabalho" className="a2-inbox-filters">
+        <input type="hidden" name="lista" value="1" />
         <input type="hidden" name="tipo" value={group} />
         <label className="a2-field"><span>Buscar</span><input id="a2-inbox-search" type="search" name="q" defaultValue={search} maxLength={160} placeholder="Cliente, loja, protocolo ou assunto" autoComplete="off" /></label>
         <label className="a2-field"><span>Ordenar</span><select name="ordem" defaultValue={newest ? "recentes" : ""}><option value="">Mais antigos</option><option value="recentes">Mais recentes</option></select></label>
@@ -212,3 +321,34 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
 }
 
 const EMPTY_COLUMN: Record<string, string> = { old: "Nada atrasado.", mid: "Nada no limite do prazo.", new: "O que chegar hoje aparece aqui." };
+
+// Look of each kind of work on the home (prototype colors: orange waits, green money, red failures, purple reconciliation).
+const KIND_LOOK: Record<string, { icon: string; bg: string; fg: string; button: string; verb: string }> = {
+  analise: { icon: "inbox", bg: "var(--orange-bg)", fg: "var(--orange)", button: "btn-orange", verb: "Analisar ficha" },
+  antecipacao: { icon: "bolt", bg: "var(--green-bg)", fg: "var(--green)", button: "btn-green", verb: "Aprovar antecipação" },
+  falha: { icon: "send", bg: "var(--red-bg)", fg: "var(--red)", button: "btn-red", verb: "Envio com falha" },
+  identidade: { icon: "idcard", bg: "var(--orange-bg)", fg: "var(--orange)", button: "btn-primary", verb: "Conferir identidade" },
+  aceite: { icon: "clock", bg: "var(--red-bg)", fg: "var(--red)", button: "btn-primary", verb: "Aceite parado" },
+  conciliacao: { icon: "scale", bg: "var(--purple-bg)", fg: "var(--purple)", button: "btn-primary", verb: "Conciliar" },
+  cliente: { icon: "chat", bg: "var(--blue-soft)", fg: "var(--blue)", button: "btn-primary", verb: "Responder no app" },
+  mensagem: { icon: "chat", bg: "var(--blue-soft)", fg: "var(--blue)", button: "btn-primary", verb: "Mensagem da loja" },
+  suporte: { icon: "store", bg: "var(--blue-soft)", fg: "var(--blue)", button: "btn-primary", verb: "Suporte da loja" },
+  cancelamento: { icon: "xcircle", bg: "var(--red-bg)", fg: "var(--red)", button: "btn-primary", verb: "Pedido de cancelamento" },
+  lgpd: { icon: "shield", bg: "var(--neutral-bg)", fg: "var(--navy)", button: "btn-primary", verb: "Pedido LGPD" },
+  comercial: { icon: "phone", bg: "var(--neutral-bg)", fg: "var(--muted)", button: "btn-primary", verb: "Retorno comercial" },
+};
+
+const NEED_KINDS = [
+  { key: "analise", kinds: ["Cliente aguardando na loja", "Análise de crédito"], href: "/operador/fila" },
+  { key: "antecipacao", kinds: ["Antecipação a aprovar"], href: "/operador/repasses" },
+  { key: "falha", kinds: ["Antecipação com falha"], href: "/operador/repasses?filtro=falhas#historico" },
+  { key: "identidade", kinds: ["Identidade a conferir"], href: "/operador/identidade" },
+  { key: "aceite", kinds: ["Aceite parado"], href: "/operador/contratos" },
+  { key: "conciliacao", kinds: ["Conciliação"], href: "/operador/conciliacao" },
+  { key: "cliente", kinds: ["Pedido do cliente"], href: "/operador/atendimentos" },
+  { key: "mensagem", kinds: ["Mensagem na solicitação"], href: "/operador/caixa?lista=1&tipo=lojas" },
+  { key: "suporte", kinds: ["Suporte da loja"], href: "/operador/suporte" },
+  { key: "cancelamento", kinds: ["Cancelamento", "Devolução"], href: "/operador/cancelamentos" },
+  { key: "lgpd", kinds: ["Pedido LGPD"], href: "/operador/lgpd" },
+  { key: "comercial", kinds: ["Retorno comercial hoje", "Retorno comercial vencido"], href: "/operador/prospeccao" },
+] as const;

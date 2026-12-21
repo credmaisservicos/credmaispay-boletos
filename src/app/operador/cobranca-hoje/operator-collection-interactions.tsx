@@ -16,8 +16,8 @@ export function OperatorCollectionFeedback({ children }: { children: ReactNode }
   return <SavedContext.Provider value={() => setSaved((value) => value + 1)}>{saved > 0 && <p className="a2-alert is-success" role="status">Contato registrado. A fila foi atualizada.</p>}{children}</SavedContext.Provider>;
 }
 
-export function OperatorCollectionContact({ saleId, installmentId, returnTo, today, channels, outcomes }: {
-  saleId: string; installmentId?: string; returnTo: string; today: string; channels: Record<string, string>; outcomes: Record<string, string>;
+export function OperatorCollectionContact({ saleId, installmentId, returnTo, today, channels, outcomes, summaryLabel }: {
+  saleId: string; installmentId?: string; returnTo: string; today: string; channels: Record<string, string>; outcomes: Record<string, string>; summaryLabel?: string;
 }) {
   const id = useId();
   const notify = useContext(SavedContext);
@@ -36,7 +36,7 @@ export function OperatorCollectionContact({ saleId, installmentId, returnTo, tod
     }
   }, {});
   const needsDate = outcome === "promised" || outcome === "callback";
-  return <details className="a2-collection-contact"><summary>Registrar contato</summary><form action={action} aria-busy={pending}>
+  return <details className="a2-collection-contact"><summary className="btn btn-sm">{summaryLabel ?? "Registrar contato"}</summary><form action={action} aria-busy={pending}>
     <input type="hidden" name="sale_id" value={saleId} />{installmentId && <input type="hidden" name="installment_id" value={installmentId} />}<input type="hidden" name="return_to" value={returnTo} />
     <label className="a2-field"><span>Canal</span><select name="channel" value={channel} onChange={(event) => setChannel(event.target.value)} disabled={pending}>{Object.entries(channels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     <label className="a2-field"><span>Resultado</span><select name="outcome" value={outcome} onChange={(event) => setOutcome(event.target.value)} disabled={pending}>{Object.entries(outcomes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -47,10 +47,10 @@ export function OperatorCollectionContact({ saleId, installmentId, returnTo, tod
   </form></details>;
 }
 
-export function OperatorManualPayment({ id, returnTo, today, updatedCents }: { id: string; returnTo: string; today: string; updatedCents: number }) {
+export function OperatorManualPayment({ id, returnTo, today, updatedCents, summaryLabel }: { id: string; returnTo: string; today: string; updatedCents: number; summaryLabel?: string }) {
   const [method, setMethod] = useState("");
   const [customAmount, setCustomAmount] = useState(false);
-  return <details className="a2-manual-payment"><summary>Dar baixa manual</summary><form action={markInstallmentPaid}>
+  return <details className="a2-manual-payment"><summary className="btn btn-sm btn-soft-green">{summaryLabel ?? "Dar baixa manual"}</summary><form action={markInstallmentPaid}>
     <input type="hidden" name="installment_id" value={id} /><input type="hidden" name="return_to" value={returnTo} />
     <fieldset><legend>Como o cliente pagou?</legend><div className="a2-payment-methods">{MANUAL_PAYMENT_METHODS.map((item) => <label key={item.key} className={method === item.key ? "is-selected" : undefined}><input type="radio" name="method" value={item.key} required checked={method === item.key} onChange={() => setMethod(item.key)} /><strong>{item.label}</strong><small>{item.hint}</small></label>)}</div></fieldset>
     <label className="a2-field"><span>Data do pagamento</span><input name="paid_on" type="date" max={today} defaultValue={today} required /></label>

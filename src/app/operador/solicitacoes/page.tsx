@@ -155,3 +155,4 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     </div>
   </AdminScreen>;
 }
+

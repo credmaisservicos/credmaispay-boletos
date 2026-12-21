@@ -14,10 +14,15 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { operatorCan } from "@/lib/operator/permissions";
 import { lgpdDeadline } from "@/lib/operator/system-module";
 import { ErrorNote } from "@/components/ui";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import "./operator-lgpd.css";
+import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
+const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
+const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => <article className={`metric${tone ? ` ${tone}` : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 const KINDS: Record<string, string> = { acesso: "Acesso aos dados", correcao: "Correção", exclusao: "Exclusão", portabilidade: "Portabilidade", revogacao: "Revogação do consentimento", outro: "Outro" };
 const COLUMNS = [{ tone: "late", title: "Atrasados", empty: "Nenhum pedido atrasado." }, { tone: "soon", title: "Vencem em até 3 dias", empty: "Nada vence nos próximos 3 dias." }, { tone: "ok", title: "No prazo", empty: "Nenhum pedido no prazo." }] as const;
@@ -84,21 +89,23 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     </article>;
   };
 
-  return <AdminScreen>
-    <AdminHeading eyebrow="Privacidade" title="Pedidos LGPD" description="Acompanhe solicitações dos titulares e responda dentro do prazo legal." />
+  return <AdminScreen><ProtoHead title="LGPD" lede="Pedidos de clientes sobre os próprios dados e os consentimentos coletados. Prazo legal de resposta: 15 dias." /><div className="metrics"><ProtoMetric label="Pedidos abertos" value={open.length} note="Dentro do prazo de resposta" tone={open.length ? "attn" : undefined} /><ProtoMetric label="Atrasados" value={byTone("late").length} note="Pedidos fora do prazo" tone={byTone("late").length ? "attn" : undefined} /><ProtoMetric label="Vencem em até 3 dias" value={byTone("soon").length} note="Priorize a resposta" /><ProtoMetric label="No prazo" value={byTone("ok").length} note="Pedidos em acompanhamento" /></div><ProtoCard title="Solicitações" subtitle={`${open.length} pedido(s) aberto(s)`}>{open.length ? <div className="table-wrap"><table className="tbl"><thead><tr><th>Titular</th><th>Pedido</th><th>Recebido</th><th>Prazo</th><th>Ação</th></tr></thead><tbody>{open.map((row) => <tr key={row.id}><td className="cell-main">{formatCpf(row.cpf)}</td><td>{KINDS[row.kind] ?? row.kind}</td><td>{formatDateTime(row.created_at)}</td><td><AdminBadge tone={lgpdDeadline(row.due_on, today).tone === "late" ? "danger" : "warning"}>{formatDay(row.due_on)}</AdminBadge></td><td>{card(row)}</td></tr>)}</tbody></table></div> : <AdminEmpty title="Nenhum pedido aberto" description="Novas solicitações dos titulares aparecerão aqui." />}</ProtoCard></AdminScreen>;
+  /* legacy body retained below for the action/query migration
+  return <AdminScreen><div className="rede-screen">
+    <RedeHead eyebrow="Privacidade" title="Pedidos LGPD" description="Acompanhe solicitações dos titulares e responda dentro do prazo legal." />
     {params.reaberto && <AdminAlert tone="success">Pedido reaberto; o prazo inicial e as respostas foram preservados.</AdminAlert>}
     {params.corrigido && <AdminAlert tone="success">Registro corrigido. A versão anterior está no histórico.</AdminAlert>}
     {params.registrado && <AdminAlert tone="success">Pedido registrado.</AdminAlert>}{params.resolvido && <AdminAlert tone="success">Pedido encerrado.</AdminAlert>}{params.lembrete && <AdminAlert tone="success">Lembrete criado em Meus lembretes.</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">{params.erro === "negar" ? "Para negar, confirme a base legal e registre a justificativa na resposta." : params.erro === "encerrar" ? "Não foi possível encerrar. Atualize a lista e confira o status." : params.erro === "lembrete" ? "Não foi possível criar o lembrete. Confira se o pedido ainda está aberto." : "Não foi possível concluir. Confira os dados e as permissões."}</AdminAlert>}
     {error && <AdminAlert tone="danger"><ErrorNote retry>Não foi possível carregar os pedidos.</ErrorNote></AdminAlert>}
     {params.anonimizacao && (params.anonimizacao === "ok" ? <AdminAlert tone="success">{anonymizeMessages.ok}</AdminAlert> : <AdminAlert tone="danger">{anonymizeMessages[params.anonimizacao] ?? "Não foi possível anonimizar agora."}</AdminAlert>)}
-    <AdminMetrics>
-      <AdminMetric label="Prazo mais próximo" value={urgent ? `${Math.abs(urgentDeadline!.days)} ${urgentDeadline!.days < 0 ? "dia(s) em atraso" : urgentDeadline!.days === 0 ? "vence hoje" : "dia(s)"}` : "Sem urgências"} hint={urgent ? `${KINDS[urgent.kind] ?? urgent.kind} · ${formatCpf(urgent.cpf)} · ${formatDay(urgent.due_on)}` : "Nenhum pedido aberto"} />
-      <AdminMetric label="Atrasados" value={byTone("late").length} hint="Pedidos abertos fora do prazo" />
-      <AdminMetric label="Vencem em até 3 dias" value={byTone("soon").length} hint="Priorize a resposta" />
-      <AdminMetric label="No prazo" value={byTone("ok").length} hint="Pedidos em acompanhamento" />
-    </AdminMetrics>
-    <div className="lg-workspace">
+    <RedeMetrics>
+      <RedeMetric label="Prazo mais próximo" value={urgent ? `${Math.abs(urgentDeadline!.days)} ${urgentDeadline!.days < 0 ? "dia(s) em atraso" : urgentDeadline!.days === 0 ? "vence hoje" : "dia(s)"}` : "Sem urgências"} note={urgent ? `${KINDS[urgent.kind] ?? urgent.kind} · ${formatCpf(urgent.cpf)} · ${formatDay(urgent.due_on)}` : "Nenhum pedido aberto"} tone={urgentDeadline?.tone === "late" ? "risk" : undefined} />
+      <RedeMetric label="Atrasados" value={byTone("late").length} note="Pedidos abertos fora do prazo" tone={byTone("late").length ? "risk" : undefined} />
+      <RedeMetric label="Vencem em até 3 dias" value={byTone("soon").length} note="Priorize a resposta" />
+      <RedeMetric label="No prazo" value={byTone("ok").length} note="Pedidos em acompanhamento" />
+    </RedeMetrics>
+    <div className="grid-main-side lg-workspace">
       <main className="lg-worklist">
         <AdminPanel title="Solicitações" description={cpf.length === 11 ? `Filtradas pelo CPF ${formatCpf(cpf)}.` : `${open.length} abertas${filter === "todos" ? ` · ${closed.length} encerradas` : ""}.`} actions={<nav className="lg-filter" aria-label="Filtrar solicitações"><Link aria-current={filter === "abertos" ? "page" : undefined} href={`/operador/lgpd${ref ? `?ref=${ref}` : ""}`}>Em aberto</Link><Link aria-current={filter === "todos" ? "page" : undefined} href={`/operador/lgpd?${new URLSearchParams({ filtro: "todos", ...(ref ? { ref } : {}) })}`}>Todas</Link>{cpf.length === 11 && <Link href={`/operador/lgpd${filter === "todos" ? "?filtro=todos" : ""}`}>Limpar CPF</Link>}</nav>}>
           {rows.length === 200 && <AdminAlert tone="warning">Mostrando os 200 pedidos mais recentes ou mais próximos do prazo.</AdminAlert>}
@@ -114,5 +121,6 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
         {canAdmin && <AdminPanel title="Exportar dados do titular" description="O arquivo inclui cadastro, solicitações, decisões, vendas, parcelas e contatos. A exportação é registrada na auditoria."><form method="post" action="/operador/lgpd/exportar" className="lg-form"><label>CPF<input name="cpf" inputMode="numeric" defaultValue={cpf ? formatCpf(cpf) : ""} required /></label><button className="a2-button is-secondary" type="submit"><Download size={15} aria-hidden="true" /> Baixar arquivo</button></form><p className="lg-retention-note">Contratos e pagamentos podem ter prazo legal de guarda. Em pedidos de exclusão, informe a base legal aplicável.</p></AdminPanel>}
       </aside>
     </div>
-  </AdminScreen>;
+  </div></AdminScreen>;
+  */
 }
