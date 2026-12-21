@@ -54,3 +54,7 @@
 @media (min-width: 851px) {
   :is(#conteudo, #conteudo-cliente) table :is(td, th)[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
 }
+
+/* Zero amounts in money columns (tagged by ButtonColors) fade so the non-zero values stand out. */
+:is(#conteudo, #conteudo-cliente) td[data-zero] { color: #6b7280; font-weight: 400; }
+:is(#conteudo, #conteudo-cliente) td[data-zero] :is(strong, b, small) { color: inherit; font-weight: 400; }

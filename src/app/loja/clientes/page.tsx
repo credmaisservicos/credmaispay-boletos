@@ -98,7 +98,7 @@ export default async function StoreCustomersPage({ searchParams }: { searchParam
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <div className="chronicle-page chronicle-queue customers-module store-list-page cl-page">
     <StoreToast message={params.visao === "salva" ? "Filtro salvo." : params.visao === "removida" ? "Filtro removido." : null} />
-    <PageHeader title="Clientes" actions={<>
+    <PageHeader title="Clientes" description="Quem já comprou ou pediu crédito na loja: situação da última proposta, total comprado e atalhos para falar com o cliente." actions={<>
         {storeCan(membership, "propostas_unidade") && <Link className="chronicle-button" href="/loja/clientes/cadastros">Cadastros pelo link</Link>}
         <ActionMenu label="Mais opções" title="Clientes">
           {canManage && <Link className="button-secondary" href="/loja/clientes/importar"><FileUp size={16} aria-hidden /> Importar planilha</Link>}

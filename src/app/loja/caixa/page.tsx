@@ -61,8 +61,8 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
     {!error && cash && <>
       <div className="no-print"><FinanceSummary label="Conferência do dia" metrics={[
         { label: "Recebido no balcão", value: retailSales ? formatCents(Number(retailSales.amount_cents)) : "—", detail: retailSales ? `${retailSales.count} venda(s) pagas diretamente à loja` : "Valores do balcão indisponíveis", href: "#vendas-loja" },
-        ...(canReadPayouts ? [{ label: "Antecipações na conta", value: formatCents(Number(cash.payouts_completed.amount_cents)), detail: `${cash.payouts_completed.count} envio(s) concluído(s) no dia`, href: `/loja/repasses?credito=${day}#credito` }] : []),
-        { label: "Pago à CredCompras", value: received ? formatCents(received.amount_cents) : "—", detail: received ? `${received.count} pagamento(s) de clientes no crediário` : "Pagamentos indisponíveis", href: "#recebimentos" },
+        ...(canReadPayouts ? [{ label: "Caiu na sua conta (antecipações)", value: formatCents(Number(cash.payouts_completed.amount_cents)), detail: `${cash.payouts_completed.count} envio(s) concluído(s) no dia`, href: `/loja/repasses?credito=${day}#credito` }] : []),
+        { label: "Pago pelos clientes (parcelas e entradas)", value: received ? formatCents(received.amount_cents) : "—", detail: received ? `${received.count} pagamento(s) de clientes no crediário` : "Pagamentos indisponíveis", href: "#recebimentos" },
       ]} /></div>
       <div className="cx-desk">
       <div className="cx-main">
@@ -72,9 +72,9 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
           <div><dt><Wallet size={14} aria-hidden /> Recebido no balcão{retailSales ? ` (${retailSales.count})` : ""}</dt><dd>{retailSales ? formatCents(Number(retailSales.amount_cents)) : "Indisponível"}</dd></div>
           <div><dt><ShoppingBag size={14} aria-hidden /> Vendas no crediário ({cash.sales.count})</dt><dd>{formatCents(Number(cash.sales.amount_cents))}</dd></div>
           <div className="is-sub"><dt>Entradas previstas</dt><dd>{formatCents(Number(cash.sales.entry_cents))}</dd></div>
-          <div><dt><Wallet size={14} aria-hidden /> Pago à CredCompras{received ? ` (${received.count})` : ""}</dt><dd>{received ? formatCents(received.amount_cents) : "Indisponível"}</dd></div>
+          <div><dt><Wallet size={14} aria-hidden /> Pago pelos clientes{received ? ` (${received.count})` : ""}</dt><dd>{received ? formatCents(received.amount_cents) : "Indisponível"}</dd></div>
           <div className={Number(cash.cancellations.count) > 0 ? "is-bad" : undefined}><dt><XCircle size={14} aria-hidden /> Cancelamentos ({cash.cancellations.count})</dt><dd>{Number(cash.cancellations.amount_cents) > 0 ? "− " : ""}{formatCents(Number(cash.cancellations.amount_cents))}</dd></div>
-          {canReadPayouts && <><div className="is-total"><dt><Send size={14} aria-hidden /> Antecipações na conta ({cash.payouts_completed.count})</dt><dd>{formatCents(Number(cash.payouts_completed.amount_cents))}</dd></div>
+          {canReadPayouts && <><div className="is-total"><dt><Send size={14} aria-hidden /> Caiu na sua conta ({cash.payouts_completed.count})</dt><dd>{formatCents(Number(cash.payouts_completed.amount_cents))}</dd></div>
           <div className="is-sub"><dt>Antecipações geradas no dia ({cash.payouts_created.count})</dt><dd>{formatCents(Number(cash.payouts_created.amount_cents))}</dd></div></>}
         </dl>
         {/* Printed close: lines to sign when the counter checks the day against the cash and the bank. */}
@@ -98,7 +98,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
       </section>
 
       {canReadPayouts && <section className="chronicle-widget om-rise" id="repasses">
-        <div className="chronicle-widget-header"><div><h2>Antecipações da unidade</h2><p>Valor líquido da loja, após a comissão da CredCompras.</p></div></div>
+        <div className="chronicle-widget-header"><div><h2>Antecipações do dia</h2><p>O que a CredCompras paga à loja, já sem a comissão.</p></div></div>
         <div className="overflow-x-auto"><table className="data-table store-cards">
           <thead><tr><th>Situação</th><th>Quantidade</th><th>Valor</th></tr></thead>
           <tbody>
@@ -110,7 +110,7 @@ export default async function StoreDailyCashPage({ searchParams }: { searchParam
       </section>}
 
       <section className="chronicle-widget om-rise" id="recebimentos">
-        <div className="chronicle-widget-header"><div><h2>Pago à CredCompras por forma</h2><p>Entradas e parcelas do crediário registradas neste dia. A baixa manual identifica registro pela CredCompras fora do banco.</p></div></div>
+        <div className="chronicle-widget-header"><div><h2>Pago pelos clientes, por forma de pagamento</h2><p>Entradas e parcelas do crediário registradas neste dia. A baixa manual identifica registro pela CredCompras fora do banco.</p></div></div>
         {!received ? <ErrorNote retry>Não foi possível confirmar todos os pagamentos deste dia.</ErrorNote> : rows.length === 0 ? <p className="ob-ghost">Nenhum recebimento registrado em {formatDay(day)}. Pix, boleto e baixas do dia aparecem aqui por forma.</p> : <><ul className="cx-bars om-stagger" aria-label="Recebimentos por tipo e forma">{rows.map((row) => <li key={row.key}>
           <span className="cx-bar-top"><span>{row.kind} · {row.method ?? "Sem forma registrada"}</span><strong>{formatCents(Number(row.amount_cents))}</strong></span>
           <span className="cx-track" aria-hidden><i className="om-grow" style={{ width: `${Math.round(Number(row.amount_cents) / maxRow * 100)}%` }} /></span>
