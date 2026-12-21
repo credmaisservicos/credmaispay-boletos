@@ -5,6 +5,7 @@ import { ErrorNote } from "@/components/ui";
 import { requireStoreAny } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { financePeriod } from "@/lib/store/daily-cash";
+import { loadStoreOverdue, readStoreOverdueFilters } from "@/lib/queries/store-overdue";
 import type { Database } from "@/lib/supabase/database.types";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
@@ -18,10 +19,12 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
   const today = todayInBrazil();
   const { from, to: day, invalid } = financePeriod(await searchParams, today);
   const oneDay = from === day;
-  const [payouts, movement] = await Promise.all([
+  const [payouts, movement, overdue] = await Promise.all([
     canReadPayouts ? client.rpc("payout_summary", { p_store_id: storeId }) : { data: null, error: null },
     canReadCash ? client.rpc("store_finance_period", { p_from: from, p_to: day }) : { data: null, error: null },
+    canReadReports ? loadStoreOverdue(client, readStoreOverdueFilters({})) : null,
   ]);
+  const overdueCustomers = overdue?.data?.count ?? null;
   const payoutRows = !payouts.error && Array.isArray(payouts.data) ? payouts.data as Database["public"]["Functions"]["payout_summary"]["Returns"] : null;
   const cashRows = !movement.error && Array.isArray(movement.data) ? movement.data : [];
   const cash = cashRows.find(row => row.period === "current" && row.starts_on === from && row.ends_on === day);
@@ -42,7 +45,7 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
   const canCompareUnits = unit?.multi && membership.role === "store_admin";
 
   return <div className="chronicle-page finance-module">
-    <FinanceHeading chronicle title="Financeiro da unidade" description={storeName}>
+    <FinanceHeading chronicle title="Financeiro da unidade" description={`${storeName} · Quanto já caiu na conta da loja, quanto ainda vai cair e o que a loja movimentou no período.`}>
       {canCompareUnits && <Link className="button-secondary" href={`/unidades/resumo?${new URLSearchParams({ unidade: storeId, de: from, ate: day })}`}>Resumo das unidades no período</Link>}
     </FinanceHeading>
     {canReadCash && <section className="chronicle-widget" aria-label="Período do movimento">
@@ -53,30 +56,31 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
       </form>
     </section>}
     {canReadPayouts && <section className="chronicle-widget store-report-section" aria-labelledby="finance-payout-title">
-      <div className="chronicle-widget-header"><div><h2 id="finance-payout-title">Antecipações da unidade</h2><p>Posição atual dos envios e total creditado no histórico.</p></div></div>
+      <div className="chronicle-widget-header"><div><h2 id="finance-payout-title">Seu dinheiro hoje</h2><p>O que a CredCompras paga à loja pelas vendas no crediário. Clique em um valor para ver as vendas.</p></div></div>
       {!payoutRows && <ErrorNote retry>Não foi possível consultar as antecipações.</ErrorNote>}
-      <FinanceSummary label="Antecipações da unidade" metrics={[
-        { label: "Em aprovação", value: payoutAmount(amount("awaiting_approval")), detail: "A CredCompras está conferindo a venda.", href: payoutHref("aprovacao") },
-        { label: "Liberados ou em envio", value: payoutAmount(amount("pending") + amount("processing")), detail: "A transferência ainda aguarda confirmação.", href: payoutHref("receber") },
-        { label: "Envios em revisão", value: payoutAmount(amount("failed")), detail: "A CredCompras está verificando o envio.", href: payoutHref("revisao") },
-        { label: "Confirmados na conta", value: payoutAmount(amount("completed")), detail: "Total creditado em todo o histórico.", href: payoutHref("concluidos") },
+      {payoutRows && amount("failed") > 0 && <p className="info-banner" role="status"><strong>Envio com problema: {formatCents(amount("failed"))}.</strong> A CredCompras está resolvendo e nada foi perdido. <Link className="font-bold underline" href={payoutHref("revisao")}>Ver as vendas</Link></p>}
+      <FinanceSummary label="Seu dinheiro hoje" metrics={[
+        { label: "Vai cair na sua conta", value: payoutAmount(amount("pending") + amount("processing")), detail: "Já aprovado; a transferência está a caminho.", href: payoutHref("receber") },
+        { label: "Em conferência pela CredCompras", value: payoutAmount(amount("awaiting_approval")), detail: "Vendas sendo conferidas antes de liberar o dinheiro.", href: payoutHref("aprovacao") },
+        ...(canReadReports ? [{ label: "Clientes em atraso", value: overdueCustomers === null ? "Indisponível" : `${overdueCustomers} ${overdueCustomers === 1 ? "cliente" : "clientes"}`, detail: "Com parcela vencida e não paga.", href: "/loja/cobrancas" }] : []),
+        { label: "Já caiu na sua conta", value: payoutAmount(amount("completed")), detail: "Total desde o início, somando todos os meses.", href: payoutHref("concluidos") },
       ]} />
     </section>}
     {canReadCash && <section className="chronicle-widget store-report-section" aria-labelledby="finance-cash-title">
-      <div className="chronicle-widget-header"><div><h2 id="finance-cash-title">Movimento do período</h2>
+      <div className="chronicle-widget-header"><div><h2 id="finance-cash-title">Movimento da loja no período</h2>
         <p>{oneDay ? formatDay(day) : `${formatDay(from)} a ${formatDay(day)}`}{day === today && " · Hoje, valores parciais"}</p>
       </div><Link className="button-secondary" href={cashHref}>{oneDay ? "Conferir o caixa do dia" : "Conferir o caixa do último dia"}</Link></div>
       {invalid && <p className="info-banner" role="status">Período inválido. Mostrando o mês atual.</p>}
       {previous && <p>Período anterior de {formatDay(previous.starts_on)} a {formatDay(previous.ends_on)}, no horário de Brasília.</p>}
       {(!cash || !previous || !known(cash.retail_cents) || !known(cash.sales_cents) || !known(cash.paid_cents) || (canReadPayouts && !known(cash.payout_cents))) && <ErrorNote retry>Parte dos valores do movimento está indisponível.</ErrorNote>}
       <FinanceSummary label="Movimento do período consultado" metrics={[
-        { label: "Recebido no balcão", value: cashAmount(cash?.retail_cents), detail: comparison(cash?.retail_cents, previous?.retail_cents), href: oneDay ? `${cashHref}#vendas-loja` : undefined },
-        ...(canReadPayouts ? [{ label: "Antecipações creditadas", value: cashAmount(cash?.payout_cents), detail: comparison(cash?.payout_cents, previous?.payout_cents), href: oneDay ? creditsHref : undefined }] : []),
-        { label: "Pago à CredCompras", value: cashAmount(cash?.paid_cents), detail: comparison(cash?.paid_cents, previous?.paid_cents), href: oneDay ? `${cashHref}#recebimentos` : undefined },
+        { label: "Vendido no balcão (sem crediário)", value: cashAmount(cash?.retail_cents), detail: comparison(cash?.retail_cents, previous?.retail_cents), href: oneDay ? `${cashHref}#vendas-loja` : undefined },
+        ...(canReadPayouts ? [{ label: "Caiu na sua conta (antecipações)", value: cashAmount(cash?.payout_cents), detail: comparison(cash?.payout_cents, previous?.payout_cents), href: oneDay ? creditsHref : undefined }] : []),
+        { label: "Pago pelos clientes (parcelas e entradas)", value: cashAmount(cash?.paid_cents), detail: comparison(cash?.paid_cents, previous?.paid_cents), href: oneDay ? `${cashHref}#recebimentos` : undefined },
         { label: "Vendas no crediário", value: cashAmount(cash?.sales_cents), detail: comparison(cash?.sales_cents, previous?.sales_cents), href: oneDay ? `${cashHref}#conferencia` : undefined },
       ]} />
     </section>}
-    <FinanceTools title="Ferramentas financeiras" items={[
+    <FinanceTools title="Para ver em detalhe" items={[
       ...(canReadPayouts || storeCan(membership, "mensalidade_ler") || storeCan(membership, "consultas_recarregar") ? [{ label: "Projeção de caixa", description: "Planeje antecipações e cobranças da unidade por dia ou semana.", href: "/loja/financeiro/projecao" }] : []),
       ...(canReadPayouts ? [{ label: "Calendário de antecipações", description: "Confira valores em aprovação, liberados e confirmados.", href: `/loja/repasses?mes=${day.slice(0, 7)}#calendario` }] : []),
       ...(storeCan(membership, "propostas_ler") ? [{ label: "Conferir minhas vendas", description: "Abra uma venda concluída para conferir o valor, a comissão e a antecipação.", href: "/loja/solicitacoes?filtro=vendidas" }] : []),

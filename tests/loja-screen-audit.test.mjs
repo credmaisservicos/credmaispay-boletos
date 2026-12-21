@@ -48,10 +48,10 @@ test("recebimentos distingue o valor bruto da venda do total líquido", () => {
 
 test("recebimentos separa o que aguarda aprovação, o envio pendente, a revisão e o valor creditado", () => {
   const source = store("repasses/page.tsx");
-  assert.match(source, /label: "Previsto · em aprovação".*total\(\["awaiting_approval"\]\)/);
-  assert.match(source, /label: "Liberado · a enviar".*total\(\["pending", "processing"\]\)/);
-  assert.match(source, /label: "Envio em revisão".*total\(\["failed"\]\)/);
-  assert.match(source, /label: "Confirmado na conta".*formatCents\(landedTotal\)/);
+  assert.match(source, /label: "Em conferência pela CredCompras".*total\(\["awaiting_approval"\]\)/);
+  assert.match(source, /label: "Vai cair na sua conta".*total\(\["pending", "processing"\]\)/);
+  assert.match(source, /label: "Envio com problema".*total\(\["failed"\]\)/);
+  assert.match(source, /label: `Já caiu na sua conta em \$\{monthLabel\}`.*formatCents\(landedTotal\)/);
   assert.match(source, /const undatedCents = calendar\?\.undated_cents \?\? 0;/);
 
   const home = store("page.tsx");

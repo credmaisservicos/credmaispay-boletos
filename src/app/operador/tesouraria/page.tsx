@@ -41,21 +41,21 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
 
   return <AdminScreen>
     <div className="otreas-page">
-      <AdminHeading eyebrow="Financeiro" title="Tesouraria" description="Entradas, saídas e compromissos do crediário em um só lugar."
+      <AdminHeading eyebrow="Financeiro" title="Tesouraria" description="O caixa da CredCompras no mês: o que entrou dos clientes, o que saiu para as lojas e em tarifas, e o que ainda vai entrar ou sair."
         actions={<nav className="otreas-month-nav" aria-label="Navegar por mês"><Link className="a2-button is-secondary" href={`/operador/tesouraria?mes=${shiftMonth(month, -1)}`} aria-label="Mês anterior"><ChevronLeft size={16} /></Link><form method="get"><label className="screen-reader-only" htmlFor="treasury-month">Mês</label><input id="treasury-month" type="month" name="mes" defaultValue={month} required /><button className="a2-button is-primary" type="submit">Ver mês</button></form><Link className="a2-button is-secondary" href={`/operador/tesouraria?mes=${shiftMonth(month, 1)}`} aria-label="Próximo mês"><ChevronRight size={16} /></Link></nav>} />
       <p className="otreas-period-note">Período: <strong>{monthLabel}</strong>. Acompanhamentos abertos mostram a posição atual.</p>
 
       <section className="otreas-summary" aria-label="Resultado financeiro do mês">
-        <AdminPanel title="Entrou menos saiu" description={`${monthLabel} · valores movimentados pelo crediário`} className="otreas-result">
+        <AdminPanel title="Saldo do mês" description={`${monthLabel} · o que entrou menos o que saiu`} className="otreas-result">
           <strong className="otreas-total">{monthResult !== null ? formatCents(monthResult) : "Indisponível"}</strong>
-          <dl><div><dt>Recebido líquido</dt><dd>{summary ? formatCents(Number(summary.net_cents)) : "—"}</dd></div><div><dt>Transferido às lojas</dt><dd>{paidOut !== null ? formatCents(paidOut) : "—"}</dd></div><div><dt>Tarifas de transferência</dt><dd>{summary ? formatCents(Number(summary.transfer_fees_cents)) : "—"}</dd></div></dl>
+          <dl><div><dt>+ Entrou dos clientes (já sem tarifas)</dt><dd>{summary ? formatCents(Number(summary.net_cents)) : "—"}</dd></div><div><dt>− Saiu para as lojas</dt><dd>{paidOut !== null ? formatCents(paidOut) : "—"}</dd></div><div><dt>− Saiu em tarifas de transferência</dt><dd>{summary ? formatCents(Number(summary.transfer_fees_cents)) : "—"}</dd></div></dl>
           <small>Antes de estornos, registrados no Fechamento. O saldo geral do Asaas fica fora deste cálculo.</small>
           {paidOut === null && <AdminAlert tone="warning">Não foi possível consultar as transferências do mês.</AdminAlert>}
         </AdminPanel>
-        <AdminPanel title="Registros do mês" description="Movimentações reconhecidas internamente">
+        <AdminPanel title="Outros números do mês" description="Para conferir o saldo ao lado">
           <AdminMetrics>
-            <AdminMetric label="Recebido bruto" value={summary ? formatCents(Number(summary.received_cents)) : "Indisponível"} hint={monthLabel} />
-            <AdminMetric label="Antecipações a enviar" value={summary ? formatCents(Number(summary.committed_payouts_cents)) : "Indisponível"} hint="Posição atual" />
+            <AdminMetric label="Recebido dos clientes (antes das tarifas)" value={summary ? formatCents(Number(summary.received_cents)) : "Indisponível"} hint={monthLabel} />
+            <AdminMetric label="Ainda vamos pagar às lojas" value={summary ? formatCents(Number(summary.committed_payouts_cents)) : "Indisponível"} hint="Hoje, somando todos os meses" />
             <AdminMetric label="Despesas previstas" value={summary ? formatCents(Number(summary.expenses_planned_cents)) : "Indisponível"} hint={monthLabel} />
           </AdminMetrics>
           <div className="otreas-links"><Link href={`/operador/movimentacoes?tipo=recebimentos&mes=${month}`}>Recebimentos</Link><Link href="/operador/repasses">Antecipações</Link><Link href={`/operador/custos?mes=${month}`}>Custos</Link></div>
@@ -78,7 +78,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
           </AdminPanel>
         </div>
 
-        <AdminPanel title="Compromissos atuais" description="Valores previstos que podem mudar após confirmação ou conciliação">
+        <AdminPanel title="O que ainda vai entrar ou sair" description="Previsões de hoje; mudam quando o banco confirma ou a conciliação corrige">
           <AdminMetrics>
             <Link className="otreas-commitment" href="/operador/repasses"><span>Antecipações a enviar</span><strong>{formatCents(Number(summary.committed_payouts_cents))}</strong><small>A aprovar, na fila, enviando ou com falha</small></Link>
             <Link className="otreas-commitment" href={`/operador/custos?mes=${month}`}><span>Despesas previstas</span><strong>{formatCents(Number(summary.expenses_planned_cents))}</strong><small>Lançadas em Custos para {monthLabel}</small></Link>
@@ -96,7 +96,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
         </svg><ol className="otreas-axis">{months.map((entry) => <li key={entry.key}><b>{entry.label}</b><span>{formatCents(entry.cents)}</span></li>)}</ol></> : <AdminEmpty title={forecastError ? "Calendário temporariamente indisponível" : "Sem vencimentos futuros"} description={forecastError ? "Tente consultar novamente mais tarde." : "Não há parcelas previstas para os próximos meses."} />}
       </details>
 
-      <AdminPanel title={`Recebido por loja · ${monthLabel}`} description="Lojas com maior volume de recebimentos no período" actions={<Link className="a2-button is-secondary" href={`/operador/fechamento?mes=${month}`}>Abrir fechamento</Link>}>
+      <AdminPanel title={`Recebido por loja · ${monthLabel}`} description="Por loja: recebido dos clientes, antecipado à loja e o que ficou para a CredCompras (resultado)" actions={<Link className="a2-button is-secondary" href={`/operador/fechamento?mes=${month}`}>Abrir fechamento</Link>}>
         {byStoreError ? <AdminAlert tone="warning">Os recebimentos por loja estão indisponíveis.</AdminAlert> : stores.length === 0 ? <AdminEmpty title="Nenhum recebimento neste mês" /> : <AdminTable label="Recebimentos por loja"><thead><tr><th>Loja</th><th>Recebido</th><th>Antecipado</th><th>Resultado</th></tr></thead><tbody>{stores.map((row) => <tr key={row.store_id}><th scope="row"><Link href={`/operador/lojas/${row.store_id}`}>{row.name}</Link></th><td>{formatCents(Number(row.received_cents))}</td><td>{formatCents(Number(row.payouts_cents))}</td><td><strong>{formatCents(Number(row.result_cents))}</strong></td></tr>)}</tbody></AdminTable>}
       </AdminPanel>
 
