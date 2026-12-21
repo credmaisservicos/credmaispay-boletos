@@ -15,6 +15,7 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { OperatorCollectionContact, OperatorCollectionFeedback, OperatorManualPayment } from "./operator-collection-interactions";
+import { CollectionProtoTable } from "@/components/op/collection-proto";
 import "./operator-collection-today.css";
 
 type Row = { sale_id: string; application_id: string; store_name: string; customer_name: string; phone: string; overdue_cents: number; overdue_count: number; max_days_late: number; last_contact_at: string | null; promised_on: string | null; broken_promise: boolean; priority: number };
@@ -26,7 +27,7 @@ const CONTACT_OUTCOMES = { no_answer: "Não atendeu", promised: "Prometeu pagar"
 const RANGES = [[1, 15, "1 a 15 dias"], [16, 30, "16 a 30 dias"], [31, 60, "31 a 60 dias"], [61, 90, "61 a 90 dias"], [91, Infinity, "mais de 90 dias"]] as const;
 
 /** Who to contact first today, with one-click collection by WhatsApp/e-mail and manual write-offs. */
-export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string; acordo?: string; proposta?: string; contato?: string; razao?: string; loja?: string; q?: string; recorte?: string }> }) {
+export default async function CollectionTodayPage({ searchParams }: { searchParams: Promise<{ cobranca?: string; via?: string; motivo?: string; enviadas?: string; total?: string; baixa?: string; erro?: string; acordo?: string; proposta?: string; contato?: string; razao?: string; loja?: string; q?: string; recorte?: string; abrir?: string }> }) {
   const { client, membership } = await requireOperator();
   const canSend = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
@@ -103,13 +104,13 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
 
   return <AdminScreen>
     <OperatorCollectionFeedback>
-      <AdminToolbar eyebrow="Carteira › Cobrança" title="Cobrança de hoje" subtitle={error ? "Fila indisponível" : `${visible.length} venda(s) na fila · ${contactedToday} contatada(s) hoje`}>
+      <div className="screen-head"><AdminToolbar eyebrow="Carteira › Cobrança" title="Cobrança de hoje" subtitle={error ? "Fila indisponível" : `${visible.length} venda(s) na fila · ${contactedToday} contatada(s) hoje`}>
         <AdminTool primary icon={<Handshake />} label={`Pedidos de acordo (${offerCount ?? offers.length})`} disabled={offers.length === 0} href="#pedidos-acordo" />
         <AdminTool icon={<CalendarX />} label="Todas as vencidas" href="/operador/vencidas" />
         <AdminToolSeparator />
         <AdminTool icon={<Wallet />} label="Financeiro" href="/operador/financeiro" />
         <AdminTool icon={<RefreshCw />} label="Atualizar" href={hrefFor({})} />
-      </AdminToolbar>
+      </AdminToolbar></div>
       {params.cobranca === "enviada" && <AdminAlert tone="success">Cobrança enviada por {params.via}. O contato ficou registrado no histórico.</AdminAlert>}
       {params.cobranca === "falhou" && <AdminAlert tone="danger">Não foi enviada: {params.motivo}.</AdminAlert>}
       {params.cobranca === "lote" && <AdminAlert tone="success">Cobrança enviada para {params.enviadas} de {params.total} cliente(s) sem contato hoje.</AdminAlert>}
@@ -126,16 +127,18 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
       {params.erro === "retirar" && <AdminAlert tone="danger">Informe o motivo (3 a 300 caracteres) para recusar o pedido.</AdminAlert>}
       {offersError && <AdminAlert tone="warning">Não foi possível consultar os pedidos de acordo pelo app.</AdminAlert>}
 
-      <AdminMetrics>
+      <div className="metrics"><AdminMetrics>
         <AdminMetric label="Vendas vencidas" value={error ? "—" : visible.length} hint={`${scoped.length} no recorte atual`} />
         <AdminMetric label="Valor vencido" value={error ? "—" : formatCents(total)} hint="Valor original das parcelas" />
         <AdminMetric label="Promessas quebradas" value={error ? "—" : broken} hint="Na busca e loja selecionadas" />
         <AdminMetric label="Contatadas hoje" value={error ? "—" : contactedToday} hint={`De ${scoped.length} vendas`} />
         <AdminMetric label="Recebido hoje" value={realizedToday === null ? "—" : formatCents(realizedToday)} hint="Todas as lojas" />
         <AdminMetric label="Atualizado com encargos" value={error || updatedTotal === null ? "—" : formatCents(updatedTotal)} hint={installmentsComplete ? "Parcelas conferidas" : "Consulta incompleta"} />
-      </AdminMetrics>
+      </AdminMetrics></div>
 
-      <AdminWorkspace filters={<AdminPanel title="Filtros">
+      <CollectionProtoTable rows={visible} bySale={bySale} today={today} returnTo={returnTo} openId={params.abrir} canSend={canSend} whatsappOpen={whatsappState === "open"} emailReady={emailReady} updatedAmount={updatedAmount} reasonLabel={(row) => COLLECTION_REASONS[collectionReason(row, today)] ?? "Em cobrança"} tabs={[{ href: "/operador/cobranca-hoje", label: "Hoje", count: rows.length, active: true }, { href: "/operador/vencidas", label: "Atrasados e acordos" }, { href: "/operador/cobrancas", label: "Todas as parcelas" }]} searchValue={rawQuery} />
+      {canSend && <details className="card card-pad"><summary className="section-title">Revisar envio em lote</summary><form action={sendCollectionToAll}><input type="hidden" name="return_to" value={returnTo} /><p className="muted small">Até 40 vendas sem contato hoje entram no lote.</p><fieldset><legend>Canais</legend><label><input type="checkbox" name="channel" value="whatsapp" defaultChecked={whatsappState === "open"} /> WhatsApp</label><label><input type="checkbox" name="channel" value="email" defaultChecked={emailReady} /> E-mail</label></fieldset><label className="small"><input type="checkbox" required /> Conferi os canais e o alcance</label><AdminSubmit className="btn btn-primary" pendingLabel="Enviando cobranças...">Confirmar envio</AdminSubmit></form></details>}
+      <div style={{ display: "none" }}><AdminWorkspace filters={<AdminPanel title="Filtros">
         <form action="/operador/cobranca-hoje" method="get" className="a2-filter-box a2-collection-filters"><input type="hidden" name="razao" value={reasonFilter} /><label className="a2-field"><span>Cliente ou loja</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Buscar na fila" /></label><label className="a2-field"><span>Loja</span><select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{stores.map((name) => <option key={name} value={name}>{name}</option>)}</select></label><label className="a2-field"><span>Contato</span><select name="recorte" defaultValue={contactFilter}><option value="">Todos</option><option value="contatadas">Contatadas hoje</option><option value="sem-contato">Sem contato hoje</option></select></label><button className="a2-button is-primary" type="submit">Aplicar filtros</button>{filtered && <Link className="a2-text-link" href="/operador/cobranca-hoje">Limpar filtros</Link>}</form>
       </AdminPanel>}>
       <AdminPanel title="Quem contatar agora" description={`${filtered ? `${visible.length} de ${rows.length}` : rows.length} vendas na fila prioritária · ${contactedToday} já contatadas hoje.`} actions={!error && rows.length > 0 && canSend && <details className="a2-collection-bulk"><summary className="a2-button">Revisar envio em lote</summary><form action={sendCollectionToAll}><input type="hidden" name="return_to" value={returnTo} /><p>Até 40 vendas sem contato hoje entram no lote.</p><fieldset><legend>Canais</legend><label><input type="checkbox" name="channel" value="whatsapp" defaultChecked={whatsappState === "open"} /> WhatsApp</label><label><input type="checkbox" name="channel" value="email" defaultChecked={emailReady} /> E-mail</label></fieldset><label className="a2-collection-confirm"><input type="checkbox" required /> Conferi os canais e o alcance</label><AdminSubmit className="is-primary" pendingLabel="Enviando cobranças…">Confirmar envio</AdminSubmit></form></details>}>
@@ -164,11 +167,11 @@ export default async function CollectionTodayPage({ searchParams }: { searchPara
         })}</ol>
         {rows.length > 0 && <p className="a2-helptext">A mensagem inclui parcelas, valor atualizado e boletos. Cada envio fica no histórico de cobrança.</p>}
       </AdminPanel>
-      </AdminWorkspace>
+      </AdminWorkspace></div>
 
       {offers.length > 0 && <div id="pedidos-acordo"><AdminPanel title="Pedidos de acordo pelo app" description={offerCount !== null && offerCount > offers.length ? `Mostrando os ${offers.length} pedidos mais antigos de ${offerCount}.` : `${offers.length} pedido(s) aguardam decisão.`} className="a2-collection-offers"><ul>{offers.map((offer) => { const info = offerContext(offer.sale_id); return <li key={offer.id}><div>{info.applicationId ? <Link href={`/operador/solicitacoes/${info.applicationId}#acordo`}><strong>{info.name}</strong></Link> : <strong>{info.name}</strong>}<small>{info.protocol} · {offer.installment_ids.length} vencida(s) · {offer.installment_count}x de até {formatCents(Number(offer.part_cents))} · total {formatCents(Number(offer.total_cents))} · primeira em {formatDay(offer.first_due_on)} · pedido {formatDateTime(offer.created_at)}</small></div>{canSend && <div className="a2-collection-offer-actions"><details><summary className="a2-button is-primary">Conferir e criar acordo</summary><form action={confirmAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="back" value="/operador/cobranca-hoje" /><p>Total de <strong>{formatCents(Number(offer.total_cents))}</strong> em {offer.installment_count} parcela(s), primeira em {formatDay(offer.first_due_on)}.</p><label className="a2-collection-confirm"><input type="checkbox" required /> Conferi as condições aceitas pelo cliente no app</label><AdminSubmit className="is-primary" pendingLabel="Criando acordo…">Criar acordo</AdminSubmit></form></details><form action={withdrawAgreementProposal}><input type="hidden" name="id" value={offer.id} /><input type="hidden" name="return_to" value={returnTo} /><label className="a2-field"><span>Motivo da recusa</span><input name="reason" required minLength={3} maxLength={300} /></label><button className="a2-button" type="submit">Recusar</button></form></div>}</li>; })}</ul></AdminPanel></div>}
 
-      {dueSoon.length > 0 && <AdminPanel title="Vencem nos próximos 7 dias" description={`${dueSoonTotal} parcela(s) a vencer: um lembrete antes do vencimento evita o atraso.`} actions={<Link className="a2-button" href="/operador/financeiro/recebimentos">Ver todos os recebimentos</Link>}>
+      {dueSoon.length > 0 && <AdminPanel title="Vencem nos próximos 7 dias" description={`${dueSoonTotal} parcela(s) a vencer: um lembrete antes do vencimento evita o atraso.`} className="card card-pad" actions={<Link className="a2-button" href="/operador/financeiro/recebimentos">Ver todos os recebimentos</Link>}>
         <AdminTable label="Parcelas que vencem nos próximos 7 dias"><thead><tr><th scope="col">Cliente</th><th scope="col">Parcela</th><th scope="col">Vencimento</th><th scope="col">Valor</th></tr></thead><tbody>{dueSoon.map((item) => { const sale = dueSoonSales.get(item.sale_id); return <tr key={item.id}><td>{sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : "Cliente"}<small>{sale?.protocol ?? ""}</small></td><td>{item.installment_number} / {sale?.installmentCount ?? "—"}</td><td>{formatDay(item.due_on)}</td><td>{formatCents(item.amount_cents)}</td></tr>; })}</tbody></AdminTable>
       </AdminPanel>}
       <div className="a2-collection-secondary"><AdminPanel title="Atraso por período"><AdminTable label="Saldo vencido por faixa de atraso"><thead><tr><th>Faixa</th><th>Vendas</th><th>Saldo original</th></tr></thead><tbody>{ranges.map((range) => <tr key={range.label}><th scope="row">{range.label}</th><td>{range.count}</td><td>{formatCents(range.cents)}</td></tr>)}</tbody></AdminTable></AdminPanel><AdminPanel title="Canais e recebimentos" description="Valores recebidos hoje em todas as lojas."><p>WhatsApp · {whatsappState === "open" ? "conectado" : whatsapp ? "desconectado" : "não configurado"}</p><p>E-mail · {emailReady ? "pronto" : "não configurado"}</p><p>{offersError || offerCount === null ? "Pedidos de acordo: indisponível" : `Pedidos de acordo pelo app: ${offerCount}`}</p><p className="a2-helptext">Promessas futuras e acordos ativos não aparecem na fila. A prioridade considera promessas não cumpridas, promessas de hoje, contato recente e dias de atraso.</p></AdminPanel></div>

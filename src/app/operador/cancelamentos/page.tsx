@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminConfirmAction } from "@/components/operator/admin-confirm-action";
 import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { requireOperator } from "@/lib/operator/context";
@@ -46,7 +46,7 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
     const effect = cancelEffect(installments.filter((item) => item.sale_id === row.sale_id));
     const blocker = blockers.get(row.id);
     const reason = !blocker || blocker.error ? "Não foi possível conferir se o cancelamento está disponível. Atualize a página." : blocker.data ? CANCEL_BLOCKED[String(blocker.data)] ?? "Esta venda não pode mais ser cancelada." : null;
-    return <article key={row.id} className={`a2-cancel-card${highlighted ? " is-oldest" : ""}`}>
+    return <article key={row.id} className={`card card-pad${highlighted ? " is-oldest" : ""}`}>
       <header><div><AdminBadge tone={STATUS[row.status]?.tone ?? "neutral"}>{KIND[row.kind] ?? row.kind}</AdminBadge><strong>{storeName.get(row.store_id) ?? "Loja"}</strong></div><time dateTime={row.created_at}>{waitText(row.created_at, now)}</time></header>
       <p className="a2-cancel-meta">{formatDateTime(row.created_at)}{sale && <> · venda de {formatCents(Number(sale.sale_amount_cents))} · <Link href={`/operador/solicitacoes/${sale.application_id}`}>Abrir venda</Link></>}</p>
       <blockquote>{row.reason}</blockquote>
@@ -64,12 +64,12 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
 
   const errorText = params.erro === "permissao" ? "Somente operadores do financeiro podem decidir cancelamentos." : params.erro === "nao-cancelavel" ? "A venda não pode mais ser cancelada porque foi entregue ou antecipada. Recuse o pedido." : params.erro === "cobranca" ? "A cobrança do Asaas não foi cancelada e confirmada. Confira o financeiro antes de tentar novamente." : "Não foi possível registrar a decisão.";
   return <AdminScreen>
-    <AdminHeading title="Cancelamentos e devoluções" description="Confira a regra e o efeito nas parcelas antes de decidir." actions={<Link className="a2-button" href="/operador/vendas">Ver vendas</Link>} />
+    <div className="screen-head"><div className="titles"><h1>Cancelamentos</h1><p className="lede">Pedidos para cancelar uma venda já aprovada. Confira a regra e o efeito nas parcelas antes de decidir.</p></div><div className="head-actions"><Link className="btn" href="/operador/vendas">Ver vendas</Link></div></div>
     {params.decidido && <AdminAlert tone="success">Decisão registrada e loja avisada.</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">{errorText}</AdminAlert>}
     {error && <AdminAlert tone="danger">Não foi possível carregar os pedidos. Atualize para tentar novamente.</AdminAlert>}
-    <AdminMetrics><AdminMetric label="Pendentes" value={pendingCount} /><AdminMetric label="Aprovados" value={approvedCount} /><AdminMetric label="Recusados" value={rejectedCount} /></AdminMetrics>
-    <AdminPanel title="Pedidos" description={filter === "pendentes" ? "Do mais antigo ao mais recente." : "Até 200 pedidos recentes, incluindo os já decididos."} actions={<nav className="a2-cancel-tabs" aria-label="Filtrar pedidos"><Link href="/operador/cancelamentos" aria-current={filter === "pendentes" ? "page" : undefined}>Pendentes</Link><Link href="/operador/cancelamentos?filtro=todos" aria-current={filter === "todos" ? "page" : undefined}>Todos</Link></nav>}>
+    <div className="metrics"><div className="metric"><span className="m-label">Pendentes</span><strong className="m-value">{pendingCount}</strong></div><div className="metric"><span className="m-label">Aprovados</span><strong className="m-value">{approvedCount}</strong></div><div className="metric"><span className="m-label">Recusados</span><strong className="m-value">{rejectedCount}</strong></div></div>
+    <AdminPanel title="Pedidos" description={filter === "pendentes" ? "Do mais antigo ao mais recente." : "Até 200 pedidos recentes, incluindo os já decididos."} className="card" actions={<nav className="tabs" aria-label="Filtrar pedidos"><Link className={`tab${filter === "pendentes" ? " active" : ""}`} href="/operador/cancelamentos" aria-current={filter === "pendentes" ? "page" : undefined}>Pendentes<span className="t-count">{pendingCount}</span></Link><Link className={`tab${filter === "todos" ? " active" : ""}`} href="/operador/cancelamentos?filtro=todos" aria-current={filter === "todos" ? "page" : undefined}>Todos</Link></nav>}>
       {!error && rows.length === 0 && <AdminEmpty title={filter === "pendentes" ? "Nenhum pedido aguardando decisão" : "Nenhum pedido de cancelamento ou devolução"} description="A loja solicita o cancelamento pela ficha da venda." />}
       {open[0] && requestCard(open[0], true)}
       {open.length > 1 && <div className="a2-cancel-lanes">{lanes.filter((lane) => lane.items.length).map((lane) => <section key={lane.key}><h3>{lane.title}<span>{lane.items.length}</span></h3>{lane.items.map((row) => requestCard(row))}</section>)}</div>}

@@ -3,7 +3,8 @@ import { requireOperatorPermission } from "@/lib/operator/context";
 import { SETTINGS_SECTIONS, legacySettingsSection, settingsHref, type SettingsSection } from "./sections";
 import { loadSettingsSummaries } from "./settings-summary";
 import { SettingsDirectory } from "./settings-directory";
-import { AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminScreen } from "@/components/operator/admin-ui";
+import { SettingsScreenHead } from "@/components/op/settings-proto";
 
 export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client } = await requireOperatorPermission("admin");
@@ -20,7 +21,7 @@ export default async function OperatorSettingsPage({ searchParams }: { searchPar
   const summaries = await loadSettingsSummaries(client);
   const visibleSummaries = Object.fromEntries(SETTINGS_SECTIONS.map(({ slug }) => [slug, summaries[slug]])) as Partial<Record<SettingsSection, string>>;
   return <AdminScreen>
-    <AdminHeading title="Configurações" description="Encontre as regras pelo assunto e abra apenas o ajuste necessário." />
+    <SettingsScreenHead title="Configurações" description="Regras gerais da operação: prazos, limites e o que acontece sozinho." />
     <SettingsDirectory summaries={visibleSummaries} />
   </AdminScreen>;
 }

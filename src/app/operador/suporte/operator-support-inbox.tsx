@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowUpRight } from "lucide-react";
 import { SupportTicketForm } from "@/components/support-forms";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 import { deadlineStatus } from "@/lib/operator/service-rules.mjs";
 import { storeListPage } from "@/lib/store/list-filters";
 import { formatDateTime, waitLabel } from "@/lib/ui/labels";
@@ -63,11 +63,10 @@ export async function OperatorSupportInbox({ client, userId, query }: { client: 
   const now = clock();
 
   return <div className="osi-page">
-    <AdminHeading eyebrow="Atendimento" title="Suporte às lojas" description="Priorize, encaminhe e responda aos chamados das lojas."
-      actions={<><Link className="a2-button is-secondary" href="/operador/relatorios/atendimentos">Relatório <ArrowUpRight size={15} aria-hidden="true" /></Link><Link className="a2-button is-primary" href={create ? href(page) : `${href(page)}&novo=1#novo`}>{create ? "Voltar à fila" : "Escrever para uma loja"}</Link></>} />
+    <div className="screen-head"><div className="titles"><h1>Suporte às lojas</h1><p className="lede">Chamados das lojas parceiras, com a conversa no painel ao lado. Loja esperando é venda parada.</p></div><div className="head-actions"><Link className="btn" href="/operador/relatorios/atendimentos">Relatório <ArrowUpRight size={15} aria-hidden="true" /></Link><Link className="btn btn-primary" href={create ? href(page) : `${href(page)}&novo=1#novo`}>{create ? "Voltar à fila" : "Escrever para uma loja"}</Link></div></div>
     {query.aberto && <AdminAlert tone="success">Chamado aberto. A loja foi avisada.</AdminAlert>}
     {query.erro && <AdminAlert tone="danger">Não foi possível concluir a ação. Confira o chamado e tente novamente.</AdminAlert>}
-    <AdminPanel title={create ? "Novo chamado" : "Fila de atendimento"} description={create ? "Selecione a loja e explique o que precisa ser resolvido." : "Prazos: crítico em 1 hora, alto em 4 horas e normal em 1 dia útil."} className="osi-panel">
+    <AdminPanel title={create ? "Novo chamado" : "Fila de atendimento"} description={create ? "Selecione a loja e explique o que precisa ser resolvido." : "Prazos: crítico em 1 hora, alto em 4 horas e normal em 1 dia útil."} className="osi-panel card">
       {create ? <section id="novo" className="osi-new-ticket">
         {applicationId && !application?.data && <AdminAlert tone="warning">A solicitação vinculada está indisponível. Você ainda pode abrir um chamado geral.</AdminAlert>}
         {application?.data && <p className="osi-link-context">Vinculado à solicitação <strong>{application.data.protocol}</strong>.</p>}
@@ -77,7 +76,7 @@ export async function OperatorSupportInbox({ client, userId, query }: { client: 
           link={application?.data ? { name: "application_id", id: application.data.id } : undefined}
           category={application?.data ? "solicitacao" : undefined} />
       </section> : <>
-        <nav className="osi-tabs" aria-label="Filtrar chamados por situação">{[...(active === "abertos" ? [["abertos", "Em andamento"] as const] : []), ...TABS].map(([key, label]) => <Link key={key} href={href(1, key)} aria-current={key === active ? "page" : undefined}>{label}<span>{data?.counts[key] ?? 0}</span></Link>)}</nav>
+        <nav className="tabs" aria-label="Filtrar chamados por situação">{[...(active === "abertos" ? [["abertos", "Em andamento"] as const] : []), ...TABS].map(([key, label]) => <Link className={`tab${key === active ? " active" : ""}`} key={key} href={href(1, key)} aria-current={key === active ? "page" : undefined}>{label}<span className="t-count">{data?.counts[key] ?? 0}</span></Link>)}</nav>
         <form method="get" action="/operador/suporte" className="osi-search" role="search">
           <input type="hidden" name="filtro" value={active} />
           <label><span className="screen-reader-only">Buscar loja ou protocolo</span><input type="search" name="q" maxLength={100} defaultValue={term} placeholder="Loja ou protocolo" /></label>

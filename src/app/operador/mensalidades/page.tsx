@@ -1,7 +1,7 @@
 import { PendingSubmit } from "@/components/pending-submit";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { selectByIds } from "@/lib/queries/batch";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel } from "@/components/operator/admin-ui";
 import { storeListPage } from "@/lib/store/list-filters";
 import { ModalAction } from "@/components/modal-action";
 import { AsaasBoletoForm } from "@/components/billing/asaas-boleto-form";
@@ -101,8 +101,8 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
   const counts: Record<string, number | null> = { abertas: openCount.error ? null : openCount.count, atrasadas: lateCount.error ? null : lateCount.count };
   const phoneOf = new Map(storeContacts.map((store) => [store.id, phoneDigits(store.whatsapp ?? store.responsible_phone)]));
 
-  return <AdminScreen><div className="omf-page">
-    <AdminHeading eyebrow="Financeiro · Lojas" title="Mensalidades" description="Acompanhe cobranças, pagamentos e atrasos em um só lugar." actions={<>{canFinance && <Link className="a2-button" href="/operador/mensalidades/revisao">Revisar inatividade</Link>}<Link className="a2-button" href="/operador/financeiro">Financeiro</Link></>} />
+  return <><div className="screen-head"><div className="titles"><div className="eyebrow">Financeiro · Lojas</div><h1>Mensalidades</h1><p className="lede">Acompanhe cobranças, pagamentos e atrasos em um só lugar.</p></div><div className="head-actions"><Link className="btn" href="/operador/financeiro">Financeiro</Link>{canFinance && <Link className="btn btn-primary" href="/operador/mensalidades/revisao">Revisar inatividade</Link>}</div></div><div className="omf-page">
+    <div style={{ display: "none" }}><AdminHeading eyebrow="Financeiro · Lojas" title="Mensalidades" description="Acompanhe cobranças, pagamentos e atrasos em um só lugar." actions={<>{canFinance && <Link className="a2-button" href="/operador/mensalidades/revisao">Revisar inatividade</Link>}<Link className="a2-button" href="/operador/financeiro">Financeiro</Link></>} />
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     {params.pix && <AdminAlert tone="success">Pix gerado. A loja também vê o código na tela Mensalidade.</AdminAlert>}
     {params.boleto && <AdminAlert tone="success">Boleto registrado na mensalidade.</AdminAlert>}
@@ -115,8 +115,9 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
       <AdminMetric label="Em atraso" value={lateCount.error || lateCount.count === null ? "—" : lateCount.count} hint="Vencidas e ainda abertas" />
       <AdminMetric label="Em aberto" value={openCount.error || openCount.count === null ? "—" : openCount.count} hint="Inclui as vencidas" />
       <AdminMetric label="Pagas neste mês" value={paidMonth.error || paidMonth.count === null ? "—" : paidMonth.count} hint="Pela data do pagamento" />
-    </AdminMetrics>
+    </AdminMetrics></div>
 
+    <div className="card"><div className="toolbar"><nav className="tabs" aria-label="Filtrar mensalidades">{FILTERS.map((item) => <Link key={item.key} className={`tab${filter.key === item.key ? " active" : ""}`} href={hrefFor(item.key)}>{item.label}{counts[item.key] != null && <span className="t-count">{counts[item.key]}</span>}</Link>)}</nav><span style={{ flex: 1 }} /><form action="/operador/mensalidades" method="get" className="search-box"><select className="select" name="loja" defaultValue={storeFilter} aria-label="Filtrar por loja"><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select><input type="hidden" name="filtro" value={filter.key} /><button className="btn btn-sm" type="submit">Filtrar</button></form></div><div className="table-wrap"><table className="tbl"><thead><tr><th>Loja</th><th className="r">Valor</th><th>Vencimento</th><th>Situação</th><th className="r">Ação</th></tr></thead><tbody>{(fees ?? []).map((fee) => { const overdue = fee.status === "open" && fee.due_on < today; const status = FEE_STATUS[fee.status] ?? { label: fee.status, tone: "neutral" }; return <tr key={`proto-${fee.id}`}><td><div className="cell-main"><Link href={`/operador/lojas/${fee.store_id}`}>{storeName.get(fee.store_id) ?? "Loja"}</Link></div><div className="cell-sub">{feeTitle(fee.kind, fee.reference_month)}</div></td><td className="r strong money">{formatCents(Number(fee.amount_cents))}</td><td>{formatDay(fee.due_on)}</td><td><span className={`badge ${overdue ? "b-red" : fee.status === "paid" ? "b-green" : "b-blue"}`}>{overdue ? "Atrasada" : status.label}</span></td><td className="r"><div className="row-actions">{fee.status === "open" && canFinance && <form action={createStoreFeeCharge}><input type="hidden" name="fee_id" value={fee.id} /><PendingSubmit className="btn btn-sm btn-primary"><QrCode size={13} aria-hidden="true" />Cobrar loja</PendingSubmit></form>}{fee.status === "paid" ? <span className="muted small">Recibo disponível</span> : <Link className="btn btn-sm" href={`/operador/mensalidades?${new URLSearchParams({ filtro: filter.key, loja: fee.store_id, editar: fee.id })}`}>Mais</Link>}</div></td></tr>; })}{!fees?.length && <tr><td colSpan={5}><div className="empty"><h3>Nenhuma mensalidade neste filtro</h3><p>As cobranças são criadas automaticamente na data de vencimento.</p></div></td></tr>}</tbody></table></div></div>
     <AdminPanel className="omf-fees" title="Faturas" description={`${storeFilter ? storeName.get(storeFilter) ?? "Unidade selecionada" : "Todas as lojas"} · ${error ? "contagem indisponível" : `${feeCount ?? 0} registros`}`}>
       <nav className="omf-tabs" aria-label="Filtrar por situação">{FILTERS.map((item) => <Link key={item.key} href={hrefFor(item.key)} aria-current={filter.key === item.key ? "page" : undefined}>{item.label}{counts[item.key] != null && <span>{counts[item.key]}</span>}</Link>)}</nav>
       <form className="omf-filter" action="/operador/mensalidades" method="get"><input type="hidden" name="filtro" value={filter.key} /><label>Loja<select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label><button className="a2-button is-primary" type="submit">Filtrar</button>{storeFilter && <Link className="a2-button" href={hrefFor(filter.key)}>Limpar</Link>}</form>
@@ -173,5 +174,5 @@ export default async function OperatorFeesPage({ searchParams }: { searchParams:
     </div>
     </details>
     {mrr !== null && <p className="omf-footnote">Receita recorrente estimada das lojas ativas: <strong>{formatCents(mrr)}</strong>. {currentTotals && !monthError && `${formatMonth(thisMonth)}: ${currentTotals.paid_count} de ${currentTotals.invoice_count} faturas pagas.`}</p>}
-  </div></AdminScreen>;
+  </div></>;
 }

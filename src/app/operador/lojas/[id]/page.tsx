@@ -4,7 +4,8 @@ import { setStoreNetworkAdmin } from "@/app/actions/operator-store-network";
 import { reviewStoreTermsRepresentation } from "@/app/actions/store-terms-representation";
 import { resendApprovedStoreInvite } from "@/app/actions/store-signup";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
-import { AdminBadge, AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminBadge, AdminScreen } from "@/components/operator/admin-ui";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MessageCircle, Phone, UserPlus } from "lucide-react";
@@ -33,6 +34,8 @@ import { StoreRiskOverview } from "./store-risk-overview";
 import { StoreOnboardingProgress } from "./onboarding-progress";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import "./operator-store-detail.css";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
 
 export default async function OperatorStoreDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -136,7 +139,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
   );
 
   return <AdminScreen><div className="osd-page">
-    <AdminHeading eyebrow={`Loja · ${store.slug}`} title={store.name} description={`${statusLabel}${storeLocation ? ` · ${storeLocation}` : ""}`} actions={<div className="osd-actions">
+    <RedeHead eyebrow={`Loja · ${store.slug}`} title={store.name} description={`${statusLabel}${storeLocation ? ` · ${storeLocation}` : ""}`} actions={<div className="head-actions osd-actions">
       {parentStore && parentHref && <Link className="a2-button is-secondary" href={parentHref}>Matriz: {parentStore.name}</Link>}
       <details className="osd-contact"><summary className="a2-button is-secondary">Contato</summary><div><strong>{registration?.responsible_name ?? "Responsável não informado"}</strong>{contactPhone ? <span><a href={`tel:+${contactPhone}`}><Phone size={14} aria-hidden="true" /> Ligar</a><a href={`https://wa.me/${contactPhone}`} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp</a></span> : <small>Sem celular cadastrado</small>}<Link href={`/operador/suporte?loja=${store.id}#novo`}>Abrir chamado</Link></div></details>
       <Link className="a2-button is-secondary" href={storeDirectoryHref(voltar, store.id)}><ArrowLeft size={15} aria-hidden="true" /> Voltar às lojas</Link>

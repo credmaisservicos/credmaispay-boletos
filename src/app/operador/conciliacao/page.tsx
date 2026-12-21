@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPanel, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
 import { reconciliationAge } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -93,7 +93,7 @@ const CUSTOMER_MONEY = ["duplicate_payment", "unknown_charge", "payment_problem"
 const COLUMNS = [{ key: "recente", title: "Até 2 dias" }, { key: "semana", title: "De 3 a 7 dias" }, { key: "antigo", title: "Mais de 7 dias" }] as const;
 
 /** Money exceptions as an inbox: the most urgent one in highlight, the rest in columns by waiting time, and the history of reviews. */
-export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string; natureza?: string; situacao?: string; resolucao?: string; referencia?: string; ref?: string; de?: string; ate?: string; alerta?: string }> }) {
+export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<{ tipo?: string; conferido?: string; erro?: string; historico?: string; pagina?: string; natureza?: string; situacao?: string; resolucao?: string; referencia?: string; ref?: string; de?: string; ate?: string; alerta?: string; abrir?: string }> }) {
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const canFinance = operatorCan(membership.operator_role, "finance");
@@ -108,7 +108,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     ate: day(params.ate),
   };
   const historyHref = (next = 1) => `/operador/conciliacao?${new URLSearchParams({ historico: "1", ...Object.fromEntries(Object.entries(historyFilters).filter(([, value]) => value)), ...(next > 1 ? { pagina: String(next) } : {}) })}`;
-  const requestedAlert = !history && typeof params.alerta === "string" ? params.alerta : "";
+  const requestedAlert = !history && (typeof params.abrir === "string" ? params.abrir : typeof params.alerta === "string" ? params.alerta : "");
   const requestedPage = typeof params.pagina === "string" && /^\d{1,7}$/.test(params.pagina) ? Math.max(1, Math.min(1000000, Number(params.pagina))) : 1;
   const expenseMonth = `${todayInBrazil().slice(0, 7)}-01`;
   const [{ data: summary, error: summaryError }, { data, error }, expensesResult] = await Promise.all([
@@ -205,7 +205,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     </div>
   </>;
 
-  return <AdminScreen>
+  return <><div className="screen-head"><div className="titles"><div className="eyebrow">Financeiro</div><h1>Conciliação</h1><p className="lede">O que caiu no Asaas e ainda não bateu com uma parcela do sistema. Vincule, dê baixa ou registre o tratamento.</p></div><div className="head-actions"><Link className="btn" href="/operador/financeiro">Financeiro</Link><Link className="btn" href="/operador/conciliacao?historico=1">Histórico</Link></div></div>
     <AdminHeading eyebrow="Financeiro · conciliação" title="Exceções de pagamento" description="Confira diferenças entre o Asaas e os registros internos. Ações de conciliação não substituem a conferência do extrato." actions={<>
       <Link className="a2-button" href="/operador/financeiro">Financeiro</Link><Link className="a2-button" href="/operador/conciliacao" aria-current={!history ? "page" : undefined}>Em aberto</Link><Link className="a2-button" href={historyHref()} aria-current={history ? "page" : undefined}>Histórico</Link>
       {canFinance && <Link className="a2-button" href="/operador/conciliacao/asaas">Avisos do Asaas</Link>}
@@ -240,7 +240,9 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       </tbody></AdminTable>}
       {!historyError && historyCount !== null && <AdminPagination page={page} count={historyCount} pageSize={HISTORY_PAGE_SIZE} href={historyHref} label="Páginas do histórico" />}
     </AdminPanel> : <>
-      <AdminMetrics><AdminMetric label="Exceções abertas" value={summaryError ? "—" : open} hint="Todos os tipos" /><AdminMetric label="Valor identificado" value={summaryError ? "—" : formatCents(totalCents)} hint="Somente eventos com valor conhecido" /><AdminMetric label="Neste filtro" value={unavailable ? "—" : result?.count ?? 0} hint={kind ? RECONCILIATION_KINDS[kind].label : "Todos os tipos"} /></AdminMetrics>
+      <div className="metrics"><div className="metric"><div className="m-label">Exceções abertas</div><div className="m-value">{summaryError ? "—" : open}</div><div className="m-note">Todos os tipos</div></div><div className="metric"><div className="m-label">Valor identificado</div><div className="m-value">{summaryError ? "—" : formatCents(totalCents)}</div><div className="m-note">Somente eventos com valor conhecido</div></div><div className="metric"><div className="m-label">Neste filtro</div><div className="m-value">{unavailable ? "—" : result?.count ?? 0}</div><div className="m-note">{kind ? RECONCILIATION_KINDS[kind].label : "Todos os tipos"}</div></div></div>
+      <div className="card"><div className="toolbar"><nav className="tabs" aria-label="Situação da conciliação"><Link className={`tab${!kind ? " active" : ""}`} href="/operador/conciliacao">Pendentes <span className="t-count">{open}</span></Link><Link className="tab" href="/operador/conciliacao?tipo=payment_problem">Pagamentos</Link><Link className="tab" href="/operador/conciliacao?tipo=payout_stuck">Repasses</Link><Link className="tab" href="/operador/conciliacao?historico=1">Histórico</Link></nav><span style={{ flex: 1 }} /><form action="/operador/conciliacao" method="get" className="search-box"><input className="input" name="alerta" placeholder="Buscar referência ou descrição" /><button className="btn btn-sm" type="submit">Buscar</button></form></div><div className="table-wrap"><table className="tbl"><thead><tr><th>Quando</th><th>Movimentação no Asaas</th><th className="r">Valor</th><th>Origem</th><th>Situação</th><th className="r">Ação</th></tr></thead><tbody>{rows.map((row) => <tr key={row.kind + row.ref}><td>{row.happened_at ? formatDateTime(row.happened_at) : "—"}</td><td><div className="cell-main">{alertTitle(row)}</div><div className="cell-sub">{row.charge_id ?? row.ref}</div></td><td className="r money">{row.amount_cents == null ? "A confirmar" : formatCents(Number(row.amount_cents))}</td><td>{row.outcome ?? "Asaas"}</td><td><span className={`badge ${row.kind === "payment_problem" || row.kind === "duplicate_payment" ? "b-red" : "b-orange"}`}>{ALERT_LABELS[row.kind] ?? RECONCILIATION_KINDS[row.kind]?.label ?? "Pendente"}</span></td><td className="r"><Link className="btn btn-sm btn-primary" href={`/operador/conciliacao?abrir=${encodeURIComponent(alertKey(row))}`}>Conciliar</Link></td></tr>)}{!rows.length && <tr><td colSpan={6}><div className="empty"><h3>Tudo conciliado</h3><p>Movimentações sem vínculo aparecerão aqui.</p></div></td></tr>}</tbody></table></div></div>
+      {selected && <><Link className="overlay open" href="/operador/conciliacao" aria-label="Fechar" /><aside className="drawer open" role="dialog" aria-modal="true" aria-label="Detalhes da conciliação"><div className="drawer-head"><div><h2>{alertTitle(selected)}</h2><p>{selected.happened_at ? formatDateTime(selected.happened_at) : "Data indisponível"}</p></div><Link href="/operador/conciliacao" aria-label="Fechar">×</Link></div><div className="drawer-body"><div className="d-section"><h3>Comparação sistema × Asaas</h3><div className="grid-2"><div className="card card-pad"><b>CredCompras</b><p>{selected.ref}</p><p>{selected.amount_cents == null ? "Valor a confirmar" : formatCents(Number(selected.amount_cents))}</p></div><div className="card card-pad"><b>Asaas</b><p>{selected.charge_id ?? "Referência não informada"}</p><p>{outcomeLabel(selected.outcome)}</p></div></div></div><div className="d-section"><h3>Resolver</h3>{canFinance && (selected.kind === "payout_stuck" ? <OperatorRecoverStuckPayout payoutId={selected.ref} mode="confirm_absent" label="Confirmar ausência no banco" warning="Confira o extrato antes de confirmar." confirmLabel="Conferi o extrato." /> : selected.kind === "asaas_operation_uncertain" ? <OperatorUncertainChargeActions operationId={selected.ref} /> : <OperatorReconciliationActions row={selected} refundApproval={refundApprovals.get(selected.ref)} />)}</div></div></aside></>}
       {canFinance && <AdminPanel title="Despesas administrativas" description="Lançamentos do mês; não fazem parte da fila de conciliação." actions={<Link className="a2-button" href="/operador/custos">Ver despesas</Link>}>
         {expensesResult.error ? <AdminAlert tone="warning">Não foi possível carregar as despesas deste mês.</AdminAlert> : expenses.length === 0 ? <AdminEmpty title="Nenhuma despesa neste mês" /> : <AdminTable label="Despesas administrativas do mês"><thead><tr><th>Descrição</th><th>Situação</th><th>Valor</th></tr></thead><tbody>{expenses.map((expense) => <tr key={expense.id}><td>{expense.description}</td><td><AdminBadge tone={expense.status === "paid" ? "success" : expense.status === "planned" ? "warning" : "neutral"}>{expense.status === "paid" ? "Paga" : expense.status === "planned" ? "Prevista" : "Cancelada"}</AdminBadge></td><td>{formatCents(Number(expense.amount_cents))}</td></tr>)}</tbody></AdminTable>}
       </AdminPanel>}
@@ -256,5 +258,5 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       </AdminPanel>
       <details className="a2-recon-guidance"><summary>Como conferir e registrar a resolução</summary><p>Confira a origem e o extrato. Vincular e reprocessar usam a confirmação do banco e as regras de baixa, com proteção contra repetição. Para devoluções ou créditos feitos fora do sistema, registre autoria, motivo e evidência. Consulte ocorrências antigas na <Link href="/operador/auditoria?tipo=payment.needs_review">auditoria</Link>.</p></details>
     </>}
-  </AdminScreen>;
+  </>;
 }

@@ -1,6 +1,6 @@
 import { Download, MessageCircle, Phone } from "lucide-react";
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminEmpty, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { OperatorCustomerSearch } from "./operator-customer-search";
 import { fullCpfExportHref } from "@/lib/auth/step-up-target";
 import { cpfHref, openDocument, sealDocument, searchTerm } from "@/lib/security/document-ref.mjs";
@@ -37,28 +37,28 @@ export default async function OperatorCustomersPage({ searchParams }: { searchPa
   const exportHref = href({ pagina: "" }).replace(/^\/operador\/clientes/, "/operador/clientes/csv");
 
   return <AdminScreen>
-    <AdminHeading title="Clientes" description="Consulte o histórico de compras por CPF em todas as lojas." actions={canExport ? <div className="a2-customer-export"><a className="a2-button" href={exportHref}><Download size={14} aria-hidden="true" /> Exportar CSV</a><a className="a2-button" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></div> : undefined} />
-    <AdminPanel title="Cadastros" description="Um registro por CPF em toda a rede.">
+    <div className="screen-head"><div className="titles"><h1>Clientes</h1><p className="lede">Todos os clientes da rede, com compras, saldo em aberto e situação.</p></div>{canExport && <div className="head-actions"><a className="btn" href={exportHref}><Download size={14} aria-hidden="true" /> Exportar CSV</a><a className="btn" href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a></div>}</div>
+    <AdminPanel title="Cadastros" description="Um registro por CPF em toda a rede." className="card">
       <div className="a2-customer-filters">
         <OperatorCustomerSearch query={canReadCpf || !ref ? raw : ""} filter={filter} store={store} stores={stores} placeholder={searchFields} />
-        <nav className="a2-customer-tabs" aria-label="Filtrar clientes">
-          {[...[ ["", "Todos"] as const ], ...Object.entries(CUSTOMER_FILTERS)].map(([key, label]) => <Link key={key} href={href({ filtro: key, pagina: "" })} aria-current={filter === key ? "page" : undefined}>{label}</Link>)}
+        <nav className="tabs" aria-label="Filtrar clientes">
+          {[...[ ["", "Todos"] as const ], ...Object.entries(CUSTOMER_FILTERS)].map(([key, label]) => <Link className={`tab${filter === key ? " active" : ""}`} key={key} href={href({ filtro: key, pagina: "" })} aria-current={filter === key ? "page" : undefined}>{label}</Link>)}
         </nav>
       </div>
       {filter === "bons" && <AdminAlert>Clientes sem parcelas vencidas e com compra quitada ou pelo menos {ON_TIME_MIN} parcelas pagas em dia.</AdminAlert>}
       {error && <AdminAlert tone="danger">Não foi possível carregar os clientes. Atualize para tentar novamente.</AdminAlert>}
       {!error && <p className="a2-customer-count">{total} {total === 1 ? "cliente" : "clientes"}{store && ` em ${storeName.get(store) ?? stores.find((row) => row.id === store)?.name ?? "uma loja"}`}{(raw || filter || store) && <> · <Link href="/operador/clientes">Limpar filtros</Link></>}</p>}
       {!error && rows.length === 0 && <AdminEmpty title={raw || filter ? "Nenhum cliente encontrado" : "Nenhum cliente cadastrado"} description={raw || filter ? `Confira a busca por ${searchFields.toLowerCase()} ou retire o filtro.` : "Os clientes aparecem quando as lojas enviam a primeira ficha."} action={(raw || filter) ? <Link className="a2-button" href="/operador/clientes">Ver todos</Link> : undefined} />}
-      {rows.length > 0 && <AdminTable label="Clientes encontrados"><thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col">Em aberto</th><th scope="col">Vencido</th></tr></thead><tbody>{rows.map((row, index) => {
+      {rows.length > 0 && <div className="table-wrap"><table className="tbl"><caption className="screen-reader-only">Clientes encontrados</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Lojas</th><th scope="col">Compras</th><th scope="col" className="r">Em aberto</th><th scope="col" className="r">Vencido</th></tr></thead><tbody>{rows.map((row, index) => {
         const rowRef = canReadCpf ? sealDocument(row.cpf) : row.customerId;
         return <tr key={(canReadCpf ? row.cpf : row.customerId) ?? index}>
           <td>{rowRef ? <Link className="a2-customer-name" href={href({ ver: rowRef, pagina: page > 1 ? String(page) : "" })} aria-current={chosen === row ? "true" : undefined}>{row.name}</Link> : <strong>{row.name}</strong>}<small>CPF {cpfLabel(row)}{filter === "aniversariantes" && row.birthDate ? ` · aniversário ${row.birthDate.slice(8, 10)}/${row.birthDate.slice(5, 7)}` : ""}{isGoodPayer(row) ? ` · bom pagador (${row.paidOff} quitada(s), ${row.onTime} em dia)` : ""}</small></td>
-          <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td><td>{row.purchases}</td><td>{formatCents(row.open)}</td><td>{row.overdue > 0 ? <AdminBadge tone="danger">{formatCents(row.overdue)}</AdminBadge> : formatCents(row.overdue)}</td>
+          <td>{[...row.stores].map((id) => storeName.get(id) ?? "Loja").join(", ")}</td><td>{row.purchases}</td><td className="r">{formatCents(row.open)}</td><td className="r">{row.overdue > 0 ? <span className="badge b-red">{formatCents(row.overdue)}</span> : formatCents(row.overdue)}</td>
         </tr>;
-      })}</tbody></AdminTable>}
+      })}</tbody></table></div>}
       <AdminPagination page={page} count={total} pageSize={PAGE} href={(value) => href({ pagina: String(value) })} label="Páginas de clientes" />
     </AdminPanel>
-    {chosen && <AdminPanel title="Resumo do cliente" className="a2-customer-profile">
+    {chosen && <AdminPanel title="Resumo do cliente" className="a2-customer-profile card">
       <header><span aria-hidden="true">{initials(chosen.name)}</span><div><h2>{chosen.name}</h2><p>CPF {cpfLabel(chosen)}</p></div></header>
       <p>Valores somados nas lojas listadas.</p>
       <dl><div><dt>Em aberto</dt><dd>{formatCents(chosen.open)}</dd></div><div><dt>Vencido</dt><dd>{formatCents(chosen.overdue)}</dd></div><div><dt>Compras ativas</dt><dd>{chosen.purchases}</dd></div><div><dt>Quitadas</dt><dd>{chosen.paidOff}</dd></div></dl>

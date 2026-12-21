@@ -1,7 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { AdminLiveRefresh } from "@/components/operator/admin-live-refresh";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { aiBatchSummary, asaasConfigurationProblem, backupOffsiteWarning, cronPaused, HEALTH_CHECKS, HEARTBEAT_LIMITS, heartbeatDuration, heartbeatProblems, monthlyReportsScheduled, requiredHeartbeatJobs, scheduledHeartbeat, type Heartbeat } from "@/lib/health";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
@@ -10,6 +11,10 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { PROVIDERS } from "@/lib/provider-observability";
 import "./operator-health.css";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
+const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
+const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => <article className={`metric${tone ? ` ${tone}` : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 type ProviderMetric = { provider: string; hour_start: string; request_count: number; failure_count: number; total_ms: number; max_ms: number };
 const JOB_QUEUE_CHECKS: Record<string, string> = { notificacoes: "notifications_pending", resumos: "monthly_reports_pending", repasses: "payouts_pending", asaas_webhook_worker: "asaas_webhooks_pending", boletos: "boleto_issuance_pending", bureau: "bureau_pending", importacoes: "imports_pending", store_webhooks: "store_webhooks_pending" };
@@ -54,15 +59,15 @@ export default async function OperatorHealthPage() {
   const pendingQueues = queues.filter((row) => row.count > 0 && !backlogChecks.has(row.check_key) && row.meta);
   const alertChannels = ["email", "whatsapp"].map((key) => ({ key, label: key === "email" ? "E-mail" : "WhatsApp", state: byJob.get("alerta")?.details?.[key] })).filter((item) => typeof item.state === "string");
 
-  return <AdminScreen>
+  return <AdminScreen><div className="rede-screen">
     <AdminLiveRefresh seconds={60} />
-    <AdminHeading eyebrow="Sistema · Atualização automática a cada minuto" title="Monitoramento do sistema" description={`Verificado em ${formatDateTime(new Date(now).toISOString())}.`} actions={<><Link className="a2-button" href="/operador/entregas" prefetch={false}>Entregas e recuperação</Link><Link className="a2-button is-primary" href="/operador/saude" prefetch={false}><RefreshCw size={14} aria-hidden="true" />Atualizar</Link></>} />
-    <AdminMetrics><AdminMetric label="Pontos de atenção" value={attention} hint={dataErrors ? `${dataErrors} consulta(s) indisponível(is)` : "Filas, rotinas, integrações e avisos"} /><AdminMetric label="Rotinas em dia" value={beatsError ? "—" : `${inOrder} de ${jobs.length}`} hint={paused ? "Rotinas pausadas para manutenção" : "Última execução comparada ao intervalo esperado"} /><AdminMetric label="Filas com alerta" value={checksError ? "—" : alertQueues} hint="Itens aguardando tratamento" /><AdminMetric label="Divergências Asaas" value={anomaliesError ? "—" : anomalies?.length ?? 0} hint="Eventos recentes sem liquidação automática" /></AdminMetrics>
+    <RedeHead eyebrow="Sistema · Atualização automática a cada minuto" title="Monitoramento do sistema" description={`Verificado em ${formatDateTime(new Date(now).toISOString())}.`} actions={<><Link className="btn" href="/operador/entregas" prefetch={false}>Entregas e recuperação</Link><Link className="btn btn-primary" href="/operador/saude" prefetch={false}><RefreshCw size={14} aria-hidden="true" />Atualizar</Link></>} />
+    <RedeMetrics><RedeMetric label="Pontos de atenção" value={attention} note={dataErrors ? `${dataErrors} consulta(s) indisponível(is)` : "Filas, rotinas, integrações e avisos"} tone={attention ? "attn" : undefined} /><RedeMetric label="Rotinas em dia" value={beatsError ? "—" : `${inOrder} de ${jobs.length}`} note={paused ? "Rotinas pausadas para manutenção" : "Última execução comparada ao intervalo esperado"} /><RedeMetric label="Filas com alerta" value={checksError ? "—" : alertQueues} note="Itens aguardando tratamento" /><RedeMetric label="Divergências Asaas" value={anomaliesError ? "—" : anomalies?.length ?? 0} note="Eventos recentes sem liquidação automática" /></RedeMetrics>
     {dataErrors > 0 && <AdminAlert tone="warning">Parte dos dados de monitoramento está indisponível. O estado das seções afetadas aparece abaixo.</AdminAlert>}
     {offsiteMissing && <AdminAlert tone="warning">O backup está no servidor; falta configurar uma cópia externa para proteger os dados em caso de perda do VPS.</AdminAlert>}
     {byJob.get("alerta")?.last_error && <AdminAlert tone="warning">O último aviso do sistema falhou. Haverá nova tentativa na próxima verificação.</AdminAlert>}
 
-    <div className="a2-health-grid">
+    <div className="grid-2">
       <AdminPanel title="Filas que precisam de atenção" description="Itens que aguardam uma ação operacional.">
         {checksError ? <AdminAlert tone="danger">Não foi possível consultar as filas.</AdminAlert> : !pendingQueues.length && !storesWithoutAccount ? <AdminEmpty title="Nenhuma fila com itens pendentes" /> : <ul className="a2-health-list">
           {storesError ? <li><AdminBadge tone="warning">Indisponível</AdminBadge><span>Consulta de lojas sem conta de recebimento.</span></li> : Boolean(storesWithoutAccount) && <li><AdminBadge tone="danger">{storesWithoutAccount}</AdminBadge><span><Link className="a2-text-link" href="/operador/lojas?filtro=incompleto">Lojas ativas sem conta de recebimento</Link><small>As antecipações ficam travadas até o cadastro da conta.</small></span></li>}
@@ -75,7 +80,7 @@ export default async function OperatorHealthPage() {
     </div>
 
     <AdminPanel title="Rotinas automáticas" description="Cada estado considera o último sucesso e o intervalo esperado.">
-      {beatsError ? <AdminAlert tone="danger">Não foi possível consultar as execuções.</AdminAlert> : <div className="a2-health-jobs">{jobs.map(([job, limit]) => {
+      {beatsError ? <AdminAlert tone="danger">Não foi possível consultar as execuções.</AdminAlert> : <div className="grid-2">{jobs.map(([job, limit]) => {
         const beat = byJob.get(job); const problem = problems.get(job); const waiting = !scheduledHeartbeat(job, requiredJobs) || (!beat && limit.optional && !requiredJobs.has(job));
         const firstPixRun = job === "pix_automatico" && !beat && !waiting; const pausedJob = paused && job !== "backup";
         const queueCheck = JOB_QUEUE_CHECKS[job]; const queueFields = job === "analise_ia" ? AI_QUEUE_CHECKS : queueCheck ? [[queueCheck, job === "boletos" ? "Aguardando emissão" : job === "resumos" ? "Resumos elegíveis" : "Itens na fila"]] : [];
@@ -104,5 +109,5 @@ export default async function OperatorHealthPage() {
       {alertChannels.length ? <AdminTable label="Canais de aviso"><thead><tr><th>Canal</th><th>Resultado</th></tr></thead><tbody>{alertChannels.map(({ key, label, state }) => <tr key={key}><td>{label}</td><td>{state === "sent" ? "Enviado" : state === "partial" ? "Envio parcial" : state === "failed" ? "Falhou" : state === "unavailable" ? "Canal ou destino indisponível" : String(state)}</td></tr>)}</tbody></AdminTable> : <AdminEmpty title="Nenhum envio de aviso registrado" />}
       <p className="a2-muted">Falhas, atrasos e filas marcadas como alerta geram avisos pelos canais configurados. O sistema reavalia o aviso após seis horas quando algum envio é confirmado.</p>
     </AdminPanel>
-  </AdminScreen>;
+  </div></AdminScreen>;
 }

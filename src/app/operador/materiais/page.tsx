@@ -1,4 +1,5 @@
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
+import type { ReactNode } from "react";
 import { ImagePlus } from "lucide-react";
 import { deleteMaterial, deleteMaterialsBatch, retryMaterialCleanup } from "@/app/actions/admin-management";
 import { MaterialEdit } from "@/components/operator/material-edit";
@@ -6,7 +7,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { setMaterialActive } from "@/app/actions/materials";
 import { ErrorNote } from "@/components/ui";
 import { positivePage } from "@/components/list-pagination";
-import { AdminEmpty, AdminHeading, AdminMetric, AdminPanel, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminPanel, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
 import Link from "next/link";
 import { downloadName, MATERIAL_KINDS } from "@/components/material-card";
 import { MaterialUpload, OpticalMaterialBatchUpload } from "@/components/operator/material-upload";
@@ -15,6 +16,9 @@ import { requireOperator } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
 import { OperatorMaterialPreview } from "./operator-material-preview";
 import "./operator-materials.css";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
+const RedeMetric = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => <article className="metric"><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 /** CredCompras publishes banners, posters, posts and promotions for the stores to advertise the crediário. */
 export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<{ editado?: string; desativado?: string; reativado?: string; excluido?: string; removidos?: string; limpo?: string; erro?: string; tipo?: string; situacao?: string; q?: string; pagina?: string }> }) {
@@ -65,7 +69,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
   };
 
   return <AdminScreen><div className="omt-page">
-    <AdminHeading eyebrow="Conteúdo para as lojas" title="Materiais de divulgação" description="Publique artes, campanhas e promoções para os painéis das lojas." actions={<div className="omt-heading-actions"><a className="a2-button is-secondary" href="#mt-opticas"><ImagePlus size={15} aria-hidden="true" /> Artes de ótica</a><a className="a2-button is-primary" href="#mt-novo">Publicar material</a></div>} />
+    <RedeHead eyebrow="Conteúdo para as lojas" title="Materiais de divulgação" description="Publique artes, campanhas e promoções para os painéis das lojas." actions={<div className="head-actions"><a className="btn" href="#mt-opticas"><ImagePlus size={15} aria-hidden="true" /> Artes de ótica</a><a className="btn btn-primary" href="#mt-novo">Publicar material</a></div>} />
     {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
     {params.excluido && <div className="info-banner" role="status">Publicação e arquivo removidos. O histórico foi preservado.</div>}
     {params.removidos && <div className="info-banner" role="status">{params.removidos} materiais antigos removidos. O histórico de exclusão foi preservado.</div>}
@@ -79,16 +83,16 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
     {error && !emptyPage && <ErrorNote retry>Não foi possível carregar os materiais.</ErrorNote>}
     {params.erro && params.erro !== "ativar" && params.erro !== "storage" && params.erro !== "exclusao-lote" && <ErrorNote>Não foi possível salvar. Confira o título (3 a 120 caracteres), as datas (a final depois da inicial) e o público (escolha o segmento ou a loja).</ErrorNote>}
 
-    <section className="omt-bar" aria-label="Filtros da galeria">
-      <AdminMetric label="Publicados" value={activeCount ?? "—"} hint={`${archivedCount ?? "—"} arquivado(s)`} />
-      <form action="/operador/materiais" method="get" className="omt-toolbar"><label className="omt-search"><span className="sr-only">Buscar pelo título</span><input name="q" defaultValue={search} maxLength={100} placeholder="Buscar pelo título" /></label><label><span className="sr-only">Tipo</span><select name="tipo" defaultValue={kind}><option value="">Todos os tipos</option>{Object.entries(MATERIAL_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label><span className="sr-only">Situação</span><select name="situacao" defaultValue={status}><option value="">Qualquer situação</option><option value="ativos">Publicados</option><option value="desativados">Arquivados</option></select></label><button className="a2-button is-primary" type="submit">Aplicar</button>{(search || kind || status) && <Link className="a2-button is-secondary" href="/operador/materiais">Limpar</Link>}</form>
+    <section className="card" aria-label="Filtros da galeria">
+      <RedeMetric label="Publicados" value={activeCount ?? "—"} note={`${archivedCount ?? "—"} arquivado(s)`} />
+      <form action="/operador/materiais" method="get" className="toolbar"><label className="search-box"><span className="sr-only">Buscar pelo título</span><input className="input" name="q" defaultValue={search} maxLength={100} placeholder="Buscar pelo título" /></label><label><span className="sr-only">Tipo</span><select className="select" name="tipo" defaultValue={kind}><option value="">Todos os tipos</option>{Object.entries(MATERIAL_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label><span className="sr-only">Situação</span><select className="select" name="situacao" defaultValue={status}><option value="">Qualquer situação</option><option value="ativos">Publicados</option><option value="desativados">Arquivados</option></select></label><button className="btn btn-primary" type="submit">Aplicar</button>{(search || kind || status) && <Link className="btn" href="/operador/materiais">Limpar</Link>}</form>
       <nav className="omt-kinds" aria-label="Filtrar por tipo">{[{ key: "", label: "Todos", count: allCount }, ...Object.entries(MATERIAL_KINDS).map(([key, label]) => ({ key, label, count: kindCounts.get(key) }))].map(item => <Link key={item.key || "all"} href={href({ tipo: item.key })} aria-current={kind === item.key ? "page" : undefined}>{item.label}<span>{item.count ?? "—"}</span></Link>)}</nav>
     </section>
     {(countError || activeError || categoryCounts.some(result => result.error)) && <ErrorNote retry>Não foi possível carregar todos os totais de materiais.</ErrorNote>}
     {cleanupError && <ErrorNote retry>Não foi possível verificar a limpeza dos arquivos desta página.</ErrorNote>}
 
-    {emptyPage ? <AdminEmpty title="Nenhum material nesta página" action={<Link className="a2-button is-secondary" href={href({})}>Voltar à primeira página</Link>} />
-      : error ? null : materials.length === 0 ? <AdminEmpty title={allCount === 0 ? "Nenhum material publicado" : "Nenhum material neste filtro"} description={allCount === 0 ? "Publique o primeiro material para disponibilizá-lo às lojas." : "Remova um filtro para ver outros materiais."} action={<a className="a2-button is-primary" href="#mt-novo">Publicar material</a>} /> : <div className="material-grid mt-grid om-stagger">{materials.map(material => <article className="omt-card" key={material.id}>
+    {emptyPage ? <div className="empty"><h3>Nenhum material nesta página</h3><Link className="btn" href={href({})}>Voltar à primeira página</Link></div>
+      : error ? null : materials.length === 0 ? <div className="empty"><h3>{allCount === 0 ? "Nenhum material publicado" : "Nenhum material neste filtro"}</h3><p>{allCount === 0 ? "Publique o primeiro material para disponibilizá-lo às lojas." : "Remova um filtro para ver outros materiais."}</p><a className="btn btn-primary" href="#mt-novo">Publicar material</a></div> : <div className="material-grid mt-grid om-stagger">{materials.map(material => <article className="card" key={material.id}>
       <OperatorMaterialPreview material={material} url={bucket.getPublicUrl(material.object_path).data.publicUrl} downloadUrl={bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl} />
       <div className="omt-admin"><small>{material.audience === "segment" ? `Segmento ${STORE_SEGMENTS[material.segment ?? ""] ?? material.segment}` : material.audience === "store" ? `Só ${storeName.get(material.store_id ?? "") ?? "uma loja"}` : "Todas as lojas"}{material.active ? "" : " · arquivado"}</small><details className="omt-menu"><summary className="a2-button is-secondary">Ações</summary><div className="omt-menu-content">
         {!material.deletion_pending && <MaterialEdit material={material} stores={stores} segments={Object.entries(STORE_SEGMENTS)} />}

@@ -1,6 +1,7 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { endUserSessions } from "@/app/actions/compliance";
-import { AdminAlert, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminEmpty, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { AdminConfirmFormButton } from "@/components/operator/admin-settings-history-controls";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
@@ -8,6 +9,10 @@ import { percentText } from "@/lib/billing/late-charges";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { describeSettingsChange } from "@/lib/operator/setting-labels";
 import { OPERATOR_ROLE_LABELS, operatorCan, type OperatorRole } from "@/lib/operator/permissions";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
+const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
+const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => <article className={`metric${tone ? ` ${tone}` : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 const SECURITY_TYPES: Record<string, string> = { "settings.changed": "Configuração alterada", "sessions.ended": "Sessões encerradas", "password.reset_requested": "Link de nova senha enviado", "lgpd.anonymized": "Dados anonimizados (LGPD)" };
 const AUDIT_TYPES: Record<string, string> = { "installment.paid_manual": "Baixa manual", "installment.cancelled": "Parcela cancelada", "installment.written_off": "Baixa como perda", "store.fees_changed": "Condições da loja alteradas" };
@@ -70,19 +75,19 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const eventTypes = Object.entries(TYPES);
   const selectedType = type || "todos";
 
-  return <AdminScreen>
-    <AdminHeading eyebrow="Sistema · Acesso" title="Segurança" description="Acompanhe proteção da equipe, sessões e alterações sensíveis."
-      actions={<><Link className="a2-button" href="/operador/auditoria">Auditoria completa</Link>{admin && <Link className="a2-button is-primary" href="/operador/equipe">Gerenciar equipe</Link>}</>} />
+  return <AdminScreen><div className="rede-screen">
+    <RedeHead eyebrow="Sistema · Acesso" title="Segurança" description="Acompanhe proteção da equipe, sessões e alterações sensíveis."
+      actions={<><Link className="btn" href="/operador/auditoria">Auditoria completa</Link>{admin && <Link className="btn btn-primary" href="/operador/equipe">Gerenciar equipe</Link>}</>} />
     {params.sessoes && <AdminAlert tone="success">Sessões encerradas. A pessoa precisará entrar novamente.</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">Não foi possível encerrar as sessões. Atualize a página e tente novamente.</AdminAlert>}
-    <AdminMetrics>
-      <AdminMetric label="Equipe ativa com 2FA" value={teamError ? "Indisponível" : `${active.length - withoutMfa.length} de ${active.length}`} hint={platformError || !platform ? "Exigência da plataforma indisponível" : mfaRequired ? "Obrigatória para operadores" : "Opcional para operadores"} />
-      <AdminMetric label="Eventos sensíveis em 24 h" value={String(last24h)} hint={last24h ? "Consulte a linha do tempo abaixo" : "Nenhum evento recente"} />
-      <AdminMetric label="Sem 2FA" value={teamError ? "—" : String(withoutMfa.length)} hint="Contas ativas" />
-      <AdminMetric label="Convites sem acesso" value={teamError ? "—" : String(neverSignedIn.length)} hint="Contas ativas que ainda não entraram" />
-    </AdminMetrics>
+    <RedeMetrics>
+      <RedeMetric label="Equipe ativa com 2FA" value={teamError ? "Indisponível" : `${active.length - withoutMfa.length} de ${active.length}`} note={platformError || !platform ? "Exigência da plataforma indisponível" : mfaRequired ? "Obrigatória para operadores" : "Opcional para operadores"} />
+      <RedeMetric label="Eventos sensíveis em 24 h" value={String(last24h)} note={last24h ? "Consulte a linha do tempo abaixo" : "Nenhum evento recente"} />
+      <RedeMetric label="Sem 2FA" value={teamError ? "—" : String(withoutMfa.length)} note="Contas ativas" tone={withoutMfa.length ? "attn" : undefined} />
+      <RedeMetric label="Convites sem acesso" value={teamError ? "—" : String(neverSignedIn.length)} note="Contas ativas que ainda não entraram" />
+    </RedeMetrics>
 
-    <div className="a2-two-column">
+    <div className="grid-2">
       <AdminPanel title="Atenção no acesso" description="Pendências de autenticação e convites.">
         {teamError ? <AdminAlert tone="danger">Os dados da equipe estão indisponíveis.</AdminAlert> : alerts.length === 0 ? <AdminEmpty title="A equipe ativa está em dia" description="Todos os operadores usam 2FA e não há convites sem primeiro acesso." /> : <ul className="a2-plain-list">{alerts.map((alert) => <li key={alert.key}><strong>{alert.text}</strong><span>{alert.hint}</span></li>)}</ul>}
       </AdminPanel>
@@ -100,5 +105,5 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
       {(security.error || audit.error) && <AdminAlert tone="warning">Não foi possível carregar todos os eventos.</AdminAlert>}
       {rows.length === 0 && !security.error && !audit.error ? <AdminEmpty title="Nenhum evento para este filtro" /> : <AdminTable label="Linha do tempo de segurança e auditoria"><thead><tr><th>Data e hora</th><th>Evento</th><th>Responsável</th><th>Loja</th><th>Detalhes</th><th>Registro</th></tr></thead><tbody>{rows.map((row) => <tr key={`${row.event_type}-${row.id}`}><td>{formatDateTime(row.created_at)}</td><td>{TYPES[row.event_type] ?? row.event_type}</td><td>{who(row.actor_id)}</td><td>{row.store_id ? <Link className="a2-text-link" href={`/operador/lojas/${row.store_id}`}>{storeName.get(row.store_id) ?? "Loja"}</Link> : "—"}</td><td>{describe(row, who) || "—"}</td><td>{row.application_id ? <Link className="a2-text-link" href={`/operador/solicitacoes/${row.application_id}`}>Abrir ficha</Link> : "—"}</td></tr>)}</tbody></AdminTable>}
     </AdminPanel>
-  </AdminScreen>;
+  </div></AdminScreen>;
 }

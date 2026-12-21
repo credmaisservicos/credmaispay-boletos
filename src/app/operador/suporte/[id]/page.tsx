@@ -9,7 +9,8 @@ export default async function OperatorSupportTicketPage({ params, searchParams }
 }) {
   const [{ client, user }, { id }, query] = await Promise.all([requireOperator(), params, searchParams]);
   return <AdminScreen>
-    <div className="osp-page">
+    <div className="screen-head"><div className="titles"><h1>Suporte às lojas</h1><p className="lede">Conversa, histórico e ações do chamado em um só lugar.</p></div></div>
+    <div className="osp-page card">
       <SupportThread client={client} area="operator" id={id} query={query} userId={user.id} />
     </div>
   </AdminScreen>;

@@ -2,7 +2,7 @@
 
 import { assignApplication } from "@/app/actions/improvements";
 import { assignApplications } from "@/app/actions/credit-lists";
-import { AdminBadge, AdminTable } from "@/components/operator/admin-ui";
+import { AdminBadge } from "@/components/operator/admin-ui";
 import { AdminCsvButton } from "@/components/operator/admin-csv-button";
 import Link from "next/link";
 import { useState } from "react";
@@ -57,7 +57,7 @@ export function OperatorApplicationTable({ rows, canCredit, userId, returnTo }: 
     ...rows.map((row) => [row.protocol, row.customer, row.store, row.amount, row.terms, row.statusLabel, row.analyst, row.sentAt]),
   ];
 
-  return <div className="oat-table-area">
+  return <div className="oat-table-area card">
     <div className="oat-table-tools">
       {canCredit && <details className="oat-columns"><summary className="a2-button is-secondary">Colunas</summary>
         <fieldset><legend className="screen-reader-only">Colunas visíveis</legend>{FIELDS.map(([key, label]) => <label key={key}><input type="checkbox" checked={visible(key)} onChange={() => toggleColumn(key)} />{label}</label>)}</fieldset>
@@ -69,7 +69,7 @@ export function OperatorApplicationTable({ rows, canCredit, userId, returnTo }: 
         <button className="a2-button is-primary" type="submit">Assumir selecionadas ({picked.length})</button>
       </form>}
     </div>
-    <AdminTable label="Solicitações encontradas">
+    <div className="table-wrap"><table className="tbl"><caption className="screen-reader-only">Solicitações encontradas</caption>
       <thead><tr>
         {canCredit && <th className="oat-check"><input type="checkbox" aria-label="Selecionar todas as fichas abertas desta página" checked={available.length > 0 && picked.length === available.length} onChange={(event) => setSelected(event.target.checked ? available.map((row) => row.id) : [])} /></th>}
         <th>Cliente</th>
@@ -89,10 +89,10 @@ export function OperatorApplicationTable({ rows, canCredit, userId, returnTo }: 
         {visible("status") && <td><AdminBadge tone={statusTone(row.status)}>{row.statusLabel}</AdminBadge></td>}
         {visible("sent") && <td><time dateTime={row.sentAt}>{row.sentLabel}</time></td>}
         <td className="oat-actions">
-          <Link className="a2-button is-secondary" href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}`}>Abrir ficha</Link>
+          <Link className="btn btn-sm btn-primary" href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}`}>Abrir ficha</Link>
           {canCredit && row.open && row.assigned !== "me" && <form action={assignApplication}><input type="hidden" name="application_id" value={row.id} /><input type="hidden" name="user_id" value={userId} /><button type="submit" className="oat-assign">Assumir</button></form>}
         </td>
       </tr>)}</tbody>
-    </AdminTable>
+    </table></div>
   </div>;
 }

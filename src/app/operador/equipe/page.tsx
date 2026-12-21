@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminMetric, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { TeamInviteForm } from "./team-invite-form";
 import { setOperatorAccess } from "@/app/actions/operator-team";
@@ -12,6 +12,7 @@ import { OPERATOR_ROLE_LABELS, type OperatorRole } from "@/lib/operator/permissi
 import { ROLE_CAPABILITIES } from "@/lib/operator/system-module";
 import { formatDateTime } from "@/lib/ui/labels";
 import "./operator-team.css";
+import { SettingsScreenHead } from "@/components/op/settings-proto";
 
 const MESSAGES: Record<string, string> = {
   dados: "Confira o e-mail e o papel escolhido.",
@@ -75,7 +76,7 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
   </AdminPanel>;
 
   return <AdminScreen>
-    <AdminHeading eyebrow="Sistema" title="Equipe CredCompras" description="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel. Desativar remove o acesso ao salvar." actions={<div className="eq2-heading-actions"><Link className="a2-button is-secondary" href="/operador/equipe/cobranca">Produtividade e prazos</Link><Link className="a2-button is-secondary" href="/operador/equipe/funcoes">Acessos por função</Link></div>} />
+    <SettingsScreenHead eyebrow="Sistema" title="Equipe CredCompras" description="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel." actions={<div className="eq2-heading-actions"><Link className="btn btn-soft-blue" href="/operador/equipe/cobranca">Produtividade e prazos</Link><Link className="btn btn-soft-blue" href="/operador/equipe/funcoes">Acessos por função</Link></div>} />
     {params.convite && <AdminAlert tone="success">Operador adicionado. Quem ainda não tinha conta recebe um e-mail para criar a senha.</AdminAlert>}
     {params.atualizado && <AdminAlert tone="success">Acesso atualizado.</AdminAlert>}
     {params["2fa"] && <AdminAlert tone="success">Verificação em duas etapas redefinida. A pessoa entra só com a senha e deve ativar a 2FA de novo em Minha conta.</AdminAlert>}
@@ -83,11 +84,11 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     {params.erro && <AdminAlert tone="danger">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</AdminAlert>}
     {error && <AdminAlert tone="danger">Não foi possível carregar a equipe.</AdminAlert>}
     {reviewPanel}
-    <AdminMetrics>
+    <div className="metrics">
       <AdminMetric label="Ativos" value={active.length} hint="Operadores com acesso" />
       <AdminMetric label="Sem 2FA" value={withoutMfa} hint={mfaRequired ? "A plataforma exige 2FA" : "Ativação recomendada"} />
       <AdminMetric label="Convites sem acesso" value={invited} hint="Ainda não entraram" />
-    </AdminMetrics>
+    </div>
     <div className="eq2-layout">
       <AdminPanel title="Operadores" description={`${members.length} pessoa(s) neste filtro`} className="eq2-people-panel" actions={<nav className="eq2-filter-tabs" aria-label="Filtrar operadores"><Link href="/operador/equipe?filtro=ativos" aria-current={view === "ativos" ? "page" : undefined}>Ativos <span>{all.filter((member) => member.active).length}</span></Link><Link href="/operador/equipe?filtro=desativados" aria-current={view === "desativados" ? "page" : undefined}>Desativados <span>{all.filter((member) => !member.active).length}</span></Link><Link href="/operador/equipe?filtro=todos" aria-current={view === "todos" ? "page" : undefined}>Todos <span>{all.length}</span></Link></nav>}>
         {members.length === 0 && !error ? <AdminEmpty title="Nenhuma pessoa neste filtro" description="Adicione um operador ao lado ou altere o filtro." /> : <ul className="eq2-member-list">{members.map((member) => {

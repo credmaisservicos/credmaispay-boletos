@@ -1,7 +1,8 @@
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import Link from "next/link";
-import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { SettingsScreenHead } from "@/components/op/settings-proto";
 
 export default async function OperatorHelpPage() {
   const { membership } = await requireOperator();
@@ -45,8 +46,8 @@ export default async function OperatorHelpPage() {
     ] },
   ];
   return <AdminScreen width="readable">
-    <AdminHeading eyebrow="Sistema" title="Ajuda" description="Orientações práticas para as rotinas do operador." />
-    <AdminPanel title="Atalhos de teclado">
+    <SettingsScreenHead eyebrow="Sistema" title="Ajuda" description="Guias curtos das tarefas do dia a dia e os atalhos de teclado do painel." />
+    <AdminPanel className="card" title="Atalhos de teclado">
       <ul className="a2-shortcuts">{shortcuts.map((shortcut) => <li key={shortcut}>{shortcut}</li>)}</ul>
     </AdminPanel>
     {sections.map((section) => <AdminPanel key={section.title} title={section.title} className="a2-help-group">

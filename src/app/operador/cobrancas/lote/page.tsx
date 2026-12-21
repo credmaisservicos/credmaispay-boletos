@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Download, FileCheck2, ReceiptText } from "lucide-react";
-import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatCents } from "@/lib/ui/labels";
@@ -24,27 +24,23 @@ export default async function OperatorBatchPage({ searchParams }: { searchParams
   const task = KINDS[kind];
 
   return <AdminScreen>
-    <AdminHeading title="Cobrança em lote" description="Atualize boletos ou pagamentos por planilha, confira cada linha e aplique os registros." actions={<Link className="a2-button" href="/operador/cobrancas">Ver cobranças</Link>} />
-    <AdminMetrics>
-      <AdminMetric label="Sem boleto" value={summaryError ? "Indisponível" : noBoleto?.count ?? 0} hint="Parcelas que precisam de link" />
-      <AdminMetric label="Em aberto" value={summaryError ? "Indisponível" : open?.count ?? 0} hint="Parcelas aguardando pagamento" />
-      <AdminMetric label="Vencidas" value={summaryError ? "Indisponível" : overdue?.count ?? 0} hint={summaryError ? undefined : formatCents(overdue?.cents ?? 0)} />
-    </AdminMetrics>
+    <div className="screen-head"><div className="titles"><h1>Importar planilha</h1><p className="lede">Traga parcelas de fora do sistema para cobrar junto com as demais. Confira a prévia e os erros antes de importar.</p></div><div className="head-actions"><Link className="btn" href="/operador/cobrancas">Ver cobranças</Link></div></div>
+    <div className="metrics"><div className="metric"><span className="m-label">Sem boleto</span><strong className="m-value">{summaryError ? "Indisponível" : noBoleto?.count ?? 0}</strong><span className="m-note">Parcelas que precisam de link</span></div><div className="metric"><span className="m-label">Em aberto</span><strong className="m-value">{summaryError ? "Indisponível" : open?.count ?? 0}</strong><span className="m-note">Parcelas aguardando pagamento</span></div><div className="metric"><span className="m-label">Vencidas</span><strong className="m-value">{summaryError ? "Indisponível" : overdue?.count ?? 0}</strong><span className="m-note">{summaryError ? "" : formatCents(overdue?.cents ?? 0)}</span></div></div>
     {summaryError && <AdminAlert tone="warning">Não foi possível carregar o resumo das parcelas. Você ainda pode preparar uma planilha.</AdminAlert>}
 
-    <AdminPanel title="O que você precisa atualizar" description="Escolha uma operação. O modelo já vem com as parcelas correspondentes.">
-      <nav className="a2-batch-options" aria-label="Tipo de atualização">
-        {(Object.keys(KINDS) as Kind[]).map((key) => { const Icon = KINDS[key].icon; return <Link key={key} href={`/operador/cobrancas/lote?tipo=${key}`} aria-current={key === kind ? "page" : undefined}>
+    <AdminPanel title="O que você precisa atualizar" description="Escolha uma operação. O modelo já vem com as parcelas correspondentes." className="card">
+      <nav className="tabs" aria-label="Tipo de atualização">
+        {(Object.keys(KINDS) as Kind[]).map((key) => { const Icon = KINDS[key].icon; return <Link className={`tab${key === kind ? " active" : ""}`} key={key} href={`/operador/cobrancas/lote?tipo=${key}`} aria-current={key === kind ? "page" : undefined}>
           <Icon size={18} aria-hidden="true" /><span><strong>{KINDS[key].title}</strong><small>{KINDS[key].when}</small></span>
         </Link>; })}
       </nav>
     </AdminPanel>
 
     <div className="a2-batch-layout">
-      <AdminPanel title="1. Baixe e preencha o modelo" description="A planilha contém um identificador por parcela. Complete apenas os campos da operação escolhida." actions={<a className="a2-button is-primary" href={`/operador/cobrancas/lote/modelo?tipo=${kind}`}><Download size={15} aria-hidden="true" /> {task.template}</a>}>
+      <AdminPanel title="1. Baixe e preencha o modelo" description="A planilha contém um identificador por parcela. Complete apenas os campos da operação escolhida." className="card" actions={<a className="btn btn-primary" href={`/operador/cobrancas/lote/modelo?tipo=${kind}`}><Download size={15} aria-hidden="true" /> {task.template}</a>}>
         <p className="a2-batch-columns">Colunas necessárias: <strong>{task.columns}</strong>. Você também pode identificar a parcela com <strong>protocolo + parcela</strong>. Arquivos CSV aceitam separador ponto e vírgula ou vírgula.</p>
       </AdminPanel>
-      <AdminPanel title="2. Envie, confira e aplique" description="A prévia mostra o resultado de cada linha; uma falha não impede as outras de serem processadas.">
+      <AdminPanel title="2. Envie, confira e aplique" description="A prévia mostra o resultado de cada linha; uma falha não impede as outras de serem processadas." className="card">
         {canFinance ? <OperatorBatchImport key={kind} kind={kind} /> : <AdminAlert tone="warning">Seu perfil permite baixar o modelo. Para aplicar a planilha, peça a um operador financeiro ou administrador.</AdminAlert>}
       </AdminPanel>
     </div>

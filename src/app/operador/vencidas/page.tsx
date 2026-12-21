@@ -23,6 +23,7 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { RecoveryPanel } from "./recovery-panel";
+import { CollectionProtoTable, type CollectionProtoInstallment, type CollectionProtoRow } from "@/components/op/collection-proto";
 import { readRecoveryPeriod, readRecoveryView } from "./portfolio";
 import { AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen, AdminTable, AdminTool, AdminToolbar, AdminToolSeparator, AdminWorkspace } from "@/components/operator/admin-ui";
 import "./operator-overdue.css";
@@ -49,7 +50,7 @@ type OverdueWorkbench = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Overdue installments of every store: aging funnel on top, dense list, and a side pane with the customer and the actions. */
-export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; loja?: string; sel?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string; cobranca?: string; via?: string; motivo?: string; mes?: string; visao?: string; pagina_recuperacao?: string; pagina_acordos?: string; pagina_contatos?: string; filtro_salvo?: string }> }) {
+export default async function OperatorOverduePage({ searchParams }: { searchParams: Promise<{ faixa?: string; q?: string; loja?: string; sel?: string; abrir?: string; baixa?: string; erro?: string; contato?: string; perda?: string; promessa?: string; pagina?: string; cobranca?: string; via?: string; motivo?: string; mes?: string; visao?: string; pagina_recuperacao?: string; pagina_acordos?: string; pagina_contatos?: string; filtro_salvo?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
@@ -146,17 +147,19 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     sel: picked?.item.id ?? "", pagina: page > 1 ? String(page) : "", pagina_contatos: String(target),
   });
   const boletoHref = picked && typeof picked.item.boleto_url === "string" && picked.item.boleto_url.startsWith("https://") ? picked.item.boleto_url : null;
+  const protoRows: CollectionProtoRow[] = pageRows.map(({ item, sale, late }) => ({ sale_id: item.sale_id, application_id: sale?.applicationId ?? "", store_name: storeName.get(item.store_id) ?? "Loja", customer_name: sale?.customerName ?? "Cliente", phone: "", overdue_cents: item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, readCollectionPolicy(settings, sale ?? null)), overdue_count: 1, max_days_late: late, last_contact_at: lastContact.get(item.sale_id)?.created_at ?? null, promised_on: lastContact.get(item.sale_id)?.promised_on ?? null, broken_promise: false }));
+  const protoBySale = new Map<string, CollectionProtoInstallment[]>(pageRows.map(({ item }) => [item.sale_id, [{ id: item.id, sale_id: item.sale_id, installment_number: item.installment_number, due_on: item.due_on, amount_cents: item.amount_cents, boleto_url: item.boleto_url, digitable_line: null, written_off_at: item.written_off_at }]]));
 
   return <AdminScreen>
     <div className="oo-page">
-    <AdminToolbar eyebrow="Carteira › Cobrança" title="Parcelas vencidas" subtitle={error ? "Lista indisponível" : `${result?.total ?? 0} parcela(s) · ${bucketLabel}`}>
+    <div className="screen-head"><AdminToolbar eyebrow="Carteira › Cobrança" title="Parcelas vencidas" subtitle={error ? "Lista indisponível" : `${result?.total ?? 0} parcela(s) · ${bucketLabel}`}>
       <AdminTool primary icon={<CalendarClock />} label="Cobrança de hoje" href="/operador/cobranca-hoje" />
       {canFinance && <AdminTool icon={<Download />} label="Exportar carteira" href="/operador/vencidas/exportar" download />}
       <AdminTool icon={<TrendingDown />} label="Perdas e recuperação" href="#recuperacao" />
       <AdminToolSeparator />
       <AdminTool icon={<Wallet />} label="Financeiro" href="/operador/financeiro" />
       <AdminTool icon={<RefreshCw />} label="Atualizar" href={pageHref(page) + "#lista-vencidas"} />
-    </AdminToolbar>
+    </AdminToolbar></div>
     {params.baixa && <div className="info-banner" role="status">Pagamento registrado. A parcela saiu da lista.</div>}
     {params.contato && <div className="info-banner" role="status">Contato de cobrança registrado no histórico da venda.</div>}
     {params.erro === "contato" && <ErrorNote>Não foi possível registrar o contato. Em “Prometeu pagar” e “Pediu retorno”, informe uma data entre hoje e 60 dias.</ErrorNote>}
@@ -182,7 +185,9 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     <AdminPanel title="Filtros salvos">
         <OperatorListSavedFilters scope="vencidas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
     </AdminPanel></>}>
-    <div className={picked || agenda.length ? "oo-work has-side" : "oo-work"}>
+    <div className="card card-pad"><h2 className="section-title">Filtros salvos</h2><OperatorListSavedFilters scope="vencidas" current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} /></div>
+    <CollectionProtoTable rows={protoRows} bySale={protoBySale} today={today} returnTo={hrefFor(bucket.key)} openId={params.abrir} canSend={canFinance} whatsappOpen={true} emailReady={true} updatedAmount={(item) => item.amount_cents + lateChargesCents(item.amount_cents, item.due_on, today, readCollectionPolicy(settings, sales.get(item.sale_id) ?? null))} reasonLabel={() => "Atrasada"} tabs={[{ href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Atrasados e acordos", count: result?.total ?? 0, active: true }, { href: "/operador/cobrancas", label: "Todas as parcelas" }]} searchValue={rawQuery} />
+    <div style={{ display: "none" }} className={picked || agenda.length ? "oo-work has-side" : "oo-work"}>
       <div id="lista-vencidas" tabIndex={-1} className="oo-list-anchor"><AdminPanel title="Em atraso" description="As parcelas mais antigas aparecem primeiro." className="oo-list">
         <div className="oo-age-tabs" aria-label="Filtrar por dias de atraso">{BUCKETS.map((item) => <Link key={item.key} href={`${hrefFor(item.key)}#lista-vencidas`} aria-current={item.key === bucket.key ? "page" : undefined}>{OVERDUE_FILTER_LABELS[item.key]}</Link>)}</div>
         {storesError && <ErrorNote retry>Não foi possível carregar as opções de loja.</ErrorNote>}
@@ -253,7 +258,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     </div>
     </AdminWorkspace>
 
-    <section className="oo-panel scroll-mt-28" id="acordos-vencidos" aria-labelledby="acordos-vencidos-titulo">
+    <section className="card card-pad oo-panel scroll-mt-28" id="acordos-vencidos" aria-labelledby="acordos-vencidos-titulo">
       <div className="oo-head"><div><h2 id="acordos-vencidos-titulo">Parcelas de acordo vencidas</h2><p>Todas as lojas · em aberto nos acordos ativos · {agreementCount === null ? "contagem indisponível" : `${agreementCount} parcela(s)`}</p></div></div>
       {agreementsError && <ErrorNote retry>Não foi possível carregar as parcelas de acordos.</ErrorNote>}
       {agreementsError?.code === "PGRST103" && agreementPage > 1 && <Link className="a2-button is-secondary" href={agreementHref(1)}>Voltar à primeira página</Link>}
@@ -276,21 +281,21 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
       {!agreementsError && agreementCount !== null && <AdminPagination page={agreementPage} count={agreementCount} pageSize={AGREEMENT_PAGE_SIZE} href={agreementHref} label="Páginas dos acordos vencidos" />}
     </section>
     <p className="oo-muted">Multa e juros seguem o contrato de cada venda. Lembretes de atraso saem pelos canais configurados.</p>
-    {!error && <details className="oo-panel vc-funnel"><summary>Faixas de atraso</summary>
+    {!error && <details className="card card-pad oo-panel vc-funnel"><summary>Faixas de atraso</summary>
         <div className="oo-head"><div><h2 id="aging-title">Envelhecimento da carteira vencida</h2><p>Valor em atraso por faixa de dias · toque para filtrar</p></div></div>
         <ol className="vc-tiles">{aging.map((range) => <li key={range.label}><Link href={hrefFor(range.bucket)} className={range.tone}>
           <small>{range.label}</small><strong>{formatCents(range.cents)}</strong><span>{range.count} parcela(s)</span>
           <i aria-hidden="true"><b className="om-grow-y" style={{ height: `${agingMax ? Math.max(range.cents ? 6 : 0, range.cents / agingMax * 100) : 0}%` }} /></i>
         </Link></li>)}</ol>
       </details>}
-    <details className="oo-panel"><summary>Encargos e lembretes</summary><p className="oo-muted">As taxas da venda são registradas no aceite. Lembretes automáticos no vencimento{reminderDays.length ? ` e com ${reminderDays.join(", ")} dia(s) de atraso` : ""}.</p></details>
-    <AdminPanel title="Resumo da carteira" description="Indicadores de atraso e acompanhamento de cobrança">
-      <AdminMetrics>
+    <details className="card card-pad oo-panel"><summary>Encargos e lembretes</summary><p className="oo-muted">As taxas da venda são registradas no aceite. Lembretes automáticos no vencimento{reminderDays.length ? ` e com ${reminderDays.join(", ")} dia(s) de atraso` : ""}.</p></details>
+    <AdminPanel title="Resumo da carteira" description="Indicadores de atraso e acompanhamento de cobrança" className="card card-pad">
+      <div className="metrics"><AdminMetrics>
         <AdminMetric label="Valor original vencido" value={totalCents === null ? "Indisponível" : formatCents(totalCents)} hint={totalCount === null ? undefined : `${totalCount} parcelas em aberto`} />
         <AdminMetric label="Promessas até hoje" value={error ? "Indisponível" : promisesDue} hint="Em vendas com parcelas vencidas" />
         <AdminMetric label="Vendas sem contato" value={error ? "Indisponível" : noContact} hint="Em vendas com parcelas vencidas" />
         <AdminMetric label="Acordos vencidos" value={agreementsError || agreementCount === null ? "Indisponível" : agreementCount} hint="Parcelas em acordos ativos" />
-      </AdminMetrics>
+      </AdminMetrics></div>
     </AdminPanel>
     <RecoveryPanel client={client} period={recoveryPeriod} view={recoveryView} page={recoveryPage} today={today} />
     {!error && <details className="oo-panel oo-fold">

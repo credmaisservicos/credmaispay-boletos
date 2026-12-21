@@ -4,10 +4,11 @@ import { addWhatsAppSender, disconnectWhatsAppSender, makeWhatsAppSenderPrimary,
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ModalAction } from "@/components/modal-action";
 import { PendingSubmit } from "@/components/pending-submit";
-import { AdminAlert, AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminMetric, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { getConnectQr, getConnectionState, getEvolutionApiConfig, getEvolutionConfig, getEvolutionInstanceNumber } from "@/lib/whatsapp/evolution";
+import { SettingsScreenHead } from "@/components/op/settings-proto";
 import "./operator-whatsapp.css";
 
 const MESSAGES: Record<string, string> = {
@@ -78,13 +79,13 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
   return <AdminScreen>
     <AutoRefresh seconds={senders.some((sender) => sender.state === "connecting" || sender.state === "close") ? 5 : 30} />
     <div className="owa-page">
-      <AdminHeading eyebrow="Configurações" title="WhatsApp" description="Conexões de envio, avisos internos e mensagens recentes."
-        actions={<Link href="/operador/cobrancas/lembretes" className="a2-button is-secondary">Configurar lembretes</Link>} />
-      <AdminMetrics>
+      <SettingsScreenHead eyebrow="Configurações" title="WhatsApp" description="O número oficial da CredCompras: qualidade, limites e modelos aprovados pela Meta."
+        actions={<Link href="/operador/cobrancas/lembretes" className="btn btn-soft-blue">Configurar lembretes</Link>} />
+      <div className="metrics">
         <AdminMetric label="Conexões ativas" value={`${connected} de ${senders.length}`} icon={<Smartphone size={16} aria-hidden="true" />} />
         <AdminMetric label="Números da equipe" value={phoneList.length} />
         <AdminMetric label="Avisos recentes" value={`${sent} enviados · ${failed} falharam`} hint="Últimas 10 solicitações" />
-      </AdminMetrics>
+      </div>
       <div className="owa-feedback" aria-live="polite">
         {params.salvo && <AdminAlert tone="success">Números de aviso salvos.</AdminAlert>}
         {params.teste && <AdminAlert tone="success">Teste aceito pelo provedor. Confira se chegou aos números cadastrados.</AdminAlert>}
@@ -94,7 +95,7 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
         {params.removido && <AdminAlert tone="info">Número removido da integração.</AdminAlert>}
         {params.erro && <AdminAlert tone="danger">{MESSAGES[params.erro] ?? "Não foi possível concluir. Atualize a página e tente novamente."}</AdminAlert>}
       </div>
-      <AdminPanel title="Conexões de envio" description="O remetente principal é tentado primeiro; a contingência só assume quando o provedor rejeita o envio.">
+      <AdminPanel className="card" title="Conexões de envio" description="O remetente principal é tentado primeiro; a contingência só assume quando o provedor rejeita o envio.">
         <p className="owa-provider-state"><AdminBadge tone={connected ? "success" : senderUnavailable ? "warning" : "neutral"}>{connected ? `${connected} conectado(s)` : senderUnavailable ? "Estado indisponível" : senders.length ? "Desconectado" : "Não configurado"}</AdminBadge><span>Consultado em <time dateTime={checkedAt}>{formatDateTime(checkedAt)}</time>. Timeout não dispara uma segunda mensagem.</span></p>
         {!senders.length && <div className="owa-empty">{getEvolutionApiConfig() ? "Nenhum remetente cadastrado." : "A Evolution API precisa ser configurada no servidor antes de conectar números."}</div>}
         <div className="owa-senders">{senders.map((sender) => <article className="owa-sender" key={sender.instance}>

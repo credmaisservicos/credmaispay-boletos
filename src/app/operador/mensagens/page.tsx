@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Mail, MessageCircle } from "lucide-react";
-import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminMessageEditor } from "@/components/operator/admin-message-editor";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { DEFAULT_MESSAGES, MESSAGE_KEYS, type MessageKey } from "@/lib/messages/templates";
 import { formatDateTime } from "@/lib/ui/labels";
+import { SettingsScreenHead } from "@/components/op/settings-proto";
 
 const MOMENTS = [
   ["Boas-vindas com o carnê", "welcome"],
@@ -29,12 +30,12 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
   const template = custom ?? { ...DEFAULT_MESSAGES[selectedKey], updated_at: null };
 
   return <AdminScreen>
-    <AdminHeading title="Mensagens automáticas" description="Edite os textos enviados por e-mail e WhatsApp. As alterações valem para os próximos envios." />
+    <SettingsScreenHead title="Mensagens automáticas" description="Os textos que o sistema manda sozinho. Variáveis como {{nome}} e {{valor}} são trocadas na hora do envio." />
     {params.salvo && <AdminAlert tone="success">Modelo salvo. Vale para os próximos envios.</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">{params.erro === "dados" ? "Confira o assunto e o texto: eles precisam respeitar os limites indicados no formulário." : "Não foi possível salvar o modelo. Atualize a página e tente novamente."}</AdminAlert>}
     {error && <AdminAlert tone="danger">Não foi possível carregar os modelos salvos.</AdminAlert>}
 
-    <AdminPanel title="Escolha uma mensagem" description={`${saved.size} de ${MESSAGE_KEYS.length} textos personalizados`}>
+    <AdminPanel className="card" title="Escolha uma mensagem" description={`${saved.size} de ${MESSAGE_KEYS.length} textos personalizados`}>
       <nav className="a2-message-moments" aria-label="Momento da jornada do cliente">
         {MOMENTS.map(([moment, suffix]) => <section key={suffix}>
           <h3>{moment}</h3>
@@ -51,7 +52,7 @@ export default async function MessageTemplatesPage({ searchParams }: { searchPar
       </nav>
     </AdminPanel>
 
-    <AdminPanel title={selected.label} description={custom ? `Texto personalizado · salvo em ${formatDateTime(custom.updated_at)}` : "Texto padrão do sistema. Salvar cria uma versão personalizada."}>
+    <AdminPanel className="card" title={selected.label} description={custom ? `Texto personalizado · salvo em ${formatDateTime(custom.updated_at)}` : "Texto padrão do sistema. Salvar cria uma versão personalizada."}>
       <AdminMessageEditor key={selectedKey} messageKey={selectedKey} channel={selected.channel} hint={selected.hint} subject={template.subject} body={template.body} custom={Boolean(custom)} />
     </AdminPanel>
   </AdminScreen>;

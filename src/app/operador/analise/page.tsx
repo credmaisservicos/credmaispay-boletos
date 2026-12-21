@@ -167,20 +167,11 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const back = `/operador/analise?id=${application.id}&${queueContext}`;
   const today = todayInBrazil();
 
-  return <AdminScreen>
+  return <div className="seq open">
+    <div className="seq-head"><Link className="icon-btn" href={queueReturn} aria-label={`Voltar para ${returnLabel}`}><span aria-hidden="true">←</span></Link><div><h2>Analisar em sequência</h2><div className="small" style={{ color: "#9db8dc" }}>Ficha {position || 1} de {ordered.length} · {application.protocol} · {store?.name ?? "Loja"}</div></div><div className="seq-prog"><div className="progress-track"><div className="progress-fill" style={{ width: `${ordered.length ? Math.round((position - 1) / ordered.length * 100) : 0}%` }} /></div></div><span className="small" style={{ color: "#c9dbf2" }}>A aprovar · I informação · R recusar · Esc sair</span></div>
     <div className="credit-analysis-page">
       <OperatorViewHeartbeat applicationId={application.id} />
-      <AdminHeading
-        eyebrow={"Análise · " + (position ? "ficha " + position + " de " + ordered.length : "ficha aberta") + " · " + application.protocol}
-        title={company?.legal_name ?? customer?.full_name ?? "Cliente"}
-        description={(store?.name ?? "Loja não identificada") + (application.submitted_at ? " · recebida " + waitLabel(application.submitted_at) : "")}
-        actions={<div className="credit-analysis-actions">
-          <AdminBadge tone={application.status === "approved" || application.status === "sale_completed" ? "success" : application.status === "rejected" ? "danger" : application.customer_waiting ? "warning" : "neutral"}>{APPLICATION_STATUS_LABELS[application.status] ?? application.status}</AdminBadge>
-          <Link className="a2-button is-secondary" href={queueReturn}>{returnLabel}</Link>
-          <Link className="a2-button is-secondary" href={"/operador/solicitacoes/" + application.id + "?" + queueContext}>Ficha completa</Link>
-          {nextHref && <Link className="a2-button is-primary" href={nextHref}>Próxima ficha</Link>}
-        </div>}
-      />
+      <div className="screen-head"><div className="titles"><h1>{company?.legal_name ?? customer?.full_name ?? "Cliente"}</h1><div className="lede">{store?.name ?? "Loja não identificada"}{application.submitted_at ? " · recebida " + waitLabel(application.submitted_at) : ""}</div></div><div className="head-actions"><span className={`badge ${application.status === "approved" || application.status === "sale_completed" ? "b-green" : application.status === "rejected" ? "b-red" : application.customer_waiting ? "b-orange" : "b-blue"}`}>{APPLICATION_STATUS_LABELS[application.status] ?? application.status}</span><Link className="btn" href={"/operador/solicitacoes/" + application.id + "?" + queueContext}>Ficha completa</Link>{nextHref && <Link className="btn btn-primary" href={nextHref}>Próxima ficha</Link>}</div></div>
 
       {params.feito && <AdminAlert tone="success">Decisão registrada. A próxima ficha da sequência está aberta.</AdminAlert>}
       {params.limite && <AdminAlert tone="success">Limite do CPF salvo.</AdminAlert>}
@@ -206,8 +197,8 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         <article className={application.customer_waiting && application.status === "submitted" ? "is-urgent" : ""}><span>Atendimento</span><strong>{application.customer_waiting && application.status === "submitted" ? "Cliente na loja" : waitLabel(application.submitted_at ?? application.created_at)}</strong><small>{application.sale_description || "Venda parcelada"}</small></article>
       </section>
 
-      <div className="credit-analysis-workbench">
-        <main className="credit-analysis-main">
+      <div className="credit-analysis-workbench seq-grid">
+        <main className="credit-analysis-main seq-col facts">
           <AdminPanel title="Documentos" description={viewerDocuments.length + " arquivo(s) ativo(s) · aberturas auditadas."} className="credit-analysis-documents">
             <OperatorDocumentViewer key={application.id} documents={viewerDocuments} canCredit={canCredit} preview={await isPreviewMode()} />
           </AdminPanel>
@@ -258,7 +249,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           </div></details>
         </main>
 
-        <aside className="credit-analysis-decision" aria-label="Decisão de crédito">
+        <aside className="credit-analysis-decision seq-col decide" aria-label="Decisão de crédito">
           <AdminPanel title="Decisão" description="Você decide; a IA apenas sugere." className="credit-analysis-decision-panel">
             {canDecide ? <><div className="credit-analysis-progress"><span>Checklist</span><strong>{checkedCount} de {checklistItems.length}</strong><progress max={checklistItems.length} value={checkedCount} aria-label={checkedCount + " de " + checklistItems.length + " itens conferidos"} /></div>
               <OperatorCreditDecision key={application.id} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
@@ -270,5 +261,5 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         </aside>
       </div>
     </div>
-  </AdminScreen>;
+  </div>;
 }

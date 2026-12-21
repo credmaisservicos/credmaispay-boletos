@@ -1,12 +1,13 @@
 import "server-only";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { getAnyConnectionState, getEvolutionApiConfig } from "@/lib/whatsapp/evolution";
+import { SettingsScreenHead } from "@/components/op/settings-proto";
 
 async function WhatsAppState() {
   if (!getEvolutionApiConfig()) return <AdminBadge tone="warning">Credencial ausente</AdminBadge>;
@@ -25,9 +26,9 @@ export default async function IntegrationsSettingsPage() {
     { id: "ai", title: "Parecer de IA", configured: aiReviewConfigured(), description: "Parecer produzido com modelos e credenciais definidos no servidor.", detail: "A IA apenas sugere; não recusa nem bloqueia. A aprovação automática tem regras próprias.", links: [{ href: "/operador/configuracoes/aprovacao-automatica", label: "Regras de aprovação" }, { href: "/operador/saude", label: "Saúde do sistema" }] },
   ];
   return <AdminScreen>
-    <AdminHeading eyebrow="Configurações" title="Integrações" description="Estado das conexões configuradas no servidor e atalhos de operação." />
+    <SettingsScreenHead eyebrow="Configurações" title="Integrações" description="Serviços externos ligados ao painel. Testar a conexão não envia nada para clientes nem lojas." />
     <AdminAlert tone="info">Configuração presente não confirma entrega nem operação bancária. Para alterar credenciais, solicite o ajuste à equipe técnica.</AdminAlert>
-    <div className="a2-integration-grid">{integrations.map((item) => <AdminPanel key={item.id} title={item.title} description={item.description}>
+    <div className="grid-2">{integrations.map((item) => <AdminPanel className="card" key={item.id} title={item.title} description={item.description}>
       <div className="a2-integration-status"><AdminBadge tone={item.configured ? "success" : "warning"}>{item.configured ? "Configuração presente" : "Configuração pendente"}</AdminBadge>{item.environment && <AdminBadge>{item.environment}</AdminBadge>}{item.id === "asaas" && bank?.environment === "sandbox" && <AdminBadge tone="warning">Sandbox: sem operação real</AdminBadge>}{item.id === "whatsapp" ? <Suspense fallback={<AdminBadge>Consultando conexão…</AdminBadge>}><WhatsAppState /></Suspense> : <AdminBadge tone="neutral">Conexão não verificada</AdminBadge>}</div>
       <p className="a2-integration-detail">{item.detail}</p><div className="a2-link-list">{item.links.map((link) => <Link key={link.href} href={link.href} prefetch={false}>{link.label}</Link>)}</div>
     </AdminPanel>)}</div>

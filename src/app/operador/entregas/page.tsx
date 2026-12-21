@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminConfirmAction } from "@/components/operator/admin-confirm-action";
 import { recoverOperationalDelivery } from "@/app/actions/delivery-recovery";
 import { requireOperator } from "@/lib/operator/context";
@@ -43,11 +43,11 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
   const errorText = ERRORS[params.erro ?? ""] ?? ERRORS.salvar;
 
   return <AdminScreen>
-    <AdminHeading title="Entregas e recuperação" description="Acompanhe lembretes e links enviados. Resultado desconhecido exige conferência antes de qualquer reenvio." actions={<><Link className="a2-button" href="/operador/saude">Saúde do sistema</Link>{canRecover && <Link className="a2-button" href="/operador/whatsapp">WhatsApp</Link>}</>} />
+    <div className="screen-head"><div className="titles"><h1>Envios</h1><p className="lede">Tudo que saiu para clientes e lojas: lembretes, cobranças e aceites. Falha aqui é cliente sem aviso — reenvie ou corrija o contato.</p></div><div className="head-actions"><Link className="btn" href="/operador/saude">Saúde do sistema</Link>{canRecover && <Link className="btn" href="/operador/whatsapp">WhatsApp</Link>}</div></div>
     {params.atualizada && <AdminAlert tone="success">Conferência registrada. Tentativas liberadas seguem na próxima rotina; reenvio do link de aceite fica na venda.</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">{errorText}</AdminAlert>}
-    <AdminPanel title="Fila de entregas" description="Envios recentes primeiro; histórico e falhas ficam separados por filtro.">
-      <nav className="a2-delivery-tabs" aria-label="Filtrar entregas">{Object.entries(FILTERS).map(([key, item]) => <Link key={key} href={`/operador/entregas?filtro=${key}`} aria-current={filter === key ? "page" : undefined}>{item.label}</Link>)}</nav>
+    <AdminPanel title="Fila de entregas" description="Envios recentes primeiro; histórico e falhas ficam separados por filtro." className="card">
+      <nav className="tabs" aria-label="Filtrar entregas">{Object.entries(FILTERS).map(([key, item]) => <Link className={`tab${filter === key ? " active" : ""}`} key={key} href={`/operador/entregas?filtro=${key}`} aria-current={filter === key ? "page" : undefined}>{item.label}<span className="t-count">{key === filter ? visible.length : ""}</span></Link>)}</nav>
       {error && <AdminAlert tone="danger">Não foi possível carregar as entregas. Atualize a página.</AdminAlert>}
       {!error && rows.length === 0 && <AdminEmpty title={filter === "pendentes" ? "Nenhuma entrega precisa de atenção" : "Nenhuma entrega neste filtro"} description={filter === "pendentes" ? "Quando uma entrega falhar ou ficar incerta, ela aparecerá aqui para conferência." : "Tente outro filtro para consultar as entregas."} />}
       <ul className="a2-delivery-list">{visible.map((row) => {
@@ -57,7 +57,7 @@ export default async function OperatorDeliveriesPage({ searchParams }: { searchP
         const needsReview = row.status === "failed" || row.status === "unknown";
         const bad = row.status === "unknown" || row.status === "failed";
         return <li key={row.id}>
-          <article className={`a2-delivery-card${bad ? " is-alert" : ""}`}>
+          <article className={`card card-pad${bad ? " is-alert" : ""}`}>
             <header><div><h3>{KINDS[row.kind] ?? row.kind}</h3><p>{row.kind === "monthly" ? `${row.scope === "operator" ? "Operação" : "Loja"} · ${row.report_month?.slice(0, 7)}` : formatDateTime(row.created_at)}{storeName ? ` · ${storeName}` : ""}</p>{sale && <Link href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName} · {sale.protocol}</Link>}</div><AdminBadge tone={bad ? "warning" : row.status === "sent" ? "success" : "neutral"}>{STATES[row.status] ?? row.status}</AdminBadge></header>
             <p>{row.attempts} {row.attempts === 1 ? "tentativa" : "tentativas"}{row.kind === "contract" ? ` · lembrete ${row.cycle} de 3` : ""}</p>
             {row.error_code && <AdminAlert tone={bad ? "warning" : "info"}>{FAILURE[row.error_code] ?? "Confira a operação antes de reenviar."}</AdminAlert>}

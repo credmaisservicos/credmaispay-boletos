@@ -135,7 +135,7 @@ test("payout summary and monthly failures never render zero metrics or an empty 
     "@/lib/bank/asaas-api": { getBankConfig: () => null },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => null },
   });
-  const metrics = nodes(tree, node => node.type === "article" && node.props.className === "a2-metric");
+  const metrics = nodes(tree, node => node.type === "div" && node.props.className === "metric");
   assert.equal(metrics.length, 4);
   assert.match(text(metrics.find(metric => text(metric).includes("A aprovar"))), /0/);
   const failedStatuses = metrics.filter(metric => !text(metric).includes("A aprovar"));
@@ -151,7 +151,7 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
   const tree = await page("../src/app/operador/conciliacao/page.tsx", client({ rpc: { operator_reconciliation_summary: failure, operator_reconciliation_page: failure } }), {
     "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], isReconciliationKind: () => false },
   });
-  const metrics = nodes(tree, node => node.type === "article" && node.props.className === "a2-metric");
+  const metrics = nodes(tree, node => node.type === "div" && node.props.className === "metric");
   assert.equal(metrics.length, 3);
   assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
   const select = nodes(tree, node => node.type === "select" && node.props.name === "tipo")[0];
@@ -179,9 +179,9 @@ test("missing, unavailable, malformed or duplicate directory metrics remain expl
   ]) {
     const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: response } });
     const tree = await page(directoryPath, db, directoryOverrides);
-    const status = nodes(tree, node => node.type === "span" && node.props.className?.startsWith("a2-badge"));
+    const status = nodes(tree, node => node.type === "span" && /^badge b-/.test(node.props.className ?? ""));
     assert.equal(status.length, 1);
-    assert.match(status[0].props.className, /warning/);
+    assert.match(status[0].props.className, /b-orange/);
     assert.match(text(status[0]), /indispon\u00edvel/i);
     assert.ok(nodes(tree, node => node.type === "ErrorNote" && node.props.retry).length > 0);
     assert.doesNotMatch(text(tree), /50000|10000/);
@@ -192,9 +192,9 @@ test("confirmed billing states retain active and blocked labels", async () => {
   for (const blocked of [false, true]) {
     const db = client({ tables: directoryTables, rpc: { operator_store_directory_snapshot: { data: [{ ...directoryMetric, blocked }], error: null } } });
     const tree = await page(directoryPath, db, directoryOverrides);
-    const status = nodes(tree, node => node.type === "span" && node.props.className?.startsWith("a2-badge"))[0];
+    const status = nodes(tree, node => node.type === "span" && /^badge b-/.test(node.props.className ?? ""))[0];
     assert.equal(text(status), blocked ? "Bloqueada por atraso na ades\u00e3o" : "Ativa");
-    assert.match(status.props.className, blocked ? /danger/ : /success/);
+    assert.match(status.props.className, blocked ? /b-red/ : /b-green/);
     assert.equal(nodes(tree, node => node.type === "ErrorNote").length, 0);
   }
 });

@@ -2,7 +2,7 @@ import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 import { retryNotification } from "@/app/actions/applications";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminPagination } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen, AdminPagination } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { getAnyConnectionState, getEvolutionConfigs } from "@/lib/whatsapp/evolution";
 import { positivePage } from "@/components/list-pagination";
@@ -126,21 +126,16 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   ];
 
   return <AdminScreen>
-    <AdminHeading eyebrow="Financeiro · comunicação" title="Avisos automáticos" description="Acompanhe a fila, investigue falhas e ajuste somente envios ainda programados." actions={<><Link className="a2-button" href="/operador/configuracoes/cobranca">Régua de cobrança</Link>{operatorCan(membership.operator_role, "admin") && <Link className="a2-button" href="/operador/whatsapp">Conexões</Link>}<Link className="a2-button is-primary" href="/operador/cobranca-hoje">Cobrança de hoje</Link></>} />
+    <div className="screen-head"><div className="titles"><h1>Avisos automáticos</h1><p className="lede">Mensagens que o sistema manda sozinho para o cliente. Acompanhe a fila, investigue falhas e ajuste envios programados.</p></div><div className="head-actions"><Link className="btn" href="/operador/configuracoes/cobranca">Régua de cobrança</Link>{operatorCan(membership.operator_role, "admin") && <Link className="btn" href="/operador/whatsapp">Conexões</Link>}<Link className="btn btn-primary" href="/operador/cobranca-hoje">Cobrança de hoje</Link></div></div>
     {params.reagendado && <AdminAlert tone="success">Notificação recolocada na fila. O cron tentará enviá-la na próxima execução.</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">Não foi possível reagendar a notificação. Atualize os dados e confira se o estado do envio mudou.</AdminAlert>}
     {countsUnavailable && <AdminAlert tone="warning">Parte das contagens de avisos está indisponível.</AdminAlert>}
 
-    <AdminMetrics>
-      <AdminMetric label="Falhas" value={failedResult.error || failedResult.count === null ? "—" : failedCount} hint="Revise o motivo antes de reagendar" />
-      <AdminMetric label="Programadas" value={scheduledResult.error || scheduledResult.count === null ? "—" : countOf("scheduled")} />
-      <AdminMetric label="Em processamento" value={sendingResult.error || sendingResult.count === null ? "—" : countOf("sending")} />
-      <AdminMetric label="Aceitas pelo provedor" value={sentResult.error || sentResult.count === null ? "—" : delivered} />
-    </AdminMetrics>
+    <div className="metrics"><div className="metric"><span className="m-label">Falhas</span><strong className="m-value">{failedResult.error || failedResult.count === null ? "—" : failedCount}</strong><span className="m-note">Revise o motivo antes de reagendar</span></div><div className="metric"><span className="m-label">Programadas</span><strong className="m-value">{scheduledResult.error || scheduledResult.count === null ? "—" : countOf("scheduled")}</strong></div><div className="metric"><span className="m-label">Em processamento</span><strong className="m-value">{sendingResult.error || sendingResult.count === null ? "—" : countOf("sending")}</strong></div><div className="metric"><span className="m-label">Aceitas pelo provedor</span><strong className="m-value">{sentResult.error || sentResult.count === null ? "—" : delivered}</strong></div></div>
 
     <div className="a2-reminders-layout">
-      <AdminPanel title="Fila de avisos" description={`${filter.label}${channel ? ` · ${CHANNELS.find((item) => item.key === channel)?.label}` : ""} · ${error ? "total indisponível" : `${itemCount} registro(s)`}`}>
-        <nav className="a2-reminders-tabs" aria-label="Situação dos envios">{FILTERS.map((item) => <Link key={item.key} href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}{item.status && <span>{countsUnavailable ? "—" : countOf(item.status)}</span>}</Link>)}</nav>
+      <AdminPanel title="Fila de avisos" description={`${filter.label}${channel ? ` · ${CHANNELS.find((item) => item.key === channel)?.label}` : ""} · ${error ? "total indisponível" : `${itemCount} registro(s)`}`} className="card">
+        <nav className="tabs" aria-label="Situação dos envios">{FILTERS.map((item) => <Link className={`tab${item.key === filter.key ? " active" : ""}`} key={item.key} href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}{item.status && <span className="t-count">{countsUnavailable ? "—" : countOf(item.status)}</span>}</Link>)}</nav>
         <form action="/operador/cobrancas/lembretes" method="get" className="a2-reminders-filters">
           <input type="hidden" name="filtro" value={filter.key} />
           <label className="a2-field"><span>Cliente, protocolo ou loja</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Buscar avisos" /></label>

@@ -8,7 +8,7 @@ import { operatorMonthRange } from "@/lib/operator-modules";
 import { isPreviewMode } from "@/lib/preview/client";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { TreasuryHorizonPanel } from "./treasury-horizons";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 import "./operator-treasury.css";
 
 type Treasury = { received_cents: number; net_cents: number; receipt_fees_cents: number; transfer_fees_cents: number; fees_cents: number; committed_payouts_cents: number; pending_operations: number; pending_transfers: number; charges_cents: number; expenses_planned_cents: number };
@@ -39,7 +39,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const line = months.map((entry, index) => `${index ? "L" : "M"}${point(index, entry.cents)}`).join(" ");
   const stores = ((byStore ?? []) as StoreResult[]).sort((a, b) => Number(b.received_cents) - Number(a.received_cents)).slice(0, 8);
 
-  return <AdminScreen>
+  return <><div className="screen-head"><div className="titles"><div className="eyebrow">Financeiro</div><h1>Tesouraria</h1><p className="lede">Entradas, saídas e compromissos atuais da CredCompras.</p></div><div className="head-actions"><Link className="btn" href="/operador/financeiro">Financeiro</Link><Link className="btn btn-primary" href="/operador/repasses">Antecipações</Link></div></div>
     <div className="otreas-page">
       <AdminHeading eyebrow="Financeiro" title="Tesouraria" description="O caixa da CredCompras no mês: o que entrou dos clientes, o que saiu para as lojas e em tarifas, e o que ainda vai entrar ou sair."
         actions={<nav className="otreas-month-nav" aria-label="Navegar por mês"><Link className="a2-button is-secondary" href={`/operador/tesouraria?mes=${shiftMonth(month, -1)}`} aria-label="Mês anterior"><ChevronLeft size={16} /></Link><form method="get"><label className="screen-reader-only" htmlFor="treasury-month">Mês</label><input id="treasury-month" type="month" name="mes" defaultValue={month} required /><button className="a2-button is-primary" type="submit">Ver mês</button></form><Link className="a2-button is-secondary" href={`/operador/tesouraria?mes=${shiftMonth(month, 1)}`} aria-label="Próximo mês"><ChevronRight size={16} /></Link></nav>} />
@@ -102,5 +102,5 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
 
       <AdminPanel title="Acessos rápidos" className="otreas-shortcuts"><nav><Link href={`/operador/fechamento?mes=${month}`}>Fechamento mensal</Link><Link href={`/operador/custos?mes=${month}`}>Custos operacionais</Link><Link href="/operador/cobranca-hoje">Cobrança de hoje</Link></nav></AdminPanel>
     </div>
-  </AdminScreen>;
+  </>;
 }

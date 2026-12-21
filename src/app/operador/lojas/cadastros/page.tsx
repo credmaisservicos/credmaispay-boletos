@@ -1,9 +1,10 @@
 import { Link2 } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { ErrorNote } from "@/components/ui";
 import { positivePage } from "@/components/list-pagination";
-import { AdminBadge, AdminEmpty, AdminHeading, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { selectAllPages } from "@/lib/queries/batch";
 import { canInviteStoreBranch, operatorStoreHref, storeDirectoryQuery } from "@/lib/operator/store-directory.mjs";
@@ -12,6 +13,8 @@ import { formatDateTime } from "@/lib/ui/labels";
 import { SIGNUP_CHECKS as CHECKS, SIGNUP_COLUMNS, SIGNUP_STATUS, originLabel, type SignupRequest } from "./signup-data";
 import { OperatorSignupInvite } from "./operator-signup-invite";
 import "./operator-store-signups.css";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
 
 type Invite = { id: string; label: string | null; target_email: string | null; segment: string | null; parent_store_id: string | null; commission_rate_bps: number | null; monthly_fee_cents: number | null; setup_fee_cents: number | null; created_at: string; expires_at: string };
 type StoreOption = { id: string; name: string };
@@ -86,9 +89,10 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
     <span className="cd-checks">{CHECKS.map(([label, test]) => <em key={label} className={test(request.data) ? "is-done" : undefined}>{label}</em>)}</span>
     <span className="cd-go">Analisar cadastro</span>
   </Link></li>; };
+  const signupRows = pending.map((request) => { const done = CHECKS.filter(([, test]) => test(request.data)).length; return <tr key={request.id}><td><Link href={`/operador/lojas/cadastros/${request.id}`}><div className="cell-main">{String(request.data.name ?? "Loja")}</div><div className="cell-sub">{originLabel(request)}{request.data.city ? ` · ${String(request.data.city)}` : ""}</div></Link></td><td>{formatDateTime(request.submitted_at)}<div className="cell-sub">{waitText(request)}</div></td><td><span className={`badge ${done === CHECKS.length ? "b-green" : "b-orange"}`}>{done}/{CHECKS.length} conferidos</span></td><td><div className="row-actions"><Link className="btn btn-sm btn-primary" href={`/operador/lojas/cadastros/${request.id}`}>Analisar</Link><Link className="btn btn-sm" href={`/operador/lojas/cadastros/${request.id}#decisao`}>Decisão</Link></div></td></tr>; });
 
   return <AdminScreen><div className="oss-page">
-    <AdminHeading eyebrow="Lojas · análise e convites" title={matrixRequested ? "Convidar filial" : "Cadastros de lojas"} description="Revise cadastros, links de convite e vínculos entre lojas." actions={matrixRequested
+    <RedeHead eyebrow="Lojas · análise e convites" title={matrixRequested ? "Convidar filial" : "Cadastros de lojas"} description="Revise cadastros, links de convite e vínculos entre lojas." actions={matrixRequested
       ? <Link className="a2-button is-secondary" href={requestedMatrix ? operatorStoreHref(requestedMatrix.id, { voltar: backToList }) : "/operador/lojas"}>Voltar às lojas</Link>
       : <Link className="a2-button is-primary" href="/operador/lojas/cadastros?ver=links#novo-link"><Link2 size={15} aria-hidden="true" /> Gerar link</Link>} />
     {params.erro && <ErrorNote>{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}{params.motivo ? ` Motivo: ${params.motivo}.` : ""}</ErrorNote>}
@@ -109,15 +113,8 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
       </nav>
     </section>}
 
-    {view === "pendentes" && <AdminPanel title="Fila de análise" description="Cadastros aguardando revisão, do mais antigo ao mais recente.">
-      {error && <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>}
-      {!error && pending.length === 0 && page > 1 && <div className="oss-panel"><p className="oss-muted">Nenhum cadastro nesta página. <Link className="row-subtle-link" href="/operador/lojas/cadastros">Voltar à primeira página</Link></p></div>}
-      {!error && (pending.length > 0 || page === 1) && <div className="oss-cols cd-lanes om-stagger">{lanes.map((lane) => <div key={lane.key} className={`oss-col cd-lane is-${lane.key}`}>
-        <header><h2>{lane.title}</h2><AdminBadge tone={lane.key === "atraso" ? "danger" : lane.key === "ontem" ? "warning" : "info"}>{lane.rows.length}</AdminBadge></header>
-        {lane.rows.length === 0 ? <AdminEmpty title={lane.hint} description="Nenhum cadastro neste grupo." /> : <ul className="oss-list">{lane.rows.map(card)}</ul>}
-      </div>)}</div>}
+    {view === "pendentes" && <section className="card"><div className="toolbar"><div style={{ flex: 1 }}><h2 className="section-title">Fila de análise</h2><div className="section-sub">Cadastros aguardando revisão, do mais antigo ao mais recente.</div></div><span className="badge b-orange">{pendingCount ?? 0} aguardando</span></div>{error ? <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote> : pending.length === 0 ? <div className="empty"><h3>Nenhum cadastro esperando</h3><p>Quando uma loja enviar o cadastro, ele aparece aqui.</p></div> : <div className="table-wrap"><table className="tbl"><thead><tr><th>Loja</th><th>Pedido</th><th>Documentos</th><th className="r">Ação</th></tr></thead><tbody>{signupRows}</tbody></table></div>}<AdminPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}`} label="Páginas de cadastros pendentes" /></section>}
       {!error && <AdminPagination page={page} count={pendingCount ?? 0} pageSize={pageSize} href={(n) => `/operador/lojas/cadastros?pagina=${n}`} label="Páginas de cadastros pendentes" />}
-    </AdminPanel>}
 
     {matrixRequested && !matrix && <ErrorNote>A matriz precisa ser uma ótica ativa com chave Pix de recebimento cadastrada. Volte à ficha e confira a situação e a conta de recebimento.</ErrorNote>}
     {showInvites && (!matrixRequested || matrix) && <div id="novo-link" className="cd-links scroll-mt-24">

@@ -44,6 +44,7 @@ test("each native table declares an enclosing scroll wrapper rather than relying
   const root = fileURLToPath(new URL("../src", import.meta.url));
   const missing = [];
   const overviewCss = readFileSync(new URL("../src/app/loja/chronicle-overview.css", import.meta.url), "utf8");
+  assert.match(readFileSync(new URL("../src/styles/op-proto.css", import.meta.url), "utf8"), /.op-proto .table-wrap{overflow:auto/);
   assert.match(overviewCss, /\.overview-table-scroll\s*\{[^}]*overflow-x:\s*auto/);
   for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || !file.name.endsWith(".tsx")) continue;
@@ -59,8 +60,10 @@ test("each native table declares an enclosing scroll wrapper rather than relying
         const attributes = wrapper?.attributes.getText() ?? "";
         const isSharedAdminTable = wrapper?.tagName.getText() === "AdminTable";
         const isAdminTableFrame = attributes.includes('className="a2-table-frame"');
+        // Operator panel (prototype v2): .table-wrap is the table's own scroll container (overflow:auto in op-proto.css).
+        const isPrototypeTableWrap = /className=(?:"|{`)table-wrap[s"`]/.test(attributes);
         const isOverviewScroll = path === join(root, "app/loja/page.tsx") && /className="overview-table-scroll" role="region" tabIndex=\{0\}/.test(attributes);
-        if (wrapper?.tagName.getText() !== "TableScroll" && !attributes.includes("overflow-x-auto") && !isOverviewScroll && !isSharedAdminTable && !isAdminTableFrame) {
+        if (wrapper?.tagName.getText() !== "TableScroll" && !attributes.includes("overflow-x-auto") && !isOverviewScroll && !isSharedAdminTable && !isAdminTableFrame && !isPrototypeTableWrap) {
           missing.push(`${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
         }
       }

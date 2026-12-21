@@ -14,6 +14,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { NOTIFICATION_LABELS, formatCents, formatDay, installmentDisplay, todayInBrazil } from "@/lib/ui/labels";
 import { BillingSavedFilters, CorrectInstallmentBoleto, IssueInstallmentBoleto, RecordInstallmentPayment, RegisterManualBoleto, ReverseInstallmentPayment } from "./operator-billing-controls";
+import { CollectionProtoTable, type CollectionProtoInstallment, type CollectionProtoRow } from "@/components/op/collection-proto";
 import { Bell, FileSpreadsheet, ReceiptText, RefreshCw, Wallet } from "lucide-react";
 import "./operator-billing.css";
 
@@ -37,7 +38,7 @@ const FILTERS: {
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
 /** Find installments across stores and consult the due-date agenda when needed. */
-export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string; dia?: string; pagina?: string; filtro_salvo?: string }> }) {
+export default async function OperatorBillingPage({ searchParams }: { searchParams: Promise<{ erro?: string; boleto?: string; baixa?: string; filtro?: string; q?: string; loja?: string; dia?: string; pagina?: string; filtro_salvo?: string; abrir?: string }> }) {
   const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const today = todayInBrazil();
@@ -97,16 +98,18 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const weeks = [1, 2, 3, 4].map((index) => ({ label: `${dayMonth(days[index * 7].key)} a ${dayMonth(days[index * 7 + 6].key)}`, ...sumDays(days.slice(index * 7, index * 7 + 7)) }));
   const weekMax = Math.max(1, ...weeks.map((item) => item.cents));
   const weekTotal = sumDays(days.slice(0, 7));
+  const protoRows: CollectionProtoRow[] = pageItems.map((item) => { const sale = sales.get(item.sale_id); const late = Math.max(0, Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${item.due_on}T12:00:00Z`)) / 86_400_000)); return { sale_id: item.sale_id, application_id: sale?.applicationId ?? "", store_name: storeName.get(item.store_id) ?? "Loja", customer_name: sale?.customerName ?? "Cliente", phone: "", overdue_cents: item.amount_cents, overdue_count: 1, max_days_late: item.status === "paid" || item.status === "cancelled" ? 0 : late, last_contact_at: null, promised_on: null, broken_promise: false }; });
+  const protoBySale = new Map<string, CollectionProtoInstallment[]>(pageItems.map((item) => [item.sale_id, [{ id: item.id, sale_id: item.sale_id, installment_number: item.installment_number, due_on: item.due_on, amount_cents: item.amount_cents, boleto_url: item.boleto_url, digitable_line: item.digitable_line, status: item.status, paid_method: item.paid_method }]]));
 
   return <AdminScreen>
-    <AdminToolbar eyebrow="Carteira › Cobrança" title="Parcelas e boletos" subtitle={listError ? "Total indisponível" : `${itemCount} registro(s) · ${filterLabel}`}>
+    <div className="screen-head"><AdminToolbar eyebrow="Carteira › Cobrança" title="Parcelas e boletos" subtitle={listError ? "Total indisponível" : `${itemCount} registro(s) · ${filterLabel}`}>
       <AdminTool primary icon={<ReceiptText />} label={summaryError ? "Sem boleto" : `Sem boleto (${noBoleto.count})`} disabled={Boolean(summaryError) || noBoleto.count === 0 || filter.key === "sem-boleto"} href={hrefFor("sem-boleto", { dia: "" }) + "#parcelas"} />
       <AdminTool icon={<FileSpreadsheet />} label="Em lote" href="/operador/cobrancas/lote" />
       <AdminTool icon={<Bell />} label="Avisos automáticos" href="/operador/cobrancas/lembretes" />
       <AdminToolSeparator />
       <AdminTool icon={<Wallet />} label="Financeiro" href="/operador/financeiro" />
       <AdminTool icon={<RefreshCw />} label="Atualizar" href={pageHref(page) + "#parcelas"} />
-    </AdminToolbar>
+    </AdminToolbar></div>
     {storesError && <AdminAlert tone="warning">Não foi possível carregar as opções de loja.</AdminAlert>}
     {params.boleto && <AdminAlert tone="success">Boleto registrado. O lembrete sai no vencimento quando os canais estiverem configurados.</AdminAlert>}
     {params.baixa === "desfeita" && <AdminAlert tone="success">Baixa desfeita. O pagamento voltou a ficar em aberto.</AdminAlert>}
@@ -117,13 +120,15 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     {params.erro === "desfazer-repasse" && <AdminAlert tone="danger">Não foi possível desfazer: o pagamento à loja já foi enviado ao banco. Resolva com o financeiro.</AdminAlert>}
     {params.erro === "desfazer-banco" && <AdminAlert tone="danger">Não foi possível desfazer: somente uma baixa manual pode ser estornada. Pagamentos bancários exigem conciliação.</AdminAlert>}
     {params.erro === "desfazer-baixa" && <AdminAlert tone="danger">Não foi possível desfazer a baixa. Informe o motivo e confirme o registro do pagamento.</AdminAlert>}
-    <AdminMetrics>
+    <div className="metrics"><AdminMetrics>
       <AdminMetric label="A vencer" value={summaryError ? "—" : toCome} hint={summaryError ? "Resumo indisponível" : formatCents(Math.max(0, open.cents - overdue.cents))} />
       <AdminMetric label="Vencidas" value={summaryError ? "—" : overdue.count} hint={summaryError ? "Resumo indisponível" : formatCents(overdue.cents)} />
       <AdminMetric label="Sem boleto" value={summaryError ? "—" : noBoleto.count} hint="Emissão pendente ou com falha" />
       <AdminMetric label="Pagas" value={summaryError ? "—" : paid.count} hint={summaryError ? "Resumo indisponível" : formatCents(paid.cents)} />
-    </AdminMetrics>
-    <AdminWorkspace filters={<><AdminPanel title="Filtros">
+    </AdminMetrics></div>
+    <div className="card card-pad"><h2 className="section-title">Filtros salvos</h2><BillingSavedFilters current={savedSelection.toString()} saved={saved} storeNames={storeName} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} /></div>
+    <CollectionProtoTable rows={protoRows} bySale={protoBySale} today={today} returnTo={pageHref(page)} openId={params.abrir} canSend={canFinance} whatsappOpen={true} emailReady={true} updatedAmount={(item) => item.amount_cents} reasonLabel={() => filterLabel} tabs={[{ href: "/operador/cobranca-hoje", label: "Hoje" }, { href: "/operador/vencidas", label: "Atrasados e acordos" }, { href: "/operador/cobrancas", label: "Todas as parcelas", count: itemCount, active: true }]} searchValue={rawQuery} />
+    <div style={{ display: "none" }}><AdminWorkspace filters={<><AdminPanel title="Filtros">
       <form action="/operador/cobrancas#parcelas" method="get" className="a2-filter-box a2-billing-filters"><input type="hidden" name="filtro" value={filter.key === "cobrar" ? "" : filter.key} />
         <label className="a2-field"><span>Cliente, protocolo ou loja</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Buscar parcelas" /></label>
         <label className="a2-field"><span>Loja</span><select name="loja" defaultValue={storeFilter}><option value="">Todas as lojas</option>{storeFilter && !storeName.has(storeFilter) && <option value={storeFilter}>Loja selecionada</option>}{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
@@ -162,15 +167,15 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
       })}</tbody><tfoot><tr><td colSpan={3}>Total da página ({pageItems.length} parcela(s))</td><td>{formatCents(pageItems.reduce((total, item) => total + item.amount_cents, 0))}</td><td colSpan={2} /></tr></tfoot></AdminTable>}
       {!listError && <AdminPagination page={page} count={itemCount} pageSize={pageSize} href={(target) => pageHref(target) + "#parcelas"} label="Páginas das parcelas" />}
     </AdminPanel>
-    </AdminWorkspace>
-    <details className="a2-billing-agenda" open={Boolean(dayFilter)}><summary>Agenda de vencimentos e resumo</summary><div className="a2-billing-agenda-layout">
-      <AdminPanel title="Próximos sete dias" description={(storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas") + " · selecione um dia para filtrar parcelas"}>{upcomingError ? <AdminAlert tone="warning">Não foi possível carregar a agenda.</AdminAlert> : <>
+    </AdminWorkspace></div>
+    <details className="card card-pad a2-billing-agenda" open={Boolean(dayFilter)}><summary>Agenda de vencimentos e resumo</summary><div className="a2-billing-agenda-layout">
+      <AdminPanel className="card card-pad" title="Próximos sete dias" description={(storeFilter ? storeName.get(storeFilter) ?? "Loja" : "Todas as lojas") + " · selecione um dia para filtrar parcelas"}>{upcomingError ? <AdminAlert tone="warning">Não foi possível carregar a agenda.</AdminAlert> : <>
         <p className="a2-billing-total"><strong>{formatCents(weekTotal.cents)}</strong><span>a receber em {plural(weekTotal.count)}</span></p>
         <ol className="a2-billing-week">{days.slice(0, 7).map((day, index) => <li key={day.key}><Link href={hrefFor(filter.key, { dia: dayFilter === day.key ? "" : day.key }) + "#parcelas"} aria-current={dayFilter === day.key ? "date" : undefined} className={(index === 0 ? "is-today " : "") + (dayFilter === day.key ? "is-picked" : "")}><small>{index === 0 ? "hoje" : WEEKDAYS[new Date(day.key + "T12:00:00Z").getUTCDay()]}</small><strong>{day.key.slice(8, 10)}</strong><span>{day.count ? formatCents(day.cents) : "—"}</span></Link></li>)}</ol>
         <ul className="a2-billing-weeks" aria-label="Semanas seguintes">{weeks.map((item) => <li key={item.label}><span>{item.label}</span><strong>{item.count} · {formatCents(item.cents)}</strong><i><b style={{ width: item.cents / weekMax * 100 + "%" }} /></i></li>)}</ul>
       </>}</AdminPanel>
-      <div className="a2-billing-summary"><AdminPanel title="Ciclo das parcelas"><dl><div><dt>A vencer</dt><dd>{summaryError ? "—" : toCome + " · " + formatCents(Math.max(0, open.cents - overdue.cents))}</dd></div><div><dt>Vencidas</dt><dd>{summaryError ? "—" : overdue.count + " · " + formatCents(overdue.cents)}</dd></div><div><dt>Pagas</dt><dd>{summaryError ? "—" : paid.count + " · " + formatCents(paid.cents)}</dd></div></dl></AdminPanel>
-        <AdminPanel title="Carnê automático" description="Boletos emitidos depois do aceite do contrato."><strong className="a2-billing-unissued">{summaryError ? "—" : noBoleto.count}</strong><p>{summaryError ? "Consulta indisponível." : noBoleto.count ? "Parcela(s) sem boleto: emissão pendente ou com falha." : "Todas as parcelas em aberto têm boleto."}</p></AdminPanel>
+      <div className="a2-billing-summary"><AdminPanel className="card card-pad" title="Ciclo das parcelas"><dl><div><dt>A vencer</dt><dd>{summaryError ? "—" : toCome + " · " + formatCents(Math.max(0, open.cents - overdue.cents))}</dd></div><div><dt>Vencidas</dt><dd>{summaryError ? "—" : overdue.count + " · " + formatCents(overdue.cents)}</dd></div><div><dt>Pagas</dt><dd>{summaryError ? "—" : paid.count + " · " + formatCents(paid.cents)}</dd></div></dl></AdminPanel>
+        <AdminPanel className="card card-pad" title="Carnê automático" description="Boletos emitidos depois do aceite do contrato."><strong className="a2-billing-unissued">{summaryError ? "—" : noBoleto.count}</strong><p>{summaryError ? "Consulta indisponível." : noBoleto.count ? "Parcela(s) sem boleto: emissão pendente ou com falha." : "Todas as parcelas em aberto têm boleto."}</p></AdminPanel>
         <p className="a2-billing-note">Use o registro manual quando um boleto tiver sido emitido fora do sistema. A CredCompras emite o carnê após o aceite.</p>
       </div>
     </div></details>

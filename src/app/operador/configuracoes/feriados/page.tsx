@@ -2,13 +2,14 @@ import { addHoliday, removeHoliday } from "@/app/actions/wave2";
 import { editHoliday } from "@/app/actions/admin-management";
 import { AdminSettingsForm } from "@/components/operator/admin-settings";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
-import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { AdminManagementHistory } from "@/components/operator/admin-holiday-history";
 import { AdminConfirmFormButton } from "@/components/operator/admin-settings-history-controls";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { shortChangeDate } from "@/lib/operator/settings-history";
+import { SettingsScreenHead } from "@/components/op/settings-proto";
 
 export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string }> }) {
   const { client, membership, user } = await requireOperator();
@@ -24,14 +25,14 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const holidays = data ?? [];
   const future = holidays.filter((row) => row.day >= todayInBrazil());
   return <AdminScreen>
-    <AdminHeading eyebrow="Configurações" title="Feriados" description="Avise as lojas quando o primeiro vencimento cair em feriado ou fim de semana. Cadastre datas nacionais e municipais." actions={last ? <AdminBadge>Atualizado {shortChangeDate(last.created_at)}</AdminBadge> : undefined} />
+    <SettingsScreenHead eyebrow="Configurações" title="Feriados" description="Dias em que vencimentos e envios automáticos são empurrados para o próximo dia útil." actions={last ? <AdminBadge>Atualizado {shortChangeDate(last.created_at)}</AdminBadge> : undefined} />
     {params.salvo && <AdminAlert tone="success">Feriados atualizados.</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">Não foi possível salvar. Confira a data e o nome.</AdminAlert>}
     {!canEdit && <AdminAlert tone="info">Somente administradores podem incluir, editar ou remover feriados.</AdminAlert>}
-    {canEdit && <AdminPanel title="Adicionar feriado" description="Inclua feriados municipais das cidades atendidas pelas lojas.">
+    {canEdit && <AdminPanel className="card" title="Adicionar feriado" description="Inclua feriados municipais das cidades atendidas pelas lojas.">
       <AdminSettingsForm formKey="add-holiday" action={addHoliday} className="a2-form a2-holiday-form"><label className="a2-field">Data<input name="day" type="date" required /></label><label className="a2-field">Nome<input name="name" required minLength={2} maxLength={80} placeholder="Ex.: aniversário da cidade" /></label><AdminSubmit>Adicionar feriado</AdminSubmit></AdminSettingsForm>
     </AdminPanel>}
-    <AdminPanel title="Próximas datas" description={`${future.length} feriado(s) futuro(s) cadastrado(s). Datas passadas permanecem visíveis por 30 dias.`}>
+    <AdminPanel className="card" title="Próximas datas" description={`${future.length} feriado(s) futuro(s) cadastrado(s). Datas passadas permanecem visíveis por 30 dias.`}>
       {!holidays.length ? <p className="a2-empty">Nenhum feriado cadastrado neste período. Adicione os feriados relevantes para as cidades das lojas.</p> : <AdminTable label="Feriados cadastrados"><thead><tr><th>Data</th><th>Dia da semana</th><th>Nome</th><th>Gerenciar</th></tr></thead><tbody>{holidays.map((row) => { const weekday = new Date(`${row.day}T12:00:00Z`).getUTCDay(); return <tr key={row.day}><td>{formatDay(row.day)}</td><td>{days[weekday]}{weekday === 0 || weekday === 6 ? <AdminBadge tone="warning">Fim de semana</AdminBadge> : null}</td><td>{row.name}</td><td>{canEdit ? <div className="a2-holiday-actions">
         <details><summary className="a2-button is-secondary">Editar</summary><AdminSettingsForm formKey={`edit-holiday-${row.day}`} action={editHoliday} className="a2-holiday-edit"><input type="hidden" name="original_day" value={row.day} /><label className="a2-field">Data<input name="day" type="date" defaultValue={row.day} required /></label><label className="a2-field">Nome<input name="name" defaultValue={row.name} required minLength={2} maxLength={80} /></label><AdminSubmit>Salvar</AdminSubmit></AdminSettingsForm></details>
         <form action={removeHoliday}><input type="hidden" name="day" value={row.day} /><label className="a2-holiday-confirm"><input type="checkbox" required /> Confirmo</label><AdminConfirmFormButton confirmation={`Remover o feriado ${row.name} em ${formatDay(row.day)}? A loja deixará de receber o aviso.`}>Remover</AdminConfirmFormButton></form>

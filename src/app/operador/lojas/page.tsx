@@ -1,10 +1,11 @@
 import { queryText } from "@/lib/ui/search-params.mjs";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowRight, MessageCircle, Phone, Store } from "lucide-react";
 import { z } from "zod";
 import { ErrorNote } from "@/components/ui";
 import { positivePage } from "@/components/list-pagination";
-import { AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminBadge, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
 import { selectAllPages } from "@/lib/queries/batch";
 import { registrationMissing, STORE_SEGMENTS, type StoreRegistrationRow } from "@/lib/store/registration";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
@@ -16,6 +17,10 @@ import { groupStoreDirectory, normalizeStoreDirectorySearch, operatorStoreHref, 
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import "./operator-store-directory.css";
+
+const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
+const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
+const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => <article className={`metric${tone ? ` ${tone}` : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 type DirectoryStore = Partial<StoreRegistrationRow> & {
   id: string; name: string; created_at: string; active: boolean; payout_method: string | null; parent_store_id: string | null;
@@ -158,54 +163,46 @@ export default async function OperatorStoresPage({ searchParams }: { searchParam
     </div>;
   };
 
+  const renderStoreTableRow = (store: StoreRow) => {
+    const { p, alerts, level } = info.get(store.id)!;
+    const blocked = metrics.get(store.id)?.blocked === true;
+    const unavailable = performanceError || unknownBillingIds.has(store.id);
+    const firstAlert = alerts.find((alert) => !["blocked", "inactive", "billing_unknown"].includes(alert.key));
+    return <tr key={store.id} className={selected?.id === store.id ? "row-selected" : undefined}>
+      <td><Link href={operatorStoreHref(store.id, { voltar: returnQuery })}><div className="cell-main">{store.name}</div><div className="cell-sub">{[locationOf(store), store.parent_store_id ? "Filial" : "Matriz"].filter(Boolean).join(" · ")}</div></Link></td>
+      <td className="r"><strong>{performanceError ? "—" : formatCents(p.sold)}</strong><div className="cell-sub">{performanceError ? "indisponível" : "vendas em 30 dias"}</div></td>
+      <td className="r"><strong className={alerts.some((alert) => alert.key.startsWith("overdue")) ? "text-red" : undefined}>{performanceError ? "—" : formatCents(p.overdue)}</strong><div className="cell-sub">{firstAlert?.label ?? "sem alerta"}</div></td>
+      <td><span className={`cell-sub ${level === "critical" ? "text-red" : level === "attention" ? "text-orange" : ""}`}>{level === "critical" ? "Atenção" : level === "attention" ? "Revisar" : "Em dia"}</span></td>
+      <td>{unavailable ? <span className="badge b-orange">Financeiro indisponível</span> : !store.active ? <span className="badge b-red">Inativa</span> : blocked ? <span className="badge b-red">Bloqueada por atraso na adesão</span> : <span className="badge b-green">Ativa</span>}</td>
+      <td><div className="row-actions"><Link className="btn btn-sm btn-primary" href={operatorStoreHref(store.id, { voltar: returnQuery })}>Ver ficha</Link><Link className="btn btn-sm" href={operatorStoreRegistrationHref(store.id, returnQuery)}>Cadastro</Link></div></td>
+    </tr>;
+  };
+
   return <AdminScreen><div className="ossd-page">
-    <AdminHeading eyebrow="Rede CredCompras" title="Lojas" description="Encontre uma unidade, confira pendências e acesse a ficha." actions={<div className="ossd-heading-actions">{canReviewSignups && <><Link className="a2-button is-secondary" href="/operador/exportar-lojas">Exportar CSV</Link><Link className="a2-button is-secondary" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link</Link><Link className="a2-button is-primary" href="/operador/lojas/nova"><Store size={15} aria-hidden="true" /> Cadastrar loja</Link></>}</div>} />
+    <RedeHead eyebrow="Rede CredCompras" title="Lojas" description="Encontre uma unidade, confira pendências e acesse a ficha." actions={<div className="head-actions">{canReviewSignups && <><Link className="btn" href="/operador/exportar-lojas">Exportar CSV</Link><Link className="btn" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link</Link><Link className="btn btn-primary" href="/operador/lojas/nova"><Store size={15} aria-hidden="true" /> Cadastrar loja</Link></>}</div>} />
     {params.erro && <div className="form-error" role="alert">{Object.hasOwn(ERRORS, params.erro) ? ERRORS[params.erro] : "Não foi possível concluir a ação."}</div>}
     {performanceError && <ErrorNote retry>Não foi possível carregar todos os indicadores da rede. Atualize a página para recuperar os filtros e indicadores financeiros.</ErrorNote>}
 
-    <AdminMetrics>
-      <AdminMetric label="Lojas ativas" value={error ? "—" : activeCount} hint={`${stores.length} unidades cadastradas`} />
-      <AdminMetric label="Precisam de atenção" value={performanceError ? "—" : attentionCount} hint="Pendências operacionais ou financeiras" />
-      {canReviewSignups && <AdminMetric label="Cadastros pendentes" value={<Link href="/operador/lojas/cadastros#pendentes">{signups.error || typeof signups.count !== "number" ? "Abrir fila" : signups.count}</Link>} hint="Acessar fila de análise" />}
-    </AdminMetrics>
+    <RedeMetrics>
+      <RedeMetric label="Lojas ativas" value={error ? "—" : activeCount} note={`${stores.length} unidades cadastradas`} />
+      <RedeMetric label="Precisam de atenção" value={performanceError ? "—" : attentionCount} note="Pendências operacionais ou financeiras" tone={attentionCount ? "attn" : undefined} />
+      {canReviewSignups && <RedeMetric label="Cadastros pendentes" value={<Link href="/operador/lojas/cadastros#pendentes">{signups.error || typeof signups.count !== "number" ? "Abrir fila" : signups.count}</Link>} note="Acessar fila de análise" />}
+    </RedeMetrics>
 
-    <div className="lj-main">
-      <section className="lj-list" aria-labelledby="lj-list-title">
-        <div className="lj-list-heading">
-          <h2 id="lj-list-title">Lojas cadastradas</h2>
-          <div className="lj-list-meta">
-            {!error && <span className="lj-meta">{visible.length} {visible.length === 1 ? "loja" : "lojas"}</span>}
-            {(activeFilter || rawQuery) && <Link className="lj-clear" href="/operador/lojas" aria-label="Limpar busca e filtros">Limpar</Link>}
-          </div>
-        </div>
-        <form action="/operador/lojas" method="get" className="ossd-toolbar">
-          <label className="ossd-search"><span className="sr-only">Buscar lojas</span><input name="q" defaultValue={rawQuery} maxLength={100} placeholder="Nome, cidade ou endereço" /></label>
-          <label><span className="sr-only">Situação</span><select name="filtro" defaultValue={filter.key}>{filters.map(item => <option key={item.key} value={item.key}>{STORE_FILTER_LABELS[item.key]}</option>)}</select></label>
-          <label><span className="sr-only">Ordenação</span><select name="ordem" defaultValue={order}>{Object.entries(STORE_DIRECTORY_ORDER).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <button className="a2-button is-primary" type="submit">Aplicar</button>
-          {returnQuery && <Link className="a2-button is-secondary" href="/operador/lojas">Limpar</Link>}
-        </form>
-        <nav className="ossd-filter-links" aria-label="Filtrar por situação">{filters.map(item => { const query = new URLSearchParams([...listQuery].filter(([key]) => key !== "filtro" && key !== "pagina")); if (item.key !== "todas") query.set("filtro", item.key); return <Link key={item.key} aria-current={item.key === filter.key ? "page" : undefined} href={storeDirectoryHref(query.toString())}>{STORE_FILTER_LABELS[item.key]} <span>{searched.filter(item.test).length}</span></Link>; })}</nav>
+    <div className="grid-main-side">
+      <section className="card" aria-labelledby="lj-list-title">
+        <div className="toolbar"><h2 id="lj-list-title" className="section-title">Lojas cadastradas</h2><span className="small muted">{visible.length} {visible.length === 1 ? "loja" : "lojas"}</span></div>
+        <form action="/operador/lojas" method="get" className="toolbar"><label className="search-box"><span className="sr-only">Buscar lojas</span><input className="input" name="q" defaultValue={rawQuery} maxLength={100} placeholder="Nome, cidade ou endereço" /></label><label><span className="sr-only">Situação</span><select className="select" name="filtro" defaultValue={filter.key}>{filters.map(item => <option key={item.key} value={item.key}>{STORE_FILTER_LABELS[item.key]}</option>)}</select></label><label><span className="sr-only">Ordenação</span><select className="select" name="ordem" defaultValue={order}>{Object.entries(STORE_DIRECTORY_ORDER).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><button className="btn btn-primary" type="submit">Aplicar</button>{returnQuery && <Link className="btn" href="/operador/lojas">Limpar</Link>}</form>
+        <nav className="tabs" aria-label="Filtrar por situação">{filters.map(item => { const query = new URLSearchParams([...listQuery].filter(([key]) => key !== "filtro" && key !== "pagina")); if (item.key !== "todas") query.set("filtro", item.key); return <Link className={`tab${item.key === filter.key ? " active" : ""}`} key={item.key} href={storeDirectoryHref(query.toString())}>{STORE_FILTER_LABELS[item.key]} <span className="t-count">{searched.filter(item.test).length}</span></Link>; })}</nav>
         <OperatorListSavedFilters scope="lojas" current={savedSelection.toString()} saved={saved} searching={Boolean(rawQuery)} feedback={params.filtro_salvo} />
-        {error && <p className="panel-error">Não foi possível carregar as lojas.</p>}
-        {!error && stores?.length === 0 && <div className="lj-empty"><p>Nenhuma loja ainda. Cadastre a primeira ou envie um link para a loja preencher os próprios dados.</p>{canReviewSignups && <div className="ossd-empty-actions"><Link className="a2-button is-primary" href="/operador/lojas/nova">Cadastrar loja</Link><Link className="a2-button is-secondary" href="/operador/lojas/cadastros?ver=links#novo-link">Gerar link de cadastro</Link></div>}</div>}
-        {!error && Boolean(stores?.length) && visible.length === 0 && <div className="lj-empty"><p>{rawQuery ? `Nenhuma loja encontrada para “${rawQuery}”.` : "Nenhuma loja neste filtro."}</p></div>}
-        <ul className="lj-rows">
-          {!error && pageGroups.map(({ root, rootMatches, branchCount, branches }) => {
-            const count = branches.length === branchCount ? String(branchCount) : `${branches.length} de ${branchCount}`;
-            const label = branchCount ? `Matriz · ${count} ${branchCount === 1 ? "filial" : "filiais"}` : root.parent_store_id ? "Filial" : undefined;
-            return <li key={root.id} className={branches.length ? "lj-group" : undefined}>
-              {renderStoreRow(root, label, !rootMatches)}
-              {branches.length > 0 && <ul className="lj-branches" aria-label={`Filiais de ${root.name}`}>
-                {branches.map(branch => <li key={branch.id}>{renderStoreRow(branch, "Filial")}</li>)}
-              </ul>}
-            </li>;
-          })}
-        </ul>
+        {error && <div className="empty"><h3>Não foi possível carregar as lojas</h3></div>}
+        {!error && stores?.length === 0 && <div className="empty"><h3>Nenhuma loja ainda</h3><p>Cadastre a primeira ou gere um link de cadastro.</p></div>}
+        {!error && Boolean(stores?.length) && visible.length === 0 && <div className="empty"><h3>{rawQuery ? `Nenhuma loja encontrada para “${rawQuery}”.` : "Nenhuma loja neste filtro."}</h3></div>}
+        {visible.length > 0 && <div className="table-wrap"><table className="tbl"><thead><tr><th>Loja</th><th className="r">Vendas</th><th className="r">Inadimplência</th><th>Saúde</th><th>Situação</th><th className="r">Ação</th></tr></thead><tbody>{pageStores.filter((store) => !store.parent_store_id || !pageStores.some((parent) => parent.id === store.parent_store_id)).flatMap((root) => [root, ...pageStores.filter((branch) => branch.parent_store_id === root.id)]).map(renderStoreTableRow)}</tbody></table></div>}
         {!error && <AdminPagination page={page} count={visible.length} pageSize={pageSize} href={pageHref} label="Páginas de lojas" />}
       </section>
 
-      {!error && selected && <aside className="lj-side" aria-label="Prévia da loja">
+      {!error && selected && <aside className="card card-pad" aria-label="Prévia da loja">
         {(() => {
           const { p, alerts, level } = info.get(selected.id)!;
           const phone = phoneDigits(selected.responsible_phone ?? selected.whatsapp ?? selected.phone);

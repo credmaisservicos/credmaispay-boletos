@@ -1,8 +1,9 @@
 import { cpfHref, searchTerm } from "@/lib/security/document-ref.mjs";
 import { customerComparisonHref } from "@/lib/operator/customer-similarity";
 import Link from "next/link";
-import { Eye, Play, Trash2, ListOrdered, RefreshCw, FileText } from "lucide-react";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen, AdminTool, AdminToolbar, AdminToolSeparator, AdminWorkspace } from "@/components/operator/admin-ui";
+import { Trash2 } from "lucide-react";
+import { Icon } from "@/components/op/icon";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen, AdminWorkspace } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { AdminQueryForm } from "@/components/operator/admin-query-form";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
@@ -114,13 +115,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const assignOptions = <>{creditTeam.filter((member) => member.user_id !== user.id).map((member) => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id)}</option>)}</>;
   return <AdminScreen><div className="credit-queue-page">
     {canCredit && <form id="queue-claim" action={claimNextApplication} hidden>{returnField}</form>}
-    <AdminToolbar eyebrow="Originação › Crédito" title="Fila de análise" subtitle={result ? `${totalOpen} abertas · meta de ${target} min` : "Fila indisponível"}>
-      {canCredit && <AdminTool primary form="queue-claim" icon={<Play />} label="Pegar próxima" />}
-      <AdminTool icon={<ListOrdered />} label={canCredit ? "Analisar sequência" : "Consultar sequência"} disabled={(openCounts.aguardando ?? 0) === 0} href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`} />
-      <AdminToolSeparator />
-      <AdminTool icon={<FileText />} label="Solicitações" href="/operador/solicitacoes" />
-      <AdminTool icon={<RefreshCw />} label="Atualizar" href={currentHref} />
-    </AdminToolbar>
+    <div className="screen-head"><div className="titles"><h1>Fila de análise</h1><div className="lede">Solicitações de crédito esperando decisão. {result ? `${totalOpen} abertas · meta de ${target} min` : "Fila indisponível"}</div></div><div className="head-actions">
+      {canCredit && <button className="btn btn-primary" type="submit" form="queue-claim"><Icon name="play" size={15} />Pegar próxima</button>}
+      <Link className="btn" href={`/operador/analise?queue_return=${encodeURIComponent(queueReturn)}`}><Icon name="layers" size={15} />{canCredit ? "Analisar sequência" : "Consultar sequência"}</Link>
+      <Link className="btn" href="/operador/solicitacoes"><Icon name="file" size={15} />Solicitações</Link>
+      <Link className="btn btn-ghost" href={currentHref}><Icon name="refresh" size={15} />Atualizar</Link>
+    </div></div>
     {params["sem-permissao"] && <AdminAlert tone="danger">Seu papel não permite abrir aquela página. Fale com um administrador.</AdminAlert>}
     {params.meta && <AdminAlert tone="success">Meta de resposta salva.</AdminAlert>}
     {params.salvo === "1" && <AdminAlert tone="success">Filtro salvo.</AdminAlert>}
@@ -166,13 +166,13 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         </AdminPanel>
     </>}>
       <AdminPanel title="Fichas na fila" description={result ? `${result.count} resultado(s) · prioridade, espera e prazo` : "Não foi possível carregar os resultados."} className="a2-queue-results">
-        <nav className="a2-filter-tabs" aria-label="Etapa da fila">{FILTERS.map((item) => <Link key={item.key} href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}<span>{result ? counts[item.key] ?? 0 : "—"}</span></Link>)}</nav>
+        <nav className="tabs" aria-label="Etapa da fila">{FILTERS.map((item) => <Link className={`tab${item.key === filter.key ? " active" : ""}`} key={item.key} href={hrefFor(item.key)} aria-current={item.key === filter.key ? "page" : undefined}>{item.label}<span className="t-count">{result ? counts[item.key] ?? 0 : "—"}</span></Link>)}</nav>
         {storesError && <AdminAlert tone="warning">As opções de loja não carregaram.</AdminAlert>}
         {similarityError && <AdminAlert tone="warning">Os sinais de cadastros parecidos estão indisponíveis.</AdminAlert>}
         {!result && <AdminAlert tone="danger">Não foi possível carregar a fila. Atualize a página para tentar novamente.</AdminAlert>}
         {result?.count === 0 && <AdminEmpty title={totalOpen === 0 ? "Fila zerada" : "Nenhuma ficha neste filtro"} description={totalOpen === 0 ? "As próximas fichas enviadas pelas lojas aparecem aqui." : "Ajuste os filtros ou volte para todos os itens."} action={currentHref !== "/operador/fila" ? <Link href="/operador/fila">Limpar filtros</Link> : undefined} />}
         {rows.length > 0 && <>
-          {canCredit && <form className="a2-bulk-bar" id="queue-bulk" action={assignFromQueue}>{returnField}
+          {canCredit && <form className="toolbar" id="queue-bulk" action={assignFromQueue}>{returnField}
             <label htmlFor="bulk-user">Atribuir selecionadas</label><select id="bulk-user" name="user_id" defaultValue="me"><option value="me">A mim</option>{assignOptions}<option value="">Remover atribuição</option></select>
             <AdminSubmit className="is-secondary">Aplicar</AdminSubmit>
           </form>}
@@ -199,7 +199,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
               <div className="a2-queue-person"><Link href={detailHref(row.id)}><strong>{title}</strong></Link><span>{row.store_name} · {row.protocol}</span><div className="a2-badge-row">
                 {inStore && <AdminBadge tone="danger">Cliente na loja</AdminBadge>}{context?.buyer_company && <AdminBadge>Empresa</AdminBadge>}{context?.field_agent_id && <AdminBadge>Equipe de rua</AdminBadge>}
                 <AdminBadge tone={row.assigned_to === user.id ? "info" : "neutral"}>{row.assigned_to === user.id ? "Com você" : row.assigned_to ? `Com ${operatorName.get(row.assigned_to) ?? "outra pessoa"}` : "Sem responsável"}</AdminBadge>
-                {sla && <AdminBadge tone={sla.tone}>{sla.text}</AdminBadge>}{viewer && <AdminBadge><Eye size={12} /> {viewer} está vendo</AdminBadge>}
+                {sla && <AdminBadge tone={sla.tone}>{sla.text}</AdminBadge>}{viewer && <AdminBadge><Icon name="eye" size={12} /> {viewer} está vendo</AdminBadge>}
                 {priority && <AdminBadge tone="warning">Prioridade</AdminBadge>}{AI_TAG[row.recommendation ?? ""] && <AdminBadge tone="info">{AI_TAG[row.recommendation ?? ""]}</AdminBadge>}
                 {aboveStoreLimit && <AdminBadge tone="warning">Acima do limite da loja</AdminBadge>}{similarityGroup && <Link className="a2-inline-link" href={customerComparisonHref(similarityGroup, row.id)}>Cadastro parecido</Link>}
               </div></div>
