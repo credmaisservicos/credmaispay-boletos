@@ -182,24 +182,6 @@ test("a loja abre a ajuda contextual e mantém mural e metas em Mais ferramentas
   for (const path of ["ajuda", "tutorial", "treinamento", "novidades", "suporte"]) assert.ok(helpTabs.includes(`href="/loja/${path}"`), path);
 });
 
-test("Cobrança concentra os envios e Financeiro mantém abas compatíveis com cada papel", () => {
-  const render = (pathname, operatorRole) => {
-    const { AppShell } = loadComponent("components/app-shell.tsx", pathname);
-    const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole }));
-    return { sidebar: html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "", tabs: html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "" };
-  };
-  const { sidebar, tabs } = render("/operador/movimentacoes", "finance");
-  assert.match(sidebar, /<a(?=[^>]*href="\/operador\/conciliacao")(?=[^>]*aria-current="page")/);
-  assert.doesNotMatch(sidebar, /href="\/operador\/(financeiro|movimentacoes|repasses|fechamento)"/);
-  assert.match(tabs, /<a(?=[^>]*href="\/operador\/movimentacoes")(?=[^>]*aria-current="page")/);
-  assert.doesNotMatch(render("/operador/conciliacao", "analyst").tabs, /href="\/operador\/(movimentacoes|tesouraria|custos)"/);
-  const deliveries = render("/operador/entregas", "admin");
-  assert.match(deliveries.sidebar, /<a(?=[^>]*href="\/operador\/cobranca-hoje")(?=[^>]*aria-current="page")/);
-  assert.match(deliveries.tabs, /<a(?=[^>]*href="\/operador\/entregas")(?=[^>]*aria-current="page")/);
-  assert.doesNotMatch(deliveries.tabs, /href="\/operador\/(cobrancas\/(lote|lembretes)|mensagens|whatsapp)"/);
-  assert.match(render("/operador/cobrancas/lembretes", "admin").tabs, /<a(?=[^>]*href="\/operador\/cobrancas\/lembretes")(?=[^>]*aria-current="page")/);
-});
-
 test("a loja tem oito entradas no dia a dia e o resto fechado em Mais ferramentas", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/fichas");
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
@@ -215,15 +197,6 @@ test("a loja tem oito entradas no dia a dia e o resto fechado em Mais ferramenta
   assert.match(mobile, /<button[^>]*aria-current="location"/);
 });
 
-test("operador vê o dia a dia e o grupo da tela aberta já vem aberto", () => {
-  const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/saude");
-  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
-  const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  const folds = [...sidebar.matchAll(/<details class="sidebar-fold"( open="")?><summary[^>]*><span>([^<]+)</g)].map((match) => [match[2], Boolean(match[1])]);
-  assert.deepEqual(folds, [["Ajustes", true]]);
-  assert.match(sidebar, /<a(?=[^>]*href="\/operador\/saude")(?=[^>]*aria-current="page")/);
-});
-
 test("uma ferramenta aberta mantém seu grupo aberto e todas as abas à vista", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/consultas");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
@@ -235,29 +208,6 @@ test("uma ferramenta aberta mantém seu grupo aberto e todas as abas à vista", 
   const consultations = storeNavigation({ role: "store_admin" }).flatMap(group => group.items).find(item => item.href === "/loja/consultas");
   for (const tab of consultations.tabs) assert.ok(tabs.includes(`href="${tab.href}"`), tab.href);
   assert.doesNotMatch(tabs, /<details|<summary/);
-});
-
-test("a navegação agrupa por setor, deixa funções sem uso fora do dia a dia e não muda permissões", () => {
-  const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
-  const modules = (role) => operatorNavigation(role).flatMap((group) => group.items);
-  const sector = (role, label) => modules(role).find((item) => item.label === label)?.tabs.map((tab) => tab.href) ?? [];
-  assert.deepEqual(operatorNavigation("admin").map((group) => group.label), ["Mesa", "Originação", "Carteira", "Relacionamento", "Controle", "Ajustes"]);
-  assert.deepEqual(modules("admin").slice(0, 9).map((item) => item.label), ["Minha mesa", "Comercial", "Crédito", "Formalização", "Cobrança", "Financeiro", "Atendimento", "Risco e compliance", "Diretoria"]);
-  for (const item of modules("admin")) assert.ok(item.tabs.filter((tab) => !tab.more && !tab.contextual).length <= 5, item.label);
-  assert.ok(sector("admin", "Formalização").includes("/operador/contratos"));
-  assert.ok(sector("analyst", "Formalização").includes("/operador/identidade"));
-  assert.ok(sector("admin", "Cobrança").includes("/operador/contatos-invalidos"));
-  assert.ok(sector("admin", "Financeiro").includes("/operador/mensalidades"));
-  const waiting = sector("admin", "Funções em espera");
-  for (const path of ["/operador/rua", "/operador/prospeccao", "/operador/funil-comercial", "/operador/indicacoes", "/operador/avaliacoes", "/operador/comunicados", "/operador/avisos-clientes", "/operador/tv", "/operador/demonstracao"]) {
-    assert.ok(waiting.includes(path), path);
-    assert.ok(!modules("analyst").some((item) => item.tabs.some((tab) => tab.href === path)), path);
-  }
-  for (const path of ["/operador/mensagens", "/operador/whatsapp"]) {
-    assert.ok(sector("admin", "Configurações").includes(path));
-    assert.ok(!sector("analyst", "Configurações").includes(path));
-  }
-  assert.ok(!sector("analyst", "Financeiro").includes("/operador/custos"));
 });
 
 test("o diretório e a ajuda contextual compartilham os destinos permitidos", () => {
@@ -272,25 +222,6 @@ test("o diretório e a ajuda contextual compartilham os destinos permitidos", ()
   for (const source of ["orcamentos", "pos-venda"]) {
     assert.ok(readStorePage(source).includes('parent="Mais ferramentas" href="/loja/modulos#mais-ferramentas"'));
   }
-});
-
-test("seções irmãs do operador têm descrição e o papel define a primeira área", () => {
-  const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
-  for (const [role, first] of [["admin", ["Minha mesa"]], ["finance", ["Minha mesa", "Financeiro", "Cobrança"]], ["analyst", ["Minha mesa", "Crédito", "Formalização"]]]) {
-    const groups = operatorNavigation(role);
-    assert.deepEqual(groups[0].items.map((item) => item.label), first);
-    assert.ok(groups.flatMap(group => group.items.flatMap(item => item.tabs)).every(tab => tab.description), role);
-  }
-  const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/conciliacao");
-  const html = renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole: "admin" }));
-  assert.match(html, /class="module-purpose">Resolva divergências/);
-});
-
-test("relatórios ocasionais ficam no menu Mais da Diretoria", () => {
-  const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
-  const tabs = operatorNavigation("admin").flatMap((group) => group.items).find((item) => item.label === "Diretoria").tabs;
-  assert.equal(tabs.find((tab) => tab.href === "/operador/relatorios/montar")?.more, true);
-  assert.deepEqual(tabs.filter((tab) => !tab.more).map((tab) => tab.href), ["/operador/painel", "/operador/indicadores", "/operador/indicadores/risco", "/operador/relatorios"]);
 });
 
 test("a administração das lojas abre o menu só para responsáveis com a rede confirmada", () => {
@@ -346,11 +277,34 @@ test("settings uses a single section navigator with only the store member's avai
 });
 
 
-test("the finance module keeps expenses in its Mais menu for finance roles only", () => {
+
+test("o menu do operador segue o protótipo: uma entrada por trabalho, Mais por área e as mesmas permissões", () => {
   const { operatorNavigation } = loadComponent("lib/operator/navigation.ts");
-  const financeModule = operatorNavigation("admin").flatMap(group => group.items).find(item => item.tabs.some(tab => tab.href === "/operador/conciliacao"));
-  const expenses = financeModule?.tabs.find(tab => tab.href === "/operador/custos");
-  assert.equal(expenses?.label, "Despesas");
-  assert.equal(expenses?.more, true);
-  assert.ok(!operatorNavigation("analyst").flatMap(group => group.items).some(item => item.tabs.some(tab => tab.href === "/operador/custos")));
+  const modules = (role) => operatorNavigation(role).flatMap((group) => group.items);
+  const find = (role, href) => modules(role).find((item) => item.tabs.some((tab) => tab.href === href));
+  assert.deepEqual(operatorNavigation("admin").map((group) => group.label), ["Início", "Crédito", "Dinheiro", "Cobrança", "Atendimento", "Rede de lojas", "Gestão", "Ajustes"]);
+  assert.equal(operatorNavigation("analyst")[0].items[0].href, "/operador/caixa");
+  for (const item of modules("admin")) assert.ok(item.tabs.filter((tab) => !tab.more && !tab.contextual).length <= 5, item.label);
+  for (const role of ["admin", "finance", "analyst"]) assert.ok(modules(role).flatMap((item) => item.tabs).every((tab) => tab.description), role);
+  assert.deepEqual(modules("admin").filter((item) => item.more).map((item) => item.label), ["Mensalidades", "Despesas", "Contatos inválidos", "Envios", "Em lote", "Avisos automáticos"]);
+  // Every screen of the previous menu stays reachable for the administrator.
+  for (const path of ["/operador/ajuda","/operador/analise","/operador/atendimentos","/operador/auditoria","/operador/avaliacoes","/operador/avisos-clientes","/operador/cadastros-parecidos","/operador/caixa","/operador/cancelamentos","/operador/clientes","/operador/cobranca-hoje","/operador/cobrancas","/operador/cobrancas/lembretes","/operador/cobrancas/lote","/operador/comunicados","/operador/conciliacao","/operador/configuracoes","/operador/configuracoes/feriados","/operador/configuracoes/integracoes","/operador/consultas","/operador/contatos-invalidos","/operador/contratos","/operador/custos","/operador/demonstracao","/operador/entregas","/operador/equipe","/operador/fechamento","/operador/fichas","/operador/fila","/operador/financeiro","/operador/financeiro/recebimentos","/operador/funil-comercial","/operador/identidade","/operador/indicacoes","/operador/indicadores","/operador/indicadores/risco","/operador/lgpd","/operador/lojas","/operador/lojas/cadastros","/operador/materiais","/operador/mensagens","/operador/mensalidades","/operador/movimentacoes","/operador/painel","/operador/pendencias","/operador/pos-venda","/operador/pre-aprovados","/operador/prospeccao","/operador/relatorios","/operador/relatorios/atendimentos","/operador/relatorios/montar","/operador/repasses","/operador/respostas","/operador/restricoes","/operador/rua","/operador/safra","/operador/saude","/operador/saude-lojas","/operador/seguranca","/operador/solicitacoes","/operador/suporte","/operador/tarefas","/operador/tesouraria","/operador/tv","/operador/vencidas","/operador/vendas","/operador/whatsapp"]) assert.ok(find("admin", path), path);
+  // Role filters are unchanged.
+  for (const path of ["/operador/custos", "/operador/tesouraria", "/operador/movimentacoes"]) { assert.ok(find("finance", path), path); assert.ok(!find("analyst", path), path); }
+  assert.ok(find("analyst", "/operador/identidade"));
+  for (const path of ["/operador/rua", "/operador/prospeccao", "/operador/funil-comercial", "/operador/indicacoes", "/operador/avaliacoes", "/operador/comunicados", "/operador/avisos-clientes", "/operador/tv", "/operador/demonstracao"]) {
+    assert.equal(find("admin", path)?.label, "Funções em espera", path);
+    assert.ok(!find("analyst", path), path);
+  }
+  for (const path of ["/operador/mensagens", "/operador/whatsapp"]) { assert.equal(find("admin", path)?.label, "Configurações"); assert.ok(!find("analyst", path)); }
+  assert.equal(find("admin", "/operador/relatorios/montar").tabs.find((tab) => tab.href === "/operador/relatorios/montar").more, true);
+});
+
+test("a casca do operador mostra a barra lateral com Mais (n), o caminho da tela e o recolher", () => {
+  const source = readFileSync(new URL("../src/components/operator/admin-shell.tsx", import.meta.url), "utf8");
+  assert.match(source, /className="op-sidebar"/);
+  assert.match(source, /className="admin-nav-more"[\s\S]*Mais \(\{extra\.length\}\)/);
+  assert.match(source, /className="op-crumb"/);
+  assert.match(source, /useSyncExternalStore\(subscribeCollapsed, readCollapsed/);
+  assert.doesNotMatch(source, /ErpModules|OpenDocuments|ErpStatus/);
 });

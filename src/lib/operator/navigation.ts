@@ -1,4 +1,8 @@
-import { Archive, CircleHelp, FileSignature, FileText, Headset, Inbox, LineChart, Monitor, Percent, PhoneCall, ShieldCheck, Store, Users, Wallet, type LucideIcon } from "lucide-react";
+import {
+  Activity, Archive, Banknote, BarChart3, BellRing, CalendarCheck, CircleHelp, CircleX, ClipboardList, FileSearch, FileSignature, FileText, FileUp,
+  Gauge, Globe, Headset, IdCard, Image, Inbox, LineChart, ListOrdered, Lock, MessageCircle, Percent, PhoneCall, PhoneOff, Receipt, Scale, Search,
+  Send, ShieldCheck, Star, Store, Users, Wallet, Zap, type LucideIcon,
+} from "lucide-react";
 import { operatorCan } from "./permissions";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -17,7 +21,8 @@ export function operatorHomeHref(role: string | null | undefined, searchParams?:
 
 /** `more`: reachable from the module's "Mais" menu instead of the tab bar. `contextual`: shown only while open. */
 type Tab = { href: string; label: string; admin?: boolean; credit?: boolean; finance?: boolean; contextual?: boolean; more?: boolean; description?: string };
-type NavGroup = { label: string; items: { href: string; label: string; icon: LucideIcon; tabs: Tab[] }[]; tools?: true; collapsible?: true };
+type NavItem = { href: string; label: string; icon: LucideIcon; tabs: Tab[]; more?: true };
+type NavGroup = { label: string; items: NavItem[]; tools?: true; collapsible?: true };
 
 const descriptions: Record<string, string> = {
   "/operador/fichas": "Veja as fichas enviadas pelos formulários das lojas.",
@@ -89,87 +94,79 @@ const descriptions: Record<string, string> = {
   "/operador/funil-comercial": "Compare o avanço dos contatos entre as etapas comerciais.",
 };
 
-// Sectors follow the credit life cycle (docs/arquitetura/setores.md). Each sector's first tab is its desk; the tab bar keeps
-// the daily work and the rest sits in the sector's "Mais" menu. Functions with no operation yet wait under Ajustes for admins.
-// Every route and page permission stays the same.
+// Sidebar of the operator panel (prototype "Painel do Operador", 21/12/2026): one entry per job, grouped by area.
+// An entry with several tabs keeps them in the tab bar; `more` entries sit under the group's "Mais (n)".
+// Functions with no use in production (17/11 to 21/12/2026) wait under Ajustes. Every route and page permission stays the same.
 export function operatorNavigation(operatorRole: string | null | undefined) {
   const canAdmin = operatorRole === "admin";
   const canManageCredit = operatorCan(operatorRole, "credit");
   const canManageFinance = operatorCan(operatorRole, "finance");
-  const mod = (label: string, icon: LucideIcon, ...all: Tab[]): NavGroup["items"] => {
+  const mod = (label: string, icon: LucideIcon, ...all: Tab[]): NavItem[] => {
     const tabs = all.filter((tab) => (!tab.admin || canAdmin) && (!tab.credit || canManageCredit) && (!tab.finance || canManageFinance))
       .map((tab) => ({ ...tab, description: descriptions[tab.href] }));
     return tabs.length ? [{ href: tabs[0].href, label, icon, tabs }] : [];
   };
-  const sectors: NavGroup["items"] = [
-    ...mod("Minha mesa", Inbox, { href: "/operador/caixa", label: "Caixa de entrada" }, { href: "/operador/pendencias", label: "Fila de pendências", more: true }, { href: "/operador/tarefas", label: "Lembretes", more: true }),
-    ...mod("Comercial", Store,
-      { href: "/operador/saude-lojas", label: "Saúde da rede" },
-      { href: "/operador/lojas", label: "Lojas" },
-      { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true },
-      { href: "/operador/vendas", label: "Vendas da rede", more: true },
-      { href: "/operador/materiais", label: "Materiais", more: true }),
-    ...mod("Crédito", FileText,
-      { href: "/operador/fila", label: "Fila de análise" },
-      { href: "/operador/fichas", label: "Fichas online", credit: true },
-      { href: "/operador/analise", label: "Analisar em sequência", contextual: true },
-      { href: "/operador/solicitacoes", label: "Todas as solicitações", more: true },
-      { href: "/operador/consultas", label: "Consultas de crédito", more: true },
-      { href: "/operador/pre-aprovados", label: "Crédito pré-aprovado", credit: true, more: true },
-      { href: "/operador/restricoes", label: "Restrições de CPF", credit: true, more: true }),
-    ...mod("Formalização", FileSignature,
-      { href: "/operador/contratos", label: "Aguardando aceite" },
-      { href: "/operador/identidade", label: "Identidade", credit: true }),
-    ...mod("Cobrança", PhoneCall,
-      { href: "/operador/cobranca-hoje", label: "Hoje" },
-      { href: "/operador/vencidas", label: "Em atraso e acordos" },
-      { href: "/operador/cobrancas", label: "Parcelas e boletos" },
-      { href: "/operador/contatos-invalidos", label: "Contatos inválidos", more: true },
-      { href: "/operador/entregas", label: "Envios", more: true },
-      { href: "/operador/cobrancas/lote", label: "Em lote", more: true },
-      { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos", more: true }),
-    ...mod("Financeiro", Wallet,
-      { href: "/operador/conciliacao", label: "Conciliação" },
-      { href: "/operador/financeiro", label: "Visão geral" },
-      { href: "/operador/financeiro/recebimentos", label: "Recebimentos" },
-      { href: "/operador/repasses", label: "Antecipações" },
-      { href: "/operador/fechamento", label: "Fechamento", more: true },
-      { href: "/operador/movimentacoes", label: "Movimentações", finance: true, more: true },
-      { href: "/operador/mensalidades", label: "Mensalidades", more: true },
-      { href: "/operador/custos", label: "Despesas", finance: true, more: true },
-      { href: "/operador/tesouraria", label: "Tesouraria", finance: true, more: true }),
-    ...mod("Atendimento", Headset,
-      { href: "/operador/atendimentos", label: "Atendimento ao cliente" },
-      { href: "/operador/suporte", label: "Suporte às lojas" },
-      { href: "/operador/clientes", label: "Clientes" },
-      { href: "/operador/respostas", label: "Respostas prontas", more: true },
-      { href: "/operador/cancelamentos", label: "Cancelamentos", more: true },
-      { href: "/operador/pos-venda", label: "Pós-venda", more: true }),
-    ...mod("Risco e compliance", ShieldCheck,
-      { href: "/operador/safra", label: "Safra" },
-      { href: "/operador/auditoria", label: "Auditoria" },
-      { href: "/operador/lgpd", label: "LGPD" },
-      { href: "/operador/seguranca", label: "Segurança", more: true },
-      { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos", more: true }),
-    ...mod("Diretoria", LineChart,
-      { href: "/operador/painel", label: "Painel gerencial" },
-      { href: "/operador/indicadores", label: "Indicadores" },
-      { href: "/operador/indicadores/risco", label: "Risco da carteira" },
-      { href: "/operador/relatorios", label: "Resultados financeiros" },
-      { href: "/operador/relatorios/atendimentos", label: "Atendimento", more: true },
-      { href: "/operador/relatorios/montar", label: "Montar relatório", more: true }),
-  ];
-  const pick = (...labels: string[]) => labels.flatMap((label) => sectors.filter((item) => item.label === label));
-  // The role's own sectors come first, right after the personal desk.
-  const own = operatorRole === "finance" ? ["Financeiro", "Cobrança"] : operatorRole === "analyst" ? ["Crédito", "Formalização"] : [];
-  const firstGroup = [...pick("Minha mesa"), ...pick(...own)];
-  const rest = (...labels: string[]) => pick(...labels.filter((label) => !own.includes(label)));
+  const more = (items: NavItem[]) => items.map((item) => ({ ...item, more: true as const }));
   const groups: NavGroup[] = [
-    { label: "Mesa", items: firstGroup },
-    { label: "Originação", items: rest("Comercial", "Crédito", "Formalização") },
-    { label: "Carteira", items: rest("Cobrança", "Financeiro") },
-    { label: "Relacionamento", items: rest("Atendimento") },
-    { label: "Controle", items: rest("Risco e compliance", "Diretoria") },
+    { label: "Início", items: [
+      ...mod("Precisa de você", Inbox, { href: "/operador/caixa", label: "Precisa de você" },
+        { href: "/operador/pendencias", label: "Fila de pendências", more: true }, { href: "/operador/tarefas", label: "Lembretes", more: true }),
+    ] },
+    { label: "Crédito", items: [
+      ...mod("Fila de análise", FileText, { href: "/operador/fila", label: "Fila de análise" },
+        { href: "/operador/solicitacoes", label: "Todas as solicitações" },
+        { href: "/operador/restricoes", label: "Restrições de CPF", credit: true, more: true }),
+      ...mod("Analisar (sequência)", ListOrdered, { href: "/operador/analise", label: "Analisar (sequência)" }),
+      ...mod("Fichas online", Globe, { href: "/operador/fichas", label: "Fichas online", credit: true }),
+      ...mod("Identidade", IdCard, { href: "/operador/identidade", label: "Identidade", credit: true }),
+      ...mod("Aguardando aceite", FileSignature, { href: "/operador/contratos", label: "Aguardando aceite" }),
+      ...mod("Consultas de crédito", Search, { href: "/operador/consultas", label: "Consultas de crédito" }),
+      ...mod("Pré-aprovados", Star, { href: "/operador/pre-aprovados", label: "Pré-aprovados", credit: true }),
+    ] },
+    { label: "Dinheiro", items: [
+      ...mod("Visão geral", BarChart3, { href: "/operador/financeiro", label: "Visão geral" },
+        { href: "/operador/tesouraria", label: "Tesouraria", finance: true, more: true },
+        { href: "/operador/movimentacoes", label: "Movimentações", finance: true, more: true }),
+      ...mod("Recebimentos", Banknote, { href: "/operador/financeiro/recebimentos", label: "Recebimentos" }),
+      ...mod("Antecipações", Zap, { href: "/operador/repasses", label: "Antecipações" }),
+      ...mod("Conciliação", Scale, { href: "/operador/conciliacao", label: "Conciliação" }),
+      ...mod("Fechamento do mês", CalendarCheck, { href: "/operador/fechamento", label: "Fechamento do mês" }),
+      ...more([...mod("Mensalidades", Receipt, { href: "/operador/mensalidades", label: "Mensalidades" }),
+        ...mod("Despesas", Wallet, { href: "/operador/custos", label: "Despesas", finance: true })]),
+    ] },
+    { label: "Cobrança", items: [
+      ...mod("Cobrança", PhoneCall, { href: "/operador/cobranca-hoje", label: "Hoje" },
+        { href: "/operador/vencidas", label: "Em atraso e acordos" }, { href: "/operador/cobrancas", label: "Parcelas e boletos" }),
+      ...more([...mod("Contatos inválidos", PhoneOff, { href: "/operador/contatos-invalidos", label: "Contatos inválidos" }),
+        ...mod("Envios", Send, { href: "/operador/entregas", label: "Envios" }),
+        ...mod("Em lote", FileUp, { href: "/operador/cobrancas/lote", label: "Em lote" }),
+        ...mod("Avisos automáticos", BellRing, { href: "/operador/cobrancas/lembretes", label: "Avisos automáticos" })]),
+    ] },
+    { label: "Atendimento", items: [
+      ...mod("Clientes do app", MessageCircle, { href: "/operador/atendimentos", label: "Clientes do app" },
+        { href: "/operador/respostas", label: "Respostas prontas", more: true }),
+      ...mod("Suporte às lojas", Headset, { href: "/operador/suporte", label: "Suporte às lojas" }),
+      ...mod("Clientes", Users, { href: "/operador/clientes", label: "Clientes" },
+        { href: "/operador/cadastros-parecidos", label: "Cadastros parecidos", more: true }),
+      ...mod("Cancelamentos", CircleX, { href: "/operador/cancelamentos", label: "Cancelamentos" },
+        { href: "/operador/pos-venda", label: "Pós-venda", more: true }),
+    ] },
+    { label: "Rede de lojas", items: [
+      ...mod("Lojas", Store, { href: "/operador/lojas", label: "Lojas" },
+        { href: "/operador/vendas", label: "Vendas da rede" }, { href: "/operador/saude-lojas", label: "Saúde da rede" }),
+      ...mod("Cadastros de lojas", ClipboardList, { href: "/operador/lojas/cadastros", label: "Cadastros de lojas", admin: true }),
+      ...mod("Materiais", Image, { href: "/operador/materiais", label: "Materiais" }),
+    ] },
+    { label: "Gestão", items: [
+      ...mod("Painel gerencial", Gauge, { href: "/operador/painel", label: "Painel gerencial" }, { href: "/operador/indicadores", label: "Indicadores" }),
+      ...mod("Resultados", LineChart, { href: "/operador/relatorios", label: "Resultados financeiros" },
+        { href: "/operador/indicadores/risco", label: "Risco da carteira" }, { href: "/operador/safra", label: "Safra" },
+        { href: "/operador/relatorios/atendimentos", label: "Atendimento" }, { href: "/operador/relatorios/montar", label: "Montar relatório", more: true }),
+      ...mod("Auditoria", FileSearch, { href: "/operador/auditoria", label: "Auditoria" }),
+      ...mod("LGPD", ShieldCheck, { href: "/operador/lgpd", label: "LGPD" }),
+      ...mod("Segurança", Lock, { href: "/operador/seguranca", label: "Segurança" }),
+      ...mod("Monitoramento", Activity, { href: "/operador/saude", label: "Monitoramento do sistema" }),
+    ] },
     { label: "Ajustes", collapsible: true, items: [
       ...mod("Configurações", Percent,
         { href: "/operador/configuracoes", label: "Visão geral", admin: true },
@@ -178,9 +175,8 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
         { href: "/operador/whatsapp", label: "WhatsApp", admin: true },
         { href: "/operador/configuracoes/feriados", label: "Feriados" }),
       ...mod("Equipe", Users, { href: "/operador/equipe", label: "Equipe", admin: true }),
-      ...mod("Monitoramento do sistema", Monitor, { href: "/operador/saude", label: "Monitoramento do sistema" }),
       ...mod("Ajuda", CircleHelp, { href: "/operador/ajuda", label: "Ajuda" }),
-      // No operation uses these yet (0 records on 17/12/2026); they stay reachable for the administrator.
+      // No operation uses these yet (0 records from 17/11 to 21/12/2026); they stay reachable for the administrator.
       ...mod("Funções em espera", Archive,
         { href: "/operador/rua", label: "Equipe de rua", admin: true },
         { href: "/operador/prospeccao", label: "Prospecção", admin: true, more: true },

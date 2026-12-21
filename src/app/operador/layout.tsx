@@ -21,6 +21,7 @@ import "@/styles/shadcn.css";
 import "@/styles/operator-typography.css";
 import "@/styles/operator-admin-v2.css";
 import "@/styles/erp.css";
+import "@/styles/operator-shell.css";
 
 const display = Lexend({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-admin-display", display: "swap" });
 const text = Public_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-admin-text", display: "swap" });
