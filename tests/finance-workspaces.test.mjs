@@ -30,6 +30,9 @@ function loadPage(area, authorization) {
     "@/lib/store/context": { requireStoreAny: authorization },
     "@/lib/store/permissions": { storeCan: (member, capability) => member.role === "store_admin" || member.staff_permissions?.[capability] === true },
     "@/lib/ui/labels": labels,
+    "@/lib/format": { formatMonth: (day) => `month ${day.slice(0, 7)}`, todayInBrazil: (offset = 0) => offset ? "2026-12-25" : "2026-11-25" },
+    "@/lib/operator/receivables": loadTs("src/lib/operator/receivables.ts"),
+    "@/lib/queries/store-overdue": { readStoreOverdueFilters: () => ({ valid: true }), loadStoreOverdue: async () => ({ data: { count: 3 }, error: null }) },
   };
   const module = { exports: {} };
   new Function("require", "module", "exports", output)((id) => {
@@ -49,19 +52,26 @@ function find(tree, type) {
 test("the operator workspace keeps open exceptions, approvals and failed sends distinct", async () => {
   const page = loadPage("operador", async () => ({
     membership: { operator_role: "analyst" },
-    client: { rpc: async (name) => ({
+    client: { rpc: async (name, params) => ({
       error: null,
       data: name === "operator_reconciliation_summary"
         ? [{ kind: "payment_problem", item_count: 7 }]
+        : name === "operator_receivables_summary"
+          ? (params.p_from ? [{ store_id: "s1", view: "pagos", installment_count: 2, amount_cents: 900 }]
+            : [{ store_id: "s1", view: "proximos", installment_count: 5, amount_cents: 2000 }, { store_id: "s2", view: "atrasados", installment_count: 1, amount_cents: 300 }])
         : [{ status: "awaiting_approval", amount_cents: 6500, item_count: 4 }, { status: "pending", amount_cents: 1000, item_count: 1 }, { status: "processing", amount_cents: 3000, item_count: 3 }, { status: "failed", item_count: 2 }, { status: "completed", item_count: 12 }],
     }) },
   }));
   const tree = await page();
   const metrics = find(tree, "AdminMetric");
-  assert.deepEqual(metrics.map((metric) => metric.value), [7, 4, 2, 1, 3]);
+  // Money first: paid this month, due in 30 days, late today and still owed to stores (awaiting, approved and sending).
+  assert.deepEqual(metrics.map((metric) => metric.value), ["BRL 900", "BRL 2000", "BRL 300", "BRL 10500"]);
   const links = find(tree, "Link").map(({ href }) => href);
+  assert.ok(links.includes("/operador/financeiro/recebimentos?ver=pagos&de=2026-11-01&ate=2026-11-25"));
+  // Pending work stays separate per kind and only when there is something to do.
   assert.ok(links.includes("/operador/conciliacao"));
-  assert.ok(links.includes("/operador/repasses?filtro=autorizadas#historico"));
+  assert.ok(links.includes("/operador/repasses#a-aprovar"));
+  assert.ok(links.includes("/operador/repasses?filtro=falhas#historico"));
   assert.ok(!links.includes("/operador/tesouraria") && !links.includes("/operador/custos") && !links.includes("/operador/cobrancas/lote"));
 });
 
@@ -104,11 +114,12 @@ test("the store workspace reads only the authorized unit and does not show zero 
     { name: "store_finance_period", params: { p_from: "2026-11-01", p_to: "2026-11-25" } },
   ]);
   const [payouts, cash] = find(tree, "FinanceSummary");
-  assert.equal(payouts.label, "Antecipações da unidade");
-  assert.equal(cash.metrics[1].label, "Antecipações creditadas");
-  assert.deepEqual(payouts.metrics.map((metric) => metric.value), ["Indisponível", "Indisponível", "Indisponível", "Indisponível"]);
+  assert.equal(payouts.label, "Seu dinheiro hoje");
+  assert.equal(cash.metrics[1].label, "Caiu na sua conta (antecipações)");
+  // Without financeiro_ler the late-customer count is not read or shown.
+  assert.deepEqual(payouts.metrics.map((metric) => metric.value), ["Indisponível", "Indisponível", "Indisponível"]);
   assert.deepEqual(cash.metrics.map((metric) => metric.value), ["Indisponível", "Indisponível", "Indisponível", "BRL 3500"]);
-  assert.equal(payouts.metrics[0].href, "/loja/repasses?filtro=aprovacao&voltarDia=2026-11-25#extrato");
+  assert.equal(payouts.metrics[0].href, "/loja/repasses?filtro=receber&voltarDia=2026-11-25#extrato");
   assert.equal(cash.metrics[1].href, undefined);
   assert.equal(find(tree, "ErrorNote")[0].retry, true);
   const links = find(tree, "FinanceTools")[0].items.map((item) => item.href);

@@ -11,3 +11,10 @@
 .a2-finance-links small { color: var(--admin-muted); font-size: 12.5px; line-height: 1.45; }
 .a2-finance-links a > span:last-child { color: var(--admin-muted); font-size: 18px; }
 @media (max-width: 720px) { .a2-finance-tools { grid-template-columns: minmax(0, 1fr); } }
+.a2-finance-needs { display: grid; margin: 0; padding: 0; list-style: none; }
+.a2-finance-needs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px; }
+.a2-finance-needs li + li { border-top: 1px solid var(--admin-line); }
+.a2-finance-needs span { display: grid; gap: 3px; }
+.a2-finance-needs strong { font-size: 13.5px; }
+.a2-finance-needs small { color: var(--admin-muted); font-size: 12.5px; }
+.a2-finance-clear { margin: 0; padding: 10px 2px; color: var(--admin-muted); font-size: 13px; }

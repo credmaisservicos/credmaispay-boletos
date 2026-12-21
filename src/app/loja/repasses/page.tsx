@@ -137,16 +137,16 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
     </li>;
   };
   return <div className="chronicle-page finance-module chronicle-queue store-list-page store-payouts rp-page">
-    <FinanceHeading chronicle title="Antecipações" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Acompanhe os valores que a CredCompras envia à conta da loja.`} />
+    <FinanceHeading chronicle title="Antecipações" backHref={financeDay ? `/loja/financeiro?dia=${financeDay}` : "/loja/financeiro"} description={`${storeName} · Cada venda no crediário gera uma antecipação: o valor que a CredCompras paga à loja. Aqui você vê em que etapa está cada uma.`} />
     <PullRefresh />
     {!storeError && !store?.payout_method && <div className="info-banner" role="status"><strong>Cadastre a conta de recebimento para liberar os envios.</strong> <Link className="font-bold underline" href="/loja/suporte?novo=1#novo">Enviar chave Pix pelo suporte</Link></div>}
     {summaryUnavailable && <ErrorNote retry>Não foi possível carregar os totais por situação.</ErrorNote>}
     <section id="resumo" aria-label="Situação das antecipações">
       <FinanceSummary label="Situação das antecipações" metrics={[
-        { label: "Previsto · em aprovação", value: summaryUnavailable ? "—" : formatCents(total(["awaiting_approval"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["awaiting_approval"])} aguardando conferência da CredCompras`, href: statusHref("aprovacao") },
-        { label: "Liberado · a enviar", value: summaryUnavailable ? "—" : formatCents(total(["pending", "processing"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["pending", "processing"])} com envio pendente ou em andamento`, href: statusHref("receber") },
-        { label: "Envio em revisão", value: summaryUnavailable ? "—" : formatCents(total(["failed"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["failed"])} aguardando confirmação da CredCompras`, href: statusHref("revisao") },
-        { label: "Confirmado na conta", value: calendarError ? "—" : formatCents(landedTotal), detail: calendarError ? `Total de ${monthLabel} indisponível` : `${monthLabel} · por data do crédito`, href: "#calendario" },
+        { label: "Vai cair na sua conta", value: summaryUnavailable ? "—" : formatCents(total(["pending", "processing"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["pending", "processing"])} já aprovada(s), transferência a caminho`, href: statusHref("receber") },
+        { label: "Em conferência pela CredCompras", value: summaryUnavailable ? "—" : formatCents(total(["awaiting_approval"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["awaiting_approval"])} venda(s) sendo conferida(s)`, href: statusHref("aprovacao") },
+        { label: "Envio com problema", value: summaryUnavailable ? "—" : formatCents(total(["failed"])), detail: summaryUnavailable ? "Consulta indisponível" : `${count(["failed"])} em correção pela CredCompras; nada foi perdido`, href: statusHref("revisao") },
+        { label: `Já caiu na sua conta em ${monthLabel}`, value: calendarError ? "—" : formatCents(landedTotal), detail: calendarError ? `Total de ${monthLabel} indisponível` : "Pela data em que o dinheiro entrou na conta", href: "#calendario" },
       ]} />
     </section>
     <nav className="finance-sections no-print" aria-label="Seções de recebimentos">

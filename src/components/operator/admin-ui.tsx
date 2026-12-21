@@ -55,13 +55,13 @@ export function AdminPagination({ page, count, pageSize, href, label }: { page: 
 }
 
 /**
- * ERP action band: icon commands on the left, the screen title on the right.
+ * ERP action band: the screen title and what it shows on the left, icon commands on the right.
  * It replaces AdminHeading on ERP screens and keeps the page h1.
  */
 export function AdminToolbar({ title, subtitle, eyebrow, children }: { title: string; subtitle?: ReactNode; eyebrow?: string; children?: ReactNode }) {
   return <header className="a2-toolbar">
-    {children && <div className="a2-toolbar-tools" role="toolbar" aria-label={`Ações: ${title}`}>{children}</div>}
     <div className="a2-toolbar-title">{eyebrow && <small>{eyebrow}</small>}<h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+    {children && <div className="a2-toolbar-tools" role="toolbar" aria-label={`Ações: ${title}`}>{children}</div>}
   </header>;
 }
 

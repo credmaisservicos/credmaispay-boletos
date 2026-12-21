@@ -269,11 +269,11 @@
 
 /* ERP action band, work area and filter column (admin-ui AdminToolbar / AdminWorkspace). */
 .a2-toolbar { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 8px; border: 1px solid var(--admin-line); border-radius: 4px; background: var(--admin-surface); }
-.a2-toolbar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
-.a2-toolbar-title { margin-left: auto; text-align: right; }
+.a2-toolbar-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px; min-width: 0; margin-left: auto; }
+.a2-toolbar-title { min-width: 0; padding: 4px 0; text-align: left; }
 .a2-toolbar-title small { display: block; color: var(--admin-muted); font-size: 11px; font-weight: 600; }
 .a2-toolbar-title h1 { margin: 0; font-size: 15px; line-height: 1.2; }
-.a2-toolbar-title p { margin: 1px 0 0; color: var(--admin-muted); font-size: 11.5px; }
+.a2-toolbar-title p { max-width: 90ch; margin: 2px 0 0; color: var(--admin-muted); font-size: 13px; line-height: 1.4; }
 .a2-tool { display: inline-flex; min-width: 64px; flex-direction: column; align-items: center; gap: 3px; padding: 5px 7px; border: 1px solid transparent; border-radius: 4px; color: var(--admin-ink); background: transparent; font: inherit; font-size: 11.5px; line-height: 1.2; text-decoration: none; cursor: pointer; }
 .a2-tool svg { width: 19px; height: 19px; color: var(--admin-accent); }
 .a2-tool:hover, .a2-tool:focus-visible { border-color: #b9cff5; background: #eef4ff; outline: none; }
@@ -291,7 +291,7 @@
 .a2-filter-box label { display: grid; gap: 3px; color: var(--admin-muted); font-size: 11.5px; font-weight: 500; }
 .a2-filter-box .a2-filter-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 @media (max-width: 1180px) { .a2-workspace.has-filters, .a2-workspace.has-filters.has-aside, .a2-workspace.has-aside { grid-template-columns: minmax(0, 1fr); } .a2-workspace-filters, .a2-workspace-aside { position: static; } }
-@media (max-width: 680px) { .a2-toolbar { flex-direction: column-reverse; align-items: stretch; } .a2-toolbar-title { margin: 0; text-align: left; } .a2-toolbar-tools { overflow-x: auto; flex-wrap: nowrap; } }
+@media (max-width: 680px) { .a2-toolbar { flex-direction: column; align-items: stretch; } .a2-toolbar-tools { margin-left: 0; justify-content: flex-start; } .a2-toolbar-tools { overflow-x: auto; flex-wrap: nowrap; } }
 .erp-shell #conteudo .a2-filter-box :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select) { width: 100%; border: 1px solid var(--admin-line); background: #fff; padding-inline: 7px; }
 
 /* Filter column: the query form stacks its controls. */
@@ -320,7 +320,7 @@
 /* Record pages: detail cards as ERP boxes with a grey title band. */
 .erp-shell #conteudo .detail-card { padding: 0 10px 10px; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 4px; box-shadow: none; background: var(--admin-surface); }
 .erp-shell #conteudo .detail-card > :is(h2, h3):first-child, .erp-shell #conteudo .detail-card > header:first-child { margin: 0 -10px 10px; padding: 7px 10px; border-bottom: 1px solid var(--admin-line); background: var(--admin-head); font-size: 12.5px; font-weight: 700; }
-.erp-shell #conteudo .a2-toolbar-title .osd-statuses { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+.erp-shell #conteudo .a2-toolbar-title .osd-statuses { display: inline-flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 4px; }
 .erp-shell #conteudo .sd-bar { gap: 8px; }
 
 /* Strong buttons: the place to click is always colored.
@@ -371,13 +371,12 @@
 .erp-shell :is(.admin-tabs, #conteudo [class*="-tabs"], #conteudo [class*="-views"], #conteudo .module-tabs) > :is(a, button) > :is(span, em, b, small):last-child:not(:only-child) { display: inline-grid; min-width: 18px; height: 18px; place-items: center; padding: 0 5px; border-radius: 9px; color: #fff; background: #1559c9; font-size: 11px; font-weight: 700; }
 .erp-shell :is(.admin-tabs, #conteudo [class*="-tabs"], #conteudo [class*="-views"], #conteudo .module-tabs) > :is(a, button):is([aria-current], [aria-selected="true"], [aria-pressed="true"], .is-active, .active) > :is(span, em, b, small):last-child:not(:only-child) { color: #1559c9; background: #fff; }
 
-/* Every remaining page header reads as the ERP action band: commands on the left, title on the right. */
-.erp-shell #conteudo .a2-heading, .store-shell.erp-shell #conteudo .chronicle-page-header { flex-direction: row-reverse; align-items: center; justify-content: space-between; min-height: 52px; padding: 5px 10px; }
-.erp-shell #conteudo .a2-heading .a2-heading-copy, .store-shell.erp-shell #conteudo .chronicle-page-header > div:first-child { text-align: right; }
-.erp-shell #conteudo .a2-heading h1, .store-shell.erp-shell #conteudo .chronicle-page-header h1 { font-size: 15px; }
-.erp-shell #conteudo .a2-heading .a2-description, .store-shell.erp-shell #conteudo .chronicle-page-header p { max-width: 60ch; margin-left: auto; font-size: 11.5px; }
-.erp-shell #conteudo :is(.a2-heading-actions, .chronicle-header-actions) { justify-content: flex-start; gap: 4px; }
-@media (max-width: 680px) { .erp-shell #conteudo .a2-heading, .store-shell.erp-shell #conteudo .chronicle-page-header { flex-direction: column-reverse; align-items: stretch; } .erp-shell #conteudo .a2-heading .a2-heading-copy, .store-shell.erp-shell #conteudo .chronicle-page-header > div:first-child { text-align: left; } }
+/* Page header: the title and one sentence on what the screen shows come first, on the left, where reading starts; commands sit on the right. */
+.erp-shell #conteudo .a2-heading, .store-shell.erp-shell #conteudo .chronicle-page-header { flex-direction: row; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 12px; }
+.erp-shell #conteudo .a2-heading .a2-heading-copy, .store-shell.erp-shell #conteudo .chronicle-page-header > div:first-child { text-align: left; }
+.erp-shell #conteudo .a2-heading .a2-description, .store-shell.erp-shell #conteudo .chronicle-page-header p { max-width: 90ch; margin: 2px 0 0; color: var(--admin-muted, #4b5a70); font-size: 13px; line-height: 1.4; }
+.erp-shell #conteudo :is(.a2-heading-actions, .chronicle-header-actions) { justify-content: flex-end; gap: 4px; }
+@media (max-width: 680px) { .erp-shell #conteudo .a2-heading, .store-shell.erp-shell #conteudo .chronicle-page-header { flex-direction: column; align-items: stretch; } }
 
 /* Card lists read as grid lines (ul.*-rows, record and compact lists). */
 .erp-shell #conteudo :is(ul[class$="-rows"], ul[class*="-rows "], .a2-compact-list) { display: grid; gap: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 3px; list-style: none; background: var(--admin-surface); }
@@ -389,7 +388,7 @@
 .erp-shell #conteudo [class*="tabs"] { scrollbar-width: none; }
 
 /* Visual hierarchy: 1 screen title, 2 box titles with an accent bar, 3 key numbers, 4 labels and helper text. */
-.erp-shell #conteudo :is(.a2-toolbar-title h1, .a2-heading h1, .chronicle-page-header h1) { color: #0a2a5c; font-size: 17px; font-weight: 800; letter-spacing: -.015em; }
+.erp-shell #conteudo :is(.a2-toolbar-title h1, .a2-heading h1, .chronicle-page-header h1) { color: #0a2a5c; font-size: 20px; font-weight: 800; letter-spacing: -.015em; }
 .erp-shell #conteudo :is(.a2-toolbar-title small, .a2-eyebrow) { color: #5a6678; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .erp-shell #conteudo :is(.a2-panel > .a2-panel-heading, .chronicle-widget > .chronicle-widget-header, .detail-card > :is(h2, h3):first-child) { border-left: 3px solid #1559c9; }
 .erp-shell #conteudo :is(.a2-panel-heading h2, .chronicle-widget-header h2) { color: #0a2a5c; font-size: 13px; font-weight: 800; }
