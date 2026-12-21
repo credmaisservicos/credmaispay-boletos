@@ -8,3 +8,14 @@
 .op-proto .content :is(.a2-preview-notice, .a2-deadline-notice) { margin: 0 0 14px; border-radius: 8px; }
 /* Old page eyebrows ("Financeiro", "Rede CredCompras") repeat the top bar breadcrumb. */
 .op-proto .content :is(.a2-eyebrow, .a2-toolbar-title > small) { display: none; }
+/* Row "Mais" menu of the prototype without script: <details class="op-menu"><summary class="btn btn-sm">…</summary><div class="menu">…</div></details>.
+   Items are <button> (inside a form) or <a>, styled like the prototype menu buttons. */
+.op-proto details.op-menu { position: relative; display: inline-block; }
+.op-proto details.op-menu > summary { list-style: none; cursor: pointer; }
+.op-proto details.op-menu > summary::-webkit-details-marker { display: none; }
+.op-proto details.op-menu > .menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 220px; text-align: left; }
+.op-proto details.op-menu > .menu form { margin: 0; }
+.op-proto .menu a { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 7px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; }
+.op-proto .menu a:hover { background: #f0f5fc; }
+/* The global summary chevron would repeat the prototype's own chevron icon. */
+.op-proto details.op-menu > summary::after, .op-proto details.op-menu > summary::before { content: none; display: none; }

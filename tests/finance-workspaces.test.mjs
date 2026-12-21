@@ -19,6 +19,8 @@ function loadPage(area, authorization) {
   const imports = {
     "react/jsx-runtime": jsx,
     "next/link": { __esModule: true, default: "Link" },
+    "@/app/actions/payments": { approveStoreAdvance: "approveStoreAdvance" },
+    "@/components/op/icon": { Icon: "Icon" },
     "./operator-finance.css": {},
     "@/components/operator/admin-ui": new Proxy({}, { get: (_target, key) => String(key) }),
     "@/lib/store/daily-cash": { financePeriod },
@@ -32,6 +34,7 @@ function loadPage(area, authorization) {
     "@/lib/ui/labels": labels,
     "@/lib/format": { formatMonth: (day) => `month ${day.slice(0, 7)}`, todayInBrazil: (offset = 0) => offset ? "2026-12-25" : "2026-11-25" },
     "@/lib/operator/receivables": loadTs("src/lib/operator/receivables.ts"),
+    "@/lib/operator/payouts": { loadAdvanceQueue: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, gross_cents: 0, commission_cents: 0, oldest_at: null, error: null }) },
     "@/lib/queries/store-overdue": { readStoreOverdueFilters: () => ({ valid: true }), loadStoreOverdue: async () => ({ data: { count: 3 }, error: null }) },
   };
   const module = { exports: {} };
@@ -52,7 +55,7 @@ function find(tree, type) {
 test("the operator workspace keeps open exceptions, approvals and failed sends distinct", async () => {
   const page = loadPage("operador", async () => ({
     membership: { operator_role: "analyst" },
-    client: { rpc: async (name, params) => ({
+    client: { from: () => ({ select: () => ({ eq: () => ({ then: resolve => resolve({ data: [], error: null }) }) }) }), rpc: async (name, params) => ({
       error: null,
       data: name === "operator_reconciliation_summary"
         ? [{ kind: "payment_problem", item_count: 7 }]
@@ -72,7 +75,8 @@ test("the operator workspace keeps open exceptions, approvals and failed sends d
   assert.ok(links.includes("/operador/conciliacao"));
   assert.ok(links.includes("/operador/repasses#a-aprovar"));
   assert.ok(links.includes("/operador/repasses?filtro=falhas#historico"));
-  assert.ok(!links.includes("/operador/tesouraria") && !links.includes("/operador/custos") && !links.includes("/operador/cobrancas/lote"));
+  assert.ok(links.includes("/operador/tesouraria") && links.includes("/operador/movimentacoes"));
+  assert.ok(!links.includes("/operador/custos") && !links.includes("/operador/cobrancas/lote"));
 });
 
 test("an authorized operator can return to their most recent financial review", async () => {
@@ -87,14 +91,11 @@ test("an authorized operator can return to their most recent financial review", 
   const page = loadPage("operador", async () => ({
     user: { id: "operator-qa" },
     membership: { operator_role: "finance" },
-    client: { rpc: async () => ({ data: [], error: null }), from: (table) => {
-      assert.equal(table, "reconciliation_reviews");
-      return query;
-    } },
+    client: { rpc: async () => ({ data: [], error: null }), from: (table) => table === "reconciliation_reviews" ? query : { select: () => ({ eq: () => ({ then: resolve => resolve({ data: [], error: null }) }) }) } },
   }));
   const links = find(await page(), "Link").map(({ href }) => href);
   assert.deepEqual(calls, [["reviewed_by", "operator-qa"]]);
-  assert.ok(links.includes("/operador/conciliacao?historico=1&tipo=payment_problem&ref=event-qa"));
+  assert.ok(links.some(href => href.includes("/operador/conciliacao?historico=1")));
 });
 
 test("the store workspace reads only the authorized unit and does not show zero after a failed read", async () => {

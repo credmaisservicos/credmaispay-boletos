@@ -6,6 +6,7 @@ import { AdminBadge } from "@/components/operator/admin-ui";
 import { AdminCsvButton } from "@/components/operator/admin-csv-button";
 import Link from "next/link";
 import { useState } from "react";
+import { hideCpf } from "@/lib/ui/masks";
 
 export type ApplicationRow = {
   id: string;
@@ -82,7 +83,7 @@ export function OperatorApplicationTable({ rows, canCredit, userId, returnTo }: 
       </tr></thead>
       <tbody>{rows.map((row) => <tr key={row.id}>
         {canCredit && <td className="oat-check">{row.open && <input type="checkbox" aria-label={`Selecionar ${row.customer}`} checked={selected.includes(row.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id))} />}</td>}
-        <td><Link className="oat-customer" href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}`}><strong>{row.customer}</strong><small>{row.protocol} · CPF {row.cpf}</small></Link></td>
+        <td><Link className="oat-customer" href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}`}><strong>{row.customer}</strong><small>{row.protocol} · CPF {hideCpf(row.cpf)}</small></Link></td>
         {visible("store") && <td><Link href={`/operador/lojas/${row.storeId}`}>{row.store}</Link></td>}
         {visible("amount") && <td><strong>{row.amount}</strong><small>{row.terms}</small></td>}
         {visible("analyst") && <td>{row.assigned === "me" ? "Você" : row.analyst || "Sem responsável"}</td>}

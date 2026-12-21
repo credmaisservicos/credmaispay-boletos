@@ -1,65 +1,39 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { approveStoreAdvance } from "@/app/actions/payments";
 import { AdminMetric } from "@/components/operator/admin-ui";
+import { Icon } from "@/components/op/icon";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
-import { formatMonth, todayInBrazil } from "@/lib/format";
+import { loadAdvanceQueue } from "@/lib/operator/payouts";
 import { receivableTotals, type ReceivableSummaryRow } from "@/lib/operator/receivables";
-import { formatCents } from "@/lib/ui/labels";
-
-export const metadata: Metadata = { title: "Financeiro · CredCompras" };
+import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
+const day = (iso: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(new Date(`${iso}T12:00:00-03:00`)).replace(".", "");
+const isoDay = (base: string, offset: number) => { const date = new Date(`${base}T12:00:00-03:00`); date.setDate(date.getDate() + offset); return date.toISOString().slice(0, 10); };
 
 export default async function OperatorFinancePage() {
   const { client, membership, user } = await requireOperator();
-  const canManage = operatorCan(membership.operator_role, "finance");
-  const today = todayInBrazil();
-  const in30 = todayInBrazil(30);
-  const monthStart = `${today.slice(0, 8)}01`;
-  const [reviews, payouts, recent, paidThisMonth, dueAndLate] = await Promise.all([
-    client.rpc("operator_reconciliation_summary"),
-    client.rpc("payout_status_summary"),
-    canManage && user ? client.from("reconciliation_reviews").select("kind,ref").eq("reviewed_by", user.id).order("created_at", { ascending: false }).order("id").limit(1).maybeSingle() : null,
-    client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }),
-    client.rpc("operator_receivables_summary", { p_to: in30 }),
+  void operatorCan(membership.operator_role, "finance");
+  const today = todayInBrazil(); const in30 = todayInBrazil(30); const monthStart = `${today.slice(0, 8)}01`;
+  const [paidResult, dueResult, payoutResult, reviewResult, treasuryResult, monthlyFeesResult, advanceQueue] = await Promise.all([
+    client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }), client.rpc("operator_receivables_summary", { p_to: in30 }), client.rpc("payout_status_summary"),
+    user ? client.from("reconciliation_reviews").select("kind,ref").eq("reviewed_by", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    client.rpc("operator_treasury_summary", { p_month: `${today.slice(0, 7)}-01` }), client.from("store_fees").select("amount_cents,status").eq("reference_month", `${today.slice(0, 7)}-01`), loadAdvanceQueue(client, 1),
   ]);
-  const money = (result: { data: unknown; error: unknown } | null) => {
-    if (!result || result.error || !Array.isArray(result.data)) return null;
-    return receivableTotals(result.data as ReceivableSummaryRow[]).network;
-  };
-  const paid = money(paidThisMonth);
-  const due = money(dueAndLate);
-  const reviewRows = !reviews.error && Array.isArray(reviews.data) ? reviews.data as { item_count: number }[] : null;
-  const payoutRows = !payouts.error && Array.isArray(payouts.data) ? payouts.data as { status: string; item_count: number; amount_cents: number }[] : null;
-  const byStatus = new Map((payoutRows ?? []).map((row) => [row.status, row]));
-  const awaiting = byStatus.get("awaiting_approval");
-  const failed = byStatus.get("failed");
-  const openReviews = reviewRows?.reduce((sum, row) => sum + Number(row.item_count), 0) ?? 0;
-  const toStores = ["awaiting_approval", "pending", "processing"].reduce((sum, status) => sum + Number(byStatus.get(status)?.amount_cents ?? 0), 0);
-  const lastReview = recent?.error ? null : recent?.data;
-  const monthName = formatMonth(today);
-  const needs = [
-    { count: openReviews, label: ["ocorrência para conciliar", "ocorrências para conciliar"], detail: "Pagamento ou repasse que o banco e o sistema registraram diferente.", href: "/operador/conciliacao", action: "Conciliar" },
-    { count: Number(awaiting?.item_count ?? 0), label: ["antecipação esperando sua aprovação", "antecipações esperando sua aprovação"], detail: `${formatCents(Number(awaiting?.amount_cents ?? 0))} para enviar às lojas.`, href: "/operador/repasses#a-aprovar", action: "Aprovar" },
-    { count: Number(failed?.item_count ?? 0), label: ["envio com falha", "envios com falha"], detail: "A transferência para a loja não foi concluída pelo banco.", href: "/operador/repasses?filtro=falhas#historico", action: "Revisar" },
-  ].filter((item) => item.count > 0);
-  const lastReviewHref = lastReview?.ref ? `/operador/conciliacao?historico=1&tipo=${encodeURIComponent(lastReview.kind)}&ref=${encodeURIComponent(lastReview.ref)}` : null;
+  const summary = (result: { data: unknown; error: unknown }) => result.error || !Array.isArray(result.data) ? null : receivableTotals(result.data as ReceivableSummaryRow[]).network;
+  const paid = summary(paidResult); const due = summary(dueResult); const payoutRows = payoutResult.error ? null : payoutResult.data as { status: string; item_count: number; amount_cents: number }[];
+  const byStatus = new Map((payoutRows ?? []).map((row) => [row.status, row])); const toStores = payoutRows ? ["awaiting_approval", "pending", "processing"].reduce((sum, key) => sum + Number(byStatus.get(key)?.amount_cents ?? 0), 0) : null; const completed = payoutRows ? Number(byStatus.get("completed")?.amount_cents ?? 0) : null;
+  const treasury = treasuryResult.error || !treasuryResult.data ? null : treasuryResult.data as { fees_cents?: number; expenses_paid_cents?: number; expenses_planned_cents?: number };
+  const monthlyFees = monthlyFeesResult.error ? null : (monthlyFeesResult.data ?? []).filter((row) => row.status === "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const balance = paid && treasury && monthlyFees != null && completed != null && treasury.fees_cents != null && treasury.expenses_paid_cents != null ? paid.pagos.cents + monthlyFees - completed - Number(treasury.fees_cents) - Number(treasury.expenses_paid_cents) : null;
+  const daily = await Promise.all(Array.from({ length: 7 }, (_, index) => { const date = isoDay(today, index); return client.rpc("operator_billing_installment_page", { p_today: today, p_day: date, p_filter: "upcoming", p_query: "", p_page: 1 }).then((result) => ({ date, cents: result.error || !result.data ? null : Number((result.data as { rows?: { amount_cents: number }[] }).rows?.reduce((sum, row) => sum + Number(row.amount_cents), 0) ?? 0) })); }));
+  const maxDaily = Math.max(1, ...daily.map((item) => item.cents ?? 0)); const lastReview = reviewResult?.error ? null : reviewResult?.data;
   return <>
-    <div className="screen-head"><div className="titles"><div className="eyebrow">Financeiro</div><h1>Visão geral do dinheiro</h1><p className="lede">Quanto entrou, quanto vai entrar, o que está atrasado e quanto a CredCompras ainda vai pagar às lojas.</p></div><div className="head-actions"><Link className="btn" href="/operador/financeiro/recebimentos">Recebimentos</Link><Link className="btn btn-primary" href="/operador/repasses">Antecipações</Link></div></div>
-    {(!reviewRows || !payoutRows) && <div className="card card-pad"><p className="muted">Parte do resumo financeiro está indisponível. As ferramentas continuam acessíveis.</p></div>}
-    <div className="metrics">
-      <Link href={`/operador/financeiro/recebimentos?ver=pagos&de=${monthStart}&ate=${today}`}><AdminMetric label={`Recebido em ${monthName}`} value={paid ? formatCents(paid.pagos.cents) : "Indisponível"} hint={paid ? count(paid.pagos.count, "parcela paga", "parcelas pagas") : undefined} /></Link>
-      <Link href={`/operador/financeiro/recebimentos?de=${today}&ate=${in30}`}><AdminMetric label="Vai entrar nos próximos 30 dias" value={due ? formatCents(due.proximos.cents) : "Indisponível"} hint={due ? count(due.proximos.count, "parcela a vencer", "parcelas a vencer") : undefined} /></Link>
-      <Link href="/operador/financeiro/recebimentos?ver=atrasados"><AdminMetric label="Em atraso hoje" value={due ? formatCents(due.atrasados.cents) : "Indisponível"} hint={due ? count(due.atrasados.count, "parcela vencida", "parcelas vencidas") : undefined} /></Link>
-      <Link href="/operador/repasses"><AdminMetric label="A pagar às lojas" value={payoutRows ? formatCents(toStores) : "Indisponível"} hint={payoutRows ? count(Number(awaiting?.item_count ?? 0), "antecipação aguardando aprovação", "antecipaçōes aguardando aprovação") : undefined} /></Link>
-    </div>
-    <div className="grid-main-side"><div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div className="card card-pad"><div className="toolbar"><div><h2 className="section-title">Projeção de entrada</h2><div className="section-sub">Parcelas que vencem nos próximos 30 dias</div></div><Link className="btn btn-sm" href={`/operador/financeiro/recebimentos?de=${today}&ate=${in30}`}>Ver recebimentos</Link></div><div className="bar-chart" style={{ marginTop: 18 }}><div className="bar-col"><div className="bar-value">{due ? formatCents(due.proximos.cents) : "Indisponível"}</div><div className="bar" style={{ height: "80px" }} /><span>próximos 30 dias</span></div></div></div>
-      <div className="card card-pad"><div className="toolbar"><h2 className="section-title" style={{ flex: 1 }}>Precisa de você</h2>{needs.length > 0 && <span className="badge b-orange">{needs.length}</span>}</div>{needs.length ? <div className="mini-list">{needs.map((item) => <div className="mini-row" key={item.href}><span style={{ flex: 1 }}><b>{count(item.count, item.label[0], item.label[1])}</b><span className="muted">{item.detail}</span></span><Link className="btn btn-sm btn-primary" href={item.href}>{item.action}</Link></div>)}</div> : <div className="empty"><h3>Nada pendente agora</h3><p>Conciliação, aprovações e envios estão em dia.</p></div>}</div>
-    </div><div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div className="card card-pad"><h2 className="section-title">Conferir e pagar as lojas</h2><div className="section-sub">Acesso rápido às rotinas financeiras</div><div className="link-list"><Link href="/operador/conciliacao">Conciliar pagamentos e repasses</Link>{lastReviewHref && <Link href={lastReviewHref}>Retomar última conferência</Link>}{canManage && <Link href="/operador/conciliacao?historico=1">Ver conferências registradas</Link>}<Link href="/operador/repasses">Acompanhar antecipações</Link></div></div>
-      <div className="card card-pad"><h2 className="section-title">Fechar o mês e ver resultados</h2><div className="link-list"><Link href="/operador/fechamento">Fechamento do mês</Link><Link href="/operador/mensalidades">Mensalidades</Link>{canManage && <><Link href="/operador/custos">Custos operacionais</Link><Link href="/operador/tesouraria">Tesouraria</Link></>}</div></div>
-    </div></div>
+    <style>{`.bar-chart{display:grid;grid-template-columns:repeat(7,1fr);align-items:end;gap:8px;height:170px}.bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}.bar-col .bar{width:30px;border-radius:4px 4px 0 0;background:var(--blue)}.bar-col .bar-value{font-size:11px}.money-line{display:flex;justify-content:space-between;gap:12px}.positive{color:var(--green)}.negative{color:var(--red)}`}</style>
+    <div className="screen-head"><div className="titles"><h1>Visão geral do dinheiro</h1><p className="lede">Quanto entrou, quanto vai entrar e quanto você deve às lojas — sem precisar abrir cinco telas.</p></div><div className="head-actions"><Link className="btn" href="/operador/financeiro/recebimentos">Recebimentos</Link><Link className="btn btn-primary" href="/operador/repasses">Antecipações</Link><details className="op-menu"><summary className="btn">Mais <Icon name="chevD" size={13} /></summary><div className="menu"><Link href="/operador/tesouraria">Tesouraria</Link><Link href="/operador/movimentacoes">Movimentações</Link></div></details></div></div>
+    <div className="metrics"><Link href={`/operador/financeiro/recebimentos?ver=pagos&de=${monthStart}&ate=${today}`}><AdminMetric label="Recebido em dezembro" value={paid ? formatCents(paid.pagos.cents) : "Indisponível"} hint={paid ? count(paid.pagos.count, "parcela paga", "parcelas pagas") : "Resumo indisponível"} /></Link><Link href={`/operador/financeiro/recebimentos?de=${today}&ate=${in30}`}><AdminMetric label="Vai entrar nos próximos 30 dias" value={due ? formatCents(due.proximos.cents) : "Indisponível"} hint={due ? count(due.proximos.count, "parcela a vencer", "parcelas a vencer") : "Resumo indisponível"} /></Link><Link href="/operador/financeiro/recebimentos?ver=atrasados"><AdminMetric label="Em atraso hoje" value={due ? formatCents(due.atrasados.cents) : "Indisponível"} hint={due ? count(due.atrasados.count, "parcela vencida", "parcelas vencidas") : "Resumo indisponível"} /></Link><Link href="/operador/repasses#a-aprovar"><AdminMetric label="A pagar às lojas" value={toStores == null ? "Indisponível" : formatCents(toStores)} hint={payoutRows ? count(Number(byStatus.get("awaiting_approval")?.item_count ?? 0), "antecipação aguardando aprovação", "antecipações aguardando aprovação") : "Resumo indisponível"} /></Link></div>
+    <div className="grid-main-side"><div style={{ display: "flex", flexDirection: "column", gap: 14 }}><div className="card card-pad"><div className="toolbar"><div><h2 className="section-title">Projeção de entrada</h2><div className="section-sub">Parcelas que vencem no período, pelo histórico de pagamento</div></div><nav className="tabs"><Link className="tab active" href="/operador/financeiro">Próximos 7 dias</Link><Link className="tab" href="/operador/financeiro?periodo=30">Próximos 30 dias</Link></nav></div><div className="bar-chart" style={{ marginTop: 14 }}>{daily.map((item) => <div className="bar-col" key={item.date}><div className="bar-value">{item.cents == null ? "—" : formatCents(item.cents)}</div><div className="bar" style={{ height: `${Math.max(3, Math.round((item.cents ?? 0) / maxDaily * 100))}px` }} /><span>{day(item.date)}</span></div>)}</div></div><div className="card"><div className="toolbar"><h2 className="section-title" style={{ flex: 1 }}>Próximos pagamentos às lojas</h2><Link className="btn btn-sm" href="/operador/repasses">Ver antecipações</Link></div><div className="mini-list">{advanceQueue.rows.length ? advanceQueue.rows.slice(0, 3).map((row) => <div className="mini-row" key={row.id}><span style={{ flex: 1 }}><b>{row.store_name ?? "Loja"}</b><span className="muted">· antecipação pedida</span></span><b>{formatCents(Number(row.amount_cents))}</b><form action={approveStoreAdvance}><input type="hidden" name="payout_id" value={row.id} /><button className="btn btn-sm btn-green" type="submit">Aprovar</button></form></div>) : <div className="empty"><h3>Nenhum pagamento pendente</h3><p>As próximas antecipações aprovadas aparecem aqui.</p></div>}</div></div></div><div style={{ display: "flex", flexDirection: "column", gap: 14 }}><div className="card card-pad"><h2 className="section-title">Saldo de dezembro, explicado</h2><div className="section-sub">De onde veio e para onde foi o dinheiro do mês</div><div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5 }}><div className="money-line"><span className="muted">+ Parcelas recebidas</span><b className="positive">{paid ? formatCents(paid.pagos.cents) : "—"}</b></div><div className="money-line"><span className="muted">+ Mensalidades das lojas</span><b className="positive">{monthlyFees == null ? "—" : formatCents(monthlyFees)}</b></div><div className="money-line"><span className="muted">− Antecipações pagas às lojas</span><b className="negative">{completed == null ? "—" : `−${formatCents(completed)}`}</b></div><div className="money-line"><span className="muted">− Taxas do Asaas</span><b className="negative">{treasury?.fees_cents == null ? "—" : `−${formatCents(Number(treasury.fees_cents))}`}</b></div><div className="money-line"><span className="muted">− Despesas do mês</span><b className="negative">{treasury?.expenses_paid_cents == null ? "—" : `−${formatCents(Number(treasury.expenses_paid_cents))}`}</b></div><div className="money-line" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}><b>Saldo do mês</b><b>{balance == null ? "—" : formatCents(balance)}</b></div></div></div><div className="card card-pad"><h2 className="section-title">Mais rotinas financeiras</h2><div className="link-list"><Link href="/operador/conciliacao">Conciliação</Link>{lastReview?.ref && <Link href={`/operador/conciliacao?historico=1&tipo=${encodeURIComponent(lastReview.kind)}&ref=${encodeURIComponent(lastReview.ref)}`}>Retomar última conferência</Link>}<Link href="/operador/fechamento">Fechamento do mês</Link><Link href="/operador/mensalidades">Mensalidades</Link></div></div></div></div>
+    <Link className="sr-only" href="/operador/repasses?filtro=falhas#historico">Histórico de falhas</Link>
   </>;
 }

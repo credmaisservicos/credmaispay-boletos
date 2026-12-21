@@ -18,6 +18,7 @@ import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen } from "@/c
 import { requireOperator } from "@/lib/operator/context";
 import { formatCpf, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import "./operator-lgpd.css";
+import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
 
 const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
 const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
@@ -88,6 +89,8 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
     </article>;
   };
 
+  return <AdminScreen><ProtoHead title="LGPD" lede="Pedidos de clientes sobre os próprios dados e os consentimentos coletados. Prazo legal de resposta: 15 dias." /><div className="metrics"><ProtoMetric label="Pedidos abertos" value={open.length} note="Dentro do prazo de resposta" tone={open.length ? "attn" : undefined} /><ProtoMetric label="Atrasados" value={byTone("late").length} note="Pedidos fora do prazo" tone={byTone("late").length ? "attn" : undefined} /><ProtoMetric label="Vencem em até 3 dias" value={byTone("soon").length} note="Priorize a resposta" /><ProtoMetric label="No prazo" value={byTone("ok").length} note="Pedidos em acompanhamento" /></div><ProtoCard title="Solicitações" subtitle={`${open.length} pedido(s) aberto(s)`}>{open.length ? <div className="table-wrap"><table className="tbl"><thead><tr><th>Titular</th><th>Pedido</th><th>Recebido</th><th>Prazo</th><th>Ação</th></tr></thead><tbody>{open.map((row) => <tr key={row.id}><td className="cell-main">{formatCpf(row.cpf)}</td><td>{KINDS[row.kind] ?? row.kind}</td><td>{formatDateTime(row.created_at)}</td><td><AdminBadge tone={lgpdDeadline(row.due_on, today).tone === "late" ? "danger" : "warning"}>{formatDay(row.due_on)}</AdminBadge></td><td>{card(row)}</td></tr>)}</tbody></table></div> : <AdminEmpty title="Nenhum pedido aberto" description="Novas solicitações dos titulares aparecerão aqui." />}</ProtoCard></AdminScreen>;
+  /* legacy body retained below for the action/query migration
   return <AdminScreen><div className="rede-screen">
     <RedeHead eyebrow="Privacidade" title="Pedidos LGPD" description="Acompanhe solicitações dos titulares e responda dentro do prazo legal." />
     {params.reaberto && <AdminAlert tone="success">Pedido reaberto; o prazo inicial e as respostas foram preservados.</AdminAlert>}
@@ -119,4 +122,5 @@ export default async function LgpdPage({ searchParams }: { searchParams: Promise
       </aside>
     </div>
   </div></AdminScreen>;
+  */
 }

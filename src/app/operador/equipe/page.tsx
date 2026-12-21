@@ -13,6 +13,7 @@ import { ROLE_CAPABILITIES } from "@/lib/operator/system-module";
 import { formatDateTime } from "@/lib/ui/labels";
 import "./operator-team.css";
 import { SettingsScreenHead } from "@/components/op/settings-proto";
+import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
 
 const MESSAGES: Record<string, string> = {
   dados: "Confira o e-mail e o papel escolhido.",
@@ -75,6 +76,8 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
     </>}
   </AdminPanel>;
 
+  return <AdminScreen><ProtoHead eyebrow="Sistema" title="Equipe CredCompras" lede="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel." actions={<><Link className="btn" href="/operador/equipe/funcoes">Acessos por função</Link></>} /><div className="metrics"><ProtoMetric label="Ativos" value={active.length} note="Operadores com acesso" /><ProtoMetric label="Sem 2FA" value={withoutMfa} note="Ativação recomendada" tone={withoutMfa ? "attn" : undefined} /><ProtoMetric label="Convites sem acesso" value={invited} note="Ainda não entraram" /></div><div className="grid-main-side"><ProtoCard title="Operadores" subtitle={`${members.length} pessoa(s) neste filtro`}><div className="table-wrap"><table className="tbl"><thead><tr><th>Conta</th><th>Papel</th><th>2FA</th><th>Último acesso</th><th>Ação</th></tr></thead><tbody>{members.map((member) => <tr key={member.user_id}><td className="cell-main">{member.email}{member.user_id === user.id ? " (você)" : ""}</td><td>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role}</td><td>{member.mfa_enabled ? <AdminBadge tone="success">Ativa</AdminBadge> : <AdminBadge tone="warning">Pendente</AdminBadge>}</td><td>{member.last_sign_in_at ? formatDateTime(member.last_sign_in_at) : "Ainda não entrou"}</td><td>{member.user_id === user.id ? "—" : <details className="op-menu"><summary className="btn btn-sm">Mais</summary><div className="menu"><details><summary>Alterar papel</summary><form action={setOperatorAccess}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value={String(member.active)} /><select name="operator_role" defaultValue={member.operator_role}>{roleEntries.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><AdminSubmit>Salvar papel</AdminSubmit></form></details><div className="menu-sep" /><form action={setOperatorAccess}><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="operator_role" value={member.operator_role} /><input type="hidden" name="active" value={String(!member.active)} /><AdminSubmit>{member.active ? "Desativar acesso" : "Reativar acesso"}</AdminSubmit></form></div></details>}</td></tr>)}</tbody></table></div></ProtoCard><aside><ProtoCard title="Adicionar operador" subtitle="O e-mail não pode ser de usuário de loja."><TeamInviteForm key={user.id} view={view} /></ProtoCard><ProtoCard title="Revisar acessos" subtitle="Confira a equipe e os papéis a cada 90 dias.">{reviewPanel}</ProtoCard></aside></div></AdminScreen>;
+  /* legacy body retained below for the action/query migration
   return <AdminScreen>
     <SettingsScreenHead eyebrow="Sistema" title="Equipe CredCompras" description="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel." actions={<div className="eq2-heading-actions"><Link className="btn btn-soft-blue" href="/operador/equipe/cobranca">Produtividade e prazos</Link><Link className="btn btn-soft-blue" href="/operador/equipe/funcoes">Acessos por função</Link></div>} />
     {params.convite && <AdminAlert tone="success">Operador adicionado. Quem ainda não tinha conta recebe um e-mail para criar a senha.</AdminAlert>}
@@ -115,4 +118,5 @@ export default async function OperatorTeamPage({ searchParams }: { searchParams:
       </aside>
     </div>
   </AdminScreen>;
+  */
 }

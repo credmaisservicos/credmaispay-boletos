@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { endUserSessions } from "@/app/actions/compliance";
-import { AdminAlert, AdminEmpty, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { AdminConfirmFormButton } from "@/components/operator/admin-settings-history-controls";
 import { requireOperator } from "@/lib/operator/context";
 import { selectByIds } from "@/lib/queries/batch";
@@ -9,6 +9,7 @@ import { percentText } from "@/lib/billing/late-charges";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { describeSettingsChange } from "@/lib/operator/setting-labels";
 import { OPERATOR_ROLE_LABELS, operatorCan, type OperatorRole } from "@/lib/operator/permissions";
+import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
 
 const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
 const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
@@ -37,7 +38,8 @@ function describe(row: Row, who: (id: string | null | undefined) => string) {
 }
 
 export default async function OperatorSecurityPage({ searchParams }: { searchParams: Promise<{ tipo?: string; sessoes?: string; erro?: string }> }) {
-  const { client, user, membership } = await requireOperator();
+  const { client, user, membership: membershipValue } = await requireOperator();
+  const membership = { ...membershipValue, operator_role: membershipValue.operator_role ?? "viewer" as OperatorRole };
   const params = await searchParams;
   const type = params.tipo && TYPES[params.tipo] ? params.tipo : "";
   const wantsSecurity = !type || Boolean(SECURITY_TYPES[type]);
@@ -75,6 +77,8 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const eventTypes = Object.entries(TYPES);
   const selectedType = type || "todos";
 
+  return <AdminScreen><ProtoHead title="Segurança" lede="Sua conta é a única do painel: sessões abertas, verificação em duas etapas e proteções dos dados." actions={<><Link className="btn" href="/operador/auditoria">Auditoria completa</Link><Link className="btn btn-primary" href="/operador/equipe">Gerenciar equipe</Link></>} /><div className="grid-2"><ProtoCard title="Sua conta"><dl className="a2-account-facts"><div><dt>Nome</dt><dd>{user.email ?? "—"}</dd></div><div><dt>Acesso</dt><dd>{OPERATOR_ROLE_LABELS[membership.operator_role] ?? membership.operator_role}</dd></div><div><dt>Último login</dt><dd>{user.last_sign_in_at ? formatDateTime(user.last_sign_in_at) : "Indisponível"}</dd></div></dl></ProtoCard><ProtoCard title="Proteções"><div className="task-list"><div className="task-row"><span className="task-body"><strong className="task-title">Verificação em duas etapas</strong><span className="task-sub">Código no celular a cada login novo</span></span><AdminBadge tone={user.factors?.length ? "success" : "warning"}>{user.factors?.length ? "Ativa" : "Desativada"}</AdminBadge></div><div className="task-row"><span className="task-body"><strong className="task-title">Documentos por link assinado</strong><span className="task-sub">Com registro de acesso na auditoria</span></span><AdminBadge tone="success">Ativa</AdminBadge></div></div></ProtoCard></div><div className="metrics"><ProtoMetric label="Equipe ativa com 2FA" value={teamError ? "Indisponível" : `${active.length - withoutMfa.length} de ${active.length}`} note={mfaRequired ? "Obrigatória para operadores" : "Opcional para operadores"} /><ProtoMetric label="Eventos sensíveis em 24 h" value={String(last24h)} note="Consulte a auditoria" /><ProtoMetric label="Sem 2FA" value={teamError ? "—" : String(withoutMfa.length)} note="Contas ativas" tone={withoutMfa.length ? "attn" : undefined} /><ProtoMetric label="Convites sem acesso" value={teamError ? "—" : String(neverSignedIn.length)} note="Contas que ainda não entraram" /></div><ProtoCard title="Sessões e eventos sensíveis"><AdminTable label="Linha do tempo de segurança"><thead><tr><th>Data e hora</th><th>Evento</th><th>Responsável</th><th>Ação</th></tr></thead><tbody>{rows.slice(0, 20).map((row) => <tr key={`${row.event_type}-${row.id}`}><td>{formatDateTime(row.created_at)}</td><td className="cell-main">{TYPES[row.event_type] ?? row.event_type}</td><td>{who(row.actor_id)}</td><td>{row.application_id ? <Link href={`/operador/solicitacoes/${row.application_id}`}>Abrir ficha</Link> : "—"}</td></tr>)}</tbody></AdminTable></ProtoCard></AdminScreen>;
+  /* legacy body retained below for the action/query migration
   return <AdminScreen><div className="rede-screen">
     <RedeHead eyebrow="Sistema · Acesso" title="Segurança" description="Acompanhe proteção da equipe, sessões e alterações sensíveis."
       actions={<><Link className="btn" href="/operador/auditoria">Auditoria completa</Link>{admin && <Link className="btn btn-primary" href="/operador/equipe">Gerenciar equipe</Link>}</>} />
@@ -106,4 +110,5 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
       {rows.length === 0 && !security.error && !audit.error ? <AdminEmpty title="Nenhum evento para este filtro" /> : <AdminTable label="Linha do tempo de segurança e auditoria"><thead><tr><th>Data e hora</th><th>Evento</th><th>Responsável</th><th>Loja</th><th>Detalhes</th><th>Registro</th></tr></thead><tbody>{rows.map((row) => <tr key={`${row.event_type}-${row.id}`}><td>{formatDateTime(row.created_at)}</td><td>{TYPES[row.event_type] ?? row.event_type}</td><td>{who(row.actor_id)}</td><td>{row.store_id ? <Link className="a2-text-link" href={`/operador/lojas/${row.store_id}`}>{storeName.get(row.store_id) ?? "Loja"}</Link> : "—"}</td><td>{describe(row, who) || "—"}</td><td>{row.application_id ? <Link className="a2-text-link" href={`/operador/solicitacoes/${row.application_id}`}>Abrir ficha</Link> : "—"}</td></tr>)}</tbody></AdminTable>}
     </AdminPanel>
   </div></AdminScreen>;
+  */
 }

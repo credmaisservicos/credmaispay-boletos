@@ -9,6 +9,7 @@ import { groupByDay } from "@/lib/operator/system-module";
 import { AUDIT_EVENT_LABELS, formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { AUDIT_FINANCIAL_SCOPES, auditFinancialTypes, auditReferenceFilter, readAuditFinancialScope, readAuditReference } from "./financial-scope";
 import "./operator-audit.css";
+import { ProtoCard, ProtoHead } from "@/components/op/proto-primitives";
 
 const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
 
@@ -97,6 +98,8 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
   const timeline = groupByDay(events ?? [], (event) => event.created_at);
   const exportHref = `/operador/auditoria/exportar?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`;
 
+  return <AdminScreen><ProtoHead title="Auditoria" lede="Quem fez o quê e quando — incluindo acessos a documentos de clientes. Nada aqui pode ser editado ou apagado." actions={operatorCan(membership.operator_role, "admin") ? <a className="btn" href={exportHref}>Exportar registro</a> : undefined} /><ProtoCard><form method="get" action="/operador/auditoria" className="search-box"><input name="referencia" placeholder="Pessoa, ação ou área" defaultValue={reference ?? ""} /><button className="btn btn-sm" type="submit">Buscar</button></form></ProtoCard><ProtoCard title="Linha do tempo" subtitle={error || count === null ? "Contagem indisponível" : `${count} evento(s)`}>{error ? <AdminAlert tone="danger">Não foi possível carregar a auditoria.</AdminAlert> : timeline.length === 0 ? <AdminEmpty title="Nenhum evento registrado ainda" /> : <div className="audit-timeline">{timeline.map((day) => <section key={day.day} className="audit-day"><header><h3>{formatDay(day.day)}</h3></header><ol>{day.rows.map((event) => <li key={event.id}><time>{timeFormat.format(new Date(event.created_at))}</time><div className="audit-event-copy"><strong>{AUDIT_EVENT_LABELS[event.event_type] ?? event.event_type}</strong><p>{event.actor_id ? emailById.get(event.actor_id) ?? `Usuário …${String(event.actor_id).slice(-6)}` : "Sistema / banco"}{event.store_id ? ` · ${storeName.get(event.store_id) ?? "Loja"}` : ""}</p>{detailText(event.details) && <small>{detailText(event.details)}</small>}</div></li>)}</ol></section>)}</div>}<AdminPagination page={page} count={count ?? 0} pageSize={PAGE_SIZE} href={pageHref} label="Paginação da auditoria" /></ProtoCard></AdminScreen>;
+  /* legacy body retained below for the action/query migration
   return <AdminScreen><div className="rede-screen">
     <RedeHead
       eyebrow={financial ? "Financeiro" : "Sistema"}
@@ -178,4 +181,5 @@ export default async function OperatorAuditPage({ searchParams }: { searchParams
     </details>
     <p className="audit-footnote">Escolha uma loja para ver o e-mail de quem fez cada ação. Eventos sem autor vêm do banco ou dos processos automáticos (cron, webhook).</p>
   </div></AdminScreen>;
+  */
 }

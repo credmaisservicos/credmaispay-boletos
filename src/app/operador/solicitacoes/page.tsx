@@ -1,7 +1,6 @@
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import Link from "next/link";
-import { Trash2 } from "lucide-react";
-import { Icon } from "@/components/op/icon";
+import { ChartColumn, Download, Play, RefreshCw, Store, Trash2 } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
 import { frequencyLabel } from "@/lib/billing/payment-terms";
 import { positivePage } from "@/components/list-pagination";
@@ -15,7 +14,7 @@ import { parseUnitId } from "@/lib/store/active-unit.mjs";
 import { APPLICATION_STATUS_LABELS, formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { maskCpfLastTwo } from "@/lib/ui/masks";
 import { SearchForm } from "@/components/search-form";
-import { AdminAlert, AdminEmpty, AdminPagination, AdminPanel, AdminScreen, AdminWorkspace } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminEmpty, AdminPagination, AdminPanel, AdminScreen, AdminTool, AdminToolbar, AdminToolSeparator, AdminWorkspace } from "@/components/operator/admin-ui";
 import { OperatorApplicationTable, type ApplicationRow } from "./operator-application-table";
 import "./operator-applications.css";
 
@@ -84,13 +83,14 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
 
   return <AdminScreen>
     <div className="oa-page">
-    <div className="screen-head"><div className="titles"><h1>Solicitações</h1><div className="lede">{result.error ? "Não foi possível carregar." : `${count} ${count === 1 ? "ficha" : "fichas"}${storeFilter ? ` · ${storeName ?? "loja selecionada"}` : ""}`}</div></div><div className="head-actions">
-      {canCredit && firstOpen && <Link className="btn btn-primary" href={`/operador/analise?${new URLSearchParams({ id: firstOpen, queue_return: returnTo })}`}><Icon name="play" size={15} />Iniciar análise</Link>}
-      {canCredit && <a className="btn" href={exportHref} download><Icon name="download" size={15} />Exportar</a>}
-      {storeFilter && <Link className="btn" href="/operador/solicitacoes"><Icon name="store" size={15} />Todas as lojas</Link>}
-      {!result.error && <Link className="btn" href={`${returnTo}#indicadores`}><Icon name="chart" size={15} />Indicadores</Link>}
-      <Link className="btn btn-ghost" href={returnTo}><Icon name="refresh" size={15} />Atualizar</Link>
-    </div></div>
+    <AdminToolbar eyebrow="Crédito" title="Solicitações" subtitle={result.error ? "Não foi possível carregar." : `${count} ${count === 1 ? "ficha" : "fichas"}${storeFilter ? ` · ${storeName ?? "loja selecionada"}` : ""}`}>
+      {canCredit && <AdminTool primary icon={<Play />} label="Iniciar análise" disabled={!firstOpen} href={firstOpen ? `/operador/analise?${new URLSearchParams({ id: firstOpen, queue_return: returnTo })}` : undefined} />}
+      {canCredit && <AdminTool icon={<Download />} label="Exportar" href={exportHref} download />}
+      <AdminToolSeparator />
+      {storeFilter && <AdminTool icon={<Store />} label="Todas as lojas" href="/operador/solicitacoes" />}
+      {!result.error && <AdminTool icon={<ChartColumn />} label="Indicadores" href={`${returnTo}#indicadores`} />}
+      <AdminTool icon={<RefreshCw />} label="Atualizar" href={returnTo} />
+    </AdminToolbar>
     {params.atribuidas && <AdminAlert tone="success">{params.atribuidas} solicitação(ões) assumida(s) por você.</AdminAlert>}
     {(params.salvo || params.removido) && <AdminAlert tone="success">{params.salvo ? "Visão salva." : "Visão removida."}</AdminAlert>}
     {params.erro && <AdminAlert tone="danger">{params.erro === "selecao" ? "Marque ao menos uma solicitação." : params.erro === "filtro" ? "Não foi possível salvar ou remover a visão. Use um nome de até 40 caracteres (limite de 10 filtros por operador)." : "Não foi possível atribuir. Atualize a página e tente de novo."}</AdminAlert>}
@@ -122,8 +122,8 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     </AdminPanel></>}>
     <AdminPanel title="Fila de solicitações" description={storeFilter ? storeName ?? "Loja selecionada" : "Use os filtros para localizar uma ficha."} className="oa-list-panel">
       <div className="oa-filters">
-          <nav className="tabs" aria-label="Filtrar por situação">{GROUPS.map((item) => <Link className={`tab${item.key === group.key ? " active" : ""}`} key={item.key} href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "page" : undefined}>
-          {item.label}{!result.error && <span className="t-count">{requestGroupCount(result.status_counts, item.statuses)}</span>}
+        <nav className="oa-status-tabs" aria-label="Filtrar por situação">{GROUPS.map((item) => <Link key={item.key} href={hrefFor({ key: item.key })} aria-current={item.key === group.key ? "page" : undefined}>
+          {item.label}{!result.error && <span>{requestGroupCount(result.status_counts, item.statuses)}</span>}
         </Link>)}</nav>
 
       </div>
@@ -155,3 +155,4 @@ export default async function OperatorApplicationsPage({ searchParams }: { searc
     </div>
   </AdminScreen>;
 }
+

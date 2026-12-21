@@ -4,9 +4,9 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { touchApplicationView } from "@/app/actions/credit-queue";
 
-const CHOICES: Record<string, string> = { a: "approved", j: "needs_information", r: "rejected" };
+const CHOICES: Record<string, string> = { a: "approved", i: "needs_information", r: "rejected" };
 
-export function OperatorAnalysisControls({ nextHref, canDecide }: { nextHref: string | null; canDecide: boolean }) {
+export function OperatorAnalysisControls({ nextHref, canDecide, showButtons = true }: { nextHref: string | null; canDecide: boolean; showButtons?: boolean }) {
   const router = useRouter();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -22,8 +22,8 @@ export function OperatorAnalysisControls({ nextHref, canDecide }: { nextHref: st
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [canDecide, nextHref, router]);
-  return canDecide ? <div className="a2-analysis-shortcuts" role="group" aria-label="Escolha de decisão">
-    {[["A", "Aprovar", "approved"], ["J", "Pedir ajuste", "needs_information"], ["R", "Recusar", "rejected"]].map(([key, label, value]) => <button key={key} className="a2-button is-secondary" type="button" onClick={() => { const radio = document.querySelector<HTMLInputElement>(`.a2-decision-options input[value="${value}"]`); radio?.click(); document.querySelector<HTMLElement>(".a2-decision-form textarea[name=reason]")?.focus(); }}><kbd>{key}</kbd>{label}</button>)}
+  return canDecide && showButtons ? <div className="a2-analysis-shortcuts" role="group" aria-label="Escolha de decisão">
+    {[['A', 'Aprovar', 'approved'], ['I', 'Pedir ajuste', 'needs_information'], ['R', 'Recusar', 'rejected']].map(([key, label, value]) => <button key={key} className="a2-button is-secondary" type="button" onClick={() => { const radio = document.querySelector<HTMLInputElement>(`.a2-decision-options input[value="${value}"]`); radio?.click(); document.querySelector<HTMLElement>(".a2-decision-form textarea[name=reason]")?.focus(); }}><kbd>{key}</kbd>{label}</button>)}
   </div> : null;
 }
 

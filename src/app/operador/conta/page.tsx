@@ -1,11 +1,11 @@
-import { AdminBadge, AdminMetric, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminScreen } from "@/components/operator/admin-ui";
+import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
 import { requireOperator } from "@/lib/operator/context";
 import { OPERATOR_ROLE_LABELS } from "@/lib/operator/permissions";
 import { vapidPublicKey } from "@/lib/push/send";
 import { formatDateTime } from "@/lib/ui/labels";
 import { AdminAccessEmailForm, AdminMessageFactorSettings, AdminPushToggle, AdminSetPasswordForm } from "./operator-account-controls";
 import "./operator-account.css";
-import { SettingsScreenHead } from "@/components/op/settings-proto";
 
 export default async function OperatorAccountPage() {
   const { user, membership } = await requireOperator();
@@ -16,11 +16,8 @@ export default async function OperatorAccountPage() {
   const phoneFactor = phone ? { id: phone.id, createdAt: phone.created_at, phone: phoneValue } : null;
   const pushKey = vapidPublicKey();
   return <AdminScreen width="readable">
-    <SettingsScreenHead eyebrow="Minha conta" title={email} description="Sua conta no painel. A operação é de uma pessoa só: você vê tudo e decide tudo." />
-    <div className="metrics"><AdminMetric label="Perfil" value={roleLabel} /><AdminMetric label="Verificação em duas etapas" value={phoneFactor ? <AdminBadge tone="success">Ativa</AdminBadge> : <AdminBadge tone="warning">Desativada</AdminBadge>} hint={phoneFactor ? `Ativa desde ${formatDateTime(phoneFactor.createdAt)}` : "Ative para proteger o acesso."} /><AdminMetric label="Acesso desde" value={user.created_at ? formatDateTime(user.created_at) : "—"} /></div>
-    <AdminMessageFactorSettings initialFactor={phoneFactor} />
-    {pushKey && <AdminPanel title="Avisos neste aparelho" description="Receba avisos de solicitações mesmo com o painel fechado."><AdminPushToggle publicKey={pushKey} /></AdminPanel>}
-    <AdminPanel title="Dados de acesso" description="Seu perfil é definido pela equipe administradora."><dl className="a2-account-facts"><div><dt>E-mail atual</dt><dd>{email}</dd></div><div><dt>Perfil</dt><dd>{roleLabel}</dd></div></dl><AdminAccessEmailForm /></AdminPanel>
-    <AdminPanel title="Trocar senha" description="Use pelo menos 12 caracteres. A alteração pode solicitar um código de confirmação."><AdminSetPasswordForm email={user.email ?? ""} /></AdminPanel>
+    <ProtoHead eyebrow="Minha conta" title="Meu perfil" lede="Sua conta no painel. A operação é de uma pessoa só: você vê tudo e decide tudo." />
+    <div className="metrics"><ProtoMetric label="Perfil" value={roleLabel} note="Acesso definido pela equipe" /><ProtoMetric label="Verificação em duas etapas" value={phoneFactor ? "Ativa" : "Desativada"} note={phoneFactor ? `Ativa desde ${formatDateTime(phoneFactor.createdAt)}` : "Ative para proteger o acesso."} /><ProtoMetric label="Acesso desde" value={user.created_at ? formatDateTime(user.created_at) : "—"} note="Conta do operador" /></div>
+    <div className="grid-2"><ProtoCard title="Seus dados"><dl className="a2-account-facts"><div><dt>E-mail atual</dt><dd>{email}</dd></div><div><dt>Perfil</dt><dd>{roleLabel}</dd></div></dl><div className="row-actions"><AdminAccessEmailForm /><AdminSetPasswordForm email={user.email ?? ""} /></div></ProtoCard><div style={{ display: "flex", flexDirection: "column", gap: 14 }}><ProtoCard title="Segurança da conta"><AdminMessageFactorSettings initialFactor={phoneFactor} /></ProtoCard>{pushKey && <ProtoCard title="Avisos neste aparelho" subtitle="Receba avisos de solicitações mesmo com o painel fechado."><AdminPushToggle publicKey={pushKey} /></ProtoCard>}</div></div>
   </AdminScreen>;
 }

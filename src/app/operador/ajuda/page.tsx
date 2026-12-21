@@ -1,8 +1,8 @@
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import Link from "next/link";
-import { AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
-import { SettingsScreenHead } from "@/components/op/settings-proto";
+import { AdminScreen } from "@/components/operator/admin-ui";
+import { Icon } from "@/components/op/icon";
 
 export default async function OperatorHelpPage() {
   const { membership } = await requireOperator();
@@ -45,15 +45,6 @@ export default async function OperatorHelpPage() {
       { q: "Lembretes ao cliente", a: "Textos de e-mail e WhatsApp em Mensagens > Automáticas.", href: "/operador/mensagens", link: "Mensagens automáticas" },
     ] },
   ];
-  return <AdminScreen width="readable">
-    <SettingsScreenHead eyebrow="Sistema" title="Ajuda" description="Guias curtos das tarefas do dia a dia e os atalhos de teclado do painel." />
-    <AdminPanel className="card" title="Atalhos de teclado">
-      <ul className="a2-shortcuts">{shortcuts.map((shortcut) => <li key={shortcut}>{shortcut}</li>)}</ul>
-    </AdminPanel>
-    {sections.map((section) => <AdminPanel key={section.title} title={section.title} className="a2-help-group">
-      {section.items.map((item) => <details className="a2-help-item" key={item.q}>
-        <summary>{item.q}</summary><p>{item.a}</p>{item.href && item.link && <Link href={item.href}>{item.link}</Link>}
-      </details>)}
-    </AdminPanel>)}
-  </AdminScreen>;
+  const guides = sections.flatMap((section) => section.items.slice(0, 1)).slice(0, 4);
+  return <AdminScreen><header className="screen-head"><div className="titles"><h1>Ajuda</h1><p className="lede">Guias curtos das tarefas do dia a dia e os atalhos de teclado do painel.</p></div></header><div className="grid-main-side"><div className="card"><div className="task-list">{guides.map((item) => <div className="task-row" key={item.q}><div className="task-icon" style={{ background: "var(--blue-soft)", color: "var(--blue)" }}><Icon name="help" size={18} /></div><div className="task-body"><div className="task-title">{item.q}</div><div className="task-sub">{item.a}</div></div>{item.href && <Link className="btn btn-sm" href={item.href}>Abrir guia</Link>}</div>)}</div></div><div className="card card-pad"><h2 className="section-title">Atalhos de teclado</h2><div style={{ marginTop: 11, display: "flex", flexDirection: "column", gap: 9, fontSize: 13.5, color: "var(--muted)" }}>{shortcuts.map((shortcut) => <div key={shortcut}>{shortcut}</div>)}</div><div style={{ borderTop: "1px solid var(--line-2)", marginTop: 14, paddingTop: 13 }}><div className="strong" style={{ fontSize: 13.5 }}>Não achou o que precisava?</div><p className="small muted" style={{ margin: "4px 0 10px" }}>Fale com o suporte da CredCompras — responde em horário comercial.</p><Link className="btn btn-primary btn-sm" href="/operador/suporte#novo">Chamar suporte</Link></div></div></div></AdminScreen>;
 }

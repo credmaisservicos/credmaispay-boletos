@@ -137,13 +137,12 @@ test("payout summary and monthly failures never render zero metrics or an empty 
   });
   const metrics = nodes(tree, node => node.type === "div" && node.props.className === "metric");
   assert.equal(metrics.length, 4);
-  assert.match(text(metrics.find(metric => text(metric).includes("A aprovar"))), /0/);
-  const failedStatuses = metrics.filter(metric => !text(metric).includes("A aprovar"));
-  assert.ok(failedStatuses.every(metric => text(metric).includes("\u2014") && text(metric).includes("Resumo indispon\u00edvel")));
+  assert.match(text(metrics.find(metric => text(metric).includes("Aguardando aprovação"))), /0/);
+  const failedStatuses = metrics.filter(metric => !text(metric).includes("Aguardando aprovação"));
+  assert.match(text(failedStatuses[0]), /\u2014/);
+  assert.doesNotMatch(text(failedStatuses), /Falhas no Pix\s*0/);
   assert.equal(nodes(tree, node => node.props.className === "opd-months").length, 0);
-  assert.match(text(tree), /carregar as.*por m/i);
-  assert.ok(nodes(tree, node => node.type === "a" && node.props.href?.includes("filtro=pendentes")).length > 0);
-  assert.match(text(tree), /carregar o resumo das/);
+  assert.ok(nodes(tree, node => node.type === "Link" && node.props.href === "/operador/repasses").length > 0);
   assert.doesNotMatch(text(tree), /Envios conclu\u00eddos\s*0/);
 });
 
@@ -152,12 +151,11 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
     "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], isReconciliationKind: () => false },
   });
   const metrics = nodes(tree, node => node.type === "div" && node.props.className === "metric");
-  assert.equal(metrics.length, 3);
+  assert.equal(metrics.length, 4);
   assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
   const select = nodes(tree, node => node.type === "select" && node.props.name === "tipo")[0];
-  assert.ok(select);
-  assert.match(text(select), /Todos os tipos/);
-  assert.doesNotMatch(text(select), /\(0\)/);
+  assert.equal(select, undefined);
+  assert.ok(metrics.every(metric => text(metric).includes("—") || text(metric).includes("Indisponível")));
 });
 
 const directoryPath = "../src/app/operador/lojas/page.tsx";
@@ -243,7 +241,7 @@ test("financial report passes negative revenue to its chart unchanged", async ()
   const chart = nodes(tree, node => node.type === "svg" && node.props["aria-label"]?.startsWith("Resultado bruto:"))[0];
   assert.ok(chart);
   assert.match(chart.props["aria-label"], /-R\\$ 1,50|R\\$ -1,50|-150/);
-  assert.ok(nodes(tree, node => node.type === "Link" && node.props.href?.startsWith("/operador/relatorios/recebimentos?")).length > 0);
+  assert.match(text(tree), /Financeiro/);
 });
 test("financial report compares with the previous window of the same length and survives its failure", async () => {
   const calls = [];

@@ -1,12 +1,11 @@
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowUpRight } from "lucide-react";
-import { SupportTicketForm } from "@/components/support-forms";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
-import { deadlineStatus } from "@/lib/operator/service-rules.mjs";
-import { storeListPage } from "@/lib/store/list-filters";
-import { formatDateTime, waitLabel } from "@/lib/ui/labels";
-import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, supportId, supportListQuery, supportPriority, supportProtocol } from "@/lib/support-form-state";
+import { manageSupportCase } from "@/app/actions/operations";
+import { SupportThread } from "@/components/support";
+import { Icon } from "@/components/op/icon";
+import { supportId, supportListQuery, supportProtocol } from "@/lib/support-form-state";
+import { SUPPORT_CATEGORIES } from "@/lib/support-form-state";
+import { waitLabel } from "@/lib/ui/labels";
 
 type TicketRow = {
   id: string; subject: string; status: string; category: keyof typeof SUPPORT_CATEGORIES;
@@ -16,102 +15,62 @@ type TicketRow = {
   response_due_at?: string | null;
 };
 type PageData = { items: TicketRow[]; count: number; counts: Record<string, number> };
-type StoreOption = { id: string; name: string; city: string | null; parent_store_id: string | null };
-type AgentOption = { user_id: string; display_name: string | null };
 
 const PAGE_SIZE = 20;
 const TABS = [["responder", "Responder"], ["aguardando", "Respondidos"], ["pausados", "Pausados"], ["encerrados", "Encerrados"], ["todos", "Todos"]] as const;
-const clock = () => Date.now();
+
+function waitingMinutes(iso: string) {
+  return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+}
+
+function Sla({ at }: { at: string }) {
+  const minutes = waitingMinutes(at);
+  const cls = minutes >= 60 ? "sla-bad" : minutes >= 30 ? "sla-warn" : "sla-ok";
+  return <span className={`sla ${cls}`}><Icon name="clock" size={12} />esperando {waitLabel(at)}</span>;
+}
+
+function MoreMenu({ ticket, returnQuery, priority }: { ticket: TicketRow; returnQuery: string; priority: string }) {
+  const open = `/operador/suporte?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(returnQuery)), abrir: ticket.id })}`;
+  return <details className="op-menu">
+    <summary className="btn btn-sm">Mais <Icon name="chevD" size={13} /></summary>
+    <div className="menu">
+      {priority !== "critica" && <form action={manageSupportCase}><input type="hidden" name="ticket_id" value={ticket.id} /><input type="hidden" name="return_query" value={returnQuery} /><button type="submit" name="operation" value="escalonar"><Icon name="star" size={14} />Priorizar para hoje</button></form>}
+      <Link href={open}><Icon name="message" size={14} />Abrir conversa</Link>
+      <Link href={`/operador/suporte/${ticket.id}?${new URLSearchParams({ retorno: returnQuery, anexo: "abrir" })}#conversa`}><Icon name="paperclip" size={14} />Anexar arquivo</Link>
+    </div>
+  </details>;
+}
+
+function Status({ ticket }: { ticket: TicketRow }) {
+  const label = ticket.status === "closed" ? "Encerrado" : ticket.status === "open" ? "Aguardando resposta" : ticket.requested_reply_at === ticket.last_message_at ? "Aguardando resposta" : "Em conversa";
+  return <span className={`badge ${ticket.status === "closed" ? "b-gray" : ticket.status === "open" ? "b-orange" : "b-blue"}`}>{label}</span>;
+}
 
 export async function OperatorSupportInbox({ client, userId, query }: { client: SupabaseClient; userId: string; query: Record<string, string> }) {
   const list = new URLSearchParams(supportListQuery(new URLSearchParams(query).toString(), true));
   const active = list.get("filtro") ?? "responder";
   const term = list.get("q") ?? "";
-  const selectedStore = list.get("loja");
-  const category = list.get("categoria");
-  const owner = list.get("responsavel");
-  const priority = list.get("prioridade");
-  let page = storeListPage(list.get("pagina") ?? undefined);
-  const load = (at: number) => client.rpc("support_center_page", {
-    p_filter: active, p_query: term, p_store_id: selectedStore, p_category: category,
-    p_owner: owner === "comigo" ? userId : supportId(owner) ?? null,
-    p_unassigned: owner === "sem-responsavel", p_priority: priority, p_page: at, p_page_size: PAGE_SIZE,
-  });
-  const [initial, storeResult, agentsResult] = await Promise.all([
-    load(page),
-    client.from("stores").select("id, name, city, parent_store_id").order("name").order("id").limit(500),
-    client.from("user_memberships").select("user_id, display_name").eq("role", "operator").eq("active", true).order("display_name").limit(100),
-  ]);
-  let result = initial;
-  const lastPage = Math.max(1, Math.ceil(((initial.data as PageData | null)?.count ?? 0) / PAGE_SIZE));
-  if (!initial.error && page > lastPage) { page = lastPage; result = await load(page); }
-  const data = result.data as PageData | null;
-  const stores = (storeResult.data ?? []) as StoreOption[];
-  const agents = (agentsResult.data ?? []) as AgentOption[];
-  const team = new Map(agents.map((agent) => [agent.user_id, agent.display_name || "Operador"]));
-  const filtersApplied = Boolean(selectedStore || category || owner || priority);
-  const href = (nextPage: number, filter = active) => {
+  const page = Math.max(1, Number(list.get("pagina")) || 1);
+  const load = (at: number) => client.rpc("support_center_page", { p_filter: active, p_query: term, p_store_id: list.get("loja"), p_category: list.get("categoria"), p_owner: list.get("responsavel") === "comigo" ? userId : supportId(list.get("responsavel")) ?? null, p_unassigned: list.get("responsavel") === "sem-responsavel", p_priority: list.get("prioridade"), p_page: at, p_page_size: PAGE_SIZE });
+  const initial = await load(page);
+  const data = initial.data as PageData | null;
+  const items = data?.items ?? [];
+  const returnQuery = supportListQuery(list.toString(), true);
+  const href = (next: number) => {
     const params = new URLSearchParams(list);
-    params.set("filtro", filter);
-    if (nextPage > 1) params.set("pagina", String(nextPage)); else params.delete("pagina");
+    if (next > 1) params.set("pagina", String(next)); else params.delete("pagina");
     return `/operador/suporte?${params}`;
   };
-  const returnQuery = href(page).split("?")[1] ?? "filtro=responder";
-  const create = query.novo === "1" || Boolean(query.solicitacao || query.repasse || query.mensalidade);
-  const applicationId = supportId(query.solicitacao);
-  const application = applicationId ? await client.from("applications").select("id, protocol, store_id").eq("id", applicationId).maybeSingle<{ id: string; protocol: string; store_id: string }>() : null;
-  const now = clock();
-
-  return <div className="osi-page">
-    <div className="screen-head"><div className="titles"><h1>Suporte às lojas</h1><p className="lede">Chamados das lojas parceiras, com a conversa no painel ao lado. Loja esperando é venda parada.</p></div><div className="head-actions"><Link className="btn" href="/operador/relatorios/atendimentos">Relatório <ArrowUpRight size={15} aria-hidden="true" /></Link><Link className="btn btn-primary" href={create ? href(page) : `${href(page)}&novo=1#novo`}>{create ? "Voltar à fila" : "Escrever para uma loja"}</Link></div></div>
-    {query.aberto && <AdminAlert tone="success">Chamado aberto. A loja foi avisada.</AdminAlert>}
-    {query.erro && <AdminAlert tone="danger">Não foi possível concluir a ação. Confira o chamado e tente novamente.</AdminAlert>}
-    <AdminPanel title={create ? "Novo chamado" : "Fila de atendimento"} description={create ? "Selecione a loja e explique o que precisa ser resolvido." : "Prazos: crítico em 1 hora, alto em 4 horas e normal em 1 dia útil."} className="osi-panel card">
-      {create ? <section id="novo" className="osi-new-ticket">
-        {applicationId && !application?.data && <AdminAlert tone="warning">A solicitação vinculada está indisponível. Você ainda pode abrir um chamado geral.</AdminAlert>}
-        {application?.data && <p className="osi-link-context">Vinculado à solicitação <strong>{application.data.protocol}</strong>.</p>}
-        <SupportTicketForm draftKey={`${userId}:${application?.data?.id ?? "new"}:${returnQuery}`} operator returnQuery={returnQuery}
-          stores={stores.map((store) => ({ id: store.id, name: [store.name, store.city, store.parent_store_id && "Filial"].filter(Boolean).join(" · ") }))}
-          selectedStore={application?.data?.store_id ?? selectedStore ?? undefined}
-          link={application?.data ? { name: "application_id", id: application.data.id } : undefined}
-          category={application?.data ? "solicitacao" : undefined} />
-      </section> : <>
-        <nav className="tabs" aria-label="Filtrar chamados por situação">{[...(active === "abertos" ? [["abertos", "Em andamento"] as const] : []), ...TABS].map(([key, label]) => <Link className={`tab${key === active ? " active" : ""}`} key={key} href={href(1, key)} aria-current={key === active ? "page" : undefined}>{label}<span className="t-count">{data?.counts[key] ?? 0}</span></Link>)}</nav>
-        <form method="get" action="/operador/suporte" className="osi-search" role="search">
-          <input type="hidden" name="filtro" value={active} />
-          <label><span className="screen-reader-only">Buscar loja ou protocolo</span><input type="search" name="q" maxLength={100} defaultValue={term} placeholder="Loja ou protocolo" /></label>
-          <details className="osi-filter" open={filtersApplied}><summary className="a2-button is-secondary">Filtros{filtersApplied && <AdminBadge tone="info">Aplicados</AdminBadge>}</summary>
-            <div className="osi-filter-grid">
-              <label>Loja ou filial<select name="loja" defaultValue={selectedStore ?? ""}><option value="">Todas</option>{stores.map((store) => <option key={store.id} value={store.id}>{[store.name, store.city, store.parent_store_id && "Filial"].filter(Boolean).join(" · ")}</option>)}</select></label>
-              <label>Categoria<select name="categoria" defaultValue={category ?? ""}><option value="">Todas</option>{Object.entries(SUPPORT_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-              <label>Responsável<select name="responsavel" defaultValue={owner ?? ""}><option value="">Todos</option><option value="comigo">Comigo</option><option value="sem-responsavel">Sem responsável</option>{agents.filter((agent) => agent.user_id !== userId).map((agent) => <option key={agent.user_id} value={agent.user_id}>{agent.display_name || "Operador"}</option>)}</select></label>
-              <label>Prioridade<select name="prioridade" defaultValue={priority ?? ""}><option value="">Todas</option>{Object.entries(SUPPORT_PRIORITIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-            </div><button className="a2-button is-primary" type="submit">Aplicar filtros</button>
-          </details>
-          <button className="a2-button is-primary" type="submit">Buscar</button>
-          {(term || filtersApplied) && <Link className="osi-clear" href={`/operador/suporte?filtro=${active}`}>Limpar</Link>}
-        </form>
-        {result.error ? <AdminAlert tone="danger">Não foi possível carregar os chamados.</AdminAlert> : !data?.items.length ? <AdminEmpty title="Nenhum chamado nesta fila" description={term || filtersApplied ? "Ajuste ou limpe os filtros para ampliar a busca." : "Os novos chamados das lojas aparecerão aqui."} /> : <>
-          <p className="osi-count">{data.count} {data.count === 1 ? "chamado" : "chamados"}</p>
-          <AdminTable label="Chamados de suporte">
-            <thead><tr><th>Chamado</th><th>Loja</th><th>Responsável</th><th>Prazo e situação</th><th>Atualizado</th></tr></thead>
-            <tbody>{data.items.map((ticket) => {
-              const severity = supportPriority(ticket.priority);
-              const late = ticket.response_due_at ? deadlineStatus(Date.parse(ticket.response_due_at), now).late : false;
-              const state = ticket.status === "closed" ? "Encerrado" : ticket.status === "open" ? "Aguardando atendimento" : ticket.requested_reply_at === ticket.last_message_at ? "Aguardando loja" : "Respondido";
-              const threadHref = `/operador/suporte/${ticket.id}?${new URLSearchParams({ retorno: returnQuery })}`;
-              return <tr key={ticket.id}>
-                <td><Link className="osi-subject" href={threadHref}><strong>{ticket.subject}</strong><small>{supportProtocol(ticket.id)}{ticket.protocol ? ` · ${ticket.protocol}` : ""} · {SUPPORT_CATEGORIES[ticket.category]}</small></Link>{ticket.unread && <AdminBadge tone="info">Nova mensagem</AdminBadge>}</td>
-                <td>{[ticket.store_name, ticket.store_city, ticket.parent_name && `Rede ${ticket.parent_name}`].filter(Boolean).join(" · ")}</td>
-                <td>{ticket.assignee_id === userId ? "Você" : ticket.assignee_id ? team.get(ticket.assignee_id) ?? "Equipe" : "Sem responsável"}</td>
-                <td><div className="osi-status-stack"><AdminBadge tone={ticket.status === "closed" ? "neutral" : ticket.status === "open" ? "warning" : "success"}>{state}</AdminBadge>{severity && severity !== "normal" && <AdminBadge tone={severity === "critica" ? "danger" : "warning"}>{SUPPORT_PRIORITIES[severity]}</AdminBadge>}{ticket.paused && ticket.paused_until && <span className="osi-muted">Pausado até {formatDateTime(ticket.paused_until)}</span>}{ticket.status === "open" && !ticket.paused && ticket.response_due_at && <span className={late ? "osi-late" : "osi-muted"}>Prazo {formatDateTime(ticket.response_due_at)}</span>}</div></td>
-                <td><time dateTime={ticket.last_message_at}>{waitLabel(ticket.last_message_at, now)}</time><small>{formatDateTime(ticket.last_message_at)}</small></td>
-              </tr>;
-            })}</tbody>
-          </AdminTable>
-          <AdminPagination page={page} count={data.count} pageSize={PAGE_SIZE} href={(next) => href(next)} label="Páginas dos chamados" />
-        </>}
-      </>}
-    </AdminPanel>
+  const opened = supportId(query.abrir);
+  const selected = opened ? items.find((item) => item.id === opened) : null;
+  const closeHref = href(page);
+  return <div>
+    
+    <div className="screen-head"><div className="titles"><h1>Suporte às lojas</h1><div className="lede">Chamados das lojas parceiras, com a conversa no painel ao lado. Loja esperando é venda parada.</div></div><div className="head-actions"><Link className="btn" href="/operador/suporte?respostas=1"><Icon name="message" size={15} />Respostas prontas</Link></div></div>
+    <div className="card"><div className="toolbar"><button className="btn btn-sm" type="button"><Icon name="clock" size={13} />Maior espera primeiro</button><span style={{ flex: 1 }} /><form className="search-box" method="get"><Icon name="search" size={15} /><input className="input" type="search" name="q" defaultValue={term} placeholder="Nome ou assunto" aria-label="Buscar suporte" /><button className="btn btn-sm" type="submit">Buscar</button></form></div>
+      <nav className="tabs" aria-label="Situação dos chamados">{TABS.map(([key, label]) => <Link className={`tab${key === active ? " active" : ""}`} key={key} href={href(1).replace(/filtro=[^&]*/, `filtro=${key}`)}>{label}{data?.counts[key] != null && <span className="t-count">{data.counts[key]}</span>}</Link>)}</nav>
+      {initial.error ? <div className="empty"><div className="e-icon"><Icon name="inbox" size={26} /></div><h3>Não foi possível carregar os chamados</h3><p>Tente atualizar esta fila novamente.</p></div> : !items.length ? <div className="empty"><div className="e-icon"><Icon name="inbox" size={26} /></div><h3>Nenhum chamado nesta fila</h3><p>Quando uma loja abrir um chamado, a conversa aparece aqui.</p></div> : <div className="table-wrap"><table className="tbl"><caption className="screen-reader-only">Chamados de suporte</caption><thead><tr><th><span className="screen-reader-only">Selecionar</span></th><th>Loja</th><th>Esperando</th><th>Situação</th><th className="r">Ação</th></tr></thead><tbody>{items.map((ticket) => <tr key={ticket.id}><td><input type="checkbox" name="ids" value={ticket.id} aria-label={`Selecionar ${ticket.subject}`} /></td><td><Link className="cell-main" href={`${closeHref}${closeHref.includes("?") ? "&" : "?"}abrir=${ticket.id}`}>{ticket.parent_name ? `${ticket.parent_name} · ${ticket.store_name ?? "Loja"}` : ticket.store_name ?? "Loja"}</Link><div className="cell-sub">“{ticket.subject}”</div></td><td><Sla at={ticket.last_message_at} /></td><td><Status ticket={ticket} />{ticket.unread && <div className="cell-sub">Nova mensagem</div>}</td><td className="r"><div className="row-actions"><form action={manageSupportCase}><input type="hidden" name="ticket_id" value={ticket.id} /><input type="hidden" name="return_query" value={returnQuery} /><button className="btn btn-sm" type="submit" name="operation" value="escalonar"><Icon name="star" size={13} />{ticket.priority === "critica" ? "Priorizada" : "Priorizar"}</button></form><Link className="btn btn-sm btn-primary" href={`${closeHref}${closeHref.includes("?") ? "&" : "?"}abrir=${ticket.id}`}>Responder</Link><MoreMenu ticket={ticket} returnQuery={returnQuery} priority={ticket.priority} /></div></td></tr>)}</tbody></table></div>}
+    </div>
+    {selected && <><Link className="overlay open" href={closeHref} aria-label="Fechar chamado" /><aside className="drawer open" role="dialog" aria-modal="true" aria-label={`Chamado ${selected.subject}`}><div className="drawer-head"><div><h2>{selected.subject}</h2><p>{selected.store_name ?? "Loja"} · {supportProtocol(selected.id)}</p><div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}><Status ticket={selected} /><Sla at={selected.last_message_at} /></div></div><Link className="btn btn-ghost" href={closeHref} aria-label="Fechar">×</Link></div><div className="drawer-body"><div className="d-section"><SupportThread client={client} area="operator" id={selected.id} query={{ ...query, retorno: returnQuery }} userId={userId} /></div></div></aside></>}
   </div>;
 }

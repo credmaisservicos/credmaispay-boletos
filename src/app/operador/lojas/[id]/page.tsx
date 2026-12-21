@@ -34,6 +34,7 @@ import { StoreRiskOverview } from "./store-risk-overview";
 import { StoreOnboardingProgress } from "./onboarding-progress";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
 import "./operator-store-detail.css";
+import { ProtoCard } from "@/components/op/proto-primitives";
 
 const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
 
@@ -138,6 +139,8 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
       </section>
   );
 
+  return <AdminScreen><Link className="overlay open" href={storeDirectoryHref(voltar, undefined)} aria-label="Fechar detalhes" /><aside className="drawer open" role="dialog" aria-modal="true"><header className="drawer-head"><div><p className="small muted">Loja · {store.slug}</p><h1>{store.name}</h1><p className="lede">{statusLabel}{storeLocation ? ` · ${storeLocation}` : ""}</p></div><Link className="icon-btn" href={storeDirectoryHref(voltar, undefined)} aria-label="Fechar">×</Link></header><div className="drawer-body"><div className="status-row"><AdminBadge tone={!store.active || blocked === true ? "danger" : "success"}>{statusLabel}</AdminBadge>{registration?.responsible_name && <span>Responsável: {registration.responsible_name}</span>}</div><nav className="tabs" aria-label="Seções da loja"><Link className="tab active" href={tabHref("visao")}>Visão geral</Link><Link className="tab" href={tabHref("clientes")}>Clientes</Link><Link className="tab" href={tabHref("historico")}>Histórico</Link><Link className="tab" href={tabHref("config")}>Configurações</Link></nav><div className="grid-2"><ProtoCard title="Pendências da loja">{alerts.length ? <ul className="task-list">{alerts.map((alert) => <li className="task-row" key={alert.key}><span className="task-body"><strong className="task-title">{alert.label}</strong><span className="task-sub">{missing.length ? `Falta: ${missing.join(", ")}` : "Requer atenção"}</span></span>{fix[alert.key] && <Link className="btn btn-sm" href={fix[alert.key]![0]}>{fix[alert.key]![1]}</Link>}</li>)}</ul> : <p className="empty-state">Nenhuma pendência registrada.</p>}</ProtoCard><ProtoCard title="Resumo da loja"><dl className="detail-data-grid"><Data label="Nome" value={store.name} /><Data label="Identificador" value={store.slug} /><Data label="Cadastrada em" value={formatDay(store.created_at.slice(0, 10))} /><Data label="Recebimento" value={store.payout_destination ? `••••${store.payout_destination.slice(-4)}` : "Indisponível"} /></dl></ProtoCard></div><ProtoCard title="Notas internas" subtitle="Visíveis somente para a CredCompras"><form action={saveStoreNotes} className="osd-form"><input type="hidden" name="store_id" value={store.id} /><textarea name="notes" rows={4} maxLength={4000} defaultValue={controls?.internal_notes ?? ""} /><button className="btn btn-primary" type="submit">Salvar notas</button></form></ProtoCard></div><footer className="drawer-foot"><Link className="btn" href={editHref}>Editar cadastro</Link><Link className="btn" href={storeDirectoryHref(voltar, store.id)}>Abrir página completa</Link></footer></aside></AdminScreen>;
+  /* legacy body retained below for the action/query migration
   return <AdminScreen><div className="osd-page">
     <RedeHead eyebrow={`Loja · ${store.slug}`} title={store.name} description={`${statusLabel}${storeLocation ? ` · ${storeLocation}` : ""}`} actions={<div className="head-actions osd-actions">
       {parentStore && parentHref && <Link className="a2-button is-secondary" href={parentHref}>Matriz: {parentStore.name}</Link>}
@@ -442,6 +445,7 @@ export default async function OperatorStoreDetailPage({ params, searchParams }: 
         </aside>
       </div></>}
   </div></AdminScreen>;
+  */
 }
 
 function Data({ label, value }: { label: string; value: string }) { return <div className="data-item"><small>{label}</small><strong>{value}</strong></div>; }

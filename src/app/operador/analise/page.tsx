@@ -13,20 +13,20 @@ import { OperatorDocumentViewer, type AnalysisDocument } from "./operator-docume
 import { isPreviewMode } from "@/lib/preview/client";
 import { aiRequestDraft } from "@/lib/ai/findings";
 import { OperatorFieldAgentNote } from "./operator-field-agent-note";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { addApplicationInternalNote, saveChecklistInSequence } from "@/app/actions/credit-queue";
 import { setCreditLimit } from "@/app/actions/improvements";
 import { addCpfRestrictionDetailed } from "@/app/actions/credit-lists";
 import { RESTRICTION_CATEGORIES } from "@/lib/operator/restriction-csv.mjs";
 import { grantPreapproval } from "@/app/actions/preapprovals";
-import { frequencyLabel, storeMaxInstallments } from "@/lib/billing/payment-terms";
+import { storeMaxInstallments } from "@/lib/billing/payment-terms";
 import { requireOperator } from "@/lib/operator/context";
 import { loadCpfLinks } from "@/lib/operator/customers";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { maskCpfLastTwo } from "@/lib/ui/masks";
-import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, todayInBrazil, waitLabel } from "@/lib/ui/labels";
+import { APPLICATION_STATUS_LABELS, AUDIT_EVENT_LABELS, DOCUMENT_LABELS, formatCents, formatCpf, formatDateTime, formatDay, formatStatementMonths, todayInBrazil } from "@/lib/ui/labels";
 import { nextAnalysis, parseSeen } from "@/lib/operator/analysis-next";
 import "./operator-analysis.css";
 
@@ -65,42 +65,15 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const rank = (row: { status: string; customer_waiting: boolean; operator_priority: boolean | null }) => row.status === "in_review" ? 0 : row.operator_priority ? 1 : row.customer_waiting ? 2 : 3;
   const ordered = queue.filter((row) => !assignee.has(row.id) || assignee.get(row.id) === user.id)
     .sort((a, b) => rank(a) - rank(b) || String(a.submitted_at).localeCompare(String(b.submitted_at)));
-  const currentId = requested ?? ordered.find((row) => row.id !== params.feito)?.id ?? null;
+  const currentId = requested ?? (params.feito ? ordered.find((row) => row.id !== params.feito)?.id ?? null : null);
   const next = nextAnalysis(ordered, currentId, params.feito, parseSeen(params.seen));
   const nextHref = next.id ? `/operador/analise?id=${next.id}&seen=${next.seen.join(",")}&${queueContext}` : null;
 
   if (!currentId) {
-    const [{ data: stats }, { count: waitingStore }, { count: openRestricted }, { data: recentDecisions }] = await Promise.all([
-      client.rpc("analyst_stats"),
-      client.from("applications").select("id", { count: "exact", head: true }).eq("status", "needs_information"),
-      canCredit ? client.from("cpf_restrictions").select("id", { count: "exact", head: true }).is("removed_at", null) : { count: null },
-      client.from("application_decisions").select("application_id, action, created_at").eq("operator_id", user.id).order("created_at", { ascending: false }).limit(5),
-    ]);
-    const today = stats ? Number(stats.today) : 0;
-    const week = stats ? Number(stats.week) : 0;
-    const avg = stats?.avg_minutes_week != null ? Number(stats.avg_minutes_week) : null;
-    const decisionLabel: Record<string, string> = { approved: "Aprovada", rejected: "Recusada", needs_information: "Pedido de ajuste" };
-    // Empty queue: a resting workspace with the analyst's numbers, what to do meanwhile and the keyboard map.
+    const startHref = ordered[0] ? `/operador/analise?id=${ordered[0].id}&${queueContext}` : queueReturn;
     return <AdminScreen>
-      <AdminHeading eyebrow="Análise em sequência" title="Nenhuma ficha disponível" description="As solicitações atribuídas a você aparecerão aqui." actions={<Link className="a2-button is-secondary" href={queueReturn}>{returnLabel}</Link>} />
-      {params.feito && <AdminAlert tone="success">Decisão registrada.</AdminAlert>}
-      <AdminMetrics>
-        <AdminMetric label="Decisões hoje" value={today.toLocaleString("pt-BR")} hint={`${week.toLocaleString("pt-BR")} nos últimos 7 dias`} />
-        <AdminMetric label="Tempo médio por ficha" value={avg === null ? "—" : `${avg} min`} hint="Últimos 7 dias, da abertura à decisão" />
-        <AdminMetric label="Aguardando a loja" value={(waitingStore ?? 0).toLocaleString("pt-BR")} hint="Solicitações com pedido de documento ou ajuste" />
-        {canCredit && <AdminMetric label="Restrições de CPF ativas" value={(openRestricted ?? 0).toLocaleString("pt-BR")} hint="Avisos para apoiar a análise" />}
-      </AdminMetrics>
-      <div className="a2-analysis-empty-grid">
-        <AdminPanel title="Enquanto isso" description="Acesse outra parte do trabalho da equipe.">
-          <nav className="a2-analysis-links"><Link href="/operador/fila?filtro=informacao">Solicitações aguardando a loja <span>→</span></Link>{canCredit && <Link href="/operador/restricoes">Restrições de CPF <span>→</span></Link>}<Link href="/operador/solicitacoes">Todas as solicitações <span>→</span></Link></nav>
-        </AdminPanel>
-        <AdminPanel title="Últimas decisões" description="Decisões registradas por você">
-          {(recentDecisions ?? []).length ? <ol className="a2-analysis-recent">{recentDecisions!.map((row) => <li key={`${row.application_id}-${row.created_at}`}><Link href={`/operador/solicitacoes/${row.application_id}`}><strong>{decisionLabel[row.action] ?? row.action}</strong><time>{formatDateTime(row.created_at)}</time><span>Reabrir ficha →</span></Link></li>)}</ol> : <AdminEmpty title="Sem decisões recentes" description="As decisões concluídas aparecerão aqui." />}
-        </AdminPanel>
-      </div>
-      <AdminPanel title="Atalhos da sequência" description="As teclas apenas selecionam a opção; nenhuma envia uma decisão.">
-        <ul className="a2-shortcuts"><li><kbd>A</kbd> Aprovar</li><li><kbd>J</kbd> Pedir ajuste</li><li><kbd>R</kbd> Recusar</li><li><kbd>N</kbd> Próxima ficha</li><li><kbd>D</kbd> Documentos</li></ul>
-      </AdminPanel>
+      <header className="screen-head"><div className="titles"><h1>Analisar em modo sequência</h1><div className="lede">Uma ficha por vez: fatos à esquerda, documento no meio, decisão à direita. Depois de decidir, a próxima abre sozinha.</div></div></header>
+      <div className="card card-pad" style={{ maxWidth: 640 }}><h2 className="section-title">{ordered.length} fichas esperando</h2><p className="muted" style={{ margin: "6px 0 16px" }}>A sequência começa por quem está esperando na loja. As teclas <span className="kbd">A</span>, <span className="kbd">I</span> e <span className="kbd">R</span> só selecionam a decisão — a confirmação é sempre um clique seu.</p><Link className="btn btn-primary btn-lg" href={startHref}><span aria-hidden="true">♢</span>Começar a analisar</Link></div>
     </AdminScreen>;
   }
 
@@ -161,7 +134,6 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const checked = new Set((checklist?.items as string[] | undefined) ?? []);
   const checklistItems = company ? COMPANY_CHECKLIST_ITEMS : CHECKLIST_ITEMS;
   const checkedCount = checklistItems.filter((item) => checked.has(item.key)).length;
-  const currentStep = checklistItems.findIndex((item) => !checked.has(item.key));
   const commit = commitment as Commitment | null;
   const ratio = commit?.ratio === null || commit?.ratio === undefined ? null : Number(commit.ratio);
   const back = `/operador/analise?id=${application.id}&${queueContext}`;
@@ -171,8 +143,6 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
     <div className="seq-head"><Link className="icon-btn" href={queueReturn} aria-label={`Voltar para ${returnLabel}`}><span aria-hidden="true">←</span></Link><div><h2>Analisar em sequência</h2><div className="small" style={{ color: "#9db8dc" }}>Ficha {position || 1} de {ordered.length} · {application.protocol} · {store?.name ?? "Loja"}</div></div><div className="seq-prog"><div className="progress-track"><div className="progress-fill" style={{ width: `${ordered.length ? Math.round((position - 1) / ordered.length * 100) : 0}%` }} /></div></div><span className="small" style={{ color: "#c9dbf2" }}>A aprovar · I informação · R recusar · Esc sair</span></div>
     <div className="credit-analysis-page">
       <OperatorViewHeartbeat applicationId={application.id} />
-      <div className="screen-head"><div className="titles"><h1>{company?.legal_name ?? customer?.full_name ?? "Cliente"}</h1><div className="lede">{store?.name ?? "Loja não identificada"}{application.submitted_at ? " · recebida " + waitLabel(application.submitted_at) : ""}</div></div><div className="head-actions"><span className={`badge ${application.status === "approved" || application.status === "sale_completed" ? "b-green" : application.status === "rejected" ? "b-red" : application.customer_waiting ? "b-orange" : "b-blue"}`}>{APPLICATION_STATUS_LABELS[application.status] ?? application.status}</span><Link className="btn" href={"/operador/solicitacoes/" + application.id + "?" + queueContext}>Ficha completa</Link>{nextHref && <Link className="btn btn-primary" href={nextHref}>Próxima ficha</Link>}</div></div>
-
       {params.feito && <AdminAlert tone="success">Decisão registrada. A próxima ficha da sequência está aberta.</AdminAlert>}
       {params.limite && <AdminAlert tone="success">Limite do CPF salvo.</AdminAlert>}
       {params.restricao === "ok" && <AdminAlert tone="success">CPF incluído na lista interna. É um aviso; a decisão continua sendo sua.</AdminAlert>}
@@ -184,24 +154,9 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       {takenByOther && <AdminAlert tone="warning">Outra pessoa assumiu esta solicitação. Só ela ou um administrador pode decidir.</AdminAlert>}
       {linkedLate.length > 0 && <AdminAlert tone="warning"><strong>Vínculos com parcelas vencidas:</strong> {linkedLate.map((link) => formatCpf(link.other) + " · " + formatCents(link.overdue)).join(" · ")}. <Link href={cpfHref(customer!.cpf) + "#mesma-pessoa"}>Conferir vínculos</Link></AdminAlert>}
 
-      <div className="credit-analysis-toolbar">
-        <OperatorAnalysisControls nextHref={nextHref} canDecide={canDecide} />
-        {personalRef && canCredit && <Link className="a2-button is-secondary" href={"/operador/consultas?ref=" + personalRef}>Consulta de crédito</Link>}
-        <a className="a2-button is-secondary" href="#analysis-note">Nota interna</a>
-      </div>
-
-      <section className="credit-analysis-overview" aria-label="Resumo da ficha">
-        <article className="credit-overview-offer"><span>Valor solicitado</span><strong>{formatCents(application.proposed_sale_amount_cents)}</strong><p>{application.proposed_installment_count}× {formatCents(application.proposed_installment_cents)} · {frequencyLabel(application.proposed_payment_frequency).toLowerCase()}</p></article>
-        <article><span>Entrada</span><strong>{Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"}</strong><small>1º vencimento · {formatDay(application.proposed_first_due_on)}</small></article>
-        <article><span>Conferência</span><strong>{checkedCount} de {checklistItems.length}</strong><small>{currentStep >= 0 ? "Próximo: " + checklistItems[currentStep].label : "Checklist concluído"}</small></article>
-        <article className={application.customer_waiting && application.status === "submitted" ? "is-urgent" : ""}><span>Atendimento</span><strong>{application.customer_waiting && application.status === "submitted" ? "Cliente na loja" : waitLabel(application.submitted_at ?? application.created_at)}</strong><small>{application.sale_description || "Venda parcelada"}</small></article>
-      </section>
-
-      <div className="credit-analysis-workbench seq-grid">
-        <main className="credit-analysis-main seq-col facts">
-          <AdminPanel title="Documentos" description={viewerDocuments.length + " arquivo(s) ativo(s) · aberturas auditadas."} className="credit-analysis-documents">
-            <OperatorDocumentViewer key={application.id} documents={viewerDocuments} canCredit={canCredit} preview={await isPreviewMode()} />
-          </AdminPanel>
+      <OperatorAnalysisControls nextHref={nextHref} canDecide={canDecide} showButtons={false} />
+      <div className="seq-grid">
+        <main className="seq-col facts">
 
           {!company && <OperatorAiSummary review={review} prechecks={precheckLines} />}
           {!company && <OperatorCapacityPanel client={client} applicationId={application.id} canCredit={canCredit} back="analise" notice={params.capacidade} />}
@@ -249,10 +204,16 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
           </div></details>
         </main>
 
-        <aside className="credit-analysis-decision seq-col decide" aria-label="Decisão de crédito">
+        <section className="seq-col doc" aria-label="Documento">
+          <h2 className="screen-reader-only">Documento</h2>
+          <OperatorDocumentViewer key={application.id} documents={viewerDocuments} canCredit={canCredit} preview={await isPreviewMode()} />
+        </section>
+
+        <aside className="seq-col decide" aria-label="Decisão de crédito">
           <AdminPanel title="Decisão" description="Você decide; a IA apenas sugere." className="credit-analysis-decision-panel">
             {canDecide ? <><div className="credit-analysis-progress"><span>Checklist</span><strong>{checkedCount} de {checklistItems.length}</strong><progress max={checklistItems.length} value={checkedCount} aria-label={checkedCount + " de " + checklistItems.length + " itens conferidos"} /></div>
               <OperatorCreditDecision key={application.id} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
+              {nextHref && <Link className="a2-button is-secondary" href={nextHref}>Próxima ficha</Link>}
             </> : <AdminAlert tone={takenByOther ? "warning" : "info"}>{takenByOther ? "Outra pessoa assumiu esta ficha." : application.status === "submitted" ? "A decisão está disponível apenas para analistas e administradores." : "Esta solicitação não está na fila de análise."}</AdminAlert>}
             {canDecide && application.status === "submitted" && <p className="credit-analysis-hint">Ao decidir, esta ficha ficará atribuída a você.</p>}
             <details className="credit-analysis-checklist"><summary>Conferência detalhada</summary><form action={saveChecklistInSequence}><input type="hidden" name="application_id" value={application.id} /><fieldset><legend>Itens conferidos</legend>{checklistItems.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} />{item.label}</label>)}</fieldset><AdminSubmit className="is-secondary">Salvar checklist</AdminSubmit></form></details>
