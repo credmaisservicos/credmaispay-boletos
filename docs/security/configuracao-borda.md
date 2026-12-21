@@ -40,3 +40,54 @@ Mantenha uma semana de observação em homologação antes de decidir quais dire
 - Em staging, dois IPs reais rejeitaram primeiro uma confirmação sintética sem destinatário com 403 otp_expired. Com o limite ativo, o primeiro IP recebeu 429 over_request_rate_limit na 31ª tentativa. O segundo seguiu com 403 otp_expired e o primeiro permaneceu limitado. A sessão de operador com segundo fator continuou funcionando. Em produção, o Auth público devolveu 200 na saúde e 403 na confirmação sintética, sem disparo de mensagens.
 - O Traefik 3.6.7 aplica Strict-Transport-Security com max-age=31536000 nos roteadores HTTPS dos quatro hosts. A confirmação em staging cobriu o login e a API sem chave. Em produção, os painéis responderam 503 de manutenção e a API 401 sem credenciais, todos com HSTS. O acesso direto à origem continuou com 403. [Configuração de cabeçalhos do Traefik](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/headers/).
 - A configuração do WAF na conta do Cloudflare e a janela de observação da política de conteúdo continuam abertas. Se a gestão do Supabase regravar o override, confirme o cabeçalho no Auth em execução e reaplique somente ao serviço auth.
+
+## Auditoria de segurança em 21/12/2026 (VPS nova)
+
+Conferido em produção por fora (como um visitante) e por dentro (banco e servidor).
+
+**Corrigido nesta data:**
+
+- **Cadastro aberto no Auth.** `GOTRUE_DISABLE_SIGNUP` estava `false` e o cadastro por telefone confirmava a conta na hora. Qualquer pessoa com a chave pública podia criar uma conta e receber um JWT `authenticated`. Agora `GOTRUE_DISABLE_SIGNUP=true`: o app só cria usuários por convite do administrador, e o convite continua funcionando. Nenhuma conta foi criada pela brecha: os 13 usuários vieram de convite e todos têm vínculo.
+- **Limite por IP do Auth perdido na migração de 08/12.** Voltou `GOTRUE_RATE_LIMIT_HEADER=CF-Connecting-IP`. O cabeçalho é confiável porque a origem só aceita as faixas da Cloudflare (403 no acesso direto).
+- **Senha mínima de 6 no servidor.** Os formulários pediam 12, mas o Auth aceitava 6 numa chamada direta. Agora `GOTRUE_PASSWORD_MIN_LENGTH=12`. Senhas já cadastradas continuam válidas.
+- **Mapa da API público.** `GET /rest/v1/` entregava o OpenAPI com as 89 rotas. Agora `PGRST_OPENAPI_MODE=disabled` (404). Não há Studio, e o app não usa essa rota.
+- **Privilégios padrão do banco.** Os privilégios padrão de `postgres` em `public` davam tudo a `anon` em cada tabela nova. Três tabelas escaparam da revogação. `TRUNCATE`, `REFERENCES` e `TRIGGER`, que não passam por RLS, também estavam com `authenticated` em quatro tabelas. A migration `202612210552_harden_default_privileges.sql` revoga esses privilégios e muda os padrões. O teste `tests/db/default-privileges.sql` impede a volta.
+
+Os arquivos de ambiente ficam em `/opt/crediario/supabase/env/` (`auth.env`, `rest.env`, cópias `.bak-20261221`). Para aplicar uma mudança, recrie só o serviço: `docker compose -p 8hecdzp8gvo3zmkrjfkaxtqb up -d --no-deps --force-recreate auth` na pasta `/data/coolify/services/8hecdzp8gvo3zmkrjfkaxtqb`.
+
+**Conferido e sem falha:**
+
+- **Banco:**
+  - RLS em todas as tabelas expostas;
+  - nenhuma política aberta a `anon`;
+  - toda função `SECURITY DEFINER` com `search_path`;
+  - as 85 funções públicas validam token de 32 bytes ou só leem dados públicos;
+  - buckets de documentos privados e com políticas por loja e permissão.
+- **Testes de invasão:**
+  - injeção SQL em parâmetros de RPC sem efeito (`pg_sleep` não atrasa);
+  - token chutado devolve `null`;
+  - XSS refletido ausente;
+  - rotas administrativas do Supabase (`/pg`, `/auth/v1/admin`) recusadas.
+- **App:**
+  - as 124 rotas checam sessão, papel, chave de API, assinatura de webhook ou token;
+  - escrita entre sites (CSRF) recusada pelo `proxy.ts` quando a origem não é a do painel;
+  - limites por origem em login, código, cadastro, ficha e identidade;
+  - logs sem CPF.
+- **Borda:**
+  - HSTS, `X-Frame-Options`, `nosniff` e `Referrer-Policy` presentes;
+  - Postgres e Kong sem porta pública.
+
+**Pendente:**
+
+- **SSH do servidor compartilhado:**
+  - aceita senha e login de root por senha;
+  - não tem fail2ban;
+  - houve 4.335 tentativas de senha, todas falhas; os logins com sucesso foram todos por chave.
+
+  A mudança afeta os outros projetos e depende do responsável pela infraestrutura.
+- **Reinício pendente:** kernel e `libc` atualizados, servidor ligado há 7 semanas. Afeta todos os projetos do servidor.
+- **CSP:** a política completa com nonce está só em modo `Report-Only`. Passar a bloquear exige percorrer as jornadas de login, ficha, aceite, pagamento, câmera e anexos.
+- **Dependências:**
+  - `unzipper` (Zip Slip) vem pelo `exceljs`, que lê em memória e não extrai para disco;
+  - `semver` (ReDoS) só roda no build;
+  - a atualização exige imagem base nova (revisão mensal).
