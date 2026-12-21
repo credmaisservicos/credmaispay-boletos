@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Lexend, Public_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
 import { AdminShell, type AdminNavGroup } from "@/components/operator/admin-shell";
@@ -22,9 +22,10 @@ import "@/styles/operator-typography.css";
 import "@/styles/operator-admin-v2.css";
 import "@/styles/erp.css";
 import "@/styles/operator-shell.css";
+import "@/styles/operator-theme.css";
 
-const display = Lexend({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-admin-display", display: "swap" });
-const text = Public_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-admin-text", display: "swap" });
+// The operator panel uses Inter, as in the "Painel do Operador" prototype.
+const text = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-op", display: "swap" });
 
 export const metadata: Metadata = {
   title: "CredCompras · Administração",
@@ -49,7 +50,7 @@ export default async function OperatorLayout({ children }: { children: ReactNode
     items: group.items.map(({ icon: Icon, ...item }) => ({ ...item, icon: <Icon size={16} aria-hidden="true" /> })),
   }));
   const roleLabel = ({ admin: "Administrador", analyst: "Analista de crédito", finance: "Financeiro", support: "Atendimento", operator: "Operador" } as Record<string, string>)[operatorRole ?? ""] ?? "Operador";
-  return <div className={`${display.variable} ${text.variable}`} style={{ display: "contents" }}><AdminShell groups={groups} roleLabel={roleLabel} notice={notice} counts={counts} tools={<AdminDisplayPreferences />}>
+  return <div className={text.variable} style={{ display: "contents" }}><AdminShell groups={groups} roleLabel={roleLabel} notice={notice} counts={counts} tools={<AdminDisplayPreferences />}>
     <RegisterServiceWorker area="panel" />
     <AdminPreviewNotice />
     <AdminDeadlineNotice />

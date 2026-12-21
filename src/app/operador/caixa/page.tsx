@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Headset, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
+import { AlarmClock, ArrowRight, Banknote, CheckCircle2, Clock3, FileSignature, FileText, Headset, IdCard, LifeBuoy, MessagesSquare, Play, Scale, Search, ShieldAlert, Undo2 } from "lucide-react";
 import { AdminAlert, AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminLiveRefresh } from "@/components/operator/admin-live-refresh";
 import { remindInboxItem, snoozeInboxItem, takeInboxItem, toggleRoutine, wakeInboxItem } from "@/app/actions/inbox";
@@ -10,6 +10,7 @@ import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
+import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
 import { selectByIds } from "@/lib/queries/batch";
@@ -18,7 +19,7 @@ import { OperatorInboxDocumentSearch, OperatorInboxLive } from "./operator-inbox
 import "./operator-inbox.css";
 
 type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string; storeId?: string; applicationId?: string; owner?: string; deadline?: string };
-type Params = { tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
+type Params = { lista?: string; tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
 const ROUTINE = [
   { item: "fila", href: "/operador/fila", label: "Fila de análise", hint: "solicitações aguardando decisão" },
   { item: "antecipacoes", href: "/operador/repasses", label: "Antecipações", hint: "a loja recebe em até 24 h" },
@@ -43,6 +44,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const storeFilter = typeof params.loja === "string" && /^[0-9a-f-]{36}$/.test(params.loja) ? params.loja : "";
   const atStore = params.naloja === "1";
   const showSnoozed = params.adiados === "1";
+  const listView = params.lista === "1";
   const canCommercial = operatorCan(membership.operator_role, "admin");
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const canCredit = operatorCan(membership.operator_role, "credit");
@@ -59,28 +61,32 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     client.rpc("operator_reconciliation", { p_kind: null, p_limit: 100 }),
     canCommercial ? client.from("operator_prospects").select("id, name, stage, next_contact_on", {count:"exact"}).not("stage", "in", "(closed,lost)").lte("next_contact_on", today).order("next_contact_on").order("id").limit(100) : Promise.resolve({data:[],error:null,count:0}),
     client.from("store_payouts").select("id, store_id, amount_cents, created_at").eq("source", "advance").eq("status", "awaiting_approval").order("created_at").limit(100),
+    canCredit ? client.rpc("list_contract_identity_reviews") : Promise.resolve({ data: [], error: null }),
+    client.from("sale_contracts").select("sale_id, store_id, created_at").eq("status", "pending").lte("created_at", new Date(Date.parse(nowIso()) - 172_800_000).toISOString()).order("created_at").limit(100),
   ]);
-  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }, { data: prospects }, { data: advances }] = results;
-  const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "antecipações com falha", "LGPD", "conciliação", "retornos comerciais", "antecipações a aprovar"];
+  const [{ data: tickets }, { data: requests }, { data: messages }, { data: cancellations }, { data: tasks }, { data: waiting }, { data: failedPayouts }, { data: lgpd }, { data: reconciliation }, { data: prospects }, { data: advances }, { data: identities }, { data: staleContracts }] = results;
+  const sourceLabels = ["suporte das lojas", "pedidos dos clientes", "mensagens", "cancelamentos", "lembretes", "análises", "antecipações com falha", "LGPD", "conciliação", "retornos comerciais", "antecipações a aprovar", "identidades", "aceites parados"];
   const failedSources = results.flatMap((result, index) => result.error ? [sourceLabels[index]] : []);
   const limited = results.some(result => Array.isArray(result.data) && result.data.length >= 100);
   // Page of each source, same order as sourceLabels (messages have no list of their own).
-  const sourceHrefs = ["/operador/suporte", "/operador/atendimentos", "", "/operador/cancelamentos", "/operador/pendencias", "/operador/fila", "/operador/repasses", "/operador/lgpd", "/operador/conciliacao", "/operador/prospeccao", "/operador/repasses"];
+  const sourceHrefs = ["/operador/suporte", "/operador/atendimentos", "", "/operador/cancelamentos", "/operador/pendencias", "/operador/fila", "/operador/repasses", "/operador/lgpd", "/operador/conciliacao", "/operador/prospeccao", "/operador/repasses", "/operador/identidade", "/operador/contratos"];
   const cutSources = results.flatMap((result, index) => Array.isArray(result.data) && result.data.length >= 100 && sourceHrefs[index] ? [index] : []);
   const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
   const mine = `assignee_id.eq.${user.id},and(assignee_id.is.null,created_by.eq.${user.id})`;
   // Side cards: my tasks done today against the open ones, job health and stores blocking advances.
-  const [{ count: doneToday }, { count: openTasks }, { data: beats }, { count: storesWithoutAccount }, { data: snoozeRows }, { data: routineRows }] = await Promise.all([
+  const [{ count: doneToday }, { count: openTasks }, { data: beats }, { count: storesWithoutAccount }, { data: snoozeRows }, { data: routineRows }, { data: queueSettings }, { data: unreadRows, count: unreadCount }] = await Promise.all([
     client.from("operator_tasks").select("id", { count: "exact", head: true }).or(mine).gte("done_at", todayStart),
     client.from("operator_tasks").select("id", { count: "exact", head: true }).or(mine).is("done_at", null),
     client.from("system_heartbeats").select("job, last_run_at, last_ok_at, last_error, details"),
     client.from("stores").select("id", { count: "exact", head: true }).eq("active", true).is("payout_method", null),
     client.from("operator_inbox_snoozes").select("item_key, until").eq("user_id", user.id).gt("until", nowIso()),
     client.from("operator_routine_checks").select("item").eq("user_id", user.id).eq("day", today),
+    client.from("platform_settings").select("response_target_minutes").eq("singleton", true).maybeSingle(),
+    client.from("user_notifications").select("id, event_type, application_id, href, details, read_at, created_at", { count: "exact" }).eq("user_id", user.id).is("read_at", null).is("archived_at", null).order("created_at", { ascending: false }).limit(3),
   ]);
   const snoozed = new Map(((snoozeRows ?? []) as { item_key: string; until: string }[]).map((row) => [row.item_key, row.until]));
   const routineDone = new Set(((routineRows ?? []) as { item: string }[]).map((row) => row.item));
-  const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string; payout_method: string | null }>(client, "stores", "id, name, payout_method", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id), ...(advances ?? []).map(row => row.store_id)]);
+  const { data: stores, error: storesError } = await selectByIds<{ id: string; name: string; payout_method: string | null }>(client, "stores", "id, name, payout_method", [...(tickets ?? []).map(row => row.store_id), ...(cancellations ?? []).map(row => row.store_id), ...(waiting ?? []).map(row => row.store_id), ...(failedPayouts ?? []).map(row => row.store_id), ...(advances ?? []).map(row => row.store_id), ...(staleContracts ?? []).map(row => row.store_id)]);
   if (storesError) failedSources.push("nomes das lojas");
   const ownerIds = [...(tickets ?? []), ...(requests ?? [])].flatMap(row => row.assignee_id ? [row.assignee_id] : []);
   const { data: owners } = await selectByIds<{ user_id: string; display_name: string | null }>(client, "user_memberships", "user_id, display_name", ownerIds, "user_id");
@@ -102,6 +108,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     ...(requests ?? []).map(row => ({ key: `r-${row.id}`, group: "clientes", kind: "Pedido do cliente", icon: <Headset size={20} aria-hidden="true" />, title: row.customer_name || "Pedido do cliente", detail: row.message ?? "", at: row.created_at, href: `/operador/atendimentos?pedido=${row.id}`, action: "Ver atendimentos", owner: ownerName(row.assignee_id) })),
     ...((messages ?? []) as { application_id: string; protocol: string; store_name: string; body: string; created_at: string }[]).map(row => ({ key: `m-${row.application_id}`, group: "lojas", kind: "Mensagem na solicitação", icon: <MessagesSquare size={20} aria-hidden="true" />, applicationId: row.application_id, title: `${row.store_name} · ${row.protocol}`, detail: row.body ?? "", at: row.created_at, href: `/operador/solicitacoes/${row.application_id}#conversa`, action: "Abrir conversa" })),
     ...(cancellations ?? []).map(row => ({ key: `c-${row.id}`, group: "lojas", kind: row.kind === "devolucao" ? "Devolução" : "Cancelamento", icon: <Undo2 size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", detail: row.reason, at: row.created_at, href: "/operador/cancelamentos", action: canFinance ? "Analisar pedidos" : "Ver pedidos" })),
+    ...((identities ?? []) as { id: string; signer_name: string; store_name: string; document_type: string; consented_at: string }[]).map(row => ({ key: `i-${row.id}`, group: "clientes", kind: "Identidade a conferir", icon: <IdCard size={20} aria-hidden="true" />, title: row.signer_name, detail: `${row.store_name} · ${row.document_type.toUpperCase()} e captura facial`, at: row.consented_at, href: "/operador/identidade", action: "Conferir identidade" })),
+    ...(staleContracts ?? []).map(row => ({ key: `s-${row.sale_id}`, group: "clientes", kind: "Aceite parado", icon: <FileSignature size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", detail: "Contrato aguardando o aceite do cliente há mais de 2 dias.", at: row.created_at, href: "/operador/contratos", action: "Lembrar cliente" })),
     ...(tasks ?? []).map(row => ({ key: `k-${row.id}`, group: "meus", kind: "Lembrete", icon: <AlarmClock size={20} aria-hidden="true" />, title: row.title, applicationId: row.application_id ?? undefined, detail: row.application_id ? "Tarefa ligada a uma solicitação" : "Tarefa sob sua responsabilidade", at: row.due_at, href: `/operador/pendencias?filtro=overdue&q=${encodeURIComponent(row.title)}`, action: "Gerenciar tarefa", owner: "Você", deadline: formatDateTime(row.due_at) })),
   ];
   const loaded = all;
@@ -121,6 +129,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     if (storeFilter) next.set("loja", storeFilter);
     if (atStore) next.set("naloja", "1");
     if (showSnoozed) next.set("adiados", "1");
+    next.set("lista", "1");
     if (targetPage > 1) next.set("pagina", String(targetPage));
     return `/operador/caixa${next.size ? `?${next}` : ""}`;
   };
@@ -153,14 +162,45 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const routineLeft = ROUTINE.filter((row) => !routineDone.has(row.item)).length;
   const storeOptions = [...new Map(loaded.filter((item) => item.storeId).map((item) => [item.storeId!, storeName.get(item.storeId!) ?? "Loja"])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
   const flash = Object.keys(FLASH).find((key) => params[key as keyof Params] === "1");
+  const hour = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date(now)));
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  // "Precisa de você": one row per kind of work, the most urgent item first, with the button that resolves it.
+  const reminders = active.filter((item) => item.group === "meus");
+  const needs = NEED_KINDS.flatMap((kind) => {
+    const rows = active.filter((item) => (kind.kinds as readonly string[]).includes(item.kind) && item.group !== "meus")
+      .sort((a, b) => Number(b.kind === "Cliente aguardando na loja") - Number(a.kind === "Cliente aguardando na loja") || Date.parse(a.at) - Date.parse(b.at));
+    return rows.length ? [{ ...kind, first: rows[0], count: rows.length }] : [];
+  });
+  const needTotal = needs.reduce((sum, need) => sum + need.count, 0);
+  // Deadline of each kind of work: the queue's response target for credit, 24 h for money and conversations, 2 days for the rest.
+  const responseTarget = Number(queueSettings?.response_target_minutes ?? 30) * 60_000;
+  const deadline = (item: Item) => item.group === "analise" ? responseTarget
+    : ["Antecipação a aprovar", "Antecipação com falha", "Pedido do cliente", "Suporte da loja", "Mensagem na solicitação"].includes(item.kind) ? 86_400_000
+      : item.kind === "Aceite parado" ? 0 : 172_800_000;
+  const sla = (item: Item) => waited(item) > deadline(item) ? "is-bad" : waited(item) > deadline(item) * 0.75 ? "is-warn" : "is-ok";
+  const unread = ((unreadRows ?? []) as NotificationItem[]);
+  const needRow = (item: Item) => <div className="op-need-row">
+    <span className="op-need-icon">{item.icon}</span>
+    <div className="op-need-copy"><small>{item.kind}</small><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</div>
+    <time className={`op-need-sla ${sla(item)}`} dateTime={item.at} title={formatDateTime(item.at)}><Clock3 size={12} aria-hidden="true" />{item.kind === "Aceite parado" ? "parado" : "esperando"} {waitLabel(item.at)}{sla(item) === "is-bad" ? " · prazo estourado" : ""}</time>
+    <Link className="a2-button is-primary" href={item.href} prefetch={false}>{item.action}</Link>
+  </div>;
   return <AdminScreen>
     <AdminLiveRefresh seconds={60} /><OperatorInboxLive />
-    <AdminHeading eyebrow={new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date(now))} title="Caixa de entrada" description="Trabalho que precisa de uma pessoa, ordenado pelo tempo de espera." actions={<><OperatorInboxDocumentSearch className="a2-inbox-document-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={15} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="a2-button" type="submit">Consultar</button></OperatorInboxDocumentSearch><Link className="a2-button is-primary" href={next?.href ?? "/operador/fila"} prefetch={false}><Play size={14} aria-hidden="true" />{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link></>} />
+    <AdminHeading title="Precisa de você" description={`${greeting}. Isto é o que espera ação sua hoje: cada item se resolve no botão.`} actions={<><OperatorInboxDocumentSearch className="a2-inbox-document-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={15} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="a2-button" type="submit">Consultar</button></OperatorInboxDocumentSearch><Link className="a2-button is-primary" href={next?.href ?? "/operador/fila"} prefetch={false}><Play size={14} aria-hidden="true" />{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link></>} />
     {flash && <AdminAlert tone="success">{FLASH[flash]}</AdminAlert>}
     {params.erro && ERRORS[params.erro] && <AdminAlert tone="danger">{ERRORS[params.erro]}</AdminAlert>}
     {failedSources.length > 0 && <AdminAlert tone="warning">Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores podem estar incompletos.</AdminAlert>}
     {limited && <AdminAlert tone="warning">Esta caixa carrega até 100 registros por fonte. A busca e os contadores usam esse recorte.{cutSources.map(index => <Link key={index} className="a2-text-link" href={sourceHrefs[index]}> Abrir {sourceLabels[index]}</Link>)}</AdminAlert>}
 
+
+    <nav className="op-need-tabs" aria-label="Visões da caixa">
+      <Link href="/operador/caixa" aria-current={!listView && group !== "meus" ? "page" : undefined}>Precisa de você<span>{needTotal}</span></Link>
+      <Link href="/operador/caixa?tipo=meus" aria-current={!listView && group === "meus" ? "page" : undefined}>Meus lembretes<span>{reminders.length}</span></Link>
+      <Link href="/operador/caixa?lista=1" aria-current={listView ? "page" : undefined}>Lista completa<span>{active.length}</span></Link>
+    </nav>
+
+    {listView ? <>
     <AdminMetrics>
       <AdminMetric label="Itens abertos" value={active.length} hint={`${groupCounts.filter((row) => row.count).length} áreas com pendências`} />
       <AdminMetric label="Esperando há mais de 2 dias" value={old} hint={old ? "Priorize os mais antigos" : "Nenhum item atrasado"} />
@@ -175,6 +215,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     <AdminPanel title="Lista de trabalho" description={`${group ? `${GROUPS[group]} · ` : ""}${filtered.length} ${filtered.length === 1 ? "item" : "itens"}`}>
       <nav className="a2-inbox-tabs" aria-label="Filtrar por área">{[{ key: "", label: "Todas", count: active.length }, ...groupCounts].map((tab) => <Link key={tab.key || "all"} href={href(tab.key)} aria-current={(tab.key === group) ? "page" : undefined}>{tab.label}<span>{tab.count}</span></Link>)}</nav>
       <form action="/operador/caixa" method="get" role="search" aria-label="Filtrar lista de trabalho" className="a2-inbox-filters">
+        <input type="hidden" name="lista" value="1" />
         <input type="hidden" name="tipo" value={group} />
         <label className="a2-field"><span>Buscar</span><input id="a2-inbox-search" type="search" name="q" defaultValue={search} maxLength={160} placeholder="Cliente, loja, protocolo ou assunto" autoComplete="off" /></label>
         <label className="a2-field"><span>Ordenar</span><select name="ordem" defaultValue={newest ? "recentes" : ""}><option value="">Mais antigos</option><option value="recentes">Mais recentes</option></select></label>
@@ -208,7 +249,62 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       <details className="a2-panel a2-inbox-details"><summary>Idade dos itens e atalhos de teclado</summary><ul>{ages.map((age) => <li key={age.key}><span>{age.label}</span><strong>{age.value}</strong></li>)}</ul><p className="a2-helptext">Atalhos: <kbd>J</kbd>/<kbd>K</kbd> percorrem a lista, <kbd>Enter</kbd> abre o item e <kbd>/</kbd> foca a busca.</p></details>
     </div>
     <nav className="a2-inbox-shortcuts" aria-label="Atalhos de operação"><Link href="/operador/pendencias#nova-tarefa">Nova tarefa</Link><Link href="/operador/tarefas">Meus lembretes</Link><Link href="/operador/fila">Fila de análise</Link><Link href="/operador/cobranca-hoje">Cobrança de hoje</Link><Link href="/operador/atendimentos">Atendimento ao cliente</Link><Link href="/operador/suporte">Suporte às lojas</Link></nav>
+    </> : <div className="op-need-layout">
+      <section className="op-need-list" aria-label={group === "meus" ? "Meus lembretes" : "Precisa de você"}>
+        {group === "meus"
+          ? (reminders.length ? <ul>{reminders.map((item) => <li key={item.key}>{needRow(item)}</li>)}</ul> : <AdminEmpty title="Nenhum lembrete vencido" description="Os lembretes criados por você aparecem aqui quando chega o horário." />)
+          : (needs.length ? <ul>{needs.map((need) => <li key={need.key}>
+            {needRow(need.first)}
+            {need.count > 1 && <Link className="op-need-more" href={need.href} prefetch={false}>Ver todos os {need.count} desta categoria</Link>}
+          </li>)}</ul> : <AdminEmpty title="Nada esperando por você" description="Quando chegar uma análise, antecipação, pedido de cliente ou chamado, ele aparece aqui com o botão que resolve." />)}
+      </section>
+      <aside className="op-need-side">
+        <AdminPanel title="Avisos" actions={unreadCount ? <AdminBadge tone="danger">{unreadCount} não lido{unreadCount === 1 ? "" : "s"}</AdminBadge> : undefined}>
+          {unread.length ? <ul className="op-need-notices">{unread.map((item) => <li key={item.id}><Link href={notificationHref(item, "operator")} prefetch={false}><strong>{notificationText(item, "operator")}</strong><small>{waitLabel(item.created_at)}</small></Link></li>)}</ul>
+            : <p className="a2-helptext">Nenhum aviso novo.</p>}
+          <Link className="a2-button" href="/operador/notificacoes">Abrir central de avisos</Link>
+        </AdminPanel>
+        <AdminPanel title="Hoje na operação" description="Atualizado a cada minuto">
+          <dl className="op-need-facts">
+            <div><dt>Itens abertos</dt><dd>{active.length}</dd></div>
+            <div><dt>Esperando há mais de 2 dias</dt><dd>{old}</dd></div>
+            <div><dt>Clientes aguardando na loja</dt><dd>{inStore}</dd></div>
+            <div><dt>Dinheiro aguardando</dt><dd>{money(moneyWaiting)}</dd></div>
+            <div><dt>Lembretes concluídos hoje</dt><dd>{done} de {doneTotal}</dd></div>
+          </dl>
+        </AdminPanel>
+        <AdminPanel title="Sistema" actions={<Link className="a2-text-link" href="/operador/saude">Abrir</Link>}>
+          <dl className="op-need-facts">
+            <div><dt>Rotinas automáticas</dt><dd className={jobProblems.length ? "is-bad" : undefined}>{jobProblems.length ? `${jobProblems.length} com problema` : "Em dia"}</dd></div>
+            <div><dt>Lojas sem conta de recebimento</dt><dd className={storesWithoutAccount ? "is-bad" : undefined}>{storesWithoutAccount ?? 0}</dd></div>
+          </dl>
+        </AdminPanel>
+        <AdminPanel title="Atalhos">
+          <ul className="op-need-keys">
+            <li><kbd>/</kbd><span>buscar cliente, CPF, protocolo ou loja</span></li>
+            <li><kbd>J</kbd><kbd>K</kbd><span>navegar nas listas</span></li>
+            <li><kbd>A</kbd><kbd>I</kbd><kbd>R</kbd><span>selecionar a decisão na análise</span></li>
+            <li><kbd>Esc</kbd><span>fechar painel</span></li>
+          </ul>
+        </AdminPanel>
+      </aside>
+    </div>}
   </AdminScreen>;
 }
 
 const EMPTY_COLUMN: Record<string, string> = { old: "Nada atrasado.", mid: "Nada no limite do prazo.", new: "O que chegar hoje aparece aqui." };
+
+const NEED_KINDS = [
+  { key: "analise", kinds: ["Cliente aguardando na loja", "Análise de crédito"], href: "/operador/fila" },
+  { key: "antecipacao", kinds: ["Antecipação a aprovar"], href: "/operador/repasses" },
+  { key: "falha", kinds: ["Antecipação com falha"], href: "/operador/repasses?filtro=falhas#historico" },
+  { key: "identidade", kinds: ["Identidade a conferir"], href: "/operador/identidade" },
+  { key: "aceite", kinds: ["Aceite parado"], href: "/operador/contratos" },
+  { key: "conciliacao", kinds: ["Conciliação"], href: "/operador/conciliacao" },
+  { key: "cliente", kinds: ["Pedido do cliente"], href: "/operador/atendimentos" },
+  { key: "mensagem", kinds: ["Mensagem na solicitação"], href: "/operador/caixa?lista=1&tipo=lojas" },
+  { key: "suporte", kinds: ["Suporte da loja"], href: "/operador/suporte" },
+  { key: "cancelamento", kinds: ["Cancelamento", "Devolução"], href: "/operador/cancelamentos" },
+  { key: "lgpd", kinds: ["Pedido LGPD"], href: "/operador/lgpd" },
+  { key: "comercial", kinds: ["Retorno comercial hoje", "Retorno comercial vencido"], href: "/operador/prospeccao" },
+] as const;

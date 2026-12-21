@@ -1,0 +1,123 @@
+/* Operator panel look from the "Painel do Operador" prototype (21/12/2026), final layer "Identidade CredCompras":
+   hierarchy by type and alignment, hairlines, small radius, color only with intent.
+   It restyles the shared admin components (src/components/operator/admin-ui.tsx) used by every operator page,
+   so no page keeps the older ERP look. Selectors start with `.admin-console.op-shell #conteudo` to outrank erp.css. */
+.admin-console.op-shell {
+  --admin-ink: #101828;
+  --admin-navy: #101828;
+  --admin-muted: #556070;
+  --admin-faint: #8a93a3;
+  --admin-line: #dde1e8;
+  --admin-line-soft: #e8ebf0;
+  --admin-surface: #fff;
+  --admin-head: #fafbfc;
+  --admin-canvas: #f3f4f6;
+  --admin-accent: #1559c9;
+  --admin-select: #eef4fd;
+  --op-green: #0b7a4b; --op-green-bg: #e7f3ec;
+  --op-red: #b42318; --op-red-bg: #fdecea;
+  --op-orange: #b54708; --op-orange-bg: #fdf0e4;
+  --op-purple: #6941c6; --op-purple-bg: #f1ebfd;
+  --op-blue: #1559c9; --op-blue-dark: #0f469e; --op-blue-soft: #eaf1fd;
+  --op-neutral-bg: #eef1f5;
+  /* Intent colors (button-colors.css) in the prototype palette. */
+  --intent-approve: #0b7a4b; --intent-approve-dark: #096a40; --intent-approve-tint: #e7f3ec;
+  --intent-danger: #b42318; --intent-danger-dark: #912018; --intent-danger-tint: #fdecea;
+  --intent-pending: #c25305; --intent-pending-dark: #a84804; --intent-pending-tint: #fdf0e4;
+  --intent-assign: #6941c6; --intent-assign-dark: #5936a8; --intent-assign-tint: #f1ebfd;
+  --intent-navigate: #1559c9; --intent-navigate-dark: #0f469e; --intent-navigate-tint: #eaf1fd;
+  --font-admin-text: var(--font-op), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-admin-display: var(--font-op), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--admin-ink);
+  font-family: var(--font-admin-text);
+  font-size: 13.5px;
+  letter-spacing: 0;
+}
+.admin-console.op-shell :focus-visible { outline: 2px solid var(--op-blue); outline-offset: 1px; }
+
+/* Page */
+.admin-console.op-shell #conteudo { font-size: 13.5px; }
+.admin-console.op-shell #conteudo .a2-screen { gap: 14px; }
+
+/* Page header: title and one sentence; the area is in the top bar, so the eyebrow goes. */
+.admin-console.op-shell #conteudo :is(.a2-heading, .chronicle-page-header) { align-items: center; min-height: 0; margin: 0; padding: 0 0 2px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.admin-console.op-shell #conteudo .a2-heading .a2-eyebrow { display: none; }
+.admin-console.op-shell #conteudo :is(.a2-heading h1, .a2-toolbar-title h1, .chronicle-page-header h1) { color: var(--admin-ink); font-size: 20px; font-weight: 650; letter-spacing: -.015em; line-height: 1.25; }
+.admin-console.op-shell #conteudo :is(.a2-heading .a2-description, .a2-toolbar-title p) { max-width: 90ch; margin: 2px 0 0; color: var(--admin-muted); font-size: 13px; }
+.admin-console.op-shell #conteudo .a2-toolbar { padding: 0 0 2px; border: 0; background: transparent; }
+.admin-console.op-shell #conteudo .a2-toolbar-title small { display: none; }
+
+/* Panels: flat surfaces with a hairline, no accent bar. */
+.admin-console.op-shell #conteudo .a2-panel { gap: 0; padding: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); box-shadow: none; }
+.admin-console.op-shell #conteudo .a2-panel > * { margin: 12px 16px; }
+.admin-console.op-shell #conteudo .a2-panel > .a2-panel-heading { align-items: center; margin: 0; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--admin-line-soft); border-left: 0; background: var(--admin-surface); }
+.admin-console.op-shell #conteudo .a2-panel > :is(.a2-table-frame, .a2-pagination) { margin: 0; }
+.admin-console.op-shell #conteudo .a2-panel-heading h2 { color: var(--admin-ink); font-size: 14.5px; font-weight: 650; letter-spacing: -.01em; }
+.admin-console.op-shell #conteudo .a2-panel-heading p { margin-top: 1px; color: var(--admin-muted); font-size: 12.5px; }
+.admin-console.op-shell #conteudo :is(.chronicle-widget > .chronicle-widget-header, .detail-card > :is(h2, h3):first-child) { border-left: 0; }
+
+/* Numbers: one strip split by hairlines. */
+.admin-console.op-shell #conteudo .a2-metrics { gap: 0; overflow: hidden; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); box-shadow: none; }
+.admin-console.op-shell #conteudo .a2-metric { gap: 0; padding: 13px 16px 12px; border: 0; border-left: 1px solid var(--admin-line-soft); border-radius: 0; background: var(--admin-surface); box-shadow: none; }
+.admin-console.op-shell #conteudo .a2-metric:first-child { border-left: 0; }
+.admin-console.op-shell #conteudo .a2-metric::before { content: none; }
+.admin-console.op-shell #conteudo .a2-metric > div, .admin-console.op-shell #conteudo .a2-metric > div span { color: var(--admin-faint); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.admin-console.op-shell #conteudo .a2-metric > strong { margin: 3px 0 2px; color: var(--admin-ink); font-size: 23px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.admin-console.op-shell #conteudo .a2-metric > small { color: var(--admin-muted); font-size: 12px; line-height: 1.4; }
+.admin-console.op-shell #conteudo .a2-finance-metric-link .a2-metric { height: 100%; }
+.admin-console.op-shell #conteudo .a2-finance-metric-link:hover .a2-metric { background: #f9fafc; }
+
+/* Tables: thin rows, no grid. */
+.admin-console.op-shell #conteudo .a2-table-frame { border: 0; border-radius: 0; }
+.admin-console.op-shell #conteudo :is(.a2-table, .data-table) { font-size: 13px; border-collapse: collapse; }
+.admin-console.op-shell #conteudo :is(.a2-table, .data-table) th { padding: 7px 12px; border: 0; border-bottom: 1px solid var(--admin-line); color: var(--admin-faint); background: var(--admin-head); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.admin-console.op-shell #conteudo :is(.a2-table, .data-table) td { height: 40px; padding: 5px 12px; border: 0; border-bottom: 1px solid var(--admin-line-soft); vertical-align: middle; }
+.admin-console.op-shell #conteudo :is(.a2-table, .data-table) tbody tr:nth-child(even) { background: transparent; }
+.admin-console.op-shell #conteudo :is(.a2-table, .data-table) tbody tr:hover { background: #f6f8fb; }
+.admin-console.op-shell #conteudo :is(.a2-table, .data-table) td :is(strong, b) { font-weight: 600; }
+
+/* Buttons: rectangles, radius 6. Intent colors keep coming from button-colors.css. */
+.admin-console.op-shell #conteudo :is(.a2-button, .a2-tool) { min-height: 32px; height: auto; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 550; box-shadow: none; }
+.admin-console.op-shell #conteudo .a2-button { border: 1px solid #ccd3df; color: var(--admin-ink); background: #fff; }
+.admin-console.op-shell #conteudo .a2-button:hover { border-color: #aeb9cb; background: #f7f9fc; }
+.admin-console.op-shell #conteudo .a2-button.is-primary:not([data-intent]) { border-color: var(--op-blue); color: #fff; background: var(--op-blue); }
+.admin-console.op-shell #conteudo .a2-button.is-primary:not([data-intent]):hover { border-color: var(--op-blue-dark); background: var(--op-blue-dark); }
+.admin-console.op-shell #conteudo .a2-tool { gap: 2px; min-width: 64px; padding: 4px 10px; border-radius: 6px; font-size: 11.5px; }
+.admin-console.op-shell #conteudo .a2-text-link { color: var(--op-blue); font-weight: 600; }
+
+/* Status labels: small rectangles. */
+.admin-console.op-shell #conteudo .a2-badge { height: 20px; min-height: 0; padding: 0 7px; border: 0; border-radius: 4px; color: var(--admin-muted); background: var(--op-neutral-bg); font-size: 11px; font-weight: 600; letter-spacing: 0; }
+.admin-console.op-shell #conteudo .a2-badge::before { content: none; }
+.admin-console.op-shell #conteudo .a2-badge.is-success { color: var(--op-green); background: var(--op-green-bg); }
+.admin-console.op-shell #conteudo .a2-badge.is-warning { color: var(--op-orange); background: var(--op-orange-bg); }
+.admin-console.op-shell #conteudo .a2-badge.is-danger { color: var(--op-red); background: var(--op-red-bg); }
+.admin-console.op-shell #conteudo .a2-badge.is-info { color: var(--op-blue); background: var(--op-blue-soft); }
+
+/* Tabs inside pages: segmented control. */
+.admin-console.op-shell #conteudo :is(nav, div)[class$="-tabs"]:not(.admin-tabs), .admin-console.op-shell #conteudo :is(nav, div)[class*="-tabs "] { display: inline-flex; flex-wrap: wrap; gap: 1px; width: fit-content; max-width: 100%; padding: 2px; border: 0; border-radius: 6px; background: #eceef2; }
+.admin-console.op-shell #conteudo :is(nav, div)[class$="-tabs"]:not(.admin-tabs) > :is(a, button) { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 4px 11px; border: 0; border-radius: 4px; color: var(--admin-muted); background: transparent; font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.admin-console.op-shell #conteudo :is(nav, div)[class$="-tabs"]:not(.admin-tabs) > :is(a, button):hover { color: var(--admin-ink); }
+.admin-console.op-shell #conteudo :is(nav, div)[class$="-tabs"]:not(.admin-tabs) > :is(a, button):is([aria-current="page"], [aria-selected="true"], .is-active) { color: var(--admin-ink); background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+.admin-console.op-shell #conteudo :is(nav, div)[class$="-tabs"]:not(.admin-tabs) > :is(a, button) span { padding: 0 6px; border-radius: 4px; color: var(--admin-muted); background: #dde3ec; font-size: 11px; line-height: 17px; }
+.admin-console.op-shell #conteudo :is(nav, div)[class$="-tabs"]:not(.admin-tabs) > :is(a, button)[aria-current="page"] span { color: var(--op-blue); background: var(--op-blue-soft); }
+
+/* Fields */
+.admin-console.op-shell #conteudo :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"]), select, textarea) { min-height: 32px; border: 1px solid #ccd3df; border-radius: 6px; background: #fff; box-shadow: none; font-size: 13px; }
+.admin-console.op-shell #conteudo :is(input, select, textarea):hover { border-color: #aeb9cb; }
+.admin-console.op-shell #conteudo :is(input, select, textarea):focus { border-color: var(--op-blue); outline: none; box-shadow: 0 0 0 2px rgba(21, 89, 201, .18); }
+.admin-console.op-shell #conteudo .a2-field > span, .admin-console.op-shell #conteudo .a2-field > label { color: var(--admin-muted); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+
+/* Empty, alerts, pagination */
+.admin-console.op-shell #conteudo .a2-empty { padding: 38px 24px; border: 0; color: var(--admin-muted); text-align: center; }
+.admin-console.op-shell #conteudo .a2-empty strong { color: var(--admin-ink); font-size: 15px; }
+.admin-console.op-shell #conteudo .a2-alert { border-radius: 8px; box-shadow: none; font-size: 13px; }
+.admin-console.op-shell #conteudo .a2-pagination { padding: 8px 12px; border-top: 1px solid var(--admin-line-soft); background: #fff; font-size: 12px; }
+
+/* Shell tab bar (sibling screens of one sidebar entry): segmented, on white. */
+.admin-console.op-shell .admin-tabs-bar { align-items: center; padding: 8px 24px; border-bottom: 1px solid var(--admin-line); background: #fff; }
+.admin-console.op-shell .admin-tabs-bar .admin-tabs { display: inline-flex; flex: 0 1 auto; gap: 1px; min-height: 0; padding: 2px; border: 0; border-radius: 6px; background: #eceef2; }
+.admin-console.op-shell .admin-tabs-bar .admin-tabs a { min-height: 26px; margin: 0; padding: 4px 11px; border: 0; border-radius: 4px; color: var(--admin-muted); background: transparent; font-size: 12.5px; font-weight: 600; }
+.admin-console.op-shell .admin-tabs-bar .admin-tabs a:hover { color: var(--admin-ink); }
+.admin-console.op-shell .admin-tabs-bar .admin-tabs a[aria-current="page"] { margin: 0; color: var(--admin-ink); background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+.admin-console.op-shell .admin-tabs-bar .admin-tabs-more { margin-left: auto; padding: 0; }
+.admin-console.op-shell .admin-tabs-bar .admin-tabs-more > summary { min-height: 28px; padding: 4px 10px; border: 1px solid #ccd3df; border-radius: 6px; background: #fff; font-size: 12.5px; }
