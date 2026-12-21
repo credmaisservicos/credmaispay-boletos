@@ -74,7 +74,7 @@ export default async function StoreFinancePage({ searchParams }: { searchParams:
       {previous && <p>Período anterior de {formatDay(previous.starts_on)} a {formatDay(previous.ends_on)}, no horário de Brasília.</p>}
       {(!cash || !previous || !known(cash.retail_cents) || !known(cash.sales_cents) || !known(cash.paid_cents) || (canReadPayouts && !known(cash.payout_cents))) && <ErrorNote retry>Parte dos valores do movimento está indisponível.</ErrorNote>}
       <FinanceSummary label="Movimento do período consultado" metrics={[
-        { label: "Vendido no balcão (sem crediário)", value: cashAmount(cash?.retail_cents), detail: comparison(cash?.retail_cents, previous?.retail_cents), href: oneDay ? `${cashHref}#vendas-loja` : undefined },
+        { label: "Recebido no balcão", value: cashAmount(cash?.retail_cents), detail: comparison(cash?.retail_cents, previous?.retail_cents), href: oneDay ? `${cashHref}#vendas-loja` : undefined },
         ...(canReadPayouts ? [{ label: "Caiu na sua conta (antecipações)", value: cashAmount(cash?.payout_cents), detail: comparison(cash?.payout_cents, previous?.payout_cents), href: oneDay ? creditsHref : undefined }] : []),
         { label: "Pago pelos clientes (parcelas e entradas)", value: cashAmount(cash?.paid_cents), detail: comparison(cash?.paid_cents, previous?.paid_cents), href: oneDay ? `${cashHref}#recebimentos` : undefined },
         { label: "Vendas no crediário", value: cashAmount(cash?.sales_cents), detail: comparison(cash?.sales_cents, previous?.sales_cents), href: oneDay ? `${cashHref}#conferencia` : undefined },

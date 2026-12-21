@@ -8,6 +8,7 @@ const BUTTONS = [".a2-button, .a2-tool, .button-primary, .button-secondary, .chr
   // Page-specific buttons inside the content (e.g. row actions with their own class); tabs and switches keep their look.
   ":is(#conteudo, #conteudo-cliente) :is(button, a[class*='button'], a[class*='btn']):not([role='switch'], [role='tab'], [aria-current], [role='tablist'] *, [class*='-tabs'] *, [class*='-views'] *)"].join(", ");
 const MONEY = /^-?\s?R\$\s?-?[\d.]+,\d{2}/;
+const ZERO = /^-?\s?R\$\s?0,00$/;
 
 /** Tags every button with data-intent (by its words) so the ERP palette colors it; runs again as screens change. */
 export function ButtonColors() {
@@ -30,6 +31,11 @@ export function ButtonColors() {
         const money = valued.filter((cell) => MONEY.test(cell.innerText.trim())).length;
         const numeric = money > 0 && money / valued.length >= 0.6;
         for (const cell of [...cells, table.tHead?.rows[0]?.cells[index]]) if (cell && (cell.dataset.num !== undefined) !== numeric) { if (numeric) cell.dataset.num = ""; else delete cell.dataset.num; }
+        // A zero amount means "nothing here": it fades so the real values in the column stand out.
+        for (const cell of cells) {
+          const zero = numeric && ZERO.test(cell.innerText.trim().split("\n")[0].trim());
+          if ((cell.dataset.zero !== undefined) !== zero) { if (zero) cell.dataset.zero = ""; else delete cell.dataset.zero; }
+        }
       }
     });
     const tagAll = (root: ParentNode) => { tag(root); tagMoney(root); };

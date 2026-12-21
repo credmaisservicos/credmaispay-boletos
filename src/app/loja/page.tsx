@@ -120,7 +120,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
   ];
 
   const updates = [
-    seesMoney && payoutInReview > 0 && <Link key="payout-review" href="/loja/repasses?filtro=revisao" className="info-banner">{formatCents(payoutInReview)} em recebimentos precisam de revisão. <strong>Abrir recebimentos</strong></Link>,
+    seesMoney && payoutInReview > 0 && <Link key="payout-review" href="/loja/repasses?filtro=revisao" className="info-banner">Envio com problema: {formatCents(payoutInReview)}. A CredCompras está resolvendo e nada foi perdido. <strong>Ver as vendas</strong></Link>,
     canRead && Boolean(newForms) && <Link key="forms" href="/loja/fichas" className="info-banner">{newForms === 1 ? "1 ficha online nova" : `${newForms} fichas online novas`} aguardando atendimento. <strong>Abrir fichas</strong></Link>,
     !summaryUnavailable && lateSales > 0 && <Link key="late" href="/loja/clientes?filtro=atraso" className="info-banner">{lateSales} venda(s) com parcela em atraso. A CredCompras está cobrando; se o cliente procurar a loja, oriente o pagamento. <strong>Ver clientes</strong></Link>,
   ].filter(Boolean);
@@ -185,8 +185,8 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
         <WidgetValue value={summaryUnavailable ? "—" : todaySalesCount} caption={summaryUnavailable ? "Resumo indisponível" : formatCents(todaySoldCents)} />
       </Widget>
       {seesMoney ? <Widget aria-label="Valor a receber">
-        <WidgetHeader title="A receber" icon={Receipt} action={<Link href="/loja/repasses" className="chronicle-button" aria-label="Abrir recebimentos"><ArrowRight size={15} aria-hidden /></Link>} />
-        <WidgetValue value={payoutUnavailable ? "—" : formatCents(toReceive)} caption={payoutUnavailable ? "Valor indisponível" : "Antecipações em aprovação ou envio"} />
+        <WidgetHeader title="Ainda vai cair na sua conta" icon={Receipt} action={<Link href="/loja/repasses" className="chronicle-button" aria-label="Abrir antecipações"><ArrowRight size={15} aria-hidden /></Link>} />
+        <WidgetValue value={payoutUnavailable ? "—" : formatCents(toReceive)} caption={payoutUnavailable ? "Valor indisponível" : "Em conferência pela CredCompras ou já a caminho"} />
       </Widget> : <Widget aria-label="Prontas para concluir">
         <WidgetHeader title="Prontas para concluir" icon={CheckCircle2} action={canRead && <Link className="chronicle-button" href="/loja/solicitacoes?filtro=acao" aria-label="Abrir solicitações prontas para concluir"><ArrowRight size={15} aria-hidden /></Link>} />
         <WidgetValue value={actionable.error || approvalValidityError ? "—" : approvedToComplete} caption="Análises aprovadas dentro do prazo" />

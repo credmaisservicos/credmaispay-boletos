@@ -600,3 +600,8 @@ html:not([data-theme="dark"]):not([data-theme="contrast"]) :is(.store-shell, .ad
   .store-shell.erp-shell #conteudo .finance-tools > h2 { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--admin-line); border-left: 3px solid #1559c9; background: var(--admin-head); font-size: 13px; font-weight: 700; }
   .store-shell.erp-shell #conteudo .finance-tools a { padding-block: 8px; }
 }
+
+/* Panel content keeps the panel gutter: lists, big numbers and helper text in side and bottom panels were touching the border. */
+.erp-shell #conteudo .a2-panel > :is(.a2-compact-list, .a2-queue-percent, .a2-helptext, .a2-stat-rows, .a2-saved-filters, .a2-save-filter, .a2-text-link, .a2-control-disclosure) { margin: 10px; }
+.erp-shell #conteudo .a2-compact-list > li { padding: 0; }
+.erp-shell #conteudo .a2-compact-list > li > :is(a, div) { display: grid; gap: 3px; padding: 8px 10px; }
