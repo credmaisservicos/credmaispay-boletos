@@ -10,6 +10,8 @@ import { aiReviewConfigured } from "@/lib/ai/credit-review";
 import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
+import { Icon } from "@/components/op/icon";
+import { HeroSearch } from "@/components/op/hero-search";
 import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
@@ -19,7 +21,7 @@ import { OperatorInboxDocumentSearch, OperatorInboxLive } from "./operator-inbox
 import "./operator-inbox.css";
 
 type Item = { key: string; group: string; kind: string; icon: ReactNode; title: string; detail: string; at: string; href: string; action: string; storeId?: string; applicationId?: string; owner?: string; deadline?: string };
-type Params = { lista?: string; tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
+type Params = { ver?: string; lista?: string; tipo?: string; q?: string; ordem?: string; pagina?: string; loja?: string; naloja?: string; adiados?: string; erro?: string; adiado?: string; voltou?: string; rotina?: string; lembrete?: string; pego?: string };
 const ROUTINE = [
   { item: "fila", href: "/operador/fila", label: "Fila de análise", hint: "solicitações aguardando decisão" },
   { item: "antecipacoes", href: "/operador/repasses", label: "Antecipações", hint: "a loja recebe em até 24 h" },
@@ -179,12 +181,79 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       : item.kind === "Aceite parado" ? 0 : 172_800_000;
   const sla = (item: Item) => waited(item) > deadline(item) ? "is-bad" : waited(item) > deadline(item) * 0.75 ? "is-warn" : "is-ok";
   const unread = ((unreadRows ?? []) as NotificationItem[]);
-  const needRow = (item: Item) => <div className="op-need-row">
-    <span className="op-need-icon">{item.icon}</span>
-    <div className="op-need-copy"><small>{item.kind}</small><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</div>
-    <time className={`op-need-sla ${sla(item)}`} dateTime={item.at} title={formatDateTime(item.at)}><Clock3 size={12} aria-hidden="true" />{item.kind === "Aceite parado" ? "parado" : "esperando"} {waitLabel(item.at)}{sla(item) === "is-bad" ? " · prazo estourado" : ""}</time>
-    <Link className="a2-button is-primary" href={item.href} prefetch={false}>{item.action}</Link>
-  </div>;
+  const slaClass = (item: Item) => sla(item) === "is-bad" ? "sla-bad" : sla(item) === "is-warn" ? "sla-warn" : "sla-ok";
+  const taskRow = (item: Item, kindKey: string) => {
+    const look = KIND_LOOK[kindKey] ?? KIND_LOOK.lgpd;
+    const button = kindKey === "analise" && item.kind !== "Cliente aguardando na loja" ? "btn-primary" : look.button;
+    return <div className="task-row" key={item.key}>
+      <div className="task-icon" style={{ background: look.bg, color: look.fg }}><Icon name={look.icon} size={19} /></div>
+      <div className="task-body"><div className="task-title">{look.verb}: {item.title}</div><div className="task-sub">{item.detail || item.kind}</div></div>
+      <span className={`sla ${slaClass(item)}`} title={formatDateTime(item.at)}><Icon name="clock" size={12} />{item.kind === "Aceite parado" ? "parado" : "esperando"} {waitLabel(item.at)}{sla(item) === "is-bad" ? " · SLA estourado" : ""}</span>
+      <Link className={`btn ${button}`} href={item.href} prefetch={false}>{item.action}</Link>
+    </div>;
+  };
+  const expandedKind = typeof params.ver === "string" ? params.ver : "";
+  if (!listView) {
+    const kindRows = NEED_KINDS.flatMap((kind) => {
+      const rows = active.filter((item) => (kind.kinds as readonly string[]).includes(item.kind) && item.group !== "meus")
+        .sort((a, b) => Number(b.kind === "Cliente aguardando na loja") - Number(a.kind === "Cliente aguardando na loja") || Date.parse(a.at) - Date.parse(b.at));
+      return rows.length ? [{ key: kind.key, rows }] : [];
+    });
+    const onReminders = group === "meus";
+    return <>
+      <AdminLiveRefresh seconds={60} /><OperatorInboxLive />
+      <div className="screen-head"><div className="titles"><h1>Precisa de você</h1><div className="lede">{greeting}. Isto é o que espera ação sua hoje — cada item se resolve no botão, sem trocar de tela.</div></div></div>
+      {flash && <AdminAlert tone="success">{FLASH[flash]}</AdminAlert>}
+      {params.erro && ERRORS[params.erro] && <AdminAlert tone="danger">{ERRORS[params.erro]}</AdminAlert>}
+      {failedSources.length > 0 && <AdminAlert tone="warning">Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores podem estar incompletos.</AdminAlert>}
+      <HeroSearch />
+      <div style={{ marginBottom: 12 }}><div className="tabs" role="tablist">
+        <Link className={`tab${onReminders ? "" : " active"}`} href="/operador/caixa" role="tab" aria-selected={!onReminders}>Precisa de você<span className="t-count">{needTotal}</span></Link>
+        <Link className={`tab${onReminders ? " active" : ""}`} href="/operador/caixa?tipo=meus" role="tab" aria-selected={onReminders}>Meus lembretes<span className="t-count">{reminders.length}</span></Link>
+        <Link className="tab" href="/operador/caixa?lista=1" role="tab" aria-selected={false}>Lista completa<span className="t-count">{active.length}</span></Link>
+      </div></div>
+      <div className="grid-main-side">
+        <div className="card"><div className="task-list">
+          {onReminders
+            ? (reminders.length ? reminders.map((item) => <div className="task-row" key={item.key}>
+                <div className="task-icon" style={{ background: "var(--neutral-bg)", color: "var(--muted)" }}><Icon name="clock" size={19} /></div>
+                <div className="task-body"><div className="task-title">{item.title}</div><div className="task-sub">{item.deadline ?? waitLabel(item.at)}</div></div>
+                <Link className="btn btn-primary" href={item.href} prefetch={false}>{item.action}</Link>
+              </div>) : <div className="empty"><h3>Nenhum lembrete vencido</h3><p>Os lembretes criados por você aparecem aqui quando chega o horário.</p></div>)
+            : (kindRows.length ? kindRows.map((kind) => {
+                const open = expandedKind === kind.key;
+                return <div key={kind.key}>
+                  {(open ? kind.rows : kind.rows.slice(0, 1)).map((item) => taskRow(item, kind.key))}
+                  {kind.rows.length > 1 && <div className="task-more-row"><Link className="btn btn-sm btn-ghost" href={open ? "/operador/caixa" : `/operador/caixa?ver=${kind.key}`} scroll={false}>{open ? "Mostrar só o primeiro" : `Ver todos os ${kind.rows.length} desta categoria`}</Link></div>}
+                </div>;
+              }) : <div className="empty"><h3>Nada esperando por você</h3><p>Quando uma ficha, antecipação, cobrança ou conversa precisar de ação, ela aparece aqui com o botão que resolve.</p></div>)}
+        </div></div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="card card-pad">
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><h2 className="section-title" style={{ flex: 1 }}>Avisos</h2>{unreadCount ? <span className="badge b-red">{unreadCount} não lido(s)</span> : <span className="badge b-green">Tudo lido</span>}</div>
+            {unread.length ? <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>{unread.map((item) => <Link key={item.id} href={notificationHref(item, "operator")} prefetch={false} style={{ color: "inherit", textDecoration: "none" }}><b>{notificationText(item, "operator")}</b><div className="small muted">{waitLabel(item.created_at)}</div></Link>)}</div>
+              : <p className="small muted" style={{ margin: "8px 0 0" }}>Nada novo esperando você.</p>}
+            <Link className="btn btn-sm" style={{ marginTop: 12 }} href="/operador/notificacoes"><Icon name="bell" size={14} />Abrir central de avisos</Link>
+          </div>
+          <div className="card card-pad"><h2 className="section-title">Hoje na operação</h2><div className="section-sub">Atualizado a cada minuto</div>
+            <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 9, fontSize: 13.5 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Itens abertos</span><b>{active.length}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Esperando há mais de 2 dias</span><b>{old}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Clientes aguardando na loja</span><b>{inStore}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Dinheiro aguardando</span><b>{money(moneyWaiting)}</b></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Rotinas automáticas</span><b style={jobProblems.length ? { color: "var(--red)" } : undefined}>{jobProblems.length ? `${jobProblems.length} com problema` : "Em dia"}</b></div>
+            </div></div>
+          <div className="card card-pad"><h2 className="section-title">Atalhos</h2>
+            <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: 13, color: "var(--muted)" }}>
+              <div><span className="kbd">Ctrl K</span>&nbsp; buscar qualquer tela, cliente ou ação</div>
+              <div><span className="kbd">J</span> <span className="kbd">K</span>&nbsp; navegar nas filas</div>
+              <div><span className="kbd">A</span> <span className="kbd">I</span> <span className="kbd">R</span>&nbsp; selecionar decisão na análise</div>
+              <div><span className="kbd">Esc</span>&nbsp; fechar painel</div>
+            </div></div>
+        </div>
+      </div>
+    </>;
+  }
   return <AdminScreen>
     <AdminLiveRefresh seconds={60} /><OperatorInboxLive />
     <AdminHeading title="Precisa de você" description={`${greeting}. Isto é o que espera ação sua hoje: cada item se resolve no botão.`} actions={<><OperatorInboxDocumentSearch className="a2-inbox-document-search" role="search" aria-label="Consultar CPF ou CNPJ"><Search size={15} aria-hidden="true" /><label htmlFor="quick-document" className="screen-reader-only">CPF ou CNPJ</label><input id="quick-document" name="documento" required inputMode="text" autoComplete="off" placeholder="Consultar CPF ou CNPJ" maxLength={18} /><button className="a2-button" type="submit">Consultar</button></OperatorInboxDocumentSearch><Link className="a2-button is-primary" href={next?.href ?? "/operador/fila"} prefetch={false}><Play size={14} aria-hidden="true" />{next ? "Começar pelo mais antigo" : "Abrir fila de análise"}</Link></>} />
@@ -200,7 +269,6 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       <Link href="/operador/caixa?lista=1" aria-current={listView ? "page" : undefined}>Lista completa<span>{active.length}</span></Link>
     </nav>
 
-    {listView ? <>
     <AdminMetrics>
       <AdminMetric label="Itens abertos" value={active.length} hint={`${groupCounts.filter((row) => row.count).length} áreas com pendências`} />
       <AdminMetric label="Esperando há mais de 2 dias" value={old} hint={old ? "Priorize os mais antigos" : "Nenhum item atrasado"} />
@@ -249,50 +317,26 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       <details className="a2-panel a2-inbox-details"><summary>Idade dos itens e atalhos de teclado</summary><ul>{ages.map((age) => <li key={age.key}><span>{age.label}</span><strong>{age.value}</strong></li>)}</ul><p className="a2-helptext">Atalhos: <kbd>J</kbd>/<kbd>K</kbd> percorrem a lista, <kbd>Enter</kbd> abre o item e <kbd>/</kbd> foca a busca.</p></details>
     </div>
     <nav className="a2-inbox-shortcuts" aria-label="Atalhos de operação"><Link href="/operador/pendencias#nova-tarefa">Nova tarefa</Link><Link href="/operador/tarefas">Meus lembretes</Link><Link href="/operador/fila">Fila de análise</Link><Link href="/operador/cobranca-hoje">Cobrança de hoje</Link><Link href="/operador/atendimentos">Atendimento ao cliente</Link><Link href="/operador/suporte">Suporte às lojas</Link></nav>
-    </> : <div className="op-need-layout">
-      <section className="op-need-list" aria-label={group === "meus" ? "Meus lembretes" : "Precisa de você"}>
-        {group === "meus"
-          ? (reminders.length ? <ul>{reminders.map((item) => <li key={item.key}>{needRow(item)}</li>)}</ul> : <AdminEmpty title="Nenhum lembrete vencido" description="Os lembretes criados por você aparecem aqui quando chega o horário." />)
-          : (needs.length ? <ul>{needs.map((need) => <li key={need.key}>
-            {needRow(need.first)}
-            {need.count > 1 && <Link className="op-need-more" href={need.href} prefetch={false}>Ver todos os {need.count} desta categoria</Link>}
-          </li>)}</ul> : <AdminEmpty title="Nada esperando por você" description="Quando chegar uma análise, antecipação, pedido de cliente ou chamado, ele aparece aqui com o botão que resolve." />)}
-      </section>
-      <aside className="op-need-side">
-        <AdminPanel title="Avisos" actions={unreadCount ? <AdminBadge tone="danger">{unreadCount} não lido{unreadCount === 1 ? "" : "s"}</AdminBadge> : undefined}>
-          {unread.length ? <ul className="op-need-notices">{unread.map((item) => <li key={item.id}><Link href={notificationHref(item, "operator")} prefetch={false}><strong>{notificationText(item, "operator")}</strong><small>{waitLabel(item.created_at)}</small></Link></li>)}</ul>
-            : <p className="a2-helptext">Nenhum aviso novo.</p>}
-          <Link className="a2-button" href="/operador/notificacoes">Abrir central de avisos</Link>
-        </AdminPanel>
-        <AdminPanel title="Hoje na operação" description="Atualizado a cada minuto">
-          <dl className="op-need-facts">
-            <div><dt>Itens abertos</dt><dd>{active.length}</dd></div>
-            <div><dt>Esperando há mais de 2 dias</dt><dd>{old}</dd></div>
-            <div><dt>Clientes aguardando na loja</dt><dd>{inStore}</dd></div>
-            <div><dt>Dinheiro aguardando</dt><dd>{money(moneyWaiting)}</dd></div>
-            <div><dt>Lembretes concluídos hoje</dt><dd>{done} de {doneTotal}</dd></div>
-          </dl>
-        </AdminPanel>
-        <AdminPanel title="Sistema" actions={<Link className="a2-text-link" href="/operador/saude">Abrir</Link>}>
-          <dl className="op-need-facts">
-            <div><dt>Rotinas automáticas</dt><dd className={jobProblems.length ? "is-bad" : undefined}>{jobProblems.length ? `${jobProblems.length} com problema` : "Em dia"}</dd></div>
-            <div><dt>Lojas sem conta de recebimento</dt><dd className={storesWithoutAccount ? "is-bad" : undefined}>{storesWithoutAccount ?? 0}</dd></div>
-          </dl>
-        </AdminPanel>
-        <AdminPanel title="Atalhos">
-          <ul className="op-need-keys">
-            <li><kbd>/</kbd><span>buscar cliente, CPF, protocolo ou loja</span></li>
-            <li><kbd>J</kbd><kbd>K</kbd><span>navegar nas listas</span></li>
-            <li><kbd>A</kbd><kbd>I</kbd><kbd>R</kbd><span>selecionar a decisão na análise</span></li>
-            <li><kbd>Esc</kbd><span>fechar painel</span></li>
-          </ul>
-        </AdminPanel>
-      </aside>
-    </div>}
   </AdminScreen>;
 }
 
 const EMPTY_COLUMN: Record<string, string> = { old: "Nada atrasado.", mid: "Nada no limite do prazo.", new: "O que chegar hoje aparece aqui." };
+
+// Look of each kind of work on the home (prototype colors: orange waits, green money, red failures, purple reconciliation).
+const KIND_LOOK: Record<string, { icon: string; bg: string; fg: string; button: string; verb: string }> = {
+  analise: { icon: "inbox", bg: "var(--orange-bg)", fg: "var(--orange)", button: "btn-orange", verb: "Analisar ficha" },
+  antecipacao: { icon: "bolt", bg: "var(--green-bg)", fg: "var(--green)", button: "btn-green", verb: "Aprovar antecipação" },
+  falha: { icon: "send", bg: "var(--red-bg)", fg: "var(--red)", button: "btn-red", verb: "Envio com falha" },
+  identidade: { icon: "idcard", bg: "var(--orange-bg)", fg: "var(--orange)", button: "btn-primary", verb: "Conferir identidade" },
+  aceite: { icon: "clock", bg: "var(--red-bg)", fg: "var(--red)", button: "btn-primary", verb: "Aceite parado" },
+  conciliacao: { icon: "scale", bg: "var(--purple-bg)", fg: "var(--purple)", button: "btn-primary", verb: "Conciliar" },
+  cliente: { icon: "chat", bg: "var(--blue-soft)", fg: "var(--blue)", button: "btn-primary", verb: "Responder no app" },
+  mensagem: { icon: "chat", bg: "var(--blue-soft)", fg: "var(--blue)", button: "btn-primary", verb: "Mensagem da loja" },
+  suporte: { icon: "store", bg: "var(--blue-soft)", fg: "var(--blue)", button: "btn-primary", verb: "Suporte da loja" },
+  cancelamento: { icon: "xcircle", bg: "var(--red-bg)", fg: "var(--red)", button: "btn-primary", verb: "Pedido de cancelamento" },
+  lgpd: { icon: "shield", bg: "var(--neutral-bg)", fg: "var(--navy)", button: "btn-primary", verb: "Pedido LGPD" },
+  comercial: { icon: "phone", bg: "var(--neutral-bg)", fg: "var(--muted)", button: "btn-primary", verb: "Retorno comercial" },
+};
 
 const NEED_KINDS = [
   { key: "analise", kinds: ["Cliente aguardando na loja", "Análise de crédito"], href: "/operador/fila" },

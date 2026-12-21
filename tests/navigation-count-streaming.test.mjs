@@ -15,7 +15,7 @@ test("the shared shell passes navigation across a server boundary", () => {
   const client = read("components/shell/app-shell-client.tsx");
   assert.match(shell, /import "server-only"[\s\S]*<AppShellClient/);
   assert.doesNotMatch(client, /@\/lib\/(store|operator)\/navigation|@\/app\/cliente\/install-app|store-tour/);
-  assert.match(read("app/operador/layout.tsx"), /<AdminShell groups=\{groups\}/);
+  assert.match(read("app/operador/layout.tsx"), /<OpShell groups=\{groups\}/);
 });
 
 function loadComponent(relative, pathname = "/loja") {
@@ -300,11 +300,25 @@ test("o menu do operador segue o protótipo: uma entrada por trabalho, Mais por 
   assert.equal(find("admin", "/operador/relatorios/montar").tabs.find((tab) => tab.href === "/operador/relatorios/montar").more, true);
 });
 
-test("a casca do operador mostra a barra lateral com Mais (n), o caminho da tela e o recolher", () => {
-  const source = readFileSync(new URL("../src/components/operator/admin-shell.tsx", import.meta.url), "utf8");
-  assert.match(source, /className="op-sidebar"/);
-  assert.match(source, /className="admin-nav-more"[\s\S]*Mais \(\{extra\.length\}\)/);
-  assert.match(source, /className="op-crumb"/);
+test("a casca do operador é a do protótipo: barra lateral com Mais (n), Ajustes no rodapé, Ctrl+K e recolher", () => {
+  const source = readFileSync(new URL("../src/components/op/op-shell.tsx", import.meta.url), "utf8");
+  assert.match(source, /className="sidebar"/);
+  assert.match(source, /nav-more-toggle[\s\S]*Mais \(\{folded\.length\}\)/);
+  assert.match(source, /ajustes-pop/);
+  assert.match(source, /className="crumb"/);
+  assert.match(source, /event\.key\.toLowerCase\(\) === "k"/);
   assert.match(source, /useSyncExternalStore\(subscribeCollapsed, readCollapsed/);
-  assert.doesNotMatch(source, /ErpModules|OpenDocuments|ErpStatus/);
+  // The prototype CSS is scoped to the operator root and never reaches the store panel.
+  const css = readFileSync(new URL("../src/styles/op-proto.css", import.meta.url), "utf8");
+  assert.ok(css.split("\n").filter((line) => /^[.#a-z:*[]/i.test(line)).every((line) => line.startsWith(".op-proto")), "unscoped prototype rule");
+});
+
+test("o menu do protótipo só lista telas que o papel já podia abrir", () => {
+  const { protoNavigation } = loadComponent("lib/operator/proto-nav.ts");
+  const hrefs = (role) => { const { groups, ajustes } = protoNavigation(role); return [...groups.flatMap((group) => group.items), ...ajustes].map((item) => item.href); };
+  assert.ok(hrefs("admin").includes("/operador/custos"));
+  assert.ok(!hrefs("analyst").includes("/operador/custos"));
+  assert.ok(!hrefs("analyst").includes("/operador/lojas/cadastros"));
+  assert.ok(!hrefs("analyst").includes("/operador/whatsapp"));
+  assert.ok(hrefs("analyst").includes("/operador/caixa"));
 });

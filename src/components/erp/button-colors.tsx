@@ -14,7 +14,8 @@ const ZERO = /^-?\s?R\$\s?0,00$/;
 export function ButtonColors() {
   useEffect(() => {
     const tag = (root: ParentNode) => root.querySelectorAll<HTMLElement>(BUTTONS).forEach((button) => {
-      if (button.dataset.intentLocked) return;
+      // Prototype buttons (.btn, operator panel) carry their own color classes.
+      if (button.dataset.intentLocked || button.classList.contains("btn")) { delete button.dataset.intent; return; }
       // Shortcut hints (<kbd>A</kbd>Aprovar) are not part of the label.
       const words = [...button.childNodes].filter((node) => !(node instanceof HTMLElement && node.tagName === "KBD")).map((node) => node.textContent).join("").trim();
       const intent = buttonIntent(words || button.getAttribute("aria-label") || button.title || "");

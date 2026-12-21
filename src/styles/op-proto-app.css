@@ -1,0 +1,6 @@
+/* App additions around the copied prototype CSS (op-proto.css): pieces the static prototype does not need. */
+.op-proto .op-siblings { width: fit-content; max-width: 100%; margin-bottom: 14px; }
+.op-proto .op-siblings .tab { text-decoration: none; }
+.op-proto .sidebar-foot form { display: contents; }
+.op-proto a.nav-item, .op-proto a.topbar-avatar, .op-proto a.icon-btn { text-decoration: none; }
+.op-proto .content > .admin-notice { margin: 0 0 12px; }

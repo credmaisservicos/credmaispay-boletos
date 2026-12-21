@@ -102,9 +102,9 @@
 .admin-console.op-shell #conteudo :is(nav, div)[class$="-tabs"]:not(.admin-tabs) > :is(a, button)[aria-current="page"] span { color: var(--op-blue); background: var(--op-blue-soft); }
 
 /* Fields */
-.admin-console.op-shell #conteudo :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"]), select, textarea) { min-height: 32px; border: 1px solid #ccd3df; border-radius: 6px; background: #fff; box-shadow: none; font-size: 13px; }
-.admin-console.op-shell #conteudo :is(input, select, textarea):hover { border-color: #aeb9cb; }
-.admin-console.op-shell #conteudo :is(input, select, textarea):focus { border-color: var(--op-blue); outline: none; box-shadow: 0 0 0 2px rgba(21, 89, 201, .18); }
+.admin-console.op-shell #conteudo :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"], .big-input, .input), select:not(.select), textarea:not(.input)) { min-height: 32px; border: 1px solid #ccd3df; border-radius: 6px; background: #fff; box-shadow: none; font-size: 13px; }
+.admin-console.op-shell #conteudo :is(input:not(.big-input, .input), select:not(.select), textarea:not(.input)):hover { border-color: #aeb9cb; }
+.admin-console.op-shell #conteudo :is(input:not(.big-input, .input), select:not(.select), textarea:not(.input)):focus { border-color: var(--op-blue); outline: none; box-shadow: 0 0 0 2px rgba(21, 89, 201, .18); }
 .admin-console.op-shell #conteudo .a2-field > span, .admin-console.op-shell #conteudo .a2-field > label { color: var(--admin-muted); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 
 /* Empty, alerts, pagination */
