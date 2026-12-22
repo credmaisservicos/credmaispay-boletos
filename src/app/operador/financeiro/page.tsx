@@ -11,6 +11,20 @@ import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
 const day = (iso: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" }).format(new Date(`${iso}T12:00:00-03:00`)).replace(".", "");
 const isoDay = (base: string, offset: number) => { const date = new Date(`${base}T12:00:00-03:00`); date.setDate(date.getDate() + offset); return date.toISOString().slice(0, 10); };
+async function readAllRows<Row>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>) {
+  const rows: Row[] = [];
+  try {
+    for (let from = 0; from < 20_000; from += 1000) {
+      const result = await page(from, from + 999);
+      if (result.error) return { data: rows, error: result.error, truncated: false };
+      rows.push(...(result.data ?? []));
+      if ((result.data ?? []).length < 1000) return { data: rows, error: null, truncated: false };
+    }
+    return { data: rows, error: null, truncated: true };
+  } catch (error) {
+    return { data: rows, error, truncated: false };
+  }
+}
 
 export default async function OperatorFinancePage({ searchParams }: { searchParams: Promise<{ periodo?: string }> } = { searchParams: Promise.resolve({}) }) {
   const { client, membership, user } = await requireOperator();
@@ -21,13 +35,14 @@ export default async function OperatorFinancePage({ searchParams }: { searchPara
   const periodEnd = todayInBrazil(days);
   const monthStart = `${today.slice(0, 8)}01`;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(new Date(`${today.slice(0, 7)}-15T12:00:00-03:00`));
-  const [paidResult, dueResult, payoutResult, reviewResult, treasuryResult, monthlyFeesResult, advanceQueue] = await Promise.all([
+  const [paidResult, dueResult, payoutResult, reviewResult, treasuryResult, monthlyFeesResult, completedTransfers, advanceQueue] = await Promise.all([
     client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }),
     client.rpc("operator_receivables_summary", { p_to: periodEnd }),
     client.rpc("payout_status_summary"),
     user ? client.from("reconciliation_reviews").select("kind,ref").eq("reviewed_by", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
     client.rpc("operator_treasury_summary", { p_month: `${today.slice(0, 7)}-01` }),
-    client.from("store_fees").select("amount_cents,status").eq("reference_month", `${today.slice(0, 7)}-01`),
+    readAllRows<{ amount_cents: number; status: string }>((from, to) => client.from("store_fees").select("amount_cents,status").eq("reference_month", `${today.slice(0, 7)}-01`).order("id").range(from, to)),
+    readAllRows<{ amount_cents: number }>((from, to) => client.from("store_payouts").select("amount_cents").eq("source", "advance").eq("status", "completed").gte("completed_at", `${monthStart}T00:00:00-03:00`).lte("completed_at", `${today}T23:59:59.999-03:00`).order("id").range(from, to)),
     loadAdvanceQueue(client, 1),
   ]);
   const summary = (result: { data: unknown; error: unknown }) => result.error || !Array.isArray(result.data) ? null : receivableTotals(result.data as ReceivableSummaryRow[]).network;
@@ -36,11 +51,11 @@ export default async function OperatorFinancePage({ searchParams }: { searchPara
   const payoutRows = payoutResult.error ? null : payoutResult.data as { status: string; item_count: number; amount_cents: number }[];
   const byStatus = new Map((payoutRows ?? []).map((row) => [row.status, row]));
   const toStores = payoutRows ? ["awaiting_approval", "pending", "processing"].reduce((sum, key) => sum + Number(byStatus.get(key)?.amount_cents ?? 0), 0) : null;
-  const completed = payoutRows ? Number(byStatus.get("completed")?.amount_cents ?? 0) : null;
+  const completed = completedTransfers.error || completedTransfers.truncated ? null : completedTransfers.data.reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const treasury = treasuryResult.error || !treasuryResult.data ? null : treasuryResult.data as { fees_cents?: number; expenses_paid_cents?: number; expenses_planned_cents?: number };
-  const monthlyFees = monthlyFeesResult.error ? null : (monthlyFeesResult.data ?? []).filter((row) => row.status === "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const monthlyFees = monthlyFeesResult.error || monthlyFeesResult.truncated ? null : monthlyFeesResult.data.filter((row) => row.status === "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0);
   const balance = paid && treasury && monthlyFees != null && completed != null && treasury.fees_cents != null && treasury.expenses_paid_cents != null ? paid.pagos.cents + monthlyFees - completed - Number(treasury.fees_cents) - Number(treasury.expenses_paid_cents) : null;
-  const daily = await Promise.all(Array.from({ length: days }, (_, index) => { const date = isoDay(today, index); return client.rpc("operator_billing_installment_page", { p_today: today, p_day: date, p_filter: "upcoming", p_query: "", p_page: 1 }).then((result) => ({ date, cents: result.error || !result.data ? null : Number((result.data as { rows?: { amount_cents: number }[] }).rows?.reduce((sum, row) => sum + Number(row.amount_cents), 0) ?? 0) })); }));
+  const daily = await Promise.all(Array.from({ length: days }, (_, index) => { const date = isoDay(today, index); return client.rpc("operator_receivables_summary", { p_store_id: null, p_from: date, p_to: date }).then((result) => ({ date, cents: result.error || !Array.isArray(result.data) ? null : Number((result.data as { view: string; amount_cents: number }[]).filter((row) => row.view === "proximos").reduce((sum, row) => sum + Number(row.amount_cents), 0)) })); }));
   const maxDaily = Math.max(1, ...daily.map((item) => item.cents ?? 0));
   const lastReview = reviewResult?.error ? null : reviewResult?.data;
   return <>

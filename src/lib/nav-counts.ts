@@ -7,13 +7,15 @@ export type NavCounts = Record<string, number>;
 const count = async (query: PromiseLike<{ count: number | null }>) => (await query).count ?? 0;
 
 /** Rows returned by an RPC, or none when it fails (a badge must never break the page). */
-const rpcRows = async (query: PromiseLike<{ data: unknown }>) => { const { data } = await query; return Array.isArray(data) ? data : []; };
+const rpcRows = async (query: PromiseLike<{ data: unknown }>) => { try { const { data } = await query; return Array.isArray(data) ? data : []; } catch { return []; } };
 
 export async function loadOperatorCounts(client: SupabaseClient, userId: string, administrator = false): Promise<NavCounts> {
   const head = { count: "exact" as const, head: true };
-  const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, advances, lgpd, messages, reconciliation, prospects, review] = await Promise.all([
+  const now = new Date().toISOString();
+  const [fila, filaInbox, tickets, requests, cancellations, tasks, contracts, failedPayouts, advances, lgpd, messages, reconciliation, prospects, identities, staleContracts, review] = await Promise.all([
+    count(client.from("applications").select("id", head).in("status", ["submitted", "in_review", "needs_information"])),
     count(client.from("applications").select("id", head).eq("status", "submitted")),
-    count(client.from("support_tickets").select("id", head).eq("status", "open")),
+    count(client.from("support_tickets").select("id", head).eq("status", "open").or(`paused_until.is.null,paused_until.lte.${now}`)),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
     count(client.from("sale_cancellation_requests").select("id", head).eq("status", "pending")),
     count(client.from("operator_tasks").select("id", head).or(`assignee_id.eq.${userId},and(assignee_id.is.null,created_by.eq.${userId})`).is("done_at", null).lte("due_at", new Date().toISOString())),
@@ -24,11 +26,13 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string,
     rpcRows(client.rpc("operator_inbox_messages")),
     rpcRows(client.rpc("operator_reconciliation_summary")),
     count(client.from("operator_prospects").select("id", head).not("stage", "in", "(closed,lost)").lte("next_contact_on", new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()))),
+    rpcRows(client.rpc("list_contract_identity_reviews")),
+    count(client.from("sale_contracts").select("sale_id", head).eq("status", "pending").lte("created_at", new Date(Date.parse(now) - 172_800_000).toISOString())),
     administrator ? loadAccessReview(client, "operator") : null,
   ]);
   // Same source rules as the inbox; badges count all records, while the inbox identifies its loaded source limits.
   const money = (reconciliation as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
-  const inbox = fila + tickets + requests + messages.length + cancellations + tasks + failedPayouts + advances + lgpd + money + prospects;
+  const inbox = filaInbox + tickets + requests + messages.length + cancellations + tasks + failedPayouts + advances + lgpd + money + prospects + identities.length + staleContracts;
   return {
     "/operador/caixa": inbox, "/operador/pendencias": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts + advances,
     "/operador/suporte": tickets, "/operador/atendimentos": requests, "/operador/cancelamentos": cancellations, "/operador/contratos": contracts,
