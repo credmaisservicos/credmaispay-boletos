@@ -63,6 +63,11 @@ sudo journalctl -u credmais-sandbox-app -n 30 --no-pager
 
 O check completo serializa as validações e executa os testes SQL num PostgreSQL 16 nativo descartável, com o shim de Auth/Storage já existente no projeto. Essa prova é diferente de testar o Supabase completo. O banco persistente usa os serviços reais de Auth/Storage/Realtime e PostgreSQL 17; as migrations também são aplicadas nele. O check para o servidor de desenvolvimento antes do build e o reinicia ao terminar, inclusive se o build falhar.
 
+### Checagens e pacotes sem carga no PC
+
+- `bash deploy/sandbox/remote-check.sh "<comando>"` (Git Bash no Windows; `bash` puro é WSL, proibido): envia o diff da branch e os arquivos não versionados para o worktree `/opt/credmais-sandbox/worktrees/agent-check` e roda o comando lá, um por vez (`flock`). Ex.: `"pnpm typecheck && pnpm test"`. Suíte SQL completa: `PG_BIN=/usr/lib/postgresql/16/bin PG_MODULES=/opt/credmais-sandbox/tools/node_modules node scripts/run-sql-tests-local.mjs`, em segundo plano com `setsid nohup` (a SSH cai em ~9 min).
+- `bash deploy/sandbox/build-release.sh <sha da main> <sha ativo> <digest ativo> [full]` (na VPS): monta o pacote de produção em `/opt/credmais-sandbox/artifacts/candidate-<sha8>`, parando o app do sandbox durante o build. Depois envie com `scp -3` para `/opt/crediario/releases/<sha12>` (nome com exatamente 12 caracteres) e siga [`deploy/release/README.md`](../release/README.md).
+
 Para aplicar migrations novas ao banco persistente de sandbox:
 
 ```bash
