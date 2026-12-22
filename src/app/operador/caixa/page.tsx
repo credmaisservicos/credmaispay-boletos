@@ -52,7 +52,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const canCredit = operatorCan(membership.operator_role, "credit");
   const canFinance = operatorCan(membership.operator_role, "finance");
   const results = await Promise.all([
-    client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at, assignee_id").eq("status", "open").order("last_message_at", { ascending: true }).limit(100),
+    client.from("support_tickets").select("id, store_id, subject, last_message_at, created_at, assignee_id").eq("status", "open").or(`paused_until.is.null,paused_until.lte.${nowIso()}`).order("last_message_at", { ascending: true }).limit(100),
     client.from("customer_requests").select("id, customer_name, kind, message, created_at, assignee_id").eq("status", "open").order("created_at").limit(100),
     client.rpc("operator_inbox_messages").limit(100),
     client.from("sale_cancellation_requests").select("id, store_id, kind, reason, created_at").eq("status", "pending").order("created_at").limit(100),

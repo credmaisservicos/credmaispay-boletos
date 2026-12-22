@@ -34,7 +34,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const since = addDays(today, -period.days);
   const previousSince = addDays(since, -period.days);
   const head = { count: "exact" as const, head: true };
-  const [{ data, error }, { data: wider, error: comparisonError }, { data: reviewTimes, error: reviewError }, { data: team, error: teamError }, { data: series, error: seriesError }, { data: reconciliation, error: reconciliationError }, payments, submitted, waiting, documents, support, customerSupport, payouts, advancesWaiting, recent] = await Promise.all([
+  const [{ data, error }, { data: wider, error: comparisonError }, { data: reviewTimes, error: reviewError }, { data: team, error: teamError }, { data: series, error: seriesError }, { data: reconciliation, error: reconciliationError }, payments, periodFinancial, submitted, waiting, documents, support, customerSupport, payouts, advancesWaiting, recent] = await Promise.all([
     client.rpc("operator_dashboard", { p_since: since }),
     client.rpc("operator_dashboard", { p_since: previousSince }),
     client.rpc("operator_review_times", { p_since: since }),
@@ -42,6 +42,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
     client.rpc("operator_monthly_series", { p_months: 12, p_store_id: null }),
     client.rpc("operator_reconciliation_summary"),
     client.rpc("financial_report", { p_from: `${monthBefore(today, 11)}-01`, p_to: today }),
+    client.rpc("financial_report", { p_from: since, p_to: today }),
     client.from("applications").select("id", head).eq("status", "submitted"),
     client.from("applications").select("id", head).eq("status", "submitted").eq("customer_waiting", true),
     client.from("applications").select("id", head).eq("status", "needs_information"),
@@ -75,6 +76,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const operatorEmail = new Map(((team ?? []) as { user_id: string; email: string }[]).map((row) => [row.user_id, row.email]));
   const operatorRows = reviewRows.map((row) => ({ id: row.operator_id, name: operatorEmail.get(row.operator_id) ?? "Operador", count: Number(row.decisions), avg: row.avg_minutes == null ? null : Number(row.avg_minutes) }));
   const receivedByMonth = new Map(((payments.data ?? []) as MonthRow[]).map((row) => [row.month.slice(0, 7), Number(row.entries_received_cents) + Number(row.installments_received_cents)]));
+  const periodReceived = periodFinancial.error ? null : ((periodFinancial.data ?? []) as MonthRow[]).reduce((sum, row) => sum + Number(row.entries_received_cents) + Number(row.installments_received_cents), 0);
   const monthRows = ((series ?? []) as { month: string; approved: number; rejected: number; sold_cents: number }[]).map((row) => ({
     key: row.month.slice(0, 7), label: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${row.month.slice(0, 10)}T12:00:00Z`)),
     sold: Number(row.sold_cents), received: receivedByMonth.get(row.month.slice(0, 7)), approved: Number(row.approved), rejected: Number(row.rejected),
@@ -96,7 +98,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
   const query = { ...periodQuery, ...(search ? { q: search } : {}), ...(order ? { ordem: order, direcao: direction } : {}) };
   const pageHref = (next: number) => `/operador/painel?${new URLSearchParams({ ...query, pagina: String(next) })}#lojas`;
   const sortHref = (key: string) => `/operador/painel?${new URLSearchParams({ ...periodQuery, ...(search ? { q: search } : {}), ordem: key, direcao: order === key && direction === "desc" ? "asc" : "desc" })}#lojas`;
-  const failed = [[submitted, "fila"], [waiting, "clientes na loja"], [documents, "documentos pendentes"], [support, "suporte das lojas"], [customerSupport, "atendimento dos clientes"], [payouts, "falhas de antecipação"], [advancesWaiting, "antecipações a aprovar"]].flatMap(([result, label]) => (result as { error?: unknown }).error ? [label] : []);
+  const failed = [[submitted, "fila"], [waiting, "clientes na loja"], [documents, "documentos pendentes"], [support, "suporte das lojas"], [customerSupport, "atendimento dos clientes"], [payouts, "falhas de antecipação"], [advancesWaiting, "antecipações a aprovar"], [periodFinancial, "resultado financeiro"]].flatMap(([result, label]) => (result as { error?: unknown }).error ? [label] : []);
   const priorities = [
     { href: "/operador/fila?filtro=na-loja", label: "Clientes esperando na loja", result: waiting },
     { href: "/operador/fila?filtro=aguardando", label: "Aguardando primeira análise", result: submitted },
@@ -139,7 +141,7 @@ export default async function OperatorDashboardPage({ searchParams }: { searchPa
       </form>
       {!error && <RedeMetrics>
         <RedeMetric label="Vendas financiadas" value={formatCents(total("sold_cents"))} note={`${integer.format(sales)} venda(s) · ${delta("sold_cents", true)}`} />
-        <RedeMetric label="Recebido no período" value={formatCents(total("received_cents"))} note={`${delta("received_cents", true)} · entradas e parcelas pagas`} />
+        <RedeMetric label="Recebido no período" value={periodReceived == null ? "Indisponível" : formatCents(periodReceived)} note="Entradas e parcelas pagas no período" />
         <RedeMetric label="Carteira em aberto" value={formatCents(open)} note="Saldo atual de parcelas não quitadas" />
         <RedeMetric label="Parcelas vencidas" value={formatCents(overdue)} note={`${percent(overdue, open)} da carteira atual`} tone="attn" />
       </RedeMetrics>}

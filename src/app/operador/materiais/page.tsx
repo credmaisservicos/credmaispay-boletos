@@ -13,6 +13,16 @@ import { PendingSubmit } from "@/components/pending-submit";
 
 type Params = { erro?: string; novo?: string; tipo?: string; situacao?: string; q?: string; pagina?: string };
 type Material = { id: string; title: string; description: string | null; kind: string; object_path: string; mime_type: string; caption: string | null; starts_on: string | null; ends_on: string | null; active: boolean; audience: string; segment: string | null; store_id: string | null; deletion_pending: boolean; created_at: string };
+async function readAllRows<Row>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>) {
+  const rows: Row[] = [];
+  for (let from = 0; from < 20_000; from += 1000) {
+    const result = await page(from, from + 999);
+    if (result.error) return { data: rows, error: result.error, truncated: false };
+    rows.push(...(result.data ?? []));
+    if ((result.data ?? []).length < 1000) return { data: rows, error: null, truncated: false };
+  }
+  return { data: rows, error: null, truncated: true };
+}
 
 export default async function OperatorMaterialsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { client } = await requireOperator();
@@ -28,8 +38,8 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
   const [{ data, error, count }, { data: storeRows }, { data: cleanupRows }, { data: oldRows }] = await Promise.all([
     gallery.order("created_at", { ascending: false }).order("id").range((page - 1) * pageSize, page * pageSize - 1),
     loadOperatorStoreOptions(client, "materials"),
-    client.from("marketing_material_cleanup").select("material_id").limit(500),
-    client.from("marketing_materials").select("id, audience, deletion_pending").order("created_at", { ascending: false }).limit(200),
+    readAllRows<{ material_id: string }>((from, to) => client.from("marketing_material_cleanup").select("material_id").order("material_id").range(from, to)),
+    readAllRows<{ id: string; audience: string; deletion_pending: boolean }>((from, to) => client.from("marketing_materials").select("id, audience, deletion_pending").order("created_at", { ascending: false }).order("id").range(from, to)),
   ]);
   const materials = (data ?? []) as Material[];
   const stores = storeRows ?? [];
