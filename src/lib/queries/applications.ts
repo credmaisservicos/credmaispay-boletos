@@ -14,6 +14,7 @@ export type ApplicationListRow = {
   proposed_installment_count: number;
   proposed_installment_cents: number;
   proposed_payment_frequency: PaymentFrequency;
+  origin?: "store" | "online_form" | string | null;
   sale_description: string | null;
   customer_waiting: boolean;
   archived_at?: string | null;

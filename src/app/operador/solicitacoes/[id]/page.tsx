@@ -191,9 +191,9 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
 
     <AdminPanel title="Proposta recebida" className="osd-offer-panel">
       <AdminMetrics>
-        <AdminMetric label={application.proposed_cash_price_cents != null ? "Preço no crediário" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
+        <AdminMetric label={application.proposed_cash_price_cents != null ? "Preço no crediário" : "Valor da venda"} value={application.proposed_sale_amount_cents == null ? "valor a definir com a loja" : formatCents(application.proposed_sale_amount_cents)} />
         <AdminMetric label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
-        <AdminMetric label="Parcelamento" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)}`} hint={`${frequencyLabel(application.proposed_payment_frequency)} · 1ª em ${formatDay(application.proposed_first_due_on)}`} />
+        <AdminMetric label="Parcelamento" value={application.proposed_sale_amount_cents == null ? "A definir com a loja" : `${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)}`} hint={application.proposed_sale_amount_cents == null ? undefined : `${frequencyLabel(application.proposed_payment_frequency)} · 1ª em ${formatDay(application.proposed_first_due_on)}`} />
       </AdminMetrics>
     </AdminPanel>
     <div className="sd-bar">
@@ -281,14 +281,14 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
         <h2 className="sd-analysis-section-title" id="sd-analysis-summary-title">Resumo da solicitação</h2>
         <div className="sd-analysis-overview">
           <section className="detail-card">
-            <h2>Proposta da loja</h2><p>{application.sale_description || "Venda parcelada"}</p>
+            <h2>Proposta da loja</h2><p>{application.origin === "online_form" ? "Ficha online · termos estimados" : application.sale_description || "Venda parcelada"}</p>
             <div className="detail-data-grid">
-              <Data label={application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={formatCents(application.proposed_sale_amount_cents)} />
+              <Data label={application.proposed_cash_price_cents != null ? "Preço no crediário antes dos juros" : "Valor da venda"} value={application.proposed_sale_amount_cents == null ? "valor a definir com a loja" : formatCents(application.proposed_sale_amount_cents)} />
               <Data label="Entrada" value={Number(application.proposed_entry_cents) > 0 ? formatCents(application.proposed_entry_cents) : "Sem entrada"} />
-              {paymentComposition({ saleAmountCents: application.proposed_sale_amount_cents, entryCents: application.proposed_entry_cents,
+              {application.proposed_sale_amount_cents != null && paymentComposition({ saleAmountCents: application.proposed_sale_amount_cents, entryCents: application.proposed_entry_cents,
                 cashPriceCents: application.proposed_cash_price_cents }).map(({ label, cents }) => <Data key={label} label={label} value={formatCents(cents)} />)}
-              <Data label="Parcelamento proposto" value={`${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
-              <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />
+              <Data label="Parcelamento proposto" value={application.proposed_sale_amount_cents == null ? "A definir com a loja" : `${application.proposed_installment_count} × ${formatCents(application.proposed_installment_cents)} · ${frequencyLabel(application.proposed_payment_frequency)}`} />
+              {application.proposed_sale_amount_cents != null && <Data label="Primeiro vencimento" value={formatDay(application.proposed_first_due_on)} />}
               {!company && <Data label="Renda mensal informada" value={income == null ? "—" : formatCents(income)} />}
             </div>
           </section>
@@ -408,7 +408,8 @@ export default async function OperatorApplicationDetailPage({ params, searchPara
       </section>
 
       <section className="sd-analysis-group sd-analysis-decision" aria-label="Decisão da solicitação">
-        {canDecide && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
+        {canDecide && application.proposed_sale_amount_cents != null && <DecisionForm key={`${application.id}:${requestDocuments}`} requestDocuments={requestDocuments} queueReturn={query.queue_return ? queueReturn : undefined} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={defaultRate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} aiRequest={company ? null : aiRequest} />}
+        {canDecide && application.proposed_sale_amount_cents == null && <section className="detail-card"><h2>Decisão de crédito</h2><p>O valor da venda ainda precisa ser definido com a loja antes da decisão.</p></section>}
         {inReview && !canDecide && <section className="detail-card" id="analise" tabIndex={-1}>
           <h2>Decisão de crédito</h2>
           <p>{canCredit ? "A solicitação está com outro analista. Somente ele ou um administrador pode registrar a decisão." : "A análise de crédito é feita por analistas e administradores."}</p>
