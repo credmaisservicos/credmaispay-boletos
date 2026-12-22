@@ -7,12 +7,14 @@ import { selectByIds } from "@/lib/queries/batch";
 import { COMMERCE_LABELS, searchCommerce, type CommerceKind } from "@/lib/queries/search-commerce";
 import { SEARCH_TYPES, searchType, type SearchType } from "@/lib/operator/system-module";
 import { APPLICATION_STATUS_LABELS, formatCents, formatCpf, formatDateTime } from "@/lib/ui/labels";
+import * as masks from "@/lib/ui/masks";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { SearchKeys } from "./search-keys";
 import "./operator-search.css";
 
 type Customer = { id: string; store_id: string; full_name: string; cpf: string; phone: string };
 type Application = { id: string; store_id: string; customer_id: string; protocol: string; status: string; proposed_sale_amount_cents: number; created_at: string };
+const maskCpf = (value: string) => /^\*{3}\.\*{3}\.\*{3}-\d{2}$/.test(value) ? value : typeof masks.hideCpf === "function" ? masks.hideCpf(value) : value.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "***.$2.$3-**");
 const TYPE_LABELS: Record<SearchType, string> = { clientes: "Clientes", solicitacoes: "Solicitações", lojas: "Lojas", ...COMMERCE_LABELS };
 
 export async function OperatorSearchResults({ client, canReadCpf, query, sealedRef = "", type: typeParam }: { client: SupabaseClient; canReadCpf: boolean; query: string; sealedRef?: string; type?: string }) {
@@ -32,6 +34,7 @@ export async function OperatorSearchResults({ client, canReadCpf, query, sealedR
       client.from("stores").select("id, name, slug").or(`name.ilike.%${term}%,slug.ilike.%${term}%`).order("name").limit(10),
     ]);
     customers = (customerRows ?? []) as Customer[];
+    if (!canReadCpf) customers = customers.map((row) => ({ ...row, cpf: maskCpf(row.cpf) }));
     applications = (appRows ?? []) as Application[];
     stores = (storeRows ?? []) as typeof stores;
     lookupError = Boolean(customerError || applicationError || storeError);

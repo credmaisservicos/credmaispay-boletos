@@ -9,6 +9,7 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { selectByIds } from "@/lib/queries/batch";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
+import { positivePage } from "@/components/list-pagination";
 import { Icon } from "@/components/op/icon";
 import { loadOperatorListFilters } from "@/lib/operator/saved-list-filters";
 import { OperatorListSavedFilters } from "@/components/operator/list-saved-filters";
@@ -26,8 +27,10 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const rawQuery = queryText(params.q);
   const storeFilter = parseUnitId(params.loja) ?? "";
   const bucket = BUCKETS.find((item) => item.key === params.faixa) ?? BUCKETS[0];
+  const page = positivePage(params.pagina);
+  const pageSize = 50;
   const [{ data, error }, { data: stores }, { data: settings }, saved] = await Promise.all([
-    client.rpc("operator_overdue_workbench", { p_query: rawQuery, p_store_id: storeFilter || null, p_min_days: bucket.min, p_max_days: Number.isFinite(bucket.max) ? bucket.max : null, p_page: 1, p_selected: null }),
+    client.rpc("operator_overdue_workbench", { p_query: rawQuery, p_store_id: storeFilter || null, p_min_days: bucket.min, p_max_days: Number.isFinite(bucket.max) ? bucket.max : null, p_page: page, p_selected: params.abrir ?? null }),
     loadOperatorStoreOptions(client),
     client.rpc("collection_policy_calendar"),
     loadOperatorListFilters(client, "vencidas", user.id),
@@ -44,11 +47,22 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     return { sale_id: item.sale_id, application_id: sale?.applicationId ?? "", store_name: storeName.get(item.store_id) ?? "Loja", customer_name: sale?.customerName ?? "Cliente", phone: "", overdue_cents: Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(settings, sale ?? null)), overdue_count: 1, max_days_late: Number(item.late_days), last_contact_at: contact?.created_at ?? null, promised_on: contact?.promised_on ?? null, broken_promise: false };
   });
   const protoBySale = new Map<string, CollectionProtoInstallment[]>(items.map((item) => [item.sale_id, [{ id: item.id, sale_id: item.sale_id, installment_number: item.installment_number, due_on: item.due_on, amount_cents: Number(item.amount_cents), boleto_url: item.boleto_url, digitable_line: null, written_off_at: item.written_off_at }]]));
-  const q = rawQuery ? `?q=${encodeURIComponent(rawQuery)}` : "";
+  const currentQuery = new URLSearchParams();
+  if (rawQuery) currentQuery.set("q", rawQuery);
+  if (storeFilter) currentQuery.set("loja", storeFilter);
+  if (params.faixa && params.faixa !== "todas") currentQuery.set("faixa", params.faixa);
+  if (page > 1) currentQuery.set("pagina", String(page));
+  const q = currentQuery.toString() ? `?${currentQuery}` : "";
   const returnTo = `/operador/vencidas${q}`;
   const total = result?.total_cents ?? null;
   const noContact = result?.no_contact ?? null;
   const overdueHref = (path: string) => `${path}${q}`;
+  const pageHref = (target: number) => {
+    const search = new URLSearchParams(currentQuery);
+    if (target > 1) search.set("pagina", String(target)); else search.delete("pagina");
+    return `/operador/vencidas${search.toString() ? `?${search}` : ""}`;
+  };
+  const totalPages = Math.ceil(Number(result?.total_count ?? 0) / pageSize);
   const current = new URLSearchParams();
   if (rawQuery) current.set("q", rawQuery);
   if (storeFilter) current.set("loja", storeFilter);
@@ -60,6 +74,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
     
     <div className="screen-head"><div className="titles"><h1>Cobrança</h1><div className="lede">Quem contatar agora, quem está atrasado ou em acordo, e todas as parcelas — numa tela só, com a conversa no painel ao lado.</div></div><div className="head-actions"><Link className="btn" href="/operador/cobranca-hoje"><Icon name="calendar" size={15} />Cobrança de hoje</Link></div></div>
     <div className="metrics"><div className="metric"><div className="m-label">Para contatar hoje</div><div className="m-value">{error || noContact === null ? "—" : noContact}</div><div className="m-note">clientes sem contato na carteira vencida</div></div><div className="metric risk"><div className="m-label">Em atraso</div><div className="m-value">{error || total === null ? "—" : formatCents(total)}</div><div className="m-note">{result?.total_count ?? "—"} parcelas em atraso</div></div><div className="metric"><div className="m-label">Em acordo</div><div className="m-value">—</div><div className="m-note">indisponível nesta fila</div></div><div className="metric"><div className="m-label">Perdas registradas</div><div className="m-value zero">—</div><div className="m-note">indisponível nesta fila</div></div></div>
-    <CollectionProtoTable rows={protoRows} bySale={protoBySale} today={today} returnTo={returnTo} openId={params.abrir} canSend={canFinance} whatsappOpen={await getAnyConnectionState() === "open"} emailReady={Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL)} updatedAmount={(item) => Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(settings, sales.get(item.sale_id) ?? null))} reasonLabel={() => "Atrasada"} tabs={[{ href: overdueHref("/operador/cobranca-hoje"), label: "Hoje" }, { href: overdueHref("/operador/vencidas"), label: "Atrasados e acordos", count: result?.total_count ?? 0, active: true }, { href: overdueHref("/operador/cobrancas"), label: "Todas as parcelas" }, { href: overdueHref("/operador/vencidas?aba=perdas"), label: "Perdas", count: 0 }]} searchValue={rawQuery} savedFilters={savedFilters} />
+    <CollectionProtoTable rows={protoRows} bySale={protoBySale} today={today} returnTo={returnTo} openId={params.abrir} canSend={canFinance} whatsappOpen={await getAnyConnectionState() === "open"} emailReady={Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL)} updatedAmount={(item) => Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(settings, sales.get(item.sale_id) ?? null))} reasonLabel={() => "Atrasada"} tabs={[{ href: overdueHref("/operador/cobranca-hoje"), label: "Hoje" }, { href: overdueHref("/operador/vencidas"), label: "Atrasados e acordos", count: result?.total_count ?? 0, active: true }, { href: overdueHref("/operador/cobrancas"), label: "Todas as parcelas" }]} searchValue={rawQuery} savedFilters={savedFilters} />
+    {!error && totalPages > 1 && <nav className="pagination" aria-label="Páginas de parcelas vencidas"><span>Página {page} de {totalPages}</span>{page > 1 && <Link className="btn btn-sm" href={pageHref(page - 1)}>Anterior</Link>}{page < totalPages && <Link className="btn btn-sm" href={pageHref(page + 1)}>Próxima</Link>}</nav>}
   </>;
 }

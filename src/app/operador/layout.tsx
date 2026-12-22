@@ -15,7 +15,6 @@ import { loadPlatformNotice } from "@/lib/notice";
 import { loadOperatorAccess, requireOperator } from "@/lib/operator/context";
 import { OPERATOR_FUNCTION_HOME, OPERATOR_FUNCTION_LABELS } from "@/lib/operator/function-roles";
 import { loadOperatorCounts } from "@/lib/nav-counts";
-import { operatorCan } from "@/lib/operator/permissions";
 import { operatorNavigation } from "@/lib/operator/navigation";
 import { operatorScreens, protoNavigation } from "@/lib/operator/proto-nav";
 import "@/styles/operador-wave.css";
@@ -48,7 +47,7 @@ export default async function OperatorLayout({ children }: { children: ReactNode
   </>;
   const context = await requireOperator();
   const operatorRole = context.membership?.operator_role;
-  const counts = loadOperatorCounts(context.client, context.user.id, operatorRole === "admin", operatorCan(operatorRole, "credit")).catch(() => ({}));
+  const counts = loadOperatorCounts(context.client, context.user.id, operatorRole === "admin").catch(() => ({}));
   const notice = await loadPlatformNotice(context.client, context.membership);
   const { groups, ajustes } = protoNavigation(operatorRole);
   const screens = operatorScreens(operatorRole);

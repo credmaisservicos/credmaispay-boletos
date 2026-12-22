@@ -37,9 +37,13 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
   const items = (pageData?.rows ?? []) as Installment[];
   const itemCount = Number(pageData?.total ?? 0);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
-  const sales = await loadSaleContexts(client, items.map((item) => item.sale_id));
+  const saleIds = [...new Set(items.map((item) => item.sale_id))];
+  const [{ data: allOpenItems }, sales] = await Promise.all([
+    saleIds.length ? client.from("installments").select("id, sale_id, installment_number, due_on, amount_cents, boleto_url, digitable_line, status, paid_method").in("sale_id", saleIds).not("status", "in", "(paid,cancelled)").order("installment_number") : { data: [] as Installment[] },
+    loadSaleContexts(client, saleIds),
+  ]);
   const bySale = new Map<string, CollectionProtoInstallment[]>();
-  for (const item of items) {
+  for (const item of (allOpenItems ?? []) as Installment[]) {
     const list = bySale.get(item.sale_id) ?? [];
     list.push({ id: item.id, sale_id: item.sale_id, installment_number: item.installment_number, due_on: item.due_on, amount_cents: item.amount_cents, boleto_url: item.boleto_url, digitable_line: item.digitable_line, status: item.status, paid_method: item.paid_method });
     bySale.set(item.sale_id, list);
