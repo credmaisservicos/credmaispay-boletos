@@ -130,7 +130,7 @@ test("operator application details expose one honest next action", () => {
   assert.match(card, /aria-current=\{step === next \? "step"/);
   assert.match(card, /Fluxo encerrado/);
   assert.match(page, /operatorApplicationWorkflow/);
-  assert.match(page, /<NextStepCard steps=\{operatorWorkflow\.steps\}/);
+  assert.match(page, /<NextStepCard\s+steps=\{operatorWorkflow\.steps\}/);
   assert.match(workflow, /Aguardar a loja concluir a venda/);
   assert.match(workflow, /Aguardar pagamento da entrada/);
   assert.match(workflow, /Acompanhar cobranças/);
@@ -141,7 +141,7 @@ test("remembered CPF removal focuses the new field and financial errors are anno
   const detail = read("src/app/operador/solicitacoes/[id]/page.tsx");
   assert.match(login, /previousSaved\.current && !saved\) cpfInputRef\.current\?\.focus/);
   for (const code of ["cancelamento", "baixa", "boleto", "analise"]) {
-    assert.match(detail, new RegExp(`erro === "${code}" && <div className="form-error[^>]*role="alert"`));
+    assert.match(detail, new RegExp(`erro === "${code}" && \\(?\\s*<div className="form-error[^>]*role="alert"`));
   }
 });
 

@@ -15,7 +15,7 @@ test("online form conversion is complete, triggered by upload and backfilled", (
 
 test("operator and store screens distinguish converted and incomplete forms", () => {
   const queue = read("src/app/operador/fila/page.tsx");
-  const operatorForms = read("src/app/operador/fichas/page.tsx");
+  const operatorForms = read("src/app/operador/fichas/page.tsx").replace(/\s+/g, " ");
   const storeForms = read("src/app/loja/fichas/page.tsx");
   assert.match(queue, /Ficha online · termos estimados/);
   assert.match(queue, /valor a definir com a loja/);

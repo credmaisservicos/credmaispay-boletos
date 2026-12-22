@@ -105,7 +105,7 @@ for (const [scope, input, query, title] of cases) {
     assert.match(html, /aria-current="true"/);
     assert.doesNotMatch(html, /123\.456\.789|[a-f0-9]{40}/);
     const route = readFileSync(new URL("../src/app" + pathname + "/page.tsx", import.meta.url), "utf8");
-    assert.ok(route.includes(scope === "cobrancas" ? "<BillingSavedFilters" : '<OperatorListSavedFilters scope="' + scope + '"'));
+    assert.ok(route.replace(/\s+/g, " ").includes(scope === "cobrancas" ? "<BillingSavedFilters" : '<OperatorListSavedFilters scope="' + scope + '"'));
     await assert.rejects(a.deleteOperatorListFilter(data), /filtro_salvo=removido/);
     assert.deepEqual(a.events.at(-2), ["delete", "operator_saved_filters", { id, user_id: user, page: scope }]);
   });
