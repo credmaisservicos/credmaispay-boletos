@@ -21,7 +21,6 @@ async function context(admin: NonNullable<ReturnType<typeof createSupabaseAdminC
 export async function GET(request: Request) {
   const token = await customerToken();
   if (!token) return reply(401, "invalid_session");
-  if (!contractIdentityCaptureEnabled()) return reply(503, "unavailable");
   const saleId = new URL(request.url).searchParams.get("sale_id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(saleId)) return reply(400, "invalid");
   const admin = createSupabaseAdminClient();
@@ -30,6 +29,8 @@ export async function GET(request: Request) {
   if (!info) return reply(503, "unavailable");
   if (info.state === "invalid_session") return reply(401, "invalid_session");
   if (info.state === "closed") return reply(409, "closed");
+  // With capture switched off, a contract that needs no identity must still be accepted.
+  if (!contractIdentityCaptureEnabled() && info.state !== "not_required") return reply(503, "unavailable");
   // A new capture after an expired review is still "collect" for the server; the screen says why it is asked again.
   return NextResponse.json({ state: info.state === "collect" && info.previous === "expired" ? "expired" : info.state }, { headers: noStore });
 }
