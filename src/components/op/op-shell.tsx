@@ -85,7 +85,8 @@ export function OpShell({ children, groups, ajustes, screens, siblings, counts, 
   const current = allItems.find(({ item }) => isActive(pathname, item));
   const crumbGroup = current?.group ?? "Operação";
 // Screens already rebuilt from the prototype carry their own tabs, so the sibling bar stays out of them.
-  const sibling = PROTOTYPE_SCREENS.includes(pathname) ? undefined : siblings.find((entry) => entry.tabs.some((tab) => tab.href === pathname || pathname.startsWith(`${tab.href}/`)));
+  // Only the tab pages themselves show the bar: a deeper page (a settings section, a store detail) is not "Visão geral".
+  const sibling = PROTOTYPE_SCREENS.includes(pathname) ? undefined : siblings.find((entry) => entry.tabs.some((tab) => tab.href === pathname));
   const currentTab = sibling?.tabs.filter((tab) => matches(pathname, tab.href)).sort((a, b) => b.href.length - a.href.length)[0];
   const crumbLabel = current ? (currentTab && currentTab.label !== current.item.label ? `${current.item.label} · ${currentTab.label}` : current.item.label) : screens.find((screen) => matches(pathname, screen.href))?.label ?? "Painel do Operador";
   const initials = userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "OP";

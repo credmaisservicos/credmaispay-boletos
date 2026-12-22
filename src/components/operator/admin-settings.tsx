@@ -60,8 +60,10 @@ export function AdminSettingsFormsGuard({ children, owner, canAdmin = true }: { 
   }, [pathname]);
 
   const sections = canAdmin ? SETTINGS_SECTIONS : SETTINGS_SECTIONS.filter((section) => section.slug === "feriados");
-  return <SettingsOwner.Provider value={owner}><div className="a2-settings-frame">
-    {canAdmin && <nav className="a2-settings-nav" aria-label="Configurações">
+  // The settings home already lists every section as cards; the side list only helps inside a section.
+  const home = pathname === "/operador/configuracoes";
+  return <SettingsOwner.Provider value={owner}><div className={home ? "a2-settings-frame is-home" : "a2-settings-frame"}>
+    {canAdmin && !home && <nav className="a2-settings-nav" aria-label="Configurações">
       <Link className="a2-settings-home" href="/operador/configuracoes">Configurações</Link>
       {SETTINGS_GROUPS.map((group) => {
         const items = sections.filter((section) => section.group === group.label);
