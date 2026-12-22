@@ -64,8 +64,6 @@
 .admin-console.op-shell #conteudo .a2-metric > div, .admin-console.op-shell #conteudo .a2-metric > div span { color: var(--admin-faint); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .admin-console.op-shell #conteudo .a2-metric > strong { margin: 3px 0 2px; color: var(--admin-ink); font-size: 23px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .admin-console.op-shell #conteudo .a2-metric > small { color: var(--admin-muted); font-size: 12px; line-height: 1.4; }
-.admin-console.op-shell #conteudo .a2-finance-metric-link .a2-metric { height: 100%; }
-.admin-console.op-shell #conteudo .a2-finance-metric-link:hover .a2-metric { background: #f9fafc; }
 
 /* Tables: thin rows, no grid. */
 .admin-console.op-shell #conteudo .a2-table-frame { border: 0; border-radius: 0; }
@@ -114,10 +112,3 @@
 .admin-console.op-shell #conteudo .a2-pagination { padding: 8px 12px; border-top: 1px solid var(--admin-line-soft); background: #fff; font-size: 12px; }
 
 /* Shell tab bar (sibling screens of one sidebar entry): segmented, on white. */
-.admin-console.op-shell .admin-tabs-bar { align-items: center; padding: 8px 24px; border-bottom: 1px solid var(--admin-line); background: #fff; }
-.admin-console.op-shell .admin-tabs-bar .admin-tabs { display: inline-flex; flex: 0 1 auto; gap: 1px; min-height: 0; padding: 2px; border: 0; border-radius: 6px; background: #eceef2; }
-.admin-console.op-shell .admin-tabs-bar .admin-tabs a { min-height: 26px; margin: 0; padding: 4px 11px; border: 0; border-radius: 4px; color: var(--admin-muted); background: transparent; font-size: 12.5px; font-weight: 600; }
-.admin-console.op-shell .admin-tabs-bar .admin-tabs a:hover { color: var(--admin-ink); }
-.admin-console.op-shell .admin-tabs-bar .admin-tabs a[aria-current="page"] { margin: 0; color: var(--admin-ink); background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
-.admin-console.op-shell .admin-tabs-bar .admin-tabs-more { margin-left: auto; padding: 0; }
-.admin-console.op-shell .admin-tabs-bar .admin-tabs-more > summary { min-height: 28px; padding: 4px 10px; border: 1px solid #ccd3df; border-radius: 6px; background: #fff; font-size: 12.5px; }

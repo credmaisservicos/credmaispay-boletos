@@ -19,7 +19,6 @@
 .capp .customer-dashboard-priority { gap: 8px; }
 .capp .customer-dashboard-priority .capp-section-head > h2 { margin: 0; font-size: var(--c-text-base); color: var(--c-muted); }
 .capp .customer-dashboard .capp-home-hero { gap: 16px; padding: 24px; }
-.capp .customer-dashboard .capp-hero-eyebrow h2 { color: inherit; font-size: var(--c-text-base); font-weight: 600; line-height: 1.4; }
 .capp .customer-dashboard .capp-home-hero-amount { font-size: clamp(calc(32px * var(--c-font-scale)), 6vw, calc(44px * var(--c-font-scale))); }
 .capp .customer-dashboard .capp-hero-bottom { flex-wrap: wrap; gap: 12px; padding-top: 16px; margin: 0; border-top: 1px solid rgb(255 255 255 / .23); }
 .capp .customer-dashboard .capp-hero-bottom > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--c-text-sm); }

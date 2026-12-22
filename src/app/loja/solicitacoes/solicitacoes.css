@@ -132,12 +132,6 @@
   .request-summary-grid .sale-summary-grid div { background: var(--surface-soft); }
   .request-summary-grid .sale-summary-note { color: var(--muted); }
   .request-summary-grid :is(.sale-receipt, .sale-signatures span) { border-color: var(--line-strong); }
-  html[data-theme="dark"] .request-summary-grid .sale-summary-logo {
-    padding: 0.375rem;
-    border-radius: var(--radius-small);
-    background: #fff;
-    filter: none;
-  }
 }
 
 .request-flow .request-next-action {

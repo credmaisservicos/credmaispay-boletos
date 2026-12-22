@@ -28,9 +28,6 @@
 .store-shell .rail-button[aria-current="page"] > svg { color: var(--on-brand); }
 .store-shell .sidebar-nav { overflow-x: hidden; }
 .store-shell .sidebar-nav > div { min-width: 0; }
-.store-shell .store-nav-pages { display: grid; gap: 3px; margin: 2px 0 8px 20px; padding-left: 12px; border-left: 1px solid var(--line); }
-.store-shell .store-nav-pages a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 10px; border-radius: 10px; color: var(--muted); font-size: 14px; line-height: 1.35; text-decoration: none; }
-.store-shell .store-nav-pages a[aria-current="page"] { background: var(--brand-soft); color: var(--brand); font-weight: 650; }
 .store-shell .store-sidebar-tools { flex: none; border-top: 1px solid var(--line); margin-top: 12px; padding: 0 6px 10px; }
 .store-shell .store-sidebar-tools .sidebar-group-label { display: block; padding-left: 2px; }
 .store-shell .store-sidebar-tools .topbar-tools { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -94,22 +91,6 @@
 .store-shell .count-pill { min-width: 28px; min-height: 28px; background: var(--brand-soft); color: var(--brand); font-size: 12px; }
 .store-shell :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-.store-shell .store-home-heading { align-items: flex-end; }
-.store-shell .store-home-heading .eyebrow { margin-bottom: 8px; }
-.store-shell .store-home-glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 24px; margin: 0 0 24px; }
-.store-shell .store-home-glance a { display: flex; flex-direction: column; min-width: 0; gap: 6px; padding: 12px 0 18px; border-top: 1.5px solid var(--ink); color: var(--ink); text-decoration: none; }
-.store-shell .store-home-glance a:hover { background: var(--surface-soft); }
-.store-shell .store-home-glance a > span { color: var(--muted); font-size: 14px; }
-.store-shell .store-home-glance strong { font-size: clamp(24px, 2.6vw, 32px); font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.store-shell .store-home-glance small { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.store-shell .store-home-insights { margin: 16px 0 24px; border-top: 1.5px solid var(--ink); }
-.store-shell .store-home-insights > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 16px 0; color: var(--ink); font-size: 16px; font-weight: 650; list-style: none; cursor: pointer; }
-.store-shell .store-home-insights > summary::-webkit-details-marker { display: none; }
-.store-shell .store-home-insights > summary small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 400; }
-.store-shell .store-home-insights[open] > summary > svg { transform: rotate(90deg); }
-.store-shell .store-home-insights > :not(summary) { margin-right: 0; margin-left: 0; }
-.store-shell .store-home-insights > .metric-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-
 /* Store tasks share a readable scale and keep the financial context beside the action. */
 .store-shell { font-size: var(--text-body); }
 .store-shell :is(.button-primary, .button-secondary) { min-height: 48px; font-size: 14px; }
@@ -117,10 +98,6 @@
 .store-shell :is(.form-field input, .form-field select, .form-field textarea) { min-height: 48px; font-size: 16px; }
 .store-shell .status-pill { font-size: 14px; }
 .store-shell .store-financial-cards { display: none; }
-.store-shell .payout-export-context { margin: 0; padding: 0 20px 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.store-shell .nps-card fieldset { min-width: 0; padding: 0; border: 0; }
-.store-shell .nps-card legend { font-size: 16px; font-weight: 600; line-height: 1.5; }
-.store-shell .nps-card > label { display: block; margin-block: 12px 6px; font-size: 14px; }
 .store-shell .application-form { max-width: 1120px; margin-inline: 0; }
 .store-shell .application-journey { padding: 20px 0; border-top: 1.5px solid var(--ink); }
 .store-shell .application-journey > p { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
@@ -194,7 +171,6 @@
   .store-shell .sidebar-close { top: calc(12px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%; }
   .store-shell .sidebar-brand { min-height: 44px; margin-bottom: 20px; padding-right: 50px; }
   .store-shell .rail-button { min-height: 48px; font-size: 16px; }
-  .store-shell .store-nav-pages a { min-height: 46px; font-size: 14px; }
   .store-shell .store-sidebar-tools .topbar-search input { font-size: 16px; }
   .store-shell .topbar { min-height: 72px; padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); gap: 10px; }
   .store-shell .mobile-menu-button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); }
@@ -209,16 +185,6 @@
   .store-shell .page-heading h1 { font-size: 28px; }
   .store-shell .page-heading > div:first-child > p:not(.eyebrow) { font-size: 14px; }
   .store-shell .page-heading .inline-actions > .button-primary { grid-column: 1 / -1; }
-  .store-shell .store-home-heading .inline-actions { display: flex; flex-direction: column; }
-  .store-shell .store-home-heading .button-primary { order: -1; min-height: 54px; font-size: 16px; border-radius: 16px; }
-  .store-shell .store-home-heading .button-secondary { width: 100%; min-height: 46px; background: transparent; }
-  .store-shell .store-home-heading .tv-link { display: none; }
-  .store-shell .store-home-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; margin-bottom: 22px; }
-  .store-shell .store-home-glance a { padding: 12px 0 16px; }
-  .store-shell .store-home-glance a:nth-child(3) { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; }
-  .store-shell .store-home-glance a:nth-child(3) strong { grid-row: span 2; font-size: 28px; }
-  .store-shell .store-home-glance a:nth-child(3) small { grid-column: 1; }
-  .store-shell .store-home-glance strong { font-size: 28px; }
   .store-shell .panel-header { padding: 18px 0; }
   .store-shell .panel-header h2 { font-size: 20px; }
   .store-shell .panel-header .button-secondary { padding: 8px 10px; }
@@ -232,7 +198,6 @@
   .store-shell :is(.form-field, .search-form, .audit-filters, .payout-filters, .cpf-lookup-form) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
   .store-shell :is(.search-form, .audit-filters) summary { min-height: 44px; padding-block: 10px; font-size: 14px; }
   .store-shell .chip-row { gap: 8px; padding-block: 10px; scroll-padding-inline: 16px; }
-  .store-shell .store-home-insights > .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .store-shell .metric-card { min-width: 0; }
   /* Money never breaks mid-number; the size shrinks instead, and captions wrap. */
   .store-shell .metric-value { font-size: clamp(17px, 5.4vw, 24px); white-space: nowrap; }
@@ -253,9 +218,6 @@
   .store-shell .data-table.store-cards td:first-child strong, .store-shell .data-table.store-cards .row-title { font-size: 16px; }
   .store-shell .data-table.store-cards td:first-child .button-primary { min-height: 48px !important; margin-block: 10px; }
   .store-shell .data-table.store-cards td small { font-size: 14px; }
-  .store-shell .nps-scale { flex-wrap: wrap; gap: 8px; }
-  .store-shell .nps-scale label span { min-width: 48px; min-height: 48px; }
-  .store-shell .nps-scale label:has(input:focus-visible) span { outline: 3px solid var(--brand); outline-offset: 3px; }
   .store-shell .next-step-list a { display: inline-flex; align-items: center; min-height: 48px; }
 }
 
@@ -290,8 +252,6 @@ html[data-theme="contrast"] .store-shell :is(.topbar, .mobile-tabbar, .store-hom
   html[data-theme="dark"]:root body :is(.store-shell) { --canvas: #fff; --surface: #fff; --surface-soft: #f4f6f9; --line: #e5e8ed; --ink: #0e1116; --muted: #5d6471; --brand: #0e1116; --on-brand: #fff; --bad: #b53636; color: var(--ink); }
   .store-shell .store-financial-table { display: block; }
   .store-shell .store-financial-cards { display: none; }
-  .store-shell .store-home-insights { border: 0; }
-  .store-shell .store-home-insights > summary { display: none; }
 }
 
 /* Store lists on phones: search and results first. The stage cards repeat the filter chips, the
@@ -299,10 +259,6 @@ html[data-theme="contrast"] .store-shell :is(.topbar, .mobile-tabbar, .store-hom
 @media (max-width: 640px) {
   .store-shell .is-list-first > .page-heading p:not(.eyebrow) { display: none; }
   .store-shell .is-list-first > .page-heading .inline-actions > a[href*="/exportar"] { display: none; }
-  .store-shell .is-list-first > .pipeline-strip { display: none; }
-  .store-shell .is-list-first > .segment-tiles { display: flex; gap: 8px; margin-inline: -16px; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; }
-  .store-shell .is-list-first > .segment-tiles .segment-tile { flex: none; min-height: 44px; padding: 8px 14px; border-radius: 999px; animation: none; }
-  .store-shell .is-list-first > .segment-tiles .segment-tile strong { font-size: 14px; }
 }
 
 

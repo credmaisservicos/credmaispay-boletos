@@ -1,25 +1,8 @@
-.a2-expense-month, .a2-expense-month form, .a2-expense-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.a2-expense-month { justify-content: space-between; }
 .a2-expense-month input, .a2-expense-filters input, .a2-expense-filters select, .a2-expense-form input:not([type="hidden"]), .a2-expense-form select { min-height: 40px; padding: 8px 10px; color: var(--foreground, #171717); background: var(--background, #fff); border: 1px solid var(--border, #d4d4d8); border-radius: 8px; font: inherit; }
-.a2-expense-new > summary, .a2-expense-actions > details > summary { list-style: none; cursor: pointer; }
-.a2-expense-new > summary::-webkit-details-marker, .a2-expense-actions > details > summary::-webkit-details-marker { display: none; }
 .a2-expense-form { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 14px; margin-top: 14px; padding: 16px; background: var(--muted, #f7f7f8); border: 1px solid var(--border, #e4e4e7); border-radius: 10px; }
 .a2-expense-form label, .a2-expense-filters label { display: grid; gap: 6px; color: var(--foreground, #171717); font-size: 13px; font-weight: 600; }
 .a2-expense-form .is-wide { grid-column: 1 / -1; }
 .a2-expense-form .a2-button { justify-self: start; }
-.a2-expense-filters { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(160px, 1fr) minmax(160px, 1fr) auto; align-items: end; gap: 12px; margin-bottom: 16px; }
-.a2-expense-filters input { min-width: 0; }
-.a2-expense-actions > details { position: relative; }
-.a2-expense-actions > details[open] > form { position: absolute; z-index: 4; top: calc(100% + 8px); right: 0; width: min(320px, calc(100vw - 36px)); padding: 14px; background: var(--surface, #fff); border: 1px solid var(--border, #e4e4e7); border-radius: 10px; box-shadow: 0 12px 32px rgb(15 23 42 / 14%); }
 .a2-expense-paid-form { display: grid; gap: 10px; }
 .a2-expense-paid-form label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
-.a2-expense-result { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.a2-expense-result strong { font-size: 28px; line-height: 1.2; }
-.a2-expense-result strong.is-negative { color: var(--destructive, #b42318); }
-.a2-expense-meter { height: 8px; overflow: hidden; margin: 12px 0; background: var(--muted, #e4e4e7); border-radius: 999px; }
-.a2-expense-meter i { display: block; height: 100%; background: var(--primary, #111827); border-radius: inherit; }
-.a2-expense-totals { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 10px 24px; margin: 16px 0; }
-.a2-expense-totals div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border, #e4e4e7); }
-.a2-expense-totals dt { color: var(--muted-foreground, #71717a); }
-.a2-expense-totals dd { margin: 0; font-weight: 600; }
-@media (max-width: 760px) { .a2-expense-filters, .a2-expense-form, .a2-expense-totals { grid-template-columns: 1fr; } .a2-expense-form .is-wide { grid-column: auto; } .a2-expense-month { justify-content: flex-start; } }
+@media (max-width: 760px) { .a2-expense-filters, .a2-expense-form, .a2-expense-totals { grid-template-columns: 1fr; } .a2-expense-form .is-wide { grid-column: auto; } }

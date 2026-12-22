@@ -11,15 +11,7 @@
 .svc-notes li { padding: 8px 10px; border-radius: 10px; background: var(--surface-soft); }
 .svc-notes small { display: block; color: var(--muted, inherit); }
 .svc-notes p { white-space: pre-wrap; }
-.svc-sla { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--surface-soft); font-size: 12px; font-weight: 700; }
-.svc-sla.is-late { background: var(--ink); color: var(--surface); }
-.svc-bulk { display: grid; gap: 8px; margin-bottom: 8px; }
-.svc-pick { display: flex; align-items: stretch; gap: 4px; }
-.svc-pick > label { display: grid; place-items: center; min-width: 44px; cursor: pointer; }
-.svc-pick > label input { width: 20px; height: 20px; }
-.svc-pick > :last-child { flex: 1; min-width: 0; }
 .svc-stack { display: grid; gap: 12px; margin-top: 16px; }
 .svc-files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .svc-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .svc-files .button-secondary { min-height: 44px; display: inline-flex; align-items: center; }
-.svc-bulk :is(select, button) { min-height: 44px; }

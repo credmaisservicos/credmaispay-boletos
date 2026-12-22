@@ -1,10 +1,1 @@
 /* Cadastrar loja e editar cadastro: form beside a short guide (kits: operator-bento). */
-.nv-side { display: grid; gap: 12px; }
-.nv-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.nv-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; }
-.nv-steps b { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; }
-.nv-missing { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.nv-missing li { padding: 4px 10px; border: 1px solid var(--bad); border-radius: 999px; color: var(--bad); font-size: 12px; font-weight: 600; }
-.nv-segments { display: grid; gap: 10px; margin: 10px 0 0; }
-.nv-segments dt { font-weight: 700; }
-.nv-segments dd { margin: 2px 0 0; color: var(--muted); }

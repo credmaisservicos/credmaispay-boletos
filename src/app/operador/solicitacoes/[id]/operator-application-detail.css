@@ -9,7 +9,6 @@
 .osd-page .sd-status.is-review, .osd-page .sd-status.is-pending { color: var(--admin-warning); }
 .osd-page .sd-status.is-danger { color: var(--admin-danger); }
 .osd-page > * { min-width: 0; }
-.osd-page .sd-back { gap: 8px; }
 .osd-page .a2-heading { align-items: flex-start; }
 .osd-page .a2-heading h1 { overflow-wrap: anywhere; }
 .osd-page .a2-description a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -97,4 +96,3 @@
 .osd-page .sd-doc-row.is-flagged { box-shadow: inset 3px 0 0 #d92d20; padding-left: 12px; }
 .osd-page .sd-doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .osd-page .sd-doc-actions .a2-button { min-height: 36px; }
-.osd-page .sd-back > .sd-manage { margin-left: auto; }

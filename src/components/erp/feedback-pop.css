@@ -25,7 +25,6 @@
 /* Confirmation dialogs open with a zoom over a dimmed page; danger ones carry a red band. */
 dialog[open]:is(.record-actions-dialog, .modal-action-dialog, [class*="dialog"]) { animation: feedback-dialog-in .28s cubic-bezier(.2, 1.3, .4, 1) both; }
 dialog[open]:is(.record-actions-dialog, .modal-action-dialog, [class*="dialog"])::backdrop { background: rgb(10 26 56 / 45%); animation: feedback-backdrop-in .2s ease-out both; }
-details[open].a2-confirm-action > form { animation: feedback-dialog-in .24s ease-out both; border-top: 3px solid #c0291f; }
 @keyframes feedback-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }
 @keyframes feedback-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 

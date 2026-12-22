@@ -7,19 +7,10 @@
 .store-shell .lv-page .ob-hello h1 small { color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; }
 
 /* Funnel and summary strips: one highlighted card (4px bar) followed by plain cards. */
-.lv-funnel { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.lv-request-funnel { grid-template-columns: minmax(240px, 1.4fr) repeat(3, minmax(0, 1fr)); }
-.lv-request-funnel .lv-side-links .ob-chip { max-width: 100%; white-space: normal; }
-.lv-funnel > * { min-width: 0; }
-.lv-funnel .lv-num { font-size: clamp(30px, 3vw, 40px); font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-.lv-funnel .lv-num.is-bad { color: var(--bad); }
-.lv-funnel .ob-card { min-height: 112px; justify-content: space-between; }
 .lv-side-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .lv-side-links b { font-variant-numeric: tabular-nums; }
 
 /* Page with a main column and a fixed side column (summary, decision, result). */
-.lv-split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; }
-.lv-split > * { min-width: 0; }
 .lv-sticky { position: sticky; top: 84px; }
 
 /* Request progress: numbered steps, the current one marked with the blue dot. */
@@ -30,41 +21,17 @@
 .lv-steps .is-current { border-top-color: var(--accent); font-weight: 700; }
 
 /* Next-action card on a request: the single thing to do now, then quick reminders. */
-.lv-next { display: grid; gap: 10px; }
-.lv-next h2 { font-size: 20px; letter-spacing: -.03em; }
-.lv-next p { margin: 0; color: var(--muted); font-size: 13px; }
 .lv-quick { display: flex; flex-wrap: wrap; gap: 8px; }
-.lv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
-.lv-facts > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); }
-.lv-facts dt { color: var(--muted); font-size: 11px; }
-.lv-facts dd { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
 /* Simulator: the big live result. */
-.lv-result { display: grid; gap: 4px; }
-.lv-result .lv-big { font-size: clamp(36px, 5vw, 56px); font-weight: 700; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
-.lv-options { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.lv-options li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--surface-soft); }
-.lv-options li > b { flex: none; min-width: 34px; font-size: 13px; }
-.lv-options li > span { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.lv-options li > span small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 0; }
-.lv-options li > a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 700; text-decoration: none; }
 
 /* Boards and lists of cards. */
 .lv-page .ob-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .lv-page .ob-week li { padding-block: 12px; font-size: 12px; }
-.lv-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
-.lv-cards > * { min-width: 0; }
-.lv-agenda-group { display: grid; gap: 10px; }
-.lv-agenda-group > h2 { margin: 0; font-size: 15px; }
 
 /* Counter-friendly consultation tools. */
-.lv-quicklinks { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.lv-quicklinks a { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; }
-.lv-quicklinks a:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
 /* Balance meter and top-up. */
-.lv-balance { font-size: clamp(32px, 4vw, 48px); font-weight: 700; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
-.lv-balance.is-low { color: var(--bad); }
 .lv-pix { display: grid; gap: 10px; grid-template-columns: 180px minmax(0, 1fr); align-items: start; }
 .lv-pix .pix-qr { width: 180px; max-width: 100%; }
 .lv-pix .pix-qr svg { width: 100%; height: auto; }
@@ -72,9 +39,6 @@
 /* Small meters and option bars, all in ink. */
 .lv-meter { display: block; height: 6px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
 .lv-meter i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-.lv-opt-bar { display: block; height: 3px; margin-top: 5px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 30%, var(--surface)); }
-.lv-options li.is-on { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.lv-options li.is-on .lv-opt-bar { background: var(--ink); }
 .lv-steps .is-current { animation: om-breathe 1.4s ease-in-out infinite; }
 
 /* Request page: cards stack with the kit gap; both columns of the detail grid too. */
@@ -82,37 +46,18 @@
 .lv-stack:empty { display: none; }
 
 /* Forms page: search beside the visit sources; list in its own card. */
-.lv-duo { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); align-items: stretch; }
-.lv-duo > * { min-width: 0; }
-.lv-table-card { padding: 6px 10px; }
-.lv-empty { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-.lv-empty h2 { margin: 0 0 4px; }
-.lv-ghost { display: grid; justify-items: center; gap: 10px; min-height: 120px; margin: 0 16px 16px; }
 
 /* Agenda: soft cards inside the white panel (the kit flattens nested cards), late ones flagged. */
-:root .store-shell .page-content .lv-cards > .detail-card.detail-card { display: grid; align-content: start; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--surface-soft); }
-.lv-week-flag { color: var(--bad); font-size: 10px; font-weight: 700; }
 
 /* Bureau result being prepared: one shimmering row per item. */
 .lv-loading-row { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); align-items: center; gap: 12px; font-size: 13px; }
 .lv-loading-row i { display: block; height: 14px; border-radius: 99px; }
 
 @media (max-width: 1100px) {
-  .lv-funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lv-request-funnel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .lv-request-funnel > :first-child { grid-column: 1 / -1; }
-  .lv-split, .lv-duo { grid-template-columns: minmax(0, 1fr); }
   .lv-sticky { position: static; }
-}
-@media (max-width: 540px) {
-  .lv-request-funnel > a.ob-card { min-height: 96px; padding: 12px; }
-  .lv-request-funnel > a.ob-card h2 { font-size: clamp(12px, 3.4vw, 15px); }
-  .lv-request-funnel > a.ob-card .lv-num { font-size: 26px; }
 }
 .lv-page :is(#confirmar-venda, #contrato, #pagamento-entrada, #carne, #entrega) { scroll-margin-top: 88px; }
 @media (max-width: 640px) {
-  .lv-empty { grid-template-columns: minmax(0, 1fr); }
-  .lv-empty .ob-acts > * { flex: 1 1 auto; justify-content: center; }
   .lv-loading-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .lv-steps { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
   .lv-pix { grid-template-columns: minmax(0, 1fr); justify-items: center; }
@@ -122,12 +67,6 @@
 }
 
 /* Contract acceptance at the counter: a large QR the customer can scan from across the desk. */
-.lv-sale-hero .sale-links .pix-qr { width: min(320px, 100%); max-width: 320px; margin-inline: auto; }
-.lv-sale-hero .sale-links .pix-qr svg { width: 100%; height: auto; }
-.lv-sale-hero .sale-links :is(.button-primary, .button-secondary) { min-height: 46px; }
-.lv-sale-hero .sale-links .inline-actions { gap: 8px; }
-.lv-sale-hero .lv-next h3 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
-@media (max-width: 640px) { .lv-sale-hero .lv-quick > * { flex: 1 1 100%; justify-content: center; } }
 
 /* New request wizard (ApplicationForm, used only by the store): stepper as cards, each stage a white card,
    form on the left and a sticky side card (live summary, what you need, tutorial) on the right. */
@@ -206,23 +145,10 @@
 .lv-stepcards li.is-pending > span { background: var(--warn-soft); color: var(--warn); }
 .lv-stepcards li.is-cancelled > span { background: var(--bad-soft); color: var(--bad); }
 .lv-stepcards li.is-unavailable > span { color: var(--muted); }
-.lv-facts.lv-facts-col { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 760px) { .lv-stepcards { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media print { .lv-print-block { display: block; } .lv-stepcards { display: none; } }
 
 /* Simulator left column: entry comparison, counter script and the next step. */
-.lv-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.lv-compare li { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
-.lv-compare li.is-on { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.lv-compare strong { font-size: 22px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.lv-compare small { color: var(--muted); font-size: 12px; }
-.lv-compare .lv-meter { margin-top: 4px; }
-.lv-compare li:not(.is-on) .lv-meter i { background: color-mix(in srgb, var(--ink) 35%, var(--surface)); }
-.lv-script { display: grid; gap: 8px; margin: 0; padding: 0 0 0 20px; font-size: 13px; line-height: 1.5; }
-.lv-script li::marker { font-weight: 800; }
-.lv-next-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 12px; border-top: 1px solid var(--line); }
-.lv-next-row .ob-quiet { flex: 1 1 200px; }
-@media (max-width: 640px) { .lv-compare { grid-template-columns: minmax(0, 1fr); } }
 
 /* Request list preview: side drawer on desktop, bottom sheet on phones (rendered from ?ver=<id>). */
 .lv-preview-table tbody tr[data-preview] { cursor: pointer; }
@@ -266,9 +192,6 @@
 @media (max-width: 760px) { .lv-sent-steps { grid-template-columns: minmax(0, 1fr); } }
 
 /* Simulator sliders under the typed values. */
-.lv-range { width: 100%; min-height: 44px; margin: 4px 0 0; accent-color: var(--ink); cursor: pointer; }
-.lv-range:disabled { cursor: not-allowed; opacity: .5; }
-.lv-range-scale { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Store status pill (StoreStatusPill): the icon never shrinks the label. */
 .store-status svg { flex: none; }
@@ -287,9 +210,6 @@
   .loja-wave .lv-preview-table.store-cards tbody tr.is-waiting { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
   .loja-wave .lv-preview-table.store-cards tbody tr.is-waiting > td { background: transparent; box-shadow: none; }
 }
-.lv-empty-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 0 16px 16px; padding: 18px; border-radius: 16px; background: var(--surface-soft); }
-.lv-empty-start > div:first-child { flex: 1 1 320px; }
-.lv-empty-start h2 { margin: 0 0 4px; font-size: 15px; }
 .lv-drawer-protocol { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Copy protocol: the check and "Copiado" pop in once. */
@@ -336,11 +256,6 @@
 @media (max-width: 640px) { :root .store-shell .application-stage > .form-panel.lv-receipt { padding: 18px 14px 14px; } }
 
 /* Simulator: two installment options side by side. */
-.lv-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.lv-pair-col { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-soft); }
-.lv-pair-col strong { margin-top: 6px; font-size: 24px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.lv-pair-col small { color: var(--muted); font-size: 12px; }
-@media (max-width: 480px) { .lv-pair { grid-template-columns: minmax(0, 1fr); } }
 
 /* Consultation result: one card per subject, facts as tiles (same data as the shared view). */
 .lc-report > .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
@@ -360,8 +275,6 @@
 .lv-asked > :is(a, button).button-primary { justify-self: start; align-self: flex-start; }
 
 /* Ficha on phones: the next action pinned above the bottom bar (sticky rules come from .st-sticky-submit). */
-@media (min-width: 851px) { .lv-mobile-next { display: none; } }
-.lv-mobile-next > .button-primary { flex: 1; justify-content: center; }
 
 /* Ficha conversation (store side): bubbles with the sent time at the foot. */
 .store-shell .app-chat .chat-list li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 16px; background: var(--surface-soft); color: var(--ink); }
@@ -370,16 +283,8 @@
 .store-shell .app-chat .chat-time { justify-self: end; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* Contract accepted: the circle draws, then the tick (static under reduced motion, from the motion kit). */
-.lv-check-anim { display: inline-block; margin-right: 6px; vertical-align: -7px; }
-.lv-check-anim .lv-check-tick { animation-delay: .7s; }
 
 /* Contract QR in full screen for the customer's camera. */
-.qr-fullscreen { width: min(100vw, 640px); max-width: 100vw; max-height: 100dvh; margin: auto; padding: 24px; border: 0; border-radius: 24px; background: #fff; color: #0a0a0a; text-align: center; }
-.qr-fullscreen::backdrop { background: rgb(0 0 0 / 70%); }
-.qr-fullscreen .pix-qr { width: min(80vw, 70dvh, 520px); margin: 0 auto; }
-.qr-fullscreen .pix-qr svg { display: block; width: 100%; height: auto; }
-.qr-fullscreen p { margin: 14px 0; font-size: 16px; font-weight: 600; }
-.qr-fullscreen .button-primary { min-height: 48px; padding-inline: 24px; }
 
 /* Carnet preview: the first page of the real carnet, scaled to the side column. */
 .carnet-preview-card { display: grid; gap: 12px; }
@@ -404,10 +309,5 @@
 }
 
 /* 320 px phones: the installment row (count, amount, Ver, Usar) wraps instead of pushing its buttons past the card. */
-@media (max-width: 380px) {
-  .lv-options li { flex-wrap: wrap; gap: 8px 10px; padding: 8px 10px; }
-  .lv-options li > span { flex: 1 1 110px; font-size: 17px; }
-  .lv-options li > :is(button, a) { flex: 0 0 auto; padding: 0 14px; }
-}
 
 @media screen { .task-split > .sale-summary { max-width: none; margin-inline: 0; } }

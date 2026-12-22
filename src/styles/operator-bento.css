@@ -8,7 +8,6 @@
 .ob-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ob-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .ob-btn.is-dark { background: var(--ink); color: var(--surface); }
-.ob-btn.is-dark > .ob-btn-icon { display: grid; place-items: center; width: 28px; height: 28px; margin-left: -8px; border-radius: 50%; background: var(--surface); color: var(--ink); }
 .ob-search { display: flex; align-items: center; gap: 8px; min-width: min(280px, 100%); min-height: 44px; padding: 0 4px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
 /* High specificity: the global GET-form rules would otherwise give the input its own box inside the pill. */
 html:root .page-content .ob-search input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]) { flex: 1; width: auto; min-width: 0; max-width: none; height: auto; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 14px; appearance: none; }
@@ -16,17 +15,6 @@ html:root .page-content .ob-search input:not([type="hidden"]):not([type="checkbo
 .ob-search:focus-within { border-color: var(--ink); }
 
 /* Search and list filters share a baseline and wrap when the available width shrinks. */
-html:root .page-content .ob-list-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 0; }
-.ob-list-field { display: grid; flex: 1 1 135px; min-width: 0; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
-.ob-list-field.ob-list-search { flex-basis: 255px; }
-html:root .page-content .ob-list-tools .ob-list-field :is(input[type="search"], input[type="date"], select) { width: 100%; min-width: 0; max-width: none; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); color: var(--ink); }
-.ob-list-tools :is(input, select, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.ob-list-tools > button { min-height: 44px; }
-.ob-list-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: 13px; }
-.ob-list-meta a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 650px) {
-  .ob-list-field.ob-list-search { flex-basis: 100%; }
-}
 .ob-search > :is(button, .ob-btn, .ob-chip) { flex: none; min-height: 36px; margin-left: auto; white-space: nowrap; }
 .ob-search > svg { flex: none; color: var(--muted); }
 
@@ -47,7 +35,6 @@ a.ob-card:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ob-ticks { display: flex; flex: none; gap: 2px; height: 18px; }
 .ob-ticks i { width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
 .ob-ticks i.is-on { background: var(--ink); }
-.ob-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .ob-quiet { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; }
 .ob-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .ob-chip:hover { border-color: var(--ink); color: var(--ink); }
@@ -57,8 +44,6 @@ a.ob-card:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 /* Highlight card: white like the rest, marked by a 4px black bar on top. */
 .ob-dark { border-top: 4px solid var(--ink); background: var(--surface); color: var(--ink); }
 .ob-dark :is(.ob-label, small, .ob-quiet, p) { color: var(--muted); }
-.ob-dark-title { font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
-.ob-white-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ink); color: var(--surface); font-weight: 800; text-decoration: none; cursor: pointer; }
 
 /* Rows, bars, columns, empty slots. */
 .ob-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -93,17 +78,11 @@ a.ob-ghost:hover { border-color: var(--ink); color: var(--ink); }
 .ob-hist li i { width: 100%; min-height: 4px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 10%, var(--surface)); }
 .ob-hist li.is-on i { background: var(--ink); }
 .ob-hist li.is-current i { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 40%, var(--surface)) 4px 8px); }
-.ob-tpl { display: grid; gap: 4px; padding: 12px; border-radius: 14px; background: var(--surface-soft); color: var(--ink); font-size: 12px; text-decoration: none; }
-.ob-tpl strong { font-size: 13px; }
 
 /* List and reading pane side by side. */
 .ob-split { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
 .ob-split > :first-child { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 16px; border-right: 1px solid var(--line); }
 .ob-split > :last-child { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 18px; }
-.ob-split .ob-pane-empty { align-content: center; justify-items: center; min-height: 320px; text-align: center; }
-.ob-phone { width: min(240px, 100%); padding: 14px; border-radius: 24px; background: var(--surface-soft); text-align: left; }
-.ob-bubble { padding: 10px 12px; border-radius: 14px; background: var(--surface); font-size: 12px; }
-.ob-bubble.is-me { margin: 8px 0 0 30px; background: var(--ink); color: var(--surface); }
 
 @media (max-width: 1100px) {
   .ob-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -124,6 +103,3 @@ html:root .ob-btn { flex: none; white-space: nowrap; }
 
 .ob-fold > summary { align-content: center; min-height: 44px; font-weight: 700; cursor: pointer; }
 .ob-fold-content { display: grid; gap: 12px; margin-top: 8px; }
-
-html:root .page-content form.ob-work-filters { display: grid; gap: 8px; padding: 0; align-items: stretch; }
-.ob-work-filters details > summary { width: fit-content; }

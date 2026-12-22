@@ -2,7 +2,6 @@
 .ls-tv .ls-tv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .ls-tv .ls-tv-head h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.5rem); font-weight: 650; letter-spacing: -0.03em; }
 .ls-tv .ls-tv-head p { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0 0; color: var(--muted); }
-.ls-tv .ls-tv-live { width: 0.625rem; height: 0.625rem; }
 .ls-tv .ls-tv-clock { font: 650 clamp(1.75rem, 5vw, 3.5rem)/1 var(--chronicle-mono); }
 .ls-tv .ls-tv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
 .ls-tv .ls-tv-tile { gap: 0.625rem; }

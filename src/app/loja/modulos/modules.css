@@ -31,21 +31,6 @@
 
 .store-module-section { min-width: 0; scroll-margin-top: 96px; }
 
-.store-module-section-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.store-module-section-heading h2 {
-  margin: 0;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 600;
-}
-
 .store-module-links {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

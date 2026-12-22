@@ -20,7 +20,6 @@
 .lg-request-head p, .lg-request-meta { margin: 3px 0 0; color: var(--admin-muted); font-size: 12.5px; }
 .lg-request-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .lg-request-copy, .lg-request-resolution { margin: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
-.lg-request-resolution { padding-top: 7px; border-top: 1px solid var(--admin-line); }
 .lg-request-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .lg-request-actions form { display: inline-flex; }
 .lg-request details > summary { cursor: pointer; }

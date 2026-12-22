@@ -1,16 +1,1 @@
-.a2-contract-card { display: grid; gap: 8px; margin-top: 12px; padding: 15px; border: 1px solid var(--admin-line); border-radius: 11px; }
-.a2-contract-card.is-urgent { border-color: #c69a32; background: #fffaf0; }
-.a2-contract-card > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.a2-contract-card > header > span { display: flex; align-items: center; gap: 7px; color: var(--admin-muted); font-size: 12px; }
-.a2-contract-card h3 { margin: 0; font-size: 15px; }
-.a2-contract-card h3 a { color: var(--admin-ink); }
-.a2-contract-card p { margin: 0; color: var(--admin-muted); font-size: 12px; }
-.a2-contract-card > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
-.a2-contract-card > footer nav { display: flex; flex-wrap: wrap; gap: 7px; }
-.a2-contract-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; margin-top: 14px; }
-.a2-contract-lanes section > h3 { display: flex; justify-content: space-between; margin: 0; font-size: 13px; }
-.a2-contract-lanes section > h3 span { color: var(--admin-muted); }
-.a2-contract-rules { padding: 14px 16px; border: 1px solid var(--admin-line); border-radius: 11px; }
-.a2-contract-rules summary { cursor: pointer; font-weight: 650; }
-.a2-contract-rules ul { display: grid; gap: 8px; margin: 11px 0 0; padding-left: 19px; color: var(--admin-muted); font-size: 12px; }
-@media (max-width: 600px) { .a2-contract-card > header { align-items: flex-start; flex-direction: column; } }
+
