@@ -81,7 +81,7 @@ export function OperatorDocumentViewer({ documents, canCredit, preview = false }
     <div className="a2-doc-toolbar">
       <div className="a2-doc-picker">
         <button type="button" className="a2-doc-step" onClick={() => choose(Math.max(0, index - 1))} disabled={index === 0} aria-label="Arquivo anterior"><ChevronLeft size={18} aria-hidden="true" /></button>
-        <div className="a2-doc-tabs" role="tablist" aria-label="Documentos da ficha">
+        <div className="a2-doc-tablist" role="tablist" aria-label="Documentos da ficha">
           {documents.map((document, position) => { const [status, tone] = documentStatus(document); return <button key={document.id} id={`${viewerId}-tab-${document.id}`} title={document.label} type="button" role="tab" aria-selected={current.id === document.id} aria-controls={`${viewerId}-panel-${document.id}`} className={`a2-doc-tab${current.id === document.id ? " is-current" : ""}`} onClick={() => choose(position)}><span>{position + 1} {shortLabel(document.label)}</span><small className={`a2-doc-status is-${tone}`} title={status} aria-label={status}><i aria-hidden="true" /> <span className="a2-sr-only">{status}</span></small>{checked.includes(document.id) && <span className="a2-doc-checked" aria-label="Conferido">✓</span>}</button>; })}
         </div>
         <button type="button" className="a2-doc-step" onClick={() => choose(Math.min(documents.length - 1, index + 1))} disabled={index === documents.length - 1} aria-label="Próximo arquivo"><ChevronRight size={18} aria-hidden="true" /></button>

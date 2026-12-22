@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 
 test("analysis documents use a tab strip with precheck status and session checks", () => {
   const viewer = read("src/app/operador/analise/operator-document-viewer.tsx");
-  assert.match(viewer, /className="a2-doc-tabs" role="tablist"/);
+  assert.match(viewer, /className="a2-doc-tablist" role="tablist"/);
   assert.match(viewer, /precheck ok/);
   assert.match(viewer, /sem leitura/);
   assert.match(viewer, /aria-label="Conferido"/);
