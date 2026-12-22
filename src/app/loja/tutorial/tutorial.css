@@ -41,7 +41,6 @@
 .tu-crumbs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; color: var(--muted); font-size: 12px; list-style: none; }
 .tu-crumbs li + li::before { content: "›"; margin-right: 6px; }
 .tu-crumbs a { color: var(--ink); }
-.tu-lead { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .tu-steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: tu-step; }
 .tu-steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 12px; border-radius: var(--radius-control); background: var(--surface-soft); font-size: 14px; line-height: 1.5; counter-increment: tu-step; }
 .tu-steps li::before { content: counter(tu-step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-size: 12px; font-weight: 800; }

@@ -3,11 +3,6 @@
 .a2-sim-people p { margin: 0; color: var(--admin-muted); font-size: 13px; }
 .a2-sim-current { width: fit-content; color: #17489d; font-size: 13.5px; font-weight: 650; }
 .a2-sim-name { color: var(--admin-ink); font-size: 16px; font-weight: 650; }
-.a2-sim-confirm { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--admin-line); }
-.a2-sim-confirm summary { width: fit-content; cursor: pointer; color: var(--admin-ink); font-size: 12px; font-weight: 600; }
-.a2-sim-confirm form { display: grid; justify-items: start; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--admin-soft); }
-.a2-sim-confirm p { color: var(--admin-ink); }
-.a2-sim-confirm label { display: flex; gap: 8px; align-items: flex-start; color: var(--admin-ink); font-size: 12px; }
 .a2-sim-undo { margin-top: 14px; }
 .a2-sim-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .a2-sim-tabs a { padding: 7px 10px; border-radius: 8px; color: var(--admin-muted); text-decoration: none; }

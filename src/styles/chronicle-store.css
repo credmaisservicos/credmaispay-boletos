@@ -379,7 +379,6 @@ html[data-theme="contrast"] .store-shell #conteudo progress {
 .store-shell .lv-page .lt-form select { min-height: 40px; border-color: var(--line); border-radius: var(--radius-control); background: var(--surface); }
 .store-shell .lv-page .data-table tbody tr:hover { background: var(--surface-soft); }
 .store-shell .lv-page .lv-waiting { color: var(--muted); }
-.store-shell .bento-start-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 @media (max-width: 850px) {
   .store-shell .dashboard-frame { grid-template-columns: minmax(0, 1fr); }

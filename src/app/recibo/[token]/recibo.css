@@ -3,7 +3,6 @@
 .rc-card { width: min(640px, 100%); display: grid; gap: 18px; padding: 28px; border: 1px solid #e2e5ea; border-radius: 20px; background: #fff; }
 .rc-card h1 { margin: 0; font-size: 22px; }
 .rc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 14px; border-bottom: 2px solid #111; }
-.rc-logo { width: 140px; height: auto; }
 .rc-status { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #e7f6ee; color: #0b6b3a; font-size: 13px; font-weight: 700; }
 .rc-total { display: grid; gap: 2px; margin: 0; }
 .rc-total small { color: #5f6773; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }

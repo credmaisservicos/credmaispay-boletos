@@ -1,10 +1,8 @@
 /* Monthly fee: invoice with the Pix QR on screen. */
 .mn-invoice { border-top: 4px solid var(--ink); }
-.mn-invoice.fee-overdue { border-top-color: var(--bad); }
 .mn-qr { width: 240px; max-width: 100%; margin-bottom: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 .mn-qr svg { display: block; width: 100%; height: auto; }
 .mn-page :is(#pagamentos, #historico, #mn-plan-title) { scroll-margin-top: 100px; }
-.mn-value { display: block; margin-top: 6px; font-size: clamp(24px, 3.5vw, 36px); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .mn-invoice-first { padding: clamp(16px, 3vw, 28px); }
 .mn-page .fee-months strong { font-variant-numeric: tabular-nums; }
 /* Bill layout: plan and month strip on the side, the open invoice (or the all-clear check) in the main column. */

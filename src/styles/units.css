@@ -78,7 +78,6 @@ dialog.unit-return { width: 100%; max-width: none; height: 100%; max-height: non
 @media (min-width: 1440px) { .units-grid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); } }
 .units-main h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -.02em; }
 .units-main h2 { margin: 0 0 8px; font-size: 1.0625rem; }
-.units-lead { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
 .units-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); padding: 0; margin: 0; list-style: none; }
 .unit-card { display: grid; gap: 12px; align-content: space-between; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
 .unit-card-matrix { border-top: 3px solid var(--ink); }

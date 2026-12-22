@@ -1,37 +1,6 @@
-.opa-page { display: grid; gap: 16px; width: 100%; }
-.opa-actions, .opa-filter-panel { display: grid; gap: 14px; }
-.opa-action-buttons, .opa-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.opa-tabs a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--a2-line, #e3e6ea); border-radius: 9px; color: var(--a2-muted, #626b78); text-decoration: none; font-size: 13px; }
-.opa-tabs a[aria-current="page"] { background: var(--admin-navy, #0a1d4d); border-color: var(--admin-navy, #0a1d4d); color: #fff; }
-.opa-search { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; }
 .opa-search label, .opa-form label { display: grid; gap: 5px; min-width: min(330px, 100%); color: var(--a2-muted, #626b78); font-size: 12px; }
-.opa-page input:not([type="checkbox"]), .opa-page select, .opa-page textarea { min-height: 40px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 9px; padding: 8px 10px; background: white; color: var(--a2-ink, #151719); font: inherit; }
 .opa-form { display: grid; gap: 10px; }
-.opa-coupons { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-.opa-coupon { display: grid; grid-template-columns: minmax(0, 1fr) 64px; overflow: visible; border: 1px solid var(--a2-line, #e1e5e9); border-radius: 14px; background: white; }
-.opa-coupon.is-off { opacity: .72; }
-.opa-coupon.is-soon { border-color: #d39b40; }
-.opa-coupon-main { display: grid; align-content: start; gap: 7px; min-width: 0; padding: 15px; }
-.opa-coupon-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--a2-muted, #66707b); font-size: 12px; }
-.opa-coupon-top label { display: grid; place-items: center; min-width: 36px; min-height: 36px; }
-.opa-amount { font-size: 22px; font-weight: 720; font-variant-numeric: tabular-nums; }
-.opa-name { color: var(--a2-ink, #151719); font-weight: 650; text-decoration: none; }
 .opa-muted { color: var(--a2-muted, #69727d); font-size: 12px; line-height: 1.45; }
-.opa-life { display: block; height: 5px; overflow: hidden; border-radius: 9px; background: #edf0f3; }
-.opa-life i { display: block; height: 100%; background: var(--a2-accent, #2456d3); }
-.opa-coupon-stub { display: grid; align-content: center; justify-items: center; gap: 2px; border-left: 1px solid var(--a2-line, #e3e6ea); background: #f8f9fa; color: var(--a2-muted, #626b78); font-size: 13.5px; }
-.opa-coupon-stub b { color: var(--a2-ink, #151719); font-size: 21px; }
-.opa-coupon-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: 6px; padding: 0 14px 14px; }
-.opa-coupon-actions form { display: contents; }
-.opa-coupon-actions .a2-button, .opa-store-acts .a2-button { min-height: 36px; padding-inline: 9px; font-size: 12px; }
-.opa-page .pa-stores { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.opa-page .pa-stores li { display: grid; grid-template-columns: minmax(120px, 220px) minmax(60px, 1fr) 40px auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--a2-line, #e5e7eb); border-radius: 10px; font-size: 12px; }
-.opa-page .pa-store-name { display: grid; min-width: 0; }
-.opa-page .pa-store-name small { color: var(--a2-muted, #69727d); }
-.opa-track { display: block; height: 8px; overflow: hidden; border-radius: 99px; background: #edf0f3; }
-.opa-track i { display: block; height: 100%; background: var(--a2-accent, #2456d3); }
-.opa-page .pa-stores li > b { text-align: right; }
-.opa-store-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .opa-copy { display: grid; gap: 7px; margin-top: 14px; }
 .opa-copy textarea { width: 100%; }
 .opa-disclosure { position: relative; }
@@ -40,12 +9,6 @@
 .opa-disclosure[open] { z-index: 10; }
 .opa-disclosure > div { position: absolute; top: calc(100% + 7px); right: 0; width: min(360px, calc(100vw - 36px)); max-height: min(75vh, 620px); overflow: auto; padding: 15px; border: 1px solid var(--a2-line, #d9dde2); border-radius: 12px; background: white; box-shadow: 0 12px 36px #1112; }
 .opa-disclosure h3 { margin: 0 0 10px; font-size: 15px; }
-.opa-suggestions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.opa-suggestions > li > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--a2-line, #e5e7eb); border-radius: 10px; }
-.opa-person { display: grid; gap: 3px; }
-.opa-person small { color: var(--a2-muted, #69727d); }
-@media (max-width: 900px) { .opa-page .pa-stores li { grid-template-columns: minmax(0, 1fr) 40px; } .opa-page .opa-track { grid-column: 1 / -1; order: 3; } }
-@media (max-width: 620px) { .opa-page { gap: 12px; } .opa-search, .opa-search label { width: 100%; } .opa-search > * { flex: 1; } .opa-page .pa-stores li { grid-template-columns: minmax(0, 1fr); } .opa-page .pa-stores li > b { text-align: left; } .opa-page .opa-track { grid-column: auto; } .opa-suggestions > li > div { align-items: flex-start; flex-direction: column; } }
 .opa-batch-revoke { margin-top: 10px; }
 .opa-batch-revoke > form { display: grid; max-width: 460px; gap: 9px; margin-top: 8px; padding: 14px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-surface); }
 .opa-batch-revoke > form p { margin: 0; color: var(--admin-muted); }

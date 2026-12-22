@@ -1,11 +1,1 @@
 /* Indicadores: cartões de meta com barra de progresso no topo, depois blocos em linhas. */
-.in-goals { display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 12px; }
-.in-goals > * { min-width: 0; }
-.in-goal.is-lead { border-top: 4px solid var(--ink); }
-.in-meter { height: 10px; overflow: hidden; border-radius: 99px; background: var(--surface-soft); }
-.in-meter i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
-.in-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; align-items: start; }
-.in-row.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.in-row.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.in-row > * { min-width: 0; }
-@media (max-width: 1100px) { .in-goals, .in-row, .in-row.is-even, .in-row.is-three { grid-template-columns: minmax(0, 1fr); } }

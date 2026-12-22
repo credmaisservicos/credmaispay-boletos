@@ -41,7 +41,6 @@
 .retail-item-price strong { color: var(--ink); font-size: 14px; }
 .retail-item-price small, .retail-checkout-fields label small { color: var(--muted); font-size: 11px; font-weight: 450; }
 .retail-remove-item { min-width: 44px; min-height: 44px; }
-.retail-add-item { justify-self: start; margin-top: 10px; }
 .retail-checkout-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .retail-customer { margin-top: 12px; }
 .retail-submit-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 20px; padding-top: 14px; border-top: 1px solid var(--line); }

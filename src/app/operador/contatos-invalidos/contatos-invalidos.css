@@ -1,18 +1,1 @@
 /* Contatos inválidos: attention list. Summary and causes on top, one card per customer below. */
-.ci-cards { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
-.ci-card { gap: 10px; }
-.ci-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ci-id > div { min-width: 0; }
-.ci-id small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.ci-id .ob-ico { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-soft); font-size: 13px; font-weight: 800; }
-.ci-data { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.ci-data div { min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--surface-soft); }
-.ci-data dt { color: var(--muted); font-size: 12px; }
-.ci-data dd { margin: 2px 0 0; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; }
-.ci-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-.ci-acts .ob-btn:not(.is-dark) { background: var(--surface-soft); }
-.ci-empty { display: grid; justify-items: center; gap: 10px; padding: 36px 16px; text-align: center; color: var(--muted); font-size: 13px; }
-.ci-empty strong { color: var(--ink); font-size: 16px; }
-.ci-empty span { max-width: 460px; }
-@media (max-width: 1200px) { .ci-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 700px) { .ci-cards { grid-template-columns: minmax(0, 1fr); } }

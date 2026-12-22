@@ -1,33 +1,13 @@
 .store-shell .store-list-page { display: grid; gap: 24px; min-width: 0; }
 .store-shell .store-list-page > * { min-width: 0; margin: 0; }
 .store-shell .store-complete :is(.complete-card-list, .complete-card, .complete-editor) { display: grid; min-width: 0; gap: 20px; }
-.store-shell .store-complete .complete-card { padding: 24px; }
-.store-shell .store-complete .complete-card > :is(h2, p, ul, dl) { margin: 0; }
-.store-shell .store-complete .complete-card :is(p, dd, a, h2) { overflow-wrap: anywhere; }
-.store-shell .store-complete .complete-card-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
-.store-shell .store-complete .complete-card-heading > div { min-width: 0; }
 .store-shell .store-complete .complete-card-heading p, .store-shell .store-complete time { color: var(--muted); font-size: 14px; line-height: 1.6; }
-.store-shell .store-complete .complete-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 16px; }
-.store-shell .store-complete .complete-facts dt { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
-.store-shell .store-complete .complete-facts dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.store-shell .store-list-page.store-complete .complete-filters { padding: 20px; }
 .store-shell .store-complete .store-filter-field :is(input, select, textarea) { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
 .store-shell .store-complete :is(input, select, textarea, button, a, summary):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.store-shell .store-complete .complete-filters > .inline-actions { align-self: end; }
 .store-shell .store-complete .complete-comment { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-.store-shell .store-complete .complete-rating-average { font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.store-shell .store-complete .complete-rating-average small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
-.store-shell .store-complete .complete-rating-distribution { display: grid; list-style: none; padding: 0; gap: 12px; }
-.store-shell .store-complete .complete-rating-distribution li { display: grid; grid-template-columns: 100px minmax(0, 1fr) 36px; align-items: center; gap: 12px; font-size: 14px; }
-.store-shell .store-complete .complete-rating-distribution meter { width: 100%; height: 12px; accent-color: var(--brand); }
 .store-shell .store-complete .complete-editor textarea { min-width: 0; width: 100%; min-height: 120px; padding: 12px; resize: vertical; font-size: 16px; line-height: 1.6; }
 .store-shell .store-complete .complete-editor .cancel-confirm { display: flex; align-items: start; gap: 12px; min-height: 44px; }
 .store-shell .store-complete input:is([type="checkbox"], [type="radio"]) { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; margin-top: 2px; }
-.store-shell .store-complete .complete-post-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 16px; }
-.store-shell .store-complete .complete-post-actions > details { flex: 1 1 230px; }
-.store-shell .store-complete .complete-post-actions .complete-editor { margin-top: 16px; }
-.store-shell .store-complete .complete-timeline { margin: 0; padding: 0 24px 24px; }
-.store-shell .store-complete .complete-timeline li { display: grid; justify-items: start; gap: 12px; padding: 20px 0; }
 .store-shell .store-complete :is(section, form, article)[id] { scroll-margin-top: 110px; }
 .store-shell .store-complete .quiz { display: grid; gap: 24px; }
 .store-shell .store-complete .quiz fieldset { display: grid; gap: 12px; border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -35,8 +15,6 @@
 .store-shell .store-complete .quiz label { display: flex; align-items: start; gap: 12px; min-height: 44px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .store-shell .store-complete .quiz label:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
 .store-shell .store-complete .news-list { display: grid; gap: 12px; padding-left: 20px; line-height: 1.7; }
-.store-shell .store-complete .complete-link-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
-.store-shell .store-complete .complete-link-grid > a { justify-content: space-between; min-height: 64px; padding: 16px; }
 .store-shell .store-complete :is(.material-grid, .settings-columns) { gap: 24px; }
 .store-shell .store-complete .help-list > div { display: grid; gap: 12px; padding: 20px 0; }
 .store-shell .store-complete .help-list dd { display: grid; justify-items: start; gap: 12px; margin: 0; line-height: 1.7; }
@@ -48,12 +26,6 @@
 .store-shell .store-complete .pix-box textarea { width: 100%; min-width: 0; padding: 12px; font-size: 16px; }
 .store-shell .store-complete .material-card .inline-actions { align-items: stretch; }
 .store-shell .store-complete .price-tag .no-print, .store-shell .store-complete .price-poster .no-print { margin-top: 12px; min-height: 44px; }
-@media (max-width: 760px) {
-  .store-shell .store-complete .complete-card { padding: 20px 16px; }
-  .store-shell .store-complete .complete-post-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .store-shell .store-complete .complete-post-actions > form > button { width: 100%; }
-  .store-shell .store-list-page.store-complete .complete-filters { padding: 20px 16px; }
-}
 .store-shell .store-list-page .page-heading { gap: 20px; }
 .store-shell .store-list-page .inline-actions { flex-wrap: wrap; gap: 12px; }
 .store-shell .store-list-page :is(.button-primary, .button-secondary, .disclosure-button, .retry-button) { min-height: 44px; height: auto; line-height: 1.4; white-space: normal; }
@@ -71,17 +43,6 @@
 .store-shell .store-list-page .data-table td:last-child .inline-actions { justify-content: flex-end; }
 .store-shell .store-list-page .table-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px; }
 .store-shell .store-list-page .audit-pager { flex-wrap: wrap; gap: 12px; padding: 16px 20px; }
-.store-shell .store-form-list { display: grid; gap: 20px; }
-.store-shell .store-form-card { display: grid; gap: 16px; padding: 24px; }
-.store-shell .store-form-card h2 { overflow-wrap: anywhere; }
-.store-shell .store-form-card-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.store-shell .store-form-card-heading > div { min-width: 0; }
-.store-shell .store-form-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.store-shell .store-form-details > div { min-width: 0; }
-.store-shell .store-form-details dt { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-.store-shell .store-form-details dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-.store-shell .store-form-documents { margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; line-height: 1.6; }
-.store-shell .store-form-card .status-explainer { margin: 0; font-size: 14px; }
 @media (max-width: 760px) {
   .store-shell .store-list-page .page-heading { flex-direction: column; align-items: stretch; }
   .store-shell .store-list-page .page-heading > .inline-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
@@ -89,55 +50,8 @@
   .store-shell .store-list-page .data-table.store-cards td:last-child { display: block; padding-top: 16px; }
   .store-shell .store-list-page .data-table.store-cards td:last-child .inline-actions { justify-content: flex-start; }
   .store-shell .store-list-page .data-table.store-cards td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 500; }
-  .store-shell .store-form-card { padding: 20px 16px; }
-  .store-shell .store-form-details { grid-template-columns: minmax(0, 1fr); }
-  .store-shell .store-form-card > .inline-actions { align-items: stretch; }
-  .store-shell .store-form-card > .inline-actions > form { flex: 1 1 100%; }
-  .store-shell .store-form-card > .inline-actions > form > button { width: 100%; }
 }
-.store-shell .store-list-insights { padding: 16px 20px; }
-.store-shell .store-list-insights > p { margin-top: 16px; }
 .store-shell .store-list-page .panel-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; line-height: 1.6; }
-.store-shell .store-bureau [id] { scroll-margin-top: 110px; }
-.store-shell .store-bureau .detail-card { display: grid; gap: 20px; min-width: 0; padding: 24px; }
-.store-shell .store-bureau .detail-card > :is(h2, p) { margin: 0; }
-.store-shell .store-bureau .detail-card > .button-secondary { justify-self: start; }
-.store-shell .store-bureau .metric-value { display: block; margin-top: 12px; font-size: clamp(28px, 2.2vw, 36px); overflow-wrap: anywhere; }
-.store-shell .store-bureau .bureau-topup-form fieldset { display: grid; gap: 24px; min-width: 0; }
-.store-shell .store-bureau fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.store-shell .store-bureau fieldset:disabled { opacity: .65; }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-.store-shell .store-bureau .bureau-history-filters, .store-shell .store-bureau .bureau-price-filters { padding: 0 20px 20px; }
-.store-shell .store-bureau .store-filter-grid > .inline-actions { align-items: end; align-self: end; }
-.store-shell .store-bureau .overflow-x-auto:has(> .store-cards) { padding: 0 20px 20px; }
-.store-shell .store-bureau .data-table td { overflow-wrap: anywhere; }
-.store-shell .store-bureau .data-table small { display: block; margin-top: 6px; font-size: 14px; line-height: 1.6; color: var(--muted); }
-.store-shell .store-bureau .bureau-active-pix { display: grid; gap: 20px; padding: 0 20px 20px; }
-.store-shell .store-bureau .bureau-pix-card { display: grid; min-width: 0; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
-.store-shell .store-bureau .bureau-pix-card h3 { margin: 0; font-size: 20px; }
-.store-shell .store-bureau .pix-box { display: grid; gap: 12px; min-width: 0; }
-.store-shell .store-bureau .pix-box textarea { width: 100%; min-width: 0; max-width: 100%; min-height: 110px; padding: 12px; font-size: 16px; resize: vertical; }
-.store-shell .store-bureau .form-microcopy { margin: 0; line-height: 1.6; }
-@media (max-width: 760px) {
-  .store-shell .store-bureau .detail-card { padding: 20px 16px; }
-  .store-shell .store-bureau .panel-header { flex-wrap: wrap; gap: 16px; }
-
-  .store-shell .store-bureau .bureau-pix-card { padding: 16px; }
-  .store-shell .store-bureau .data-table.store-cards td:last-child { padding-top: 4px; }
-}
 .store-shell :is(.store-daily-cash, .store-reports, .store-performance) [id] { scroll-margin-top: 110px; }
 .store-shell :is(.store-daily-cash, .store-reports, .store-performance) .metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; margin: 0; }
 .store-shell :is(.store-daily-cash, .store-performance) .metric-card { min-width: 0; padding: 24px; }
@@ -155,13 +69,6 @@
 .store-shell .store-reports .health-card > strong { font-size: clamp(26px, 2.2vw, 34px); overflow-wrap: anywhere; }
 .store-shell .store-reports .health-card :is(small, .health-delta) { font-size: 14px; line-height: 1.65; white-space: normal; overflow-wrap: anywhere; }
 .store-shell .store-reports .health-card > .button-secondary { justify-self: start; }
-.store-shell .store-reports .top-products { display: grid; gap: 16px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
-.store-shell .store-reports .top-products :is(li, strong) { min-width: 0; overflow-wrap: anywhere; }
-.store-shell .store-reports .top-products small { display: block; color: var(--muted); margin-top: 4px; }
-.store-shell .report-hour-scroll { overflow-x: auto; min-width: 0; padding-top: 12px; }
-.store-shell .store-reports .hour-bars { height: 140px; margin: 0; min-width: 100%; width: max-content; gap: 8px; }
-.store-shell .store-reports .hour-bars > div { flex: 1 0 36px; }
-.store-shell .store-reports .hour-bars small { font-size: 12px; }
 .store-shell .report-chart-values { min-width: 0; }
 .store-shell .report-values { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
 .store-shell .report-values > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 1.6; }
@@ -169,14 +76,11 @@
 .store-shell .store-performance #metas { display: grid; gap: 20px; padding: 24px; }
 .store-shell .store-performance #metas > .button-secondary { justify-self: start; }
 .store-shell .store-performance .goal-list { gap: 20px; margin: 0; }
-.store-shell .store-performance .store-goal-card { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; min-width: 0; }
 .store-shell .store-performance .goal-head { flex-wrap: wrap; align-items: start; gap: 12px; }
 .store-shell .store-performance .goal-head h3 { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
 .store-shell .store-performance .goal-head span { font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .store-shell .store-performance .goal-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px; margin: 16px 0 0; }
 .store-shell .store-performance .goal-form input { width: 100%; min-height: 44px; }
-.store-shell .store-performance .store-goal-card .form-microcopy { margin: 0; line-height: 1.6; }
-.store-shell .store-performance .store-goal-card progress { display: block; appearance: none; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 8px; background: var(--surface-soft); color: var(--brand); accent-color: var(--brand); }
 .store-shell .store-performance progress::-webkit-progress-bar { background: var(--surface-soft); }
 .store-shell .store-performance progress::-webkit-progress-value { background: var(--brand); }
 .store-shell .store-performance progress::-moz-progress-bar { background: var(--brand); }
@@ -186,7 +90,6 @@
   .store-shell :is(.store-daily-cash, .store-performance) .metric-card { padding: 20px 16px; }
   .store-shell .store-reports .health-card { padding: 20px 16px; }
   .store-shell .store-performance #metas { padding: 20px 16px; }
-  .store-shell .store-performance .store-goal-card { padding: 16px; }
   .store-shell .store-performance .goal-form { grid-template-columns: minmax(0, 1fr); }
   .store-shell :is(.store-daily-cash, .store-performance) .data-table.store-cards td:last-child { padding-top: 4px; }
 }
@@ -201,9 +104,6 @@
 .store-shell :is(.store-team, .store-notifications, .store-support) .action-item :is(strong, small) { white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
 .store-shell .store-team-list > .action-item > .min-w-0 { flex: 1; }
 .store-shell .store-team-list small { display: block; margin-top: 8px; }
-.store-shell .store-team-edit { margin-top: 16px; }
-.store-shell .store-team-edit > form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding: 16px 0 0; }
-.store-shell .store-team-edit .store-filter-field { width: 100%; }
 .store-shell .store-notifications .action-item { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; }
 .store-shell .store-notifications .cancel-confirm { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; }
 .store-shell .store-notifications .cancel-confirm input { width: 20px; height: 20px; min-height: 20px; }
@@ -213,7 +113,6 @@
 .store-shell .store-support .support-message { max-width: 90%; min-width: 0; padding: 16px; }
 .store-shell .store-support .support-message :is(p, small) { overflow-wrap: anywhere; line-height: 1.65; }
 .store-shell .store-support #responder { display: grid; gap: 16px; margin: 0; padding: 20px; border-top: 1px solid var(--line); }
-.store-shell .store-support .support-close-action { padding: 0 20px 20px; }
 .store-shell .store-support textarea { min-height: 140px; width: 100%; font-size: 16px; }
 .store-shell .store-support .action-item .button-secondary { margin-top: 8px; }
 .store-profile-actions { display: grid; grid-template-columns: minmax(0, 25rem) max-content; gap: 12px; align-items: end; }
@@ -229,7 +128,6 @@
 }
 @media (max-width: 760px) {
   .store-shell :is(.store-team, .store-support, .store-profile) .detail-card { padding: 20px 16px; }
-  .store-shell .store-team-edit > form { grid-template-columns: minmax(0, 1fr); }
   .store-shell .store-team-list > .action-item { flex-direction: column; align-items: stretch; }
   .store-shell .store-notifications .action-item { grid-template-columns: 44px minmax(0, 1fr); }
   .store-shell .store-notifications .action-item > :is(a, .record-actions) { grid-column: 2; justify-self: start; }
@@ -238,47 +136,15 @@
   .store-shell .store-support .support-message { max-width: 100%; }
   .store-shell .store-profile .form-grid-address { grid-template-columns: minmax(0, 1fr); }
 }
-.store-shell .store-finance-overview { display: grid; gap: 16px; }
-.store-shell .store-finance-overview > p { margin: 0; }
 .store-shell :is(.store-receivables, .store-payouts) .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: 16px; }
 .store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-card { min-width: 0; padding: 20px; }
 .store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-value { font-size: clamp(24px, 2.1vw, 32px); overflow-wrap: anywhere; }
 .store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-caption { white-space: normal; line-height: 1.5; }
-.store-shell .store-receivable-chart { padding: 24px; overflow-x: auto; }
-.store-shell .store-receivable-chart .month-bars-plot { gap: 10px; height: 210px; }
-.store-shell .store-receivable-chart .month-bar { min-width: 48px; }
-.store-shell .store-receivable-months { display: grid; gap: 12px; margin: 0; padding: 0 20px 20px; list-style: none; }
-.store-shell .store-receivable-months > li { padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
-.store-shell .store-receivable-months > li[aria-current] { border-color: var(--brand); background: var(--brand-soft); }
-.store-shell .store-receivable-months h3 { margin: 0 0 16px; font-size: 16px; }
-.store-shell .store-receivable-months h3 small { font-size: 12px; font-weight: 400; }
-.store-shell .store-receivable-months dl { display: grid; gap: 12px; margin: 0; }
-.store-shell .store-receivable-months dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: 14px; }
-.store-shell .store-receivable-months dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-.store-shell .store-receivable-forecast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
-.store-shell .store-receivable-forecast dt { color: var(--muted); font-size: 14px; }
-.store-shell .store-receivable-forecast dd { margin: 8px 0 0; font-weight: 650; overflow-wrap: anywhere; }
-.store-shell .store-catalog-list { display: grid; gap: 20px; }
-.store-shell .store-catalog-list .product-card { padding: 24px; gap: 20px; }
-.store-shell .store-catalog-list h2 { font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
-.store-shell .store-catalog-list p { margin-top: 12px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
-.store-shell .store-catalog-list .inline-actions { margin-top: 16px; }
-.store-shell .store-stock .detail-card { display: grid; gap: 16px; padding: 24px; }
-.store-shell .store-stock #movimentar { scroll-margin-top: 96px; }
-.store-shell .store-stock fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.store-shell .store-stock .form-field { min-width: 0; }
-.store-shell .store-stock fieldset:disabled { opacity: .65; }
 @media (max-width: 1000px) {
   .store-shell :is(.store-receivables, .store-payouts) .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .store-shell .store-receivable-forecast { grid-template-columns: minmax(0, 1fr); }
   .store-shell :is(.store-receivables, .store-payouts, .store-catalog) .metric-card { padding: 14px; }
-  .store-shell .store-catalog-list .product-card { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; gap: 16px; }
-  .store-shell .store-stock .detail-card { padding: 20px 16px; }
-  .store-shell .store-receivable-months { padding-inline: 16px; }
-  .store-shell .store-receivable-months > li { padding: 16px; }
-  .store-shell .store-receivable-chart { padding: 20px 16px; }
 }
 
 /* Route loading skeleton (loading.tsx of the store routes): the page outline, shimmering (om-shimmer stops with reduced motion). */

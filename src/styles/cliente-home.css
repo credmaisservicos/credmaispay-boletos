@@ -31,41 +31,22 @@
   color: var(--c-ink);
   box-shadow: none;
 }
-.capp-home-hero-label { color: var(--c-muted); font-size: var(--c-text-xs); font-weight: 700; }
 .capp .capp-home-hero-amount { margin: 0; color: var(--c-ink); font-size: clamp(calc(32px * var(--c-font-scale)), calc(9vw * var(--c-font-scale)), calc(42px * var(--c-font-scale))); font-weight: 700; letter-spacing: -.03em; line-height: 1.08; font-variant-numeric: tabular-nums; }
 .capp-home-hero-detail { max-width: 95%; color: var(--c-muted); font-size: var(--c-text-sm); line-height: 1.45; }
 .capp-home-hero-cta { display: inline-flex; justify-self: start; align-items: center; gap: 7px; min-height: 48px; margin-top: 5px; padding: 0 18px; border-radius: 999px; background: var(--c-ink); color: var(--c-card); font-size: var(--c-text-sm); font-weight: 700; text-decoration: none; transition: transform .12s, opacity .15s; }
 .capp-home-hero-cta:hover { opacity: .88; }
 .capp-home-hero-cta:active { transform: scale(.97); }
-.capp-home-hero-footer { display: grid; grid-template-columns: 1.4fr .8fr .8fr; gap: 8px; margin-top: 9px; padding-top: 13px; border-top: 1px solid var(--c-line); }
-.capp-home-hero-footer > div { display: grid; gap: 3px; min-width: 0; }
-.capp-home-hero-footer small { color: var(--c-muted); font-size: var(--c-text-xs); }
-.capp-home-hero-footer b { overflow: hidden; color: var(--c-ink); font-size: var(--c-text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.capp-home-shortcuts { display: grid; gap: 10px; }
-.capp-home-shortcuts .capp-section-head { margin-top: 2px; }
 .capp .capp-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .capp .capp-quick a { min-width: 0; min-height: 94px; align-content: center; gap: 8px; padding: 11px 4px; border-radius: 19px; background: var(--c-card, #fff); box-shadow: 0 3px 12px rgb(18 35 64 / .045); font-size: var(--c-text-xs); line-height: 1.2; transition: transform .12s, border-color .15s, box-shadow .15s; }
 .capp .capp-quick a:hover { border-color: #cfcfcf; box-shadow: 0 6px 15px rgb(18 35 64 / .08); }
 .capp .capp-quick a:active { transform: scale(.97); }
 .capp .capp-quick a span { width: 44px; height: 44px; border-radius: 15px; background: #f4f4f4; color: #0a0a0a; }
 .capp .capp-quick a:focus-visible, .capp-home-hero-cta:focus-visible, .capp-home-purchase:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 3px; }
-.capp-home-purchase-list { display: flex; gap: 11px; overflow-x: auto; padding: 2px 2px 12px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
-.capp-home-purchase { display: grid; flex: 0 0 min(78%, 320px); grid-template-columns: 42px minmax(0, 1fr); grid-template-rows: auto auto; align-items: start; gap: 10px 9px; min-height: 156px; padding: 15px; border-radius: 21px; scroll-snap-align: start; box-shadow: 0 3px 14px rgb(18 35 64 / .05); transition: transform .12s, box-shadow .15s; }
-.capp-home-purchase:hover { box-shadow: 0 7px 19px rgb(18 35 64 / .09); }
-.capp-home-purchase:active { transform: scale(.99); }
-.capp-home-purchase .capp-row-icon { grid-column: 1; grid-row: 1; width: 42px; height: 42px; border-radius: 14px; }
-.capp-home-purchase .capp-pill { grid-column: 2; grid-row: 1; justify-self: end; }
-.capp-home-purchase .capp-row-main { grid-column: 1 / -1; width: 100%; align-self: end; }
-.capp-home-purchase .capp-row-main strong { font-size: var(--c-text-base); }
-.capp-home-purchase .capp-row-main small { font-size: var(--c-text-xs); }
-.capp-home-purchase .capp-progress { margin-top: 3px; }
 
 html[data-theme="dark"] .capp .capp-quick a span { background: #2a2a2a; color: #c8c8c8; }
 @media (max-width: 360px) {
   .capp-home-heading p { font-size: var(--c-text-xl); }
   .capp .capp-home-hero { padding: 18px; }
-  .capp-home-hero-footer { grid-template-columns: 1.25fr .75fr .75fr; }
-  .capp-home-purchase { flex-basis: 88%; }
 }
 
 .capp-skip-link { position: fixed; z-index: 100; top: -60px; left: 12px; padding: 10px 14px; border-radius: 10px; background: #1a1a1a; color: #fff; font-size: var(--c-text-sm); font-weight: 700; text-decoration: none; }
@@ -139,7 +120,6 @@ html[data-theme="dark"] .capp .capp-quick a span { background: #2a2a2a; color: #
 .capp .capp-top { border-bottom: 0; padding-inline: max(20px, calc((100vw - 520px) / 2)); background: var(--c-bg); }
 .capp .capp-link-button { width: 44px; height: 44px; border-radius: 50%; color: var(--c-ink); background: var(--c-card); }
 .capp .capp-top-actions { gap: 8px; }
-.capp .capp-logo-small { width: 116px; }
 .capp .capp-nav { left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom)); max-width: 536px; margin: 0 auto; grid-template-columns: repeat(4, auto); border: 1px solid var(--c-line); border-radius: 26px; padding: 6px; background: var(--c-card); box-shadow: 0 6px 30px rgb(24 39 65 / .1); }
 @supports (backdrop-filter: blur(20px)) { .capp .capp-nav { background: color-mix(in srgb, var(--c-card) 92%, transparent); backdrop-filter: blur(20px) saturate(1.3); } }
 .capp .capp-nav a { min-height: 54px; align-content: center; gap: 4px; border-radius: 20px; font-size: var(--c-text-xs); font-weight: 600; }
@@ -150,7 +130,6 @@ html[data-theme="dark"] .capp .capp-quick a span { background: #2a2a2a; color: #
 .capp .capp-home-heading h1, .capp .capp-title { color: var(--c-ink); font-size: clamp(calc(28px * var(--c-font-scale)), calc(6.5vw * var(--c-font-scale)), calc(32px * var(--c-font-scale))); line-height: 1.16; letter-spacing: -.045em; font-weight: 750; }
 .capp .capp-page-heading { display: grid; gap: 6px; }
 .capp .capp-page-heading p { color: var(--c-muted); font-size: var(--c-text-sm); line-height: 1.5; }
-.capp .capp-hero-eyebrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: var(--c-text-sm); font-weight: 500; color: var(--c-muted); }
 .capp .capp-hero-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 9px; }
 .capp .capp-hero-bottom > span { color: var(--c-muted); font-size: var(--c-text-xs); }
 .capp .capp-quick { gap: 10px; }
@@ -187,11 +166,6 @@ html[data-theme="dark"] .capp .capp-quick a span { background: #2a2a2a; color: #
 .capp-list-summary > span { font-size: var(--c-text-sm); color: var(--c-muted); }
 .capp-list-summary > strong { font-size: var(--c-text-2xl); font-weight: 700; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .capp-payment-list { display: grid; gap: 10px; }
-.capp-payment-confirmed > div { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.capp-payment-confirmed > div > svg { color: #18834f; }
-.capp-payment-confirmed h2 { font-size: var(--c-text-xl); font-weight: 700; }
-.capp-payment-confirmed p { color: var(--c-muted); font-size: var(--c-text-sm); }
-.capp-payment-confirmed strong { font-size: var(--c-text-2xl); }
 .capp-payment-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 15px 12px; color: var(--c-ink); background: var(--c-card); border: 1px solid var(--c-line); border-radius: 18px; text-decoration: none; }
 .capp-payment-row.is-selected { border-color: var(--c-brand); }
 .capp-payment-row .capp-row-icon { width: 38px; height: 40px; }
@@ -280,15 +254,11 @@ html[data-theme="contrast"] .capp .capp-nav { background: #fff; backdrop-filter:
 .capp .capp-pay-actions { align-items: stretch; }
 .capp .capp-button { height: auto; padding-block: 12px; white-space: normal; line-height: 1.4; }
 .capp .capp-pill { white-space: normal; }
-.capp .capp-purchase-balance { display: grid; gap: 4px; }
-.capp .capp-purchase-balance > span { color: var(--c-muted); font-size: var(--c-text-sm); }
-.capp .capp-purchase-balance > strong { font-size: var(--c-text-2xl); line-height: 1.2; }
 .capp .capp-period-filter { padding: 16px; border: 1px solid var(--c-line); border-radius: 18px; background: var(--c-card); }
 .capp .capp-period-filter input[type="month"] { min-width: 0; flex: 1 1 180px; }
 .capp .capp-period-filter button { width: auto; flex: 1 1 100px; }
 .capp .capp-pix-status { display: grid; gap: 8px; }
 .capp .capp-contract, .capp .capp-bullets { color: var(--c-ink); }
-.capp .capp-contract { background: var(--c-bg); }
 .capp[data-font="large"] .capp-grid { grid-template-columns: 1fr; }
 .capp[data-font="large"] .capp-hero-bottom { flex-wrap: wrap; }
 .capp[data-font="large"] .capp-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -338,10 +308,6 @@ html[data-theme="dark"] .capp .capp-answer { background: #17301f; color: #9be0b8
 .capp .capp-empty .capp-button { margin-top: 8px; min-width: min(240px, 100%); }
 
 /* Money summary used by Negociar and Finanças: one big exact value and its caption. */
-.capp .capp-money-summary { display: grid; gap: 4px; }
-.capp .capp-money-summary > span { color: var(--c-muted); font-size: var(--c-text-sm); }
-.capp .capp-money-summary > strong { font-size: var(--c-text-2xl); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .capp .capp-plan-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .capp .capp-plan-list li { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; padding: 0 14px; border-radius: 12px; background: var(--c-soft); font-size: var(--c-text-sm); font-variant-numeric: tabular-nums; }
 .capp .capp-plan-list li strong { font-weight: 700; }
-.capp .capp-next-step { display: grid; gap: 10px; }

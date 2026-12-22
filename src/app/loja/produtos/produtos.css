@@ -79,10 +79,6 @@
   align-items: start;
 }
 
-.product-module .imei-split {
-  grid-template-columns: minmax(0, 0.65fr) minmax(0, 1fr);
-}
-
 .product-module .product-split > * {
   min-width: 0;
 }

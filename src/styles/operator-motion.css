@@ -27,19 +27,13 @@
 /* Loading placeholder and a scrolling alert strip. */
 .om-shimmer { background: linear-gradient(90deg, var(--surface-soft) 25%, color-mix(in srgb, var(--ink) 6%, var(--surface)) 50%, var(--surface-soft) 75%); background-size: 200% 100%; animation: om-shim 1.4s linear infinite; }
 @keyframes om-shim { to { background-position: -200% 0; } }
-.om-ticker { overflow: hidden; }
-.om-ticker > div { display: inline-flex; gap: 40px; white-space: nowrap; animation: om-tick 24s linear infinite; }
-.om-ticker:hover > div { animation-play-state: paused; }
 @keyframes om-tick { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
 
 /* Hover lift for cards that open something. */
-.om-lift { transition: transform .2s ease, box-shadow .2s ease; }
-.om-lift:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgb(0 0 0 / 8%); }
 
 @media (prefers-reduced-motion: reduce) {
   .om-rise, .om-stagger > *, .om-grow, .om-grow-y, .om-live::after, .om-breathe, .om-shimmer, .om-ticker > div { animation: none !important; }
   .om-draw { animation: none; stroke-dashoffset: var(--om-to, 0); }
-  .om-lift, .om-lift:hover { transition: none; transform: none; }
 }
 
 /* Without motion the ping ring would stay frozen around the dot and read as a radio button. */

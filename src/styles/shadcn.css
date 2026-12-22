@@ -78,7 +78,6 @@ html:root body .ob-card h2, html:root body .panel h2 { font-weight: 600; letter-
 html:root body :is(.ob-big, .metric-value, .metric-card > strong) { font-weight: 600; letter-spacing: -.025em; }
 html:root body .ob-dark { border-top: 1px solid var(--line); }
 html:root body .page-content .panel.detail-panel { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); box-shadow: var(--sh-shadow-xs); }
-html:root body :is(.ob-list > li > :is(a, div, label), .ob-col, .ob-tpl, .ob-week li) { border-radius: 8px; }
 html:root body .ob-list > li > a:hover { box-shadow: none; background: color-mix(in srgb, var(--ink) 6%, var(--surface-soft)); }
 html:root body .ob-hello h1 { font-weight: 600; letter-spacing: -.025em; }
 
@@ -90,7 +89,6 @@ html:root body :is(.button-primary, .ob-btn.is-dark, .ob-white-btn) { border: 1p
 html:root body :is(.button-primary, .ob-btn.is-dark, .ob-white-btn):hover:not(:disabled) { transform: none; background: color-mix(in srgb, var(--brand) 90%, var(--surface)); box-shadow: var(--sh-shadow-xs); }
 html:root body .button-primary > svg:first-child { order: 0; margin: 0; padding: 0; width: 16px; height: 16px; background: transparent; color: currentColor; }
 html:root body .button-primary:hover > svg:first-child { transform: none; }
-html:root body .ob-btn.is-dark > .ob-btn-icon { width: auto; height: auto; margin: 0; background: transparent; color: currentColor; }
 html:root body :is(.button-secondary, .ob-btn:not(.is-dark)),
 html:root body :is(.panel, .detail-card) .button-secondary {
   border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--sh-shadow-xs);
