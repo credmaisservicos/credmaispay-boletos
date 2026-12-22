@@ -77,7 +77,7 @@ export async function saveDelivery(formData: FormData) {
     delivered_on: date("delivered_on"), scheduled_on: date("scheduled_on"), warranty_months: months !== null && Number.isInteger(months) && months >= 0 && months <= 120 ? months : null,
     checklist, notes: field(formData, "notes").slice(0, 1000) || null, updated_by: context.user.id, updated_at: new Date().toISOString(),
   });
-  if (error) redirect(flag(back, "erro=entrega"));
+  if (error) redirect(flag(back, error.code === "P0D01" ? "erro=entrega-aceite" : "erro=entrega"));
   revalidatePath(back.split("?")[0]);
   redirect(flag(back, "entrega=1"));
 }

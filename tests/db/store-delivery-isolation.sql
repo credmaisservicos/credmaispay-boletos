@@ -1,4 +1,7 @@
 -- Run after all migrations in the isolated Supabase test database; the runner wraps this file in a transaction.
+-- This shared fixture records deliveries on sales whose contracts stay pending for the tests that reuse it;
+-- the acceptance rule is covered by delivery-requires-accepted-contract.sql and is switched back on at the end.
+alter table public.sale_deliveries disable trigger sale_deliveries_contract_accepted;
 do $$declare k text; begin
   for k in select unnest(array['store_a','store_b','user_a','user_b','customer_a','customer_b','app_a','app_b','sale_a','sale_b']) loop
     perform set_config('qa.delivery.' || k, gen_random_uuid()::text, true);
@@ -53,3 +56,5 @@ do $$begin
     raise exception 'rejected cross-store delivery update blocked cancellation of store B sale';
   end if;
 end$$;
+
+alter table public.sale_deliveries enable trigger sale_deliveries_contract_accepted;
