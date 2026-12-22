@@ -23,7 +23,7 @@ export async function loadOperatorApplication(
   searchParams: Promise<OperatorApplicationDetailQuery>,
 ) {
   const [{ data: application }, query] = await Promise.all([
-    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, operator_priority, proposed_cash_price_cents, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, submitted_at, created_at")
+    client.from("applications").select("id, archived_at, discarded_at, protocol, store_id, status, customer_waiting, customer_id, operator_priority, origin, proposed_cash_price_cents, proposed_sale_amount_cents, proposed_entry_cents, proposed_installment_count, proposed_installment_cents, proposed_payment_frequency, proposed_first_due_on, buyer_company, sale_description, submitted_at, created_at")
       .eq("id", id).maybeSingle(),
     searchParams,
   ]);

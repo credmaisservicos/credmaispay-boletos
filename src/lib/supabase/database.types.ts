@@ -671,7 +671,7 @@ export type Database = {
           archived_at: string | null
           consent_at: string | null
           created_at: string
-          created_by: string
+          created_by: string | null
           customer_id: string
           customer_waiting: boolean
           discarded_at: string | null
@@ -680,6 +680,7 @@ export type Database = {
           operator_priority: boolean
           phone_unit_id: string | null
           product_id: string | null
+          origin: string
           proposed_entry_cents: number
           proposed_first_due_on: string
           proposed_installment_cents: number
@@ -711,6 +712,7 @@ export type Database = {
           operator_priority?: boolean
           phone_unit_id?: string | null
           product_id?: string | null
+          origin?: string
           proposed_entry_cents?: number
           proposed_first_due_on: string
           proposed_installment_cents: number
@@ -742,6 +744,7 @@ export type Database = {
           operator_priority?: boolean
           phone_unit_id?: string | null
           product_id?: string | null
+          origin?: string
           proposed_entry_cents?: number
           proposed_first_due_on?: string
           proposed_installment_cents?: number

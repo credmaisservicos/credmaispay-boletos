@@ -25,7 +25,7 @@ import { formatCents, formatCpf, formatDateTime, todayInBrazil } from "@/lib/ui/
 import { hideCpf } from "@/lib/ui/masks";
 import { BulkFichas } from "./bulk-fichas";
 
-type PreApplication = { id: string; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null; assigned_staff_id: string | null };
+type PreApplication = { id: string; application_id: string | null; status: string; full_name: string; cpf: string; phone: string; product: string | null; amount_cents: number | null; created_at: string; upload_session_id: string | null; source: string | null; preferred_visit: string | null; assigned_staff_id: string | null };
 
 /** Where the form came from, in plain words (the link's ?ref= is free text chosen by the store). */
 const SOURCE_LABELS: Record<string, string> = { equipe_rua: "equipe de rua", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", qr: "cartaz (QR code)", cartaz: "cartaz", outros: "Outras origens" };
@@ -35,7 +35,7 @@ const sourceLabel = (source: string) => Object.hasOwn(SOURCE_LABELS, source) ? S
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: "Nova", tone: "status-pending" }, opened: { label: "Em atendimento", tone: "status-review" },
-  converted: { label: "Virou solicitação", tone: "status-approved" }, discarded: { label: "Descartada", tone: "status-cancelled" },
+  converted: { label: "Enviada para análise da CredCompras", tone: "status-approved" }, discarded: { label: "Descartada", tone: "status-cancelled" },
 };
 
 /** Forms filled by customers on the store's public page (data + document photos). */
@@ -55,9 +55,9 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   let page = storeListPage(params.pagina);
   const PAGE = 50;
   const buildQuery = (n: number) => {
-    let query = client.from("pre_applications").select("id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit, assigned_staff_id", { count: "exact" }).eq("store_id", storeId).order("created_at", { ascending: order === "antigas" }).order("id").range((n - 1) * PAGE, n * PAGE - 1);
+    let query = client.from("pre_applications").select("id, application_id, status, full_name, cpf, phone, product, amount_cents, created_at, upload_session_id, source, preferred_visit, assigned_staff_id", { count: "exact" }).eq("store_id", storeId).order("created_at", { ascending: order === "antigas" }).order("id").range((n - 1) * PAGE, n * PAGE - 1);
     if (specificForm) query = query.eq("id", specificForm);
-    if (filter === "abertas") query = query.in("status", ["new", "opened"]);
+    if (filter === "abertas") query = query.in("status", ["new", "opened", "converted"]);
     if (filter === "novas") query = query.eq("status", "new");
     if (filter === "atendimento") query = query.eq("status", "opened");
     if (filter === "descartadas") query = query.eq("status", "discarded");
@@ -128,7 +128,8 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     : { data: [] as { id: string; customer_id: string; submitted_at: string }[], error: null };
   const relatedUnavailable = Boolean(customersError || applicationsError);
   const cpfOfCustomer = new Map((customers ?? []).map((row) => [row.id, row.cpf]));
-  const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
+  const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => app.id === row.application_id)
+    ?? (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
   const bulkAvailable = !error && !relatedUnavailable && (canComplement || assignmentOptions.length > 0)
     && rows.some((row) => ["new", "opened"].includes(row.status) && !applicationFor(row));
   const selectionKey = [returnQuery, params.lote_atribuido === "1", params.lote_descartado === "1",
