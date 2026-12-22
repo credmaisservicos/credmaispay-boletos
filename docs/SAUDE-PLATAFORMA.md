@@ -2,8 +2,8 @@
 
 ## Referência atual
 
-- Data: 2026-12-15
-- Commit publicado em produção: `d8ed7b469d21c03c0c8a01891be94ff3fa65c6b4` (release `release-d8ed7b469d21`); inclui o painel de fichas online do operador.
+- Data: 2026-12-22
+- Commit publicado em produção: `d22106e8eeb4ae298d111693f4b409645e357b98` (release `release-d22106e8eeb4`), declarado versão final em 22/12/2026; ver "Versão final — 22/12/2026" abaixo.
 - Produção ativa e saudável nos hosts CredCompras. A prévia de QA continua separada.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
@@ -361,3 +361,29 @@ Pendências que dependem do responsável:
 5. A mudança não inventa integração financeira, não cruza painéis e não amplia o primeiro nível da navegação sem necessidade diária comprovada.
 
 Atualize este arquivo e `docs/prompts-entrega/STATUS.md` quando a fotografia de saúde, o núcleo do produto ou os bloqueios de homologação mudarem.
+
+## Versão final — 22/12/2026
+
+Release `release-d22106e8eeb4` em produção, saudável, com a migration `202612220555_agreement_payment_method.sql` aplicada com backup.
+
+Evidência:
+
+- **Validação:** feita na VPS de testes, no mesmo código:
+  - tipos sem erro e lint com 0 erros e 0 avisos;
+  - 1875/1875 testes Node;
+  - 289/289 arquivos SQL sobre 540 migrations, em banco descartável.
+- **Front e banco conectados:** `scripts/check-db-contract.mjs` conferiu 1.944 chamadas do código contra o esquema do sandbox. Sem divergências e sem função STABLE que grave.
+- **Ponta a ponta no sandbox (`tests/e2e-sandbox/`):**
+  - API de parceiros 39/39;
+  - fluxo de venda e dinheiro com os achados corrigidos (relatórios na pasta).
+- **Usabilidade:**
+  - 27 achados do Operador e 5 da Loja e do Cliente corrigidos;
+  - ações de dinheiro e em lote pedem confirmação com valor e destino.
+- **Segurança:** auditoria do roteiro 16 do toolkit sem achados confirmados.
+
+Pendências e decisões de produto:
+
+- A entrega do produto pode ser registrada antes do aceite do contrato. Bloquear afeta vendas antigas e depende de decisão.
+- Alertas não confirmados em `unzipper` (via exceljs) e `semver` (via next): atualizar exige imagem completa. Fica para manutenção separada.
+- Asaas, WhatsApp, e-mail e bureau não são exercitados no sandbox. Os testes param na fronteira dessas integrações.
+- Endurecimento de SSH, fail2ban e reinício do servidor de produção seguem aguardando decisão.
