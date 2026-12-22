@@ -38,12 +38,15 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const minValue = parsedMoney(params.min), maxValue = parsedMoney(params.max);
   const loaded = await loadOperatorQueue(context, { requestedPage, filter, rawQuery, storeFilter, minCents: Number.isFinite(minValue) ? minValue : null, maxCents: Number.isFinite(maxValue) ? maxValue : null, mine: params.minhas === "1", order });
   const { result, pageRows, page, storeById, customerOf, contextOf, operatorName, creditTeam, autoAssign, settings, savedFilters, savedFiltersError, decisionsError } = loaded;
-  const resultCount = result?.count ?? 0;
+  const resultCount = null;
   // Online pre-registrations wait for the store proposal; an empty queue points to them instead of looking broken.
   const waitingForms = result?.count === 0 && canCredit ? (await context.client.from("pre_applications").select("id", { count: "exact", head: true }).in("status", ["new", "opened"])).count ?? 0 : 0;
   const returnTo = "/operador/fila";
   const hrefFor = (nextFilter: string, nextPage = 1) => { const search = new URLSearchParams(); if (nextFilter !== "todos") search.set("filtro", nextFilter); if (rawQuery) search.set("q", rawQuery); if (storeFilter) search.set("loja", storeFilter); if (params.min) search.set("min", params.min); if (params.max) search.set("max", params.max); if (params.minhas === "1") search.set("minhas", "1"); if (order !== "espera") search.set("ordem", order); if (nextPage > 1) search.set("pagina", String(nextPage)); const query = search.toString(); return `/operador/fila${query ? `?${query}` : ""}`; };
   const selected = params.abrir && validUuid(params.abrir) ? pageRows.find(row => row.id === params.abrir) : undefined;
+  const selectedCustomer = selected ? customerOf.get(selected.customer_id) : undefined;
+  const selectedCpf = selectedCustomer?.cpf ? (canCredit ? selectedCustomer.cpf : hideCpf(selectedCustomer.cpf)) : "CPF indisponível";
+  if (selectedCustomer?.cpf) selectedCustomer.cpf = selectedCpf;
   const target = Number(settings?.response_target_minutes ?? 30);
   const queueForm = <input type="hidden" name="return_to" value={returnTo} />;
   const assignOptions = creditTeam.filter(member => member.user_id !== user.id).map(member => <option key={member.user_id} value={member.user_id}>{operatorName.get(member.user_id) ?? "Operador"}</option>);

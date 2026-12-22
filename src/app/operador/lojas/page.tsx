@@ -59,11 +59,8 @@ export default async function OperatorStoresPage({ searchParams }: {
   const performanceUnavailable = Boolean(storesError) || !parsedMetrics.success || metrics.size !== metricRows.length || metrics.size !== stores.length;
   const search = queryText(params.q);
   const normalized = search.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
-  const filtered = stores.filter((store) => !normalized || `${store.name} ${store.city ?? ""} ${store.state ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").includes(normalized));
+  const searched = stores.filter((store) => !normalized || `${store.name} ${store.city ?? ""} ${store.state ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").includes(normalized));
   const tab = params.aba === "vendas" ? "vendas" : "lojas";
-  const ordered = tab === "vendas" ? [...filtered].sort((a, b) => Number(metrics.get(b.id)?.sold_cents ?? -1) - Number(metrics.get(a.id)?.sold_cents ?? -1)) : filtered;
-  const maxSold = Math.max(...ordered.map((store) => Number(metrics.get(store.id)?.sold_cents ?? 0)), 0);
-  const byId = new Map(stores.map((store) => [store.id, store]));
   const health = (store: DirectoryStore) => {
     const metric = metrics.get(store.id);
     const alerts = storeAlerts({ active: store.active, blocked: metric?.blocked ?? null, hasPayout: Boolean(store.payout_method),
@@ -72,10 +69,42 @@ export default async function OperatorStoresPage({ searchParams }: {
     const level = storeHealthLevel(alerts);
     return { alerts, level: level === "critical" ? "critical" : level === "attention" ? "attention" : "ok" } as const;
   };
+  const filterLabels: Record<string, string> = { todas: "Todas", atencao: "Atenção", bloqueadas: "Bloqueadas", semconta: "Sem conta", incompleto: "Cadastro incompleto", vencido: "Com atraso", semvendas: "Sem vendas", inativas: "Inativas" };
+  const filter = Object.hasOwn(filterLabels, params.filtro ?? "") ? params.filtro! : "todas";
+  const matchesFilter = (store: DirectoryStore) => {
+    const metric = metrics.get(store.id);
+    const alertKeys = health(store).alerts.map((alert) => alert.key);
+    if (filter === "atencao") return store.active && alertKeys.length > 0;
+    if (filter === "bloqueadas") return metric?.blocked === true;
+    if (filter === "semconta") return store.active && alertKeys.includes("no_payout");
+    if (filter === "incompleto") return store.active && alertKeys.includes("incomplete");
+    if (filter === "vencido") return alertKeys.includes("overdue") || alertKeys.includes("overdue_high");
+    if (filter === "semvendas") return alertKeys.includes("no_sales");
+    if (filter === "inativas") return !store.active;
+    return true;
+  };
+  const filtered = searched.filter(matchesFilter);
+  const order = ["nome", "atencao", "vendido", "atraso", "aberto"].includes(params.ordem ?? "") ? params.ordem! : "nome";
+  const alertCount = (store: DirectoryStore) => health(store).alerts.length;
+  const orderValues: Record<string, (store: DirectoryStore) => number | string> = {
+    nome: (store) => store.name.toLocaleLowerCase("pt-BR"),
+    atencao: (store) => -alertCount(store),
+    vendido: (store) => -(metrics.get(store.id)?.sold_cents ?? -1),
+    atraso: (store) => -(metrics.get(store.id)?.overdue_cents ?? -1),
+    aberto: (store) => -(metrics.get(store.id)?.open_count ?? -1),
+  };
+  const ordered = tab === "vendas" ? [...filtered].sort((a, b) => Number(metrics.get(b.id)?.sold_cents ?? -1) - Number(metrics.get(a.id)?.sold_cents ?? -1)) : [...filtered].sort((a, b) => {
+    const av = orderValues[order](a); const bv = orderValues[order](b);
+    return typeof av === "string" && typeof bv === "string" ? av.localeCompare(bv, "pt-BR") : Number(av) - Number(bv);
+  });
+  const maxSold = Math.max(...ordered.map((store) => Number(metrics.get(store.id)?.sold_cents ?? 0)), 0);
+  const byId = new Map(stores.map((store) => [store.id, store]));
   const baseQuery = (extra: Record<string, string | undefined> = {}) => {
     const query = new URLSearchParams();
     if (search) query.set("q", search);
     if (tab !== "lojas") query.set("aba", tab);
+    if (filter !== "todas") query.set("filtro", filter);
+    if (order !== "nome") query.set("ordem", order);
     for (const [key, value] of Object.entries(extra)) if (value) query.set(key, value);
     return `/operador/lojas${query.size ? `?${query.toString()}` : ""}`;
   };
@@ -103,7 +132,7 @@ export default async function OperatorStoresPage({ searchParams }: {
   };
   return <AdminScreen><header className="screen-head"><div className="titles"><h1>Lojas</h1><p className="lede">A rede inteira num lugar: vendas, inadimplência e saúde de cada loja. A ficha completa abre no painel, sem sair da lista.</p></div>{canReviewSignups && <div className="head-actions"><Link className="btn btn-primary" href="/operador/lojas/nova"><Icon name="plus" size={15} />Nova loja</Link></div>}</header>
     {params.erro && <div className="card card-pad" role="alert">Não foi possível concluir a ação.</div>}{performanceUnavailable && <ErrorNote retry>Não foi possível carregar todos os indicadores da rede. Atualize a página para recuperar os dados financeiros.</ErrorNote>}
-    <div className="card"><div className="toolbar"><nav className="tabs" aria-label="Visões da rede"><Link className={`tab${tab === "lojas" ? " active" : ""}`} href={baseQuery({ aba: undefined })}>Lojas <span className="t-count">{stores.length}</span></Link><Link className={`tab${tab === "vendas" ? " active" : ""}`} href={baseQuery({ aba: "vendas" })}>Vendas da rede</Link></nav><span style={{ flex: 1 }} /><form action="/operador/lojas" method="get" role="search"><label className="search-box"><Icon name="search" size={15} /><span className="sr-only">Buscar lojas</span><input className="input" name="q" defaultValue={search} placeholder="Loja ou cidade" /></label></form></div><OperatorListSavedFilters scope="lojas" current={[params.filtro ? `filtro=${params.filtro}` : "", params.ordem ? `ordem=${params.ordem}` : ""].filter(Boolean).join("&")} saved={savedFilters} storeNames={new Map(stores.map((store) => [store.id, store.name]))} searching={Boolean(search)} feedback={typeof params.filtro_salvo === "string" ? params.filtro_salvo : undefined} />
+    <div className="card"><div className="toolbar"><nav className="tabs" aria-label="Visões da rede"><Link className={`tab${tab === "lojas" ? " active" : ""}`} href={baseQuery({ aba: undefined })}>Lojas <span className="t-count">{stores.length}</span></Link><Link className={`tab${tab === "vendas" ? " active" : ""}`} href={baseQuery({ aba: "vendas" })}>Vendas da rede</Link></nav><span style={{ flex: 1 }} /><form action="/operador/lojas" method="get" role="search"><label className="search-box"><Icon name="search" size={15} /><span className="sr-only">Buscar lojas</span><input className="input" name="q" defaultValue={search} placeholder="Loja ou cidade" /></label></form></div><div className="toolbar" aria-label="Filtros da rede"><form action="/operador/lojas" method="get" className="inline-actions"><input type="hidden" name="q" value={search} /><input type="hidden" name="aba" value={tab === "vendas" ? "vendas" : ""} /><label>Situação<select name="filtro" defaultValue={filter}>{Object.entries(filterLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label>Ordenar por<select name="ordem" defaultValue={order}><option value="nome">Nome</option><option value="atencao">Atenção</option><option value="vendido">Vendido</option><option value="atraso">Atraso</option><option value="aberto">Em aberto</option></select></label><button className="btn btn-sm" type="submit">Aplicar</button>{(filter !== "todas" || order !== "nome") && <Link className="btn btn-sm" href={baseQuery({ filtro: undefined, ordem: undefined })}>Limpar</Link>}</form></div><OperatorListSavedFilters scope="lojas" current={[params.filtro ? `filtro=${params.filtro}` : "", params.ordem ? `ordem=${params.ordem}` : ""].filter(Boolean).join("&")} saved={savedFilters} storeNames={new Map(stores.map((store) => [store.id, store.name]))} searching={Boolean(search)} feedback={typeof params.filtro_salvo === "string" ? params.filtro_salvo : undefined} />
       {ordered.length > 0 ? <div className="table-wrap"><table className="tbl"><thead><tr>{tab === "vendas" ? <><th>Loja</th><th>Participação</th><th className="r">Vendido em dezembro</th><th className="r">Vendas</th><th className="r">Ticket médio</th><th className="r">Ação</th></> : <><th>Loja</th><th className="r">Vendas em dezembro</th><th className="r">Inadimplência</th><th>Saúde</th><th>Situação</th><th className="r">Ação</th></>}</tr></thead><tbody>{ordered.map(row)}</tbody></table></div> : <div className="card-pad"><div className="empty"><h3>Nenhuma loja com essa busca</h3><p>Confira o nome ou a cidade e tente de novo.</p></div></div>}
       {ordered.length > 0 && <div className="table-foot"><span>{tab === "vendas" ? <>Total da rede em dezembro: <b>{money(ordered.reduce((total, store) => total + Number(metrics.get(store.id)?.sold_cents ?? 0), 0), performanceUnavailable)}</b></> : <>Saúde junta inadimplência, mensalidade em dia e volume de vendas.</>}</span></div>}</div>
     {selected && (() => { const metric = metrics.get(selected.id); const unavailable = performanceUnavailable || !metric; const { alerts, level } = health(selected); const branches = stores.filter((store) => store.parent_store_id === selected.id).map((store) => store.name); const closeHref = baseQuery(); return <><Link className="overlay open" href={closeHref} aria-label="Fechar ficha" /><aside className="drawer open" role="dialog" aria-modal="true" aria-label={`Ficha de ${selected.name}`}><div className="drawer-head"><div><h2>{selected.name}</h2><p>{locationOf(selected)} · parceira desde {sinceLabel(selected.created_at)}</p></div><Link href={closeHref} aria-label="Fechar">×</Link></div><div className="drawer-body"><div className="d-section"><h3>Dados</h3>{kv([["Cidade", locationOf(selected) || "—"], ["Vendas em dezembro", <>{money(metric?.sold_cents ?? null, unavailable)} em — vendas</>], ["Inadimplência", unavailable ? "indisponível" : "—"], ["Filiais", branches.length ? branches.join(" · ") : "Nenhuma filial cadastrada"]])}</div><div className="d-section"><h3>Saúde da loja</h3>{alerts.length ? <div className="mini-list">{alerts.map((alert) => <div className="mini-row" key={alert.key}><span style={{ flex: 1 }}>{alert.label}</span>{healthBadge(level)}</div>)}</div> : <p className="muted">Nenhum alerta registrado para esta loja.</p>}</div><div className="d-section"><h3>Conta Pix e taxas</h3>{kv([["Chave Pix", selected.payout_method ? "Cadastrada" : "Não cadastrada"], ["Taxa por venda", "—"], ["Mensalidade", "—"]])}<div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}><Link className="btn btn-sm" href={`${operatorStoreHref(selected.id, { aba: "config", voltar: params.voltar })}#conta`}>Configurar recebimento</Link><Link className="btn btn-sm" href="/operador/mensalidades">Ver mensalidade</Link></div></div><div className="d-section"><h3>Notas internas</h3><p className="muted">As notas e alterações ficam na ficha completa da loja.</p></div></div><div className="drawer-foot"><Link className="btn btn-primary" href={operatorStoreHref(selected.id, { voltar: params.voltar })}>Abrir ficha completa</Link><Link className="btn" href={`/operador/suporte?loja=${encodeURIComponent(selected.id)}#novo`}>Abrir chamado</Link>{selected.active ? <Link className="btn btn-soft-red" href={`${operatorStoreHref(selected.id, { voltar: params.voltar })}#status`}>Desativar loja</Link> : <Link className="btn btn-green" href={`${operatorStoreHref(selected.id, { voltar: params.voltar })}#status`}>Ativar loja</Link>}</div></aside></>; })()}
