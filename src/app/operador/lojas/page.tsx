@@ -123,8 +123,8 @@ export default async function OperatorStoresPage({ searchParams }: {
         <td><div className="row-actions"><Link className="btn btn-sm" href={baseQuery({ abrir: store.id })}>Ver ficha</Link></div></td></tr>;
     }
     return <tr key={store.id} data-open="loja"><td><div className="cell-main">{store.name}</div><div className="cell-sub">{location}</div></td>
-      <td className="r"><span className="strong">{money(metric?.sold_cents ?? null, unavailable)}</span><div className="cell-sub">— vendas no mês</div></td>
-      <td className="r"><span className="muted">—</span><div className="cell-sub">{unavailable ? "indisponível" : "inadimplência"}</div></td><td>{healthBadge(level)}</td><td>{status}</td>
+      <td className="r"><span className="strong">{money(metric?.sold_cents ?? null, unavailable)}</span><div className="cell-sub">vendas no mês</div></td>
+      <td className="r"><span className="strong">{money(metric?.overdue_cents ?? null, unavailable)}</span><div className="cell-sub">inadimplência</div></td><td>{healthBadge(level)}</td><td>{status}</td>
       <td><div className="row-actions"><Link className="btn btn-sm btn-primary" href={baseQuery({ abrir: store.id })}>Ver ficha</Link>
         <details className="op-menu"><summary className="btn btn-sm">Mais <Icon name="chevD" size={13} /></summary><div className="menu">
           <Link href={operatorStoreHref(store.id, { voltar: params.voltar })}>Ver ficha completa</Link><Link href={`/operador/suporte?loja=${encodeURIComponent(store.id)}#novo`}>Abrir chamado</Link><Link href={`/operador/mensagens?loja=${encodeURIComponent(store.id)}`}>Enviar mensagem</Link><div className="menu-sep" />

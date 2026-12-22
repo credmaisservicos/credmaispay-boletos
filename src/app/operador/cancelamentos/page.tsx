@@ -22,10 +22,27 @@ export default async function OperatorCancellationRequestsPage({ searchParams }:
   const [{ data: stores }, { data: sales }] = await Promise.all([selectByIds<{ id: string; name: string }>(client, "stores", "id, name", rows.map((row) => row.store_id)), selectByIds<{ id: string; application_id: string; sale_amount_cents: number }>(client, "sales", "id, application_id, sale_amount_cents", rows.map((row) => row.sale_id))]);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const saleById = new Map(sales.map((row) => [row.id, row]));
+  const { data: applications } = await selectByIds<{ id: string; customer_id: string }>(client, "applications", "id, customer_id", sales.map((row) => row.application_id));
+  const customerIds = applications.map((row) => row.customer_id);
+  const { data: customerRows } = customerIds.length
+    ? await client.from("customers").select("id, full_name").in("id", customerIds)
+    : { data: [] as { id: string; full_name: string }[] };
+  const customerByApplication = new Map(applications.map((row) => [row.id, (customerRows ?? []).find((customer) => customer.id === row.customer_id)?.full_name ?? "Cliente"]));
+  for (const row of rows) {
+    const sale = saleById.get(row.sale_id);
+    const customer = customerByApplication.get(sale?.application_id ?? "");
+    if (customer) storeName.set(row.store_id, `${storeName.get(row.store_id) ?? "Loja"} · ${customer}`);
+  }
   const href = (extra: Record<string, string> = {}) => { const search = new URLSearchParams(); if (filter === "todos") search.set("filtro", "todos"); Object.entries(extra).forEach(([key, value]) => value ? search.set(key, value) : search.delete(key)); return `/operador/cancelamentos${search.toString() ? `?${search}` : ""}`; };
   const selected = params.abrir ? rows.find((row) => row.id === params.abrir) : undefined;
   const closeHref = href();
-  const errorText = params.erro ? "Não foi possível registrar a decisão. Confira o pedido e tente novamente." : "";
+  const errorText = params.erro === "nao-cancelavel"
+    ? "Esta venda não pode mais ser cancelada porque já foi entregue ou está em outra etapa financeira."
+    : params.erro === "cobranca"
+      ? "Não foi possível cancelar a cobrança no banco. Confira a conciliação antes de tentar novamente."
+      : params.erro === "permissao"
+        ? "Seu perfil não tem permissão financeira para decidir este cancelamento."
+        : params.erro ? "Não foi possível registrar a decisão. Confira o pedido e tente novamente." : "";
   return <>
     <div className="screen-head"><div className="titles"><h1>Cancelamentos</h1><div className="lede">Pedidos para cancelar uma venda já aprovada. Confira a regra e o efeito nas parcelas antes de decidir.</div></div><div className="head-actions"><Link className="btn" href="/operador/vendas">Ver vendas</Link></div></div>
     {params.decidido && <div className="notice success">Decisão registrada e loja avisada.</div>}{errorText && <div className="notice danger">{errorText}</div>}

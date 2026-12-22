@@ -4,12 +4,12 @@ export function ProtoHead({ title, lede, actions, eyebrow }: { title: string; le
   return <header className="screen-head"><div className="titles">{eyebrow && <p className="small muted">{eyebrow}</p>}<h1>{title}</h1><p className="lede">{lede}</p></div>{actions && <div className="head-actions">{actions}</div>}</header>;
 }
 
-export function ProtoCard({ title, subtitle, actions, children, className = "" }: { title?: string; subtitle?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`card${className ? ` ${className}` : ""}`}>{(title || subtitle || actions) && <div className="toolbar"><div>{title && <h2 className="section-title">{title}</h2>}{subtitle && <p className="section-sub">{subtitle}</p>}</div>{actions && <div className="row-actions">{actions}</div>}</div>}{children}</section>;
+export function ProtoCard({ title, subtitle, actions, children, className = "", id }: { title?: string; subtitle?: string; actions?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+  return <section id={id} className={`card${className ? ` ${className}` : ""}`}>{(title || subtitle || actions) && <div className="toolbar"><div>{title && <h2 className="section-title">{title}</h2>}{subtitle && <p className="section-sub">{subtitle}</p>}</div>{actions && <div className="row-actions">{actions}</div>}</div>}{children}</section>;
 }
 
 export function ProtoMetric({ label, value, note, tone }: { label: string; value: ReactNode; note: string; tone?: "attn" }) {
-  return <div className="metric"><div className="metric-label">{label}</div><div className={`metric-value${tone === "attn" ? " attn" : ""}`}>{value}</div><div className="metric-note">{note}</div></div>;
+  return <div className={`metric${tone === "attn" ? " attn" : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div><div className="m-note">{note}</div></div>;
 }
 
 export function ProtoTable({ children }: { children: ReactNode }) {

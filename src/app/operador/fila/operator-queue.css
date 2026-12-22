@@ -42,6 +42,7 @@
 .credit-queue-page .a2-saved-filters form button { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--admin-line); border-radius: 6px; color: var(--admin-muted); background: var(--admin-surface); cursor: pointer; }
 .credit-queue-page .a2-save-filter { display: grid; gap: 7px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--admin-line); }
 .credit-queue-page .a2-pagination { margin-top: 7px; }
+.op-proto-credit .toolbar .search-box { flex: 0 1 340px; min-width: 240px; }
 
 @media (max-width: 1200px) {
   .credit-queue-page .a2-queue-row { grid-template-columns: 18px minmax(170px, 1fr) minmax(125px, auto) auto; }

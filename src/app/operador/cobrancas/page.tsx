@@ -42,6 +42,9 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     saleIds.length ? client.from("installments").select("id, sale_id, installment_number, due_on, amount_cents, boleto_url, digitable_line, status, paid_method").in("sale_id", saleIds).not("status", "in", "(paid,cancelled)").order("installment_number") : { data: [] as Installment[] },
     loadSaleContexts(client, saleIds),
   ]);
+  const customerIds = [...new Set([...sales.values()].flatMap((sale) => sale.customerId ? [sale.customerId] : []))];
+  const { data: customerRows } = await client.from("customers").select("id, phone").in("id", customerIds);
+  const customerPhone = new Map((customerRows ?? []).map((row) => [row.id, row.phone ?? ""]));
   const bySale = new Map<string, CollectionProtoInstallment[]>();
   for (const item of (allOpenItems ?? []) as Installment[]) {
     const list = bySale.get(item.sale_id) ?? [];
@@ -53,7 +56,7 @@ export default async function OperatorBillingPage({ searchParams }: { searchPara
     const sale = sales.get(saleId);
     const openItems = installments.filter((candidate) => candidate.status !== "paid" && candidate.status !== "cancelled");
     const maxDays = Math.max(0, ...openItems.map((candidate) => Math.max(0, Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${candidate.due_on}T12:00:00Z`)) / 86_400_000))));
-    return { sale_id: saleId, application_id: sale?.applicationId ?? "", store_name: storeName.get(item.store_id) ?? "Loja", customer_name: sale?.customerName ?? "Cliente", phone: "", overdue_cents: installments.reduce((sum, candidate) => sum + Number(candidate.amount_cents), 0), overdue_count: installments.length, max_days_late: maxDays, last_contact_at: null, promised_on: null, broken_promise: false };
+    return { sale_id: saleId, application_id: sale?.applicationId ?? "", store_name: storeName.get(item.store_id) ?? "Loja", customer_name: sale?.customerName ?? "Cliente", phone: customerPhone.get(sale?.customerId ?? "") ?? "", overdue_cents: installments.reduce((sum, candidate) => sum + Number(candidate.amount_cents), 0), overdue_count: installments.length, max_days_late: maxDays, last_contact_at: null, promised_on: null, broken_promise: false };
   });
   const summary = new Map(((summaryRows ?? []) as Summary[]).map((row) => [row.bucket, { count: Number(row.installment_count), cents: Number(row.amount_cents) }]));
   const all = summary.get("all");

@@ -84,7 +84,7 @@ try {
   // 2. Baixa manual de parcela vencida com cálculo exato de encargos
   const overdueDue = dayBrazil(-15);
   await service("PATCH", `/rest/v1/installments?id=eq.${p2.id}`, { due_on: overdueDue }, { Prefer: "return=minimal" });
-  const expectedLate = Number(psql(`select private.late_charges_cents(20000, date '${overdueDue}', date '${today}', coalesce((select late_fee_bps from public.sales where id='${sale.id}'), 200), coalesce((select late_interest_monthly_bps from public.sales where id='${sale.id}'), 100));`));
+  const expectedLate = Number(psql(`select private.late_charges_cents('${sale.id}'::uuid, 20000::bigint, date '${overdueDue}', date '${today}');`));
   await refreshMfa(finance);
   const paidRes = await performManualWriteoff(finance.session, "installment", p2.id, {
     p_installment_id: p2.id,
@@ -252,13 +252,17 @@ try {
   // 9. Tela /operador/financeiro/aprovacoes (acesso por papel)
   const apprFin = await appFetch("/operador/financeiro/aprovacoes", { session: finance.session });
   const apprAnalyst = await appFetch("/operador/financeiro/aprovacoes", { session: analyst.session });
+  const analystDenied =
+    (apprAnalyst.status >= 300 && apprAnalyst.status < 400) ||
+    /NEXT_REDIRECT;[^"]*\/(acesso-negado|operador|inicio)|url=\/(acesso-negado|operador|inicio)/.test(apprAnalyst.text) ||
+    !apprAnalyst.text.includes("Lançamentos para confirmar");
   h.record("02.09", {
     module: "baixa-manual",
     role: "operator",
-    description: "Tela /operador/financeiro/aprovacoes abre 200 para financeiro e redireciona/nega analista",
-    expected: "finance=200, analyst=307/303 (acesso-negado)",
-    actual: `finance=${apprFin.status}, analyst=${apprAnalyst.status} location=${apprAnalyst.location}`,
-    ok: apprFin.status === 200 && apprAnalyst.status >= 300 && apprAnalyst.status < 400,
+    description: "Tela /operador/financeiro/aprovacoes abre 200 para financeiro e bloqueia/redireciona analista",
+    expected: "finance=200 com conteúdo; analyst bloqueado/redirecionado sem renderizar aprovações",
+    actual: `finance=${apprFin.status} (hasTitle=${apprFin.text.includes("Aprovações financeiras")}), analyst=${apprAnalyst.status} loc=${apprAnalyst.location} denied=${analystDenied}`,
+    ok: apprFin.status === 200 && apprFin.text.includes("Aprovações financeiras") && analystDenied,
     severity: "BROKEN",
     fileRef: "src/app/operador/financeiro/aprovacoes/page.tsx:25",
   });

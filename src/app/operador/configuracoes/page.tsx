@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireOperatorPermission } from "@/lib/operator/context";
-import { SETTINGS_SECTIONS, legacySettingsSection, settingsHref } from "./sections";
+import { legacySettingsSection, settingsHref } from "./sections";
 import { loadSettingsSummaries } from "./settings-summary";
 import { SettingsDirectory } from "./settings-directory";
 import { AdminScreen } from "@/components/operator/admin-ui";
-import { ProtoCard, ProtoHead } from "@/components/op/proto-primitives";
+import { ProtoHead } from "@/components/op/proto-primitives";
 
 export default async function OperatorSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client } = await requireOperatorPermission("admin");

@@ -151,7 +151,7 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
     "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], isReconciliationKind: () => false },
   });
   const metrics = nodes(tree, node => node.type === "div" && node.props.className === "metric");
-  assert.equal(metrics.length, 4);
+  assert.equal(metrics.length, 3);
   assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
   const select = nodes(tree, node => node.type === "select" && node.props.name === "tipo")[0];
   assert.equal(select, undefined);

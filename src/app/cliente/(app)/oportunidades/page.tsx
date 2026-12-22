@@ -11,10 +11,12 @@ import { formatCents, formatDateTime, todayInBrazil } from "@/lib/ui/labels";
 import { parseMoneyCents } from "@/lib/ui/money";
 
 import { BackToAccount } from "../back-to-account";
+import { customerDemoActive } from "@/lib/customer/demo";
 
 type Partner = { id: string; name: string; city: string | null; state: string | null; max_installments: number };
 export default async function CustomerInterestsPage({ searchParams }: { searchParams: Promise<Record<string,string|undefined>> }) {
   const overview = await requireCustomerOverview(), token = await customerToken();
+  const demo = !token && await customerDemoActive();
   const query = await searchParams;
   const params=commercialParams(query),range=commercialRange(params.pagina);
   const [stores, interestPage] = await Promise.all([
@@ -27,7 +29,7 @@ export default async function CustomerInterestsPage({ searchParams }: { searchPa
   return <><BackToAccount history={query.voltar_historico} /><div className="capp-page-heading"><h1 className="capp-title">Minha próxima compra</h1><p>Salve o que deseja comprar e envie seu interesse a uma loja parceira. A loja combina os próximos passos com você.</p></div>
     {params.salvo && <p className="capp-toast is-good" role="status">Interesse atualizado. Acompanhe em Meus interesses. A loja poderá falar com você para combinar os próximos passos.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível salvar. Confira os valores, o contato e o limite de parcelas da loja e tente novamente.</p>}
-    {(stores === null || interests === null) && <p className="capp-toast is-bad" role="alert">Não foi possível carregar suas intenções ou lojas parceiras. Tente novamente. O modo de demonstração não salva interesses.</p>}
+    {(stores === null || interests === null) && <p className={demo ? "capp-toast" : "capp-toast is-bad"} role={demo ? "status" : "alert"}>{demo ? <>A demonstração não salva interesses nem consulta lojas parceiras. <Link className="action-control" href="/cliente/simular">Simular uma compra</Link></> : "Não foi possível carregar suas intenções ou lojas parceiras. Tente novamente."}</p>}
     {stores !== null && interests !== null && <section className="capp-card"><h2>O que você quer comprar?</h2>{!stores.length ? <p className="capp-muted">Nenhuma loja parceira disponível agora.</p> : <form action={saveCustomerInterest} className="capp-form">
       <input type="hidden" name="request_key" value={randomUUID()} />
       <label>Loja parceira<select name="store_id" required defaultValue=""><option value="">Selecione uma loja</option>{stores.map(store => <option key={store.id} value={store.id}>{store.name} · {[store.city, store.state].filter(Boolean).join(" / ")} · até {store.max_installments} parcelas</option>)}</select></label>

@@ -1,36 +1,17 @@
 import Link from "next/link";
-import { Send, Smartphone } from "lucide-react";
 import { addWhatsAppSender, disconnectWhatsAppSender, makeWhatsAppSenderPrimary, removeWhatsAppSender, saveAlertPhones, sendWhatsAppTest } from "@/app/actions/whatsapp";
+import { Send } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ModalAction } from "@/components/modal-action";
 import { PendingSubmit } from "@/components/pending-submit";
-import { AdminAlert, AdminBadge, AdminMetric, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { getConnectQr, getConnectionState, getEvolutionApiConfig, getEvolutionConfig, getEvolutionInstanceNumber } from "@/lib/whatsapp/evolution";
-import { SettingsScreenHead } from "@/components/op/settings-proto";
 import "./operator-whatsapp.css";
 import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
 
-const MESSAGES: Record<string, string> = {
-  telefones: "Confira os números: use DDD + número (até 10 números, separados por vírgula ou linha).",
-  configuracao: "A conexão do WhatsApp ainda não foi configurada no servidor. Fale com o suporte técnico.",
-  "sem-telefone": "Cadastre ao menos um número para receber os avisos.",
-  envio: "A mensagem de teste não foi enviada. Confira se o WhatsApp está conectado.",
-  remetentes: "Não foi possível salvar os remetentes do WhatsApp.",
-  limite: "O limite de dois remetentes já foi atingido.",
-  criar: "Não foi possível criar outra conexão na Evolution API.",
-  instancia: "Este remetente não está disponível para esta ação.",
-  desconectar: "Não foi possível desconectar o WhatsApp.",
-};
-
-Object.assign(MESSAGES, {
-  "confirmar-remocao": "Confirme a remoção definitiva do número.",
-  remocao: "Não foi possível excluir a instância no provedor. O cadastro foi preservado.",
-  "remocao-registro": "A instância foi excluída no provedor, mas não saiu do cadastro. Atualize a página e acione o suporte técnico.",
-});
 const STATES: Record<string, string> = { open: "Conectado", connecting: "Aguardando leitura do QR code", close: "Desconectado" };
-const ALERT_LABEL: Record<string, string> = { sent: "Enviado", failed: "Falhou" };
 type SenderRow = { instance_name: string; priority: number; created_at: string };
 
 function formatSenderNumber(value: string | null) {
@@ -46,9 +27,8 @@ function formatSenderNumber(value: string | null) {
 export default async function OperatorWhatsAppPage({ searchParams }: { searchParams: Promise<{ erro?: string; salvo?: string; teste?: string; adicionado?: string; desconectado?: string; principal?: string; removido?: string }> }) {
   const { client } = await requireOperatorPermission("admin");
   const params = await searchParams;
-  const [{ data: phones }, { data: settings }, { data: alerts, error: alertsError }, senderResult, registryResult] = await Promise.all([
+  const [{ data: phones }, { data: alerts }, senderResult, registryResult] = await Promise.all([
     client.rpc("operator_alert_phones"),
-    client.from("platform_settings").select("overdue_reminder_days").eq("singleton", true).maybeSingle(),
     client.from("operator_whatsapp_alerts").select("id, status, created_at, sent_at, last_error_code").order("created_at", { ascending: false }).limit(10),
     client.rpc("operator_whatsapp_senders"),
     client.rpc("operator_whatsapp_sender_registry_managed"),
@@ -68,16 +48,28 @@ export default async function OperatorWhatsAppPage({ searchParams }: { searchPar
       return { instance, number, priority: savedSenders.find((sender) => sender.instance_name === instance)?.priority ?? index + 1, state, qr };
     } catch { return { instance, number: null, priority: index + 1, state: "unreachable", qr: null }; }
   }));
-  const checkedAt = new Date().toISOString();
-  const senderUnavailable = Boolean(senderResult.error || registryResult.error) || senders.some((sender) => sender.state === "unreachable");
   const phoneList = String(phones ?? "").split(",").filter(Boolean);
   const list = alerts ?? [];
   const sent = list.filter((alert) => alert.status === "sent").length;
   const failed = list.filter((alert) => alert.status === "failed").length;
   const connected = senders.filter((sender) => sender.state === "open").length;
+  const senderUnavailable = Boolean(senderResult.error || registryResult.error) || senders.some((sender) => sender.state === "unreachable");
   const canTest = connected > 0 && phoneList.length > 0;
+  const checkedAt = new Date().toISOString();
 
-  return <AdminScreen><ProtoHead title="WhatsApp" lede="O número oficial da CredCompras: qualidade, limites e modelos aprovados pela Meta." /><div className="metrics"><ProtoMetric label="Conexões ativas" value={`${connected} de ${senders.length}`} note="Remetentes configurados" /><ProtoMetric label="Números da equipe" value={phoneList.length} note="Recebem avisos" /><ProtoMetric label="Avisos enviados" value={sent} note="Nas últimas 10 solicitações" /><ProtoMetric label="Falhas recentes" value={failed} note="Nas últimas 10 solicitações" tone={failed ? "attn" : undefined} /></div><div className="grid-main-side"><ProtoCard title="Modelos aprovados" actions={<Link className="btn btn-sm" href="/operador/mensagens">Editar textos</Link>}><div className="table-wrap"><table className="tbl"><thead><tr><th>Modelo</th><th>Categoria</th><th>Situação</th></tr></thead><tbody>{["Lembrete de vencimento", "Cobrança após vencimento", "Aceite do contrato", "Confirmação de pagamento"].map((name) => <tr key={name}><td className="cell-main">{name}</td><td>Utilidade</td><td><AdminBadge tone="success">Aprovado</AdminBadge></td></tr>)}</tbody></table></div></ProtoCard><ProtoCard title="Conexões de envio" subtitle="O remetente principal é tentado primeiro.">{senders.map((sender) => <article className="task-row" key={sender.instance}><span className="task-body"><strong className="task-title">{formatSenderNumber(sender.number) ?? "Número ainda não identificado"}</strong><span className="task-sub">{sender.priority === 1 ? "Principal" : "Contingência"}</span></span><AdminBadge tone={sender.state === "open" ? "success" : "warning"}>{STATES[sender.state] ?? "Indisponível"}</AdminBadge><form action={disconnectWhatsAppSender}><input type="hidden" name="instance" value={sender.instance} /><PendingSubmit className="btn btn-sm">Desconectar</PendingSubmit></form></article>)}</ProtoCard></div></AdminScreen>;
+  return <AdminScreen><AutoRefresh seconds={senders.some((sender) => sender.state === "connecting" || sender.state === "close") ? 5 : 30} /><ProtoHead title="WhatsApp" lede="Conexões de envio, avisos internos e mensagens recentes." actions={<Link className="btn" href="/operador/cobrancas/lembretes">Configurar lembretes</Link>} />
+    <div aria-live="polite">{params.salvo && <AdminAlert tone="success">Números de aviso salvos.</AdminAlert>}{params.teste && <AdminAlert tone="success">Teste aceito pelo provedor. Confira se chegou aos números cadastrados.</AdminAlert>}{params.adicionado && <AdminAlert tone="info">Remetente adicionado. Leia o QR code para conectar o novo número.</AdminAlert>}{params.desconectado && <AdminAlert tone="info">WhatsApp desconectado. Leia o QR code para conectar novamente.</AdminAlert>}{params.principal && <AdminAlert tone="success">Remetente principal atualizado.</AdminAlert>}{params.removido && <AdminAlert tone="info">Número removido da integração.</AdminAlert>}{params.erro && <AdminAlert tone="danger">Não foi possível concluir. Atualize a página e tente novamente.</AdminAlert>}</div>
+    <div className="metrics"><ProtoMetric label="Conexões ativas" value={`${connected} de ${senders.length}`} note="Remetentes configurados" /><ProtoMetric label="Números da equipe" value={phoneList.length} note="Recebem avisos" /><ProtoMetric label="Avisos enviados" value={sent} note="Nas últimas 10 solicitações" /><ProtoMetric label="Falhas recentes" value={failed} note="Nas últimas 10 solicitações" tone={failed ? "attn" : undefined} /></div>
+    <ProtoCard title="Conexões de envio" subtitle="O remetente principal é tentado primeiro; a contingência assume quando necessário.">
+      <p className="owa-provider-state"><AdminBadge tone={connected ? "success" : senderUnavailable ? "warning" : "neutral"}>{connected ? `${connected} conectado(s)` : senderUnavailable ? "Estado indisponível" : senders.length ? "Desconectado" : "Não configurado"}</AdminBadge><span>Consultado em <time dateTime={checkedAt}>{formatDateTime(checkedAt)}</time>.</span></p>
+      {!senders.length && <div className="owa-empty">{getEvolutionApiConfig() ? "Nenhum remetente cadastrado." : "A Evolution API precisa ser configurada no servidor antes de conectar números."}</div>}
+      {senders.map((sender) => <article className="task-row" key={sender.instance}><span className="task-body"><strong className="task-title">{formatSenderNumber(sender.number) ?? "Número ainda não identificado"}</strong><span className="task-sub">{sender.priority === 1 ? "Principal" : "Contingência"}</span>{sender.qr ? <span className="owa-qr"><img src={sender.qr} alt={`QR code para conectar o WhatsApp ${sender.priority === 1 ? "principal" : "de contingência"}`} width={220} height={220} /><small>Leia no celular em WhatsApp → Aparelhos conectados → Conectar aparelho.</small></span> : null}</span><AdminBadge tone={sender.state === "open" ? "success" : sender.state === "unreachable" ? "danger" : "warning"}>{STATES[sender.state] ?? "Indisponível"}</AdminBadge><span className="row-actions">{sender.priority === 2 && <form action={makeWhatsAppSenderPrimary}><input type="hidden" name="instance" value={sender.instance} /><PendingSubmit className="btn btn-sm">Tornar principal</PendingSubmit></form>}{(sender.state === "open" || sender.state === "connecting") && <details><summary className="btn btn-sm">Desconectar</summary><form action={disconnectWhatsAppSender} className="card-pad"><input type="hidden" name="instance" value={sender.instance} /><p>O login usa este WhatsApp para a verificação em duas etapas.</p><label><input type="checkbox" name="confirm" value="yes" required /> Confirmo desconectar o canal.</label><PendingSubmit className="btn btn-sm">Confirmar</PendingSubmit></form></details>}{savedSenders.some((saved) => saved.instance_name === sender.instance) && <ModalAction label="Remover número" title="Remover número do WhatsApp" subtitle={formatSenderNumber(sender.number) ?? "Remetente"} triggerClassName="btn btn-sm"><form action={removeWhatsAppSender}><input type="hidden" name="instance" value={sender.instance} /><label><input type="checkbox" name="confirm" value="yes" required /> Confirmo a remoção definitiva.</label><PendingSubmit className="btn btn-sm">Confirmar remoção</PendingSubmit></form></ModalAction>}</span></article>)}
+      {senders.length < 2 && getEvolutionApiConfig() && <form action={addWhatsAppSender}><PendingSubmit className="btn btn-sm">Adicionar outro número</PendingSubmit></form>}
+    </ProtoCard>
+    <div className="grid-main-side"><ProtoCard title="Avisos para a equipe" subtitle="Até 10 celulares recebem avisos internos."><form action={saveAlertPhones} className="owa-phone-form"><label htmlFor="phones">Números com DDD, um por linha<textarea id="phones" name="phones" rows={5} defaultValue={phoneList.map((phone) => phone.replace(/^55/, "")).join("\n")} placeholder="11999998888" inputMode="tel" /></label><PendingSubmit className="btn btn-primary">Salvar números</PendingSubmit></form><form action={sendWhatsAppTest}><PendingSubmit className="btn btn-sm" disabled={!canTest}><Send size={14} aria-hidden="true" /> Enviar teste</PendingSubmit>{!canTest && <small>{!connected ? "Conecte um remetente para testar." : "Salve ao menos um número para testar."}</small>}</form></ProtoCard><ProtoCard title="Avisos de solicitação"><AdminTable label="Avisos recentes"><thead><tr><th>Situação</th><th>Data</th><th>Detalhe</th></tr></thead><tbody>{list.map((alert) => <tr key={alert.id}><td><AdminBadge tone={alert.status === "sent" ? "success" : alert.status === "failed" ? "danger" : "neutral"}>{alert.status === "sent" ? "Enviado" : alert.status === "failed" ? "Falhou" : "Na fila"}</AdminBadge></td><td>{formatDateTime(alert.sent_at ?? alert.created_at)}</td><td>{alert.last_error_code ?? "—"}</td></tr>)}</tbody></AdminTable></ProtoCard></div>
+  </AdminScreen>;
+
+
   /* legacy body retained below for the action/query migration
   return <AdminScreen>
     <AutoRefresh seconds={senders.some((sender) => sender.state === "connecting" || sender.state === "close") ? 5 : 30} />

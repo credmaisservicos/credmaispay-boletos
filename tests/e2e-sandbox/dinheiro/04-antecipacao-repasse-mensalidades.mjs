@@ -176,13 +176,15 @@ try {
   const stRepRes = await appFetch("/loja/repasses", { session: storeUser.session, headers: { "x-active-store": store.id } });
   const stRecRes = await appFetch("/loja/recebiveis", { session: storeUser.session, headers: { "x-active-store": store.id } });
 
+  const stRecRedirected = (stRecRes.status >= 300 && String(stRecRes.location).includes("/loja/repasses"))
+    || (stRecRes.status === 200 && /url=\/loja\/repasses|NEXT_REDIRECT;replace;\/loja\/repasses/.test(stRecRes.text));
   h.record("04.06", {
     module: "repasse",
     role: "store",
     description: "Telas /operador/repasses e /loja/repasses carregam 200 e /loja/recebiveis redireciona para /loja/repasses",
-    expected: "opRep=200, stRep=200 contendo valor líquido, stRec=307->/loja/repasses",
-    actual: `opRep=${opRepRes.status}, stRep=${stRepRes.status}, stRec=${stRecRes.status} loc=${stRecRes.location}`,
-    ok: opRepRes.status === 200 && stRepRes.status === 200 && stRecRes.status >= 300 && String(stRecRes.location).includes("/loja/repasses"),
+    expected: "opRep=200, stRep=200, stRec redireciona para /loja/repasses (307 ou meta-refresh NEXT_REDIRECT)",
+    actual: `opRep=${opRepRes.status}, stRep=${stRepRes.status}, stRec=${stRecRes.status} loc=${stRecRes.location} redirected=${stRecRedirected}`,
+    ok: opRepRes.status === 200 && stRepRes.status === 200 && stRecRedirected,
     severity: "BROKEN",
     fileRef: "src/app/operador/repasses/page.tsx; src/app/loja/repasses/page.tsx",
   });

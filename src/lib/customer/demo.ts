@@ -1,4 +1,5 @@
 import "server-only";
+import { cookies } from "next/headers";
 import type { CustomerInstallment, CustomerOverview } from "@/lib/customer/session";
 
 /**
@@ -8,6 +9,10 @@ import type { CustomerInstallment, CustomerOverview } from "@/lib/customer/sessi
 export const CUSTOMER_DEMO_COOKIE = "cmp_cliente_demo";
 export const CUSTOMER_DEMO_SECONDS = 2 * 60 * 60;
 export const customerDemoEnabled = () => process.env.ENABLE_PRODUCTION_DEMO_PREVIEW === "true";
+
+export async function customerDemoActive() {
+  return customerDemoEnabled() && (await cookies()).get(CUSTOMER_DEMO_COOKIE)?.value === "1";
+}
 
 const day = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" })
   .format(new Date(Date.now() + offset * 86_400_000));

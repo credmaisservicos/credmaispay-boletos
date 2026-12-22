@@ -106,8 +106,8 @@ try {
 
   const expLate1 = expectedLateCents(20_000, due1, today, feeBps, intBps, holidays);
   const expLate2 = expectedLateCents(20_000, due2, today, feeBps, intBps, holidays);
-  const dbLate1 = Number(psql(`select private.late_charges_cents(20000, date '${due1}', date '${today}', ${feeBps}, ${intBps});`));
-  const dbLate2 = Number(psql(`select private.late_charges_cents(20000, date '${due2}', date '${today}', ${feeBps}, ${intBps});`));
+  const dbLate1 = Number(psql(`select private.late_charges_cents('${sale.id}'::uuid, 20000::bigint, date '${due1}', date '${today}');`));
+  const dbLate2 = Number(psql(`select private.late_charges_cents('${sale.id}'::uuid, 20000::bigint, date '${due2}', date '${today}');`));
 
   h.record("01.02", {
     module: "juros-multa",

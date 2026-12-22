@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, paymentComposition, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
@@ -28,6 +29,7 @@ type Props = {
   validDays: number;
   incomeCents: number | null;
   queueReturn: string;
+  nextHref?: string | null;
   aiRequest: { text: string; documents: string[] } | null;
 };
 
@@ -48,10 +50,10 @@ const TEMPLATES: Record<"needs_information" | "rejected", { label: string; text:
   ],
 };
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
-const UNDO_MS = 8_000;
+const UNDO_MS = 3_000;
 
 export function OperatorCreditDecision(props: Props) {
-  const { applicationId, company, exposure, storeExposure, customerName, proposedAmount, cashPrice, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, aiRequest } = props;
+  const { applicationId, company, exposure, storeExposure, customerName, proposedAmount, cashPrice, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, nextHref, aiRequest } = props;
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [action, setAction] = useState<Decision>("approved");
   const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
@@ -81,6 +83,7 @@ export function OperatorCreditDecision(props: Props) {
   const invalid = (action === "approved" && (!quote || saleTooHigh || entryTooHigh)) || (action === "needs_information" && docs.length === 0) || (reasonRequired && reason.trim().length < 3);
 
   useEffect(() => {
+    const submittedForm = form.current;
     const onRequest = (event: Event) => {
       if (waitingRef.current) return;
       const detail = (event as CustomEvent<{ group: string; label: string }>).detail;
@@ -91,7 +94,13 @@ export function OperatorCreditDecision(props: Props) {
     window.addEventListener(REQUEST_DOCUMENT_EVENT, onRequest);
     return () => {
       window.removeEventListener(REQUEST_DOCUMENT_EVENT, onRequest);
-      if (timer.current) { clearTimeout(timer.current); window.dispatchEvent(new CustomEvent(DECISION_HOLD_EVENT, { detail: false })); }
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+        confirmed.current = true;
+        submittedForm?.requestSubmit();
+        window.dispatchEvent(new CustomEvent(DECISION_HOLD_EVENT, { detail: false }));
+      }
     };
   }, []);
 
@@ -100,14 +109,19 @@ export function OperatorCreditDecision(props: Props) {
     setWaiting(value);
     window.dispatchEvent(new CustomEvent(DECISION_HOLD_EVENT, { detail: value }));
   };
+  const sendNow = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    confirmed.current = true;
+    form.current?.requestSubmit();
+    hold(false);
+  };
   const start = () => {
     if (invalid || waiting || pending) return;
     hold(true);
     timer.current = setTimeout(() => {
       timer.current = null;
-      confirmed.current = true;
-      form.current?.requestSubmit();
-      hold(false);
+      sendNow();
     }, UNDO_MS);
   };
   const undo = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; hold(false); };
@@ -154,7 +168,8 @@ export function OperatorCreditDecision(props: Props) {
       <button className="a2-button is-primary a2-decision-submit" type="submit" disabled={invalid || waiting || pending}>{pending ? "Salvando…" : waiting ? "Registrando em instantes…" : "Registrar decisão e avançar"}</button>
       <p className="a2-decision-hint">Após confirmar, há {UNDO_MS / 1000} segundos para desfazer. Os atalhos apenas escolhem a opção.</p>
     </form>
-    {waiting && <div className="a2-decision-toast" role="status"><span>Registrando {action === "approved" ? "aprovação" : action === "rejected" ? "recusa" : "pedido de ajuste"} de {customerName}…</span><button type="button" onClick={undo}>Desfazer</button></div>}
+    {waiting && <div className="a2-decision-toast" role="status"><span>Registrando {action === "approved" ? "aprovação" : action === "rejected" ? "recusa" : "pedido de ajuste"} de {customerName}…</span><div><button type="button" onClick={sendNow}>Enviar agora</button><button type="button" onClick={undo}>Desfazer</button></div></div>}
+    {nextHref && <Link className={`a2-button is-secondary${waiting ? " is-disabled" : ""}`} href={nextHref} aria-disabled={waiting || undefined} onClick={(event) => { if (waiting) event.preventDefault(); }}>Próxima ficha</Link>}
   </div>;
 }
 

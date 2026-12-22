@@ -16,7 +16,7 @@ export default async function StoreAccountPage({ searchParams }: { searchParams:
   const protectedAccount = Boolean(totp || phone);
   return <div className="ls-account settings-stack">
     <SettingsHeading title="Minha conta e segurança" description="Gerencie e-mail, senha, verificação em duas etapas e aparelhos conectados." />
-    <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at ? formatDateTime(user.created_at) : undefined} phoneFactor={verifiedFactor(user.factors, "phone")} guidedMessageFactor />
+    <AccountPanel email={user.email ?? "—"} role={membership.role} storeName={storeName} since={user.created_at && Date.parse(user.created_at) > 0 ? formatDateTime(user.created_at) : "—"} phoneFactor={verifiedFactor(user.factors, "phone")} guidedMessageFactor />
     <div className="settings-stack">
       <StoreToast message={query.sessoes === "1" ? "Os outros aparelhos foram desconectados." : null} />
       <section className="settings-card" id="aparelhos" aria-labelledby="sessions-title">

@@ -9,6 +9,7 @@ import { SensitiveText } from "../sensitive-text";
 import { BackToAccount } from "../back-to-account";
 import { CustomerRecordsNav } from "../customer-records-nav";
 import { requestThreadHref } from "../navigation.mjs";
+import { customerDemoActive } from "@/lib/customer/demo";
 
 type TimelineItem = {
   read_at:string|null; id: string; kind: string; title: string; message: string | null; created_at: string; source_id: string;
@@ -18,11 +19,12 @@ type TimelinePage = { items: TimelineItem[]; count: number; unread_count:number 
 
 export default async function CustomerHistoryPage({ searchParams }: { searchParams: Promise<{ pagina?: string; tipo?: string; novidades?:string; atualizado?:string; erro?:string }> }) {
   const [token, params] = await Promise.all([customerToken(), searchParams, requireCustomerOverview()]);
+  const demo = !token && await customerDemoActive();
   const page = positivePage(params.pagina), kind = customerTimelineKind(params.tipo), unread=params.novidades==="1";
   const result = token ? await customerRpc<TimelinePage>("customer_timeline_inbox", { p_token: token, p_page: page, p_kind: kind, p_unread:unread }) : null;
   const href = (next: number) => `/cliente/historico?${new URLSearchParams({ pagina: String(next), ...(kind ? { tipo: kind } : {}), ...(unread ? {novidades:"1"} : {}) })}`;
   return <>
-    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meu histórico</h1><p>Em Avisos, acompanhe comunicações recentes.</p></div>
+    <BackToAccount /><div className="capp-page-heading"><h1 className="capp-title">Meu histórico</h1><p>Acompanhe interesses, pedidos e pós-venda em ordem de data.</p></div>
     <CustomerRecordsNav current="historico" />
     {params.atualizado && <p className="capp-toast is-good" role="status">Leitura atualizada.</p>}
     {params.erro && <p className="capp-toast is-bad" role="alert">Não foi possível atualizar a leitura. Atualize o histórico e tente novamente.</p>}
@@ -32,7 +34,7 @@ export default async function CustomerHistoryPage({ searchParams }: { searchPara
       <label className="capp-check"><input type="checkbox" name="novidades" value="1" defaultChecked={unread}/> Somente não lidos</label>
       <button className="capp-button is-secondary" type="submit">Filtrar histórico</button>
     </form>
-    {!token ? <div className="capp-empty"><strong>Entre para ver seu histórico</strong><small>Entre com sua conta para consultar seu histórico real.</small><Link href="/cliente" className="capp-button">Entrar na minha conta</Link></div> : !result ? <p className="capp-toast is-bad" role="alert">Não foi possível carregar seu histórico. Atualize a página para tentar novamente.</p> : <>
+    {!token ? <div className="capp-empty"><strong>{demo ? "Disponível apenas na conta real" : "Entre para ver seu histórico"}</strong><small>{demo ? "A demonstração não consulta esse histórico." : "Entre com sua conta para consultar seu histórico real."}</small><Link href={demo ? "/cliente/inicio" : "/cliente"} className="capp-button">{demo ? "Voltar ao início" : "Entrar na minha conta"}</Link></div> : !result ? <p className="capp-toast is-bad" role="alert">Não foi possível carregar seu histórico. Atualize a página para tentar novamente.</p> : <>
       <p className="capp-muted">{result.count} registro(s) neste filtro · {result.unread_count} não lido(s) em todo o histórico.</p>
       {result.items.length === 0 ? <div className="capp-empty"><strong>Nenhum registro aqui</strong><small>Experimente outro filtro ou volte à primeira página.</small><Link href="/cliente/historico" className="capp-button is-secondary">Ver todos os registros</Link><Link href="/cliente/atendimento" className="capp-button is-secondary">Abrir um atendimento</Link></div> : <section className="capp-card" aria-label="Linha do tempo dos seus pedidos e atendimentos">
         <ol className="capp-timeline">{result.items.map(item => {

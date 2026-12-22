@@ -13,7 +13,7 @@
 // Uso no sandbox (Fase 2):
 //   node --env-file=/opt/credmais-sandbox/private/app.env tests/e2e-sandbox/fluxo-venda/02-venda-contrato-cliente-identidade.mjs
 
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   createReporter,
   createSandboxClient,
@@ -24,6 +24,7 @@ import {
   makePngBytes,
   monthlyDueDate,
   psqlQuery,
+  sha256,
 } from "./_helpers.mjs";
 
 const cfg = getConfig();
@@ -387,8 +388,161 @@ try {
   if (!cfg.contractIdentityCaptureEnabled) {
     rep.blocked(
       "POST /api/identidade/contrato/[token] bloqueado porque CONTRACT_IDENTITY_CAPTURE_ENABLED != 1 no sandbox",
-      "CONTRACT_IDENTITY_CAPTURE_ENABLED não está ativo no ambiente sandbox",
+      "CONTRACT_IDENTITY_CAPTURE_ENABLED=0 no ambiente sandbox (retorna 404 closed)",
       { role: "customer", fileLine: "src/app/api/identidade/contrato/[token]/route.ts:27" },
+    );
+    // Mesmo com CONTRACT_IDENTITY_CAPTURE_ENABLED=0 na rota HTTP pública, testamos toda a camada de banco + revisão do operador:
+    // upload em contract-identity -> submit_contract_identity_capture -> list_contract_identity_reviews -> /operador/identidade
+    // -> bloqueio review_incomplete -> abertura auditada em /api/operador/identidade/[id]/[artifact] -> review_contract_identity('approved')
+    // -> portal_accept_contract_with_identity (via /api/contratos/aceite com cookie de challenge).
+    const capId = randomUUID();
+    const challenge = randomBytes(32).toString("base64url");
+    const docBytes = makePngBytes(0);
+    const frameBytes = [makePngBytes(1), makePngBytes(2), makePngBytes(3)];
+    const uploads = [
+      { name: "document", bytes: docBytes },
+      { name: "frame-0", bytes: frameBytes[0] },
+      { name: "frame-1", bytes: frameBytes[1] },
+      { name: "frame-2", bytes: frameBytes[2] },
+    ];
+    let uploadsOk = true;
+    for (const u of uploads) {
+      const upRes = await sb.supa("POST", `/storage/v1/object/contract-identity/${capId}/${u.name}`, {
+        key: cfg.secretKey,
+        token: cfg.secretKey,
+        body: u.bytes,
+        headers: {
+          "Content-Type": "image/png",
+          "x-metadata": JSON.stringify({ sha256: sha256(u.bytes) }),
+        },
+      });
+      if (!upRes.ok) uploadsOk = false;
+    }
+    // Atualiza user_metadata no storage.objects (como o SDK supabase-js faz ao enviar metadata) caso o header x-metadata não seja gravado pelo REST cru
+    for (const u of uploads) {
+      psqlQuery(`update storage.objects set user_metadata = jsonb_build_object('sha256', '${sha256(u.bytes)}') where bucket_id='contract-identity' and name='${capId}/${u.name}'`);
+    }
+    const subIdRpc = await sb.srpc("submit_contract_identity_capture", {
+      p_token: linkB2,
+      p_identity_challenge: challenge,
+      p_id: capId,
+      p_body_sha256: contractB.body_sha256,
+      p_document_type: "rg",
+      p_document_sha256: sha256(docBytes),
+      p_document_back_sha256: null,
+      p_frame_sha256: frameBytes.map((b) => sha256(b)),
+      p_consent_version: 3,
+    });
+    rep.check(
+      "RPC submit_contract_identity_capture grava evidência pendente de revisão ('submitted')",
+      uploadsOk && subIdRpc.ok && subIdRpc.data === "submitted",
+      `uploadsOk=${uploadsOk} HTTP ${subIdRpc.status} data=${JSON.stringify(subIdRpc.data)}`,
+      { role: "customer", fileLine: "supabase/migrations/202611300533_contract_identity_auto_review.sql:3" },
+    );
+
+    const reviewsRes = await sb.rpc(OP, "list_contract_identity_reviews", {});
+    const reviewItem = (reviewsRes.data ?? []).find((r) => r.id === capId);
+    rep.check(
+      "captura aparece na fila list_contract_identity_reviews() do operador com valid_until",
+      reviewsRes.ok && Boolean(reviewItem?.id) && Boolean(reviewItem?.valid_until),
+      `HTTP ${reviewsRes.status} item=${JSON.stringify(reviewItem)}`,
+      { role: "operator", fileLine: "supabase/migrations/202612220553_contract_identity_status_visibility.sql:94" },
+    );
+
+    const opIdPage = await sb.getPage(cfg.adminBase, "/operador/identidade", { session: OP });
+    rep.check(
+      "tela /operador/identidade abre (HTTP 200) e lista o cliente aguardando conferência",
+      opIdPage.status === 200 && !opIdPage.broken && opIdPage.text.includes("Diego Identidade Fluxo QA"),
+      `HTTP ${opIdPage.status} broken=${opIdPage.broken}`,
+      { role: "operator", fileLine: "src/app/operador/identidade/page.tsx:35" },
+    );
+
+    const prematureApprove = await sb.rpc(OP, "review_contract_identity", {
+      p_id: capId,
+      p_decision: "approved",
+      p_reason: "Tentativa sem abrir fotos QA",
+    });
+    rep.check(
+      "review_contract_identity recusa aprovação antes de abrir artefatos ('review_incomplete')",
+      prematureApprove.ok && prematureApprove.data === "review_incomplete",
+      `HTTP ${prematureApprove.status} data=${JSON.stringify(prematureApprove.data)}`,
+      { role: "operator", fileLine: "supabase/migrations/202611260352_contract_identity_review.sql:197" },
+    );
+
+    const opCookie = sb.authCookie(OP);
+    const openedStatuses = [];
+    for (const art of ["document", "frame-0", "frame-1", "frame-2"]) {
+      const res = await fetch(`${cfg.adminBase}/api/operador/identidade/${capId}/${art}`, { headers: { cookie: opCookie } });
+      openedStatuses.push(`${art}:${res.status}`);
+    }
+    rep.check(
+      "operador abre os 4 artefatos em /api/operador/identidade/[id]/[artifact] (HTTP 200)",
+      openedStatuses.every((s) => s.endsWith(":200")),
+      openedStatuses.join(", "),
+      { role: "operator", fileLine: "src/app/api/operador/identidade/[id]/[artifact]/route.ts" },
+    );
+
+    const approveId = await sb.rpc(OP, "review_contract_identity", {
+      p_id: capId,
+      p_decision: "approved",
+      p_reason: "Documento e rosto conferidos no teste QA",
+    });
+    rep.check(
+      "operador aprova identidade após revisar artefatos ('approved')",
+      approveId.ok && approveId.data === "approved",
+      `HTTP ${approveId.status} data=${JSON.stringify(approveId.data)}`,
+      { role: "operator", fileLine: "supabase/migrations/202611260352_contract_identity_review.sql:205" },
+    );
+
+    // Cookie de challenge no modo next dev (NODE_ENV != production -> sem prefixo __Host-)
+    const cookieName = `cmp-identity-${sha256(linkB2).slice(0, 24)}`;
+    const idCookieHeader = `${cookieName}=${challenge}; __Host-${cookieName}=${challenge}`;
+
+    const wrongNameAccept = await fetch(`${cfg.storeBase}/api/contratos/aceite`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: clientOrigin, cookie: idCookieHeader },
+      body: JSON.stringify({ token: linkB2, full_name: "Outro Nome Errado", sha256: contractB.body_sha256, accepted: true }),
+    });
+    const wrongNameBody = await wrongNameAccept.json().catch(() => null);
+    rep.check(
+      "POST /api/contratos/aceite recusa nome divergente ('name_mismatch')",
+      wrongNameBody?.result === "name_mismatch",
+      `HTTP ${wrongNameAccept.status} ${JSON.stringify(wrongNameBody)}`,
+      { role: "customer", fileLine: "src/app/api/contratos/aceite/route.ts:66" },
+    );
+
+    const acceptOk = await fetch(`${cfg.storeBase}/api/contratos/aceite`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: clientOrigin, cookie: idCookieHeader },
+      body: JSON.stringify({ token: linkB2, full_name: "Diego Identidade Fluxo QA", sha256: contractB.body_sha256, accepted: true }),
+    });
+    const acceptOkBody = await acceptOk.json().catch(() => null);
+    rep.check(
+      "POST /api/contratos/aceite conclui aceite com identidade aprovada (result='accepted')",
+      acceptOk.status === 200 && acceptOkBody?.result === "accepted",
+      `HTTP ${acceptOk.status} ${JSON.stringify(acceptOkBody)}`,
+      { role: "customer", fileLine: "src/app/api/contratos/aceite/route.ts:67" },
+    );
+
+    const contractBAfter = (await sb.service("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleBId}&select=status,accepted_at,accepted_name,accepted_pdf_sha256,accepted_pdf_path,accepted_channel,identity_verification_id`)).data?.[0];
+    rep.check(
+      "evidência persistida com identidade: status='accepted', PDF SHA-256 + path, canal='portal_link', identity_verification_id gravado",
+      contractBAfter?.status === "accepted"
+        && Boolean(contractBAfter.accepted_at)
+        && /^[0-9a-f]{64}$/.test(contractBAfter.accepted_pdf_sha256 ?? "")
+        && Boolean(contractBAfter.accepted_pdf_path)
+        && contractBAfter.accepted_channel === "portal_link"
+        && contractBAfter.identity_verification_id === capId,
+      JSON.stringify(contractBAfter),
+      { role: "customer", category: "WRONG DATA", fileLine: "supabase/migrations/202611260351_contract_identity_context.sql:34" },
+    );
+
+    const portalAfterAccept = await sb.getPage(cfg.storeBase, `/c/${linkB2}`);
+    rep.check(
+      "portal /c/[token] após aceite mostra 'Contrato assinado' e seção 'Parcelas'",
+      portalAfterAccept.status === 200 && portalAfterAccept.text.includes("Contrato assinado") && portalAfterAccept.text.includes("Parcelas"),
+      `HTTP ${portalAfterAccept.status}`,
+      { role: "customer", fileLine: "src/app/c/[token]/page.tsx:169" },
     );
   } else {
     const idIp = `198.51.100.${200 + Math.floor(Math.random() * 40)}`;
@@ -547,10 +701,108 @@ try {
 
   // ---------------------------------------------------------------------------
   // 2E. Aceite de contrato no App do Cliente (/api/cliente/aceite + /api/cliente/aceite/identidade)
-  //     + fronteira de entrada (Asaas) + checagem do caso de borda state='expired'
+  //     Testa com identity_required=false (padrão real do sandbox!) o que acontece no UI do App
+  //     (AppContractAccept consulta GET /api/cliente/aceite/identidade antes de liberar o botão Aceitar!)
+  //     e depois testa o POST /api/cliente/aceite + fronteira Asaas da entrada.
   // ---------------------------------------------------------------------------
-  rep.group("2E. Aceite no App do Cliente (identidade facial + entrada Pix Asaas + borda expired)");
+  rep.group("2E. Aceite no App do Cliente (identity_required=false + fronteira Asaas da entrada)");
+  // Restaura contract_identity_required=false e cria Venda C (com entrada R$ 250,00, sem identidade obrigatória)
+  await sb.service("PATCH", "/rest/v1/platform_settings?singleton=eq.true", { contract_identity_required: false });
+  const appC = await sb.createAndSubmitApplication(ST, storeId, {
+    fullName: "Elisa AppCliente QA",
+    saleAmountCents: 100000,
+    entryCents: 25000,
+    installmentCount: 4,
+    firstDueOn: dayInBrazil(30),
+    description: "Fogao App Cliente QA",
+  });
+  loginCpfsToClean.push(appC.cpf);
+  await sb.rpc(OP, "start_application_review", { p_application_id: appC.applicationId });
+  await sb.rpc(OP, "review_application", {
+    p_application_id: appC.applicationId,
+    p_action: "approved",
+    p_reason: "Aprovacao QA venda C sem identidade obrigatoria",
+    p_approved_sale_amount_cents: 100000,
+    p_approved_entry_cents: 25000,
+    p_approved_installment_count: 4,
+    p_approved_addon_rate_bps: 500,
+    p_valid_until: dayInBrazil(7),
+    p_requested_documents: [],
+  });
+  const saleCId = (await sb.rpc(ST, "complete_sale", { p_application_id: appC.applicationId, p_first_due_on: dayInBrazil(30) }, storeHeaders)).data;
+  const contractC = (await sb.service("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleCId}&select=status,body_sha256,identity_required`)).data?.[0];
+
+  const codeC = "135790";
+  await sb.srpc("start_customer_login", { p_cpf: appC.cpf, p_code_hash: customerLoginCodeHash(cfg.cronSecret, appC.cpf, codeC) });
+  const enterC = await fetch(`${cfg.storeBase}/api/cliente/entrar`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: clientOrigin, "cf-connecting-ip": "198.51.100.188" },
+    body: JSON.stringify({ cpf: appC.cpf, code: codeC }),
+  });
+  const cookieC = `__Host-cmp_cliente=${sb.extractCookies(enterC)["__Host-cmp_cliente"]}`;
+
+  // Checagem crítica: AppContractAccept chama GET /api/cliente/aceite/identidade para TODO contrato pendente!
+  // Se o contrato tem identity_required=false, o endpoint DEVE retornar 200 { state: "not_required" } mesmo com CONTRACT_IDENTITY_CAPTURE_ENABLED=0,
+  // caso contrário o botão "Aceitar contrato" no app do cliente fica permanentemente desabilitado!
+  const faceCheckC = await fetch(`${cfg.storeBase}/api/cliente/aceite/identidade?sale_id=${saleCId}`, {
+    headers: { cookie: cookieC },
+  });
+  const faceCheckCBody = await faceCheckC.json().catch(() => null);
+  rep.check(
+    "GET /api/cliente/aceite/identidade retorna 200 state='not_required' para contrato com identity_required=false (libera botão Aceitar no app)",
+    contractC?.identity_required === false && faceCheckC.status === 200 && faceCheckCBody?.state === "not_required",
+    `contract.identity_required=${contractC?.identity_required} HTTP ${faceCheckC.status} body=${JSON.stringify(faceCheckCBody)}`,
+    {
+      role: "customer",
+      category: "BROKEN",
+      expected: "HTTP 200 { state: 'not_required' } para liberar o botão Aceitar contrato no app",
+      fileLine: "src/app/api/cliente/aceite/identidade/route.ts:24",
+    },
+  );
+
+  // Testa POST /api/cliente/aceite diretamente (backend do aceite pelo app)
+  const appAcceptC = await fetch(`${cfg.storeBase}/api/cliente/aceite`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: clientOrigin, cookie: cookieC },
+    body: JSON.stringify({ sale_id: saleCId, full_name: "Elisa AppCliente QA", sha256: contractC.body_sha256, accepted: true }),
+  });
+  const appAcceptCBody = await appAcceptC.json().catch(() => null);
+  const contractCAfter = (await sb.service("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleCId}&select=status,accepted_channel,accepted_pdf_sha256`)).data?.[0];
+  rep.check(
+    "POST /api/cliente/aceite conclui aceite pelo app (result='accepted', accepted_channel='customer_session', PDF SHA-256 gravado)",
+    appAcceptC.status === 200 && appAcceptCBody?.result === "accepted" && contractCAfter?.status === "accepted" && contractCAfter?.accepted_channel === "customer_session" && /^[0-9a-f]{64}$/.test(contractCAfter?.accepted_pdf_sha256 ?? ""),
+    `HTTP ${appAcceptC.status} body=${JSON.stringify(appAcceptCBody)} db=${JSON.stringify(contractCAfter)}`,
+    { role: "customer", fileLine: "src/app/api/cliente/aceite/route.ts:67" },
+  );
+
+  if (!cfg.asaasConfigured) {
+    if (appAcceptCBody?.entry_charge === "not_configured") {
+      rep.blocked(
+        "emissão automática do Pix da entrada após aceite no app para em 'not_configured' (Asaas desligado no sandbox — nunca simula Pix)",
+        `entry_charge=${appAcceptCBody.entry_charge}`,
+        { role: "customer", fileLine: "src/lib/bank/entry-charge.ts:52" },
+      );
+    } else {
+      rep.check(
+        "com Asaas desligado, entry_charge deve ser 'not_configured' (nunca simulado)",
+        false,
+        `entry_charge=${JSON.stringify(appAcceptCBody?.entry_charge)}`,
+        { role: "customer", category: "BROKEN", fileLine: "src/lib/bank/entry-charge.ts:52" },
+      );
+    }
+  }
+
+  // Também checa o bug de borda em customer_contract_face_capture_info quando captura expirou (>72h)
   const contractA = (await sb.service("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleAId}&select=status,body_sha256,identity_required`)).data?.[0];
+  if (contractA?.identity_required) {
+    const faceInfoDirect = await sb.srpc("customer_contract_face_capture_info", { p_token: customerSessionToken, p_sale_id: saleAId });
+    rep.check(
+      "RPC customer_contract_face_capture_info retorna state='collect' + document_path para Venda A com identity_required=true",
+      faceInfoDirect.ok && faceInfoDirect.data?.state === "collect" && Boolean(faceInfoDirect.data?.document_path),
+      `HTTP ${faceInfoDirect.status} data=${JSON.stringify(faceInfoDirect.data)}`,
+      { role: "customer", fileLine: "supabase/migrations/202612220553_contract_identity_status_visibility.sql:41" },
+    );
+  }
 
   if (cfg.contractIdentityCaptureEnabled && contractA?.identity_required) {
     const faceStateRes = await fetch(`${cfg.storeBase}/api/cliente/aceite/identidade?sale_id=${saleAId}`, {

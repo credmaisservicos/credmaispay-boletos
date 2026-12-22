@@ -1,19 +1,11 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { endUserSessions } from "@/app/actions/compliance";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { AdminConfirmFormButton } from "@/components/operator/admin-settings-history-controls";
 import { requireOperator } from "@/lib/operator/context";
-import { selectByIds } from "@/lib/queries/batch";
-import { percentText } from "@/lib/billing/late-charges";
-import { formatCents, formatDateTime } from "@/lib/ui/labels";
-import { describeSettingsChange } from "@/lib/operator/setting-labels";
+import { formatDateTime } from "@/lib/ui/labels";
 import { OPERATOR_ROLE_LABELS, operatorCan, type OperatorRole } from "@/lib/operator/permissions";
 import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
-
-const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
-const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
-const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => <article className={`metric${tone ? ` ${tone}` : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 
 const SECURITY_TYPES: Record<string, string> = { "settings.changed": "Configuração alterada", "sessions.ended": "Sessões encerradas", "password.reset_requested": "Link de nova senha enviado", "lgpd.anonymized": "Dados anonimizados (LGPD)" };
 const AUDIT_TYPES: Record<string, string> = { "installment.paid_manual": "Baixa manual", "installment.cancelled": "Parcela cancelada", "installment.written_off": "Baixa como perda", "store.fees_changed": "Condições da loja alteradas" };
@@ -21,22 +13,6 @@ const TYPES = { ...SECURITY_TYPES, ...AUDIT_TYPES };
 const LIMIT = 200;
 type TeamMember = { user_id: string; email: string; operator_role: OperatorRole; active: boolean; last_sign_in_at: string | null; mfa_enabled: boolean };
 type Row = { id: string; created_at: string; actor_id: string | null; event_type: string; store_id: string | null; application_id?: string | null; target_user_id?: string | null; details: Record<string, unknown> | null };
-const bps = (input: unknown) => input === null || input === undefined ? "padrão" : percentText(Number(input));
-const cents = (input: unknown) => input === null || input === undefined ? "padrão" : formatCents(Number(input));
-
-function describe(row: Row, who: (id: string | null | undefined) => string) {
-  const details = row.details ?? {};
-  const part = (label: string, key: string, format: (input: unknown) => string = String) => details[key] === undefined || details[key] === null || details[key] === "" ? [] : [`${label} ${format(details[key])}`];
-  switch (row.event_type) {
-    case "settings.changed": return describeSettingsChange(details);
-    case "sessions.ended": return `De ${who(row.target_user_id)} · ${Number(details.sessions ?? 0)} sessão(ões)`;
-    case "password.reset_requested": return `Para ${who(row.target_user_id)}`;
-    case "lgpd.anonymized": return `${Number(details.records ?? 0)} cadastro(s) anonimizados`;
-    case "store.fees_changed": return `Comissão ${bps(details.commission_from)} → ${bps(details.commission_to)} · mensalidade ${cents(details.monthly_fee_from)} → ${cents(details.monthly_fee_to)}`;
-    default: return [...part("Parcela", "installment_number"), ...part("Valor", "amount_cents", (input) => formatCents(Number(input))), ...part("Recebido", "received_cents", (input) => formatCents(Number(input))), ...part("Pago em", "paid_on"), ...part("Motivo", "reason"), ...part("Observação", "note")].join(" · ");
-  }
-}
-
 export default async function OperatorSecurityPage({ searchParams }: { searchParams: Promise<{ tipo?: string; sessoes?: string; erro?: string }> }) {
   const { client, user, membership: membershipValue } = await requireOperator();
   const membership = { ...membershipValue, operator_role: membershipValue.operator_role ?? "viewer" as OperatorRole };
@@ -44,15 +20,13 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   const type = params.tipo && TYPES[params.tipo] ? params.tipo : "";
   const wantsSecurity = !type || Boolean(SECURITY_TYPES[type]);
   const wantsAudit = !type || Boolean(AUDIT_TYPES[type]);
-  const [security, audit, { data: team, error: teamError }, { data: platform, error: platformError }] = await Promise.all([
+  const [security, audit, { data: team, error: teamError }, { data: platform }] = await Promise.all([
     wantsSecurity ? client.from("security_events").select("id, created_at, actor_id, event_type, store_id, target_user_id, details").in("event_type", type ? [type] : Object.keys(SECURITY_TYPES)).order("created_at", { ascending: false }).limit(LIMIT) : Promise.resolve({ data: [], error: null }),
     wantsAudit ? client.from("audit_events").select("id, created_at, actor_id, event_type, store_id, application_id, details").in("event_type", type ? [type] : Object.keys(AUDIT_TYPES)).order("created_at", { ascending: false }).limit(LIMIT) : Promise.resolve({ data: [], error: null }),
     client.rpc("operator_team"),
     client.from("platform_settings").select("require_operator_mfa").eq("singleton", true).maybeSingle(),
   ]);
   const rows = [...((security.data ?? []) as Row[]), ...((audit.data ?? []) as Row[])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, LIMIT);
-  const { data: stores } = await selectByIds<{ id: string; name: string }>(client, "stores", "id, name", rows.flatMap((row) => row.store_id ? [row.store_id] : []));
-  const storeName = new Map(stores.map((store) => [store.id, store.name]));
   const emailById = new Map(((team ?? []) as { user_id: string; email: string }[]).map((member) => [member.user_id, member.email]));
   const who = (id: string | null | undefined) => !id ? "Sistema / banco" : emailById.get(id) ?? `Usuário …${id.slice(-6)}`;
   const hrefFor = (key: string) => key ? `/operador/seguranca?tipo=${encodeURIComponent(key)}` : "/operador/seguranca";
@@ -69,11 +43,6 @@ export default async function OperatorSecurityPage({ searchParams }: { searchPar
   // eslint-disable-next-line react-hooks/purity -- one read per request: the page is dynamic
   const dayAgo = Date.now() - 86_400_000;
   const last24h = rows.filter((row) => Date.parse(row.created_at) >= dayAgo).length;
-  const alerts = [
-    ...(withoutMfa.length ? [{ key: "mfa", text: `${withoutMfa.length} pessoa(s) ativa(s) sem verificação em duas etapas: ${withoutMfa.map((member) => member.email).join(", ")}.`, hint: mfaRequired ? "A plataforma exige 2FA; ativem para continuar acessando." : "Ativem em Minha conta." }] : []),
-    ...(neverSignedIn.length ? [{ key: "invite", text: `${neverSignedIn.length} convite(s) ainda não usado(s): ${neverSignedIn.map((member) => member.email).join(", ")}.`, hint: "Revise em Equipe se esses acessos ainda são necessários." }] : []),
-    ...(platform && !mfaRequired ? [{ key: "required", text: "A verificação em duas etapas não é obrigatória para operadores.", hint: "A exigência pode ser alterada em Configurações." }] : []),
-  ];
   const eventTypes = Object.entries(TYPES);
   const selectedType = type || "todos";
 

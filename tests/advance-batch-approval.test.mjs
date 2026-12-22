@@ -83,7 +83,7 @@ test("the queue reviews only its current page and displays the exact masked deta
       "@/lib/operator/context": { requireOperator: async () => ({ user: { id: "qa-operator" }, membership: { operator_role: "finance" }, client: { rpc: async (name, args) => {
         if (name === "review_store_advance_batch") { reviews.push(args); return { data: [review], error: null }; }
         return { data: [], error: null };
-      } } }) },
+      }, from: () => ({ select: () => ({ eq: () => ({ gte: () => ({ lt: async () => ({ data: [], error: null }) }) }) }) }) } }) },
       "@/lib/operator/permissions": { operatorCan: () => true },
       "@/lib/preview/client": { isPreviewMode: async () => mode === "preview" },
       "@/lib/bank/asaas-api": { getBankConfig: () => ({ environment: mode === "sandbox" ? "sandbox" : "production" }) },
@@ -95,7 +95,7 @@ test("the queue reviews only its current page and displays the exact masked deta
         loadAdvanceQueue: async () => ({ rows: [advance], count: 7, page: 2, amount_cents, oldest_at: null, error: null }),
         loadAdvanceDestinations: async () => new Map(),
       },
-      "@/lib/ui/labels": { PAYOUT_STATUS: {}, formatCents: String, formatDateTime: String },
+      "@/lib/ui/labels": { PAYOUT_STATUS: {}, formatCents: String, formatDateTime: String, todayInBrazil: () => "2026-12-22" },
       "@/app/actions/advance-batch": { approveStoreAdvanceBatch: "approve-batch" },
     });
     const tree = nodes(await Page({ searchParams: Promise.resolve({ aprovar: "2" }) }));

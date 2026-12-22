@@ -28,7 +28,7 @@ const request = async (url, options = {}) => {
   const response = await fetch(url, { redirect: "manual", ...options });
   return { response, body: await parsedBody(response) };
 };
-const app = (path, options) => request(`${APP}${path}`, options);
+const app = (path, options = {}) => request(`${APP}${path}`, { ...options, headers: { Origin: APP, ...options.headers } });
 const supabase = (method, path, { token = ANON, body, headers = {}, key = ANON } = {}) => request(`${SUPABASE}${path}`, {
   method,
   headers: { apikey: key, Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
@@ -75,11 +75,11 @@ async function loginAccount(kind) {
   const login = await supabase("POST", "/auth/v1/token?grant_type=password", { body: { email: account.email, password: account.password } });
   if (!login.response.ok || !login.body?.access_token) throw new Error(`login ${kind} failed: HTTP ${login.response.status}`);
   let session = login.body;
-  const factors = await supabase("GET", "/auth/v1/factors", { token: session.access_token });
-  const factor = (Array.isArray(factors.body) ? factors.body : factors.body?.all ?? factors.body?.factors ?? []).find((item) => item.status === "verified");
+  const user = await supabase("GET", "/auth/v1/user", { token: session.access_token });
+  const factor = (user.body?.factors ?? []).find((item) => item.status === "verified");
   if (!factor?.id) throw new Error(`precondition: ${kind} account has no verified MFA factor`);
   const challengedAt = Date.now();
-  const challenge = await supabase("POST", `/auth/v1/factors/${factor.id}/challenge`, { token: session.access_token, body: factor.factor_type === "phone" ? { channel: "sms" } : {} });
+  const challenge = await supabase("POST", `/auth/v1/factors/${factor.id}/challenge`, { token: session.access_token, body: factor.factor_type === "phone" ? { factorId: factor.id, channel: "sms" } : { factorId: factor.id } });
   if (!challenge.response.ok || !challenge.body?.id) throw new Error(`MFA challenge ${kind} failed: HTTP ${challenge.response.status}`);
   const code = await smsCode(challengedAt);
   const verified = await supabase("POST", `/auth/v1/factors/${factor.id}/verify`, {
@@ -141,8 +141,8 @@ try {
   check("mesma chave com outro produto retorna 409", productConflict.response.status === 409 && productConflict.body?.code === "idempotency_conflict", `HTTP ${productConflict.response.status}`);
   const productLookup = await partner(`/produtos?sku=${encodeURIComponent(productPayload.sku)}`);
   check("produto retorna preço em centavos", productLookup.response.status === 200 && productLookup.body?.price_cents === 12345, `HTTP ${productLookup.response.status}`);
-  const products = await partner("/produtos?desde=2020-01-01T00:00:00-03:00&limite=100");
-  check("lista de produtos tem formato paginado", products.response.status === 200 && Array.isArray(products.body?.data) && Object.hasOwn(products.body, "next_cursor"), `HTTP ${products.response.status}`);
+  const products = await partner("/catalogo?desde=2020-01-01T00:00:00-03:00&limite=100");
+  check("lista de produtos tem formato paginado", products.response.status === 200 && Array.isArray(products.body?.data) && Object.hasOwn(products.body, "next_cursor"), `HTTP ${products.response.status} ${JSON.stringify(products.body)}`);
 
   const customerPayload = { full_name: `Cliente API ${tag}`, cpf: testCpf, phone: "15555550100", email: `${tag}@example.com` };
   const noBasis = await partner("/clientes", { method: "POST", headers: { "content-type": "application/json", "idempotency-key": `customer-no-basis-${tag}` }, body: JSON.stringify(customerPayload) });
@@ -155,7 +155,7 @@ try {
   const customer2 = await partner("/clientes", { method: "POST", headers: { "content-type": "application/json", "idempotency-key": customerKey, "x-legal-basis-confirmed": "true" }, body: JSON.stringify(customerPayload) });
   check("cliente repetido é idempotente", customer2.response.status === 200 && customer2.response.headers.get("idempotency-replayed") === "true", `HTTP ${customer2.response.status}`);
   const customerLookup = await partner(`/clientes/${testCpf}`);
-  check("consulta de cliente retorna CPF e formato", customerLookup.response.status === 200 && customerLookup.body?.cpf === testCpf && typeof customerLookup.body?.updated_at === "string", `HTTP ${customerLookup.response.status}`);
+  check("consulta de cliente retorna formato sem CPF", customerLookup.response.status === 200 && typeof customerLookup.body?.id === "string" && typeof customerLookup.body?.full_name === "string" && typeof customerLookup.body?.phone === "string" && typeof customerLookup.body?.updated_at === "string" && !Object.hasOwn(customerLookup.body, "cpf"), `HTTP ${customerLookup.response.status} ${JSON.stringify(customerLookup.body)}`);
   const customers = await partner("/clientes?desde=2020-01-01T00:00:00-03:00&limite=100");
   check("lista de clientes é paginada", customers.response.status === 200 && Array.isArray(customers.body?.data) && Object.hasOwn(customers.body, "next_cursor"), `HTTP ${customers.response.status}`);
   const limitedScope = await partner("/parcelas?desde=2020-01-01T00:00:00-03:00");
@@ -166,8 +166,8 @@ try {
   if (isolationStoreId) {
     const otherProduct = await service("POST", "/rest/v1/store_products", { store_id: isolationStoreId, created_by: storeUserId, name: `Produto isolamento ${tag}`, price_cents: 23456, entry_cents: 0, installment_count: 1, payment_frequency: "monthly", active: true });
     isolationProductId = otherProduct.body?.[0]?.id;
-    const isolation = await partner("/produtos?desde=2020-01-01T00:00:00-03:00&limite=100");
-    check("API não vaza produto de outra loja", isolation.response.status === 200 && !isolation.body.data.some((row) => row.sku === `isolamento-${tag}` || row.name === `Produto isolamento ${tag}`), `HTTP ${isolation.response.status}`);
+    const isolation = await partner("/catalogo?desde=2020-01-01T00:00:00-03:00&limite=100");
+    check("API não vaza produto de outra loja", isolation.response.status === 200 && !isolation.body.data.some((row) => row.sku === `isolamento-${tag}` || row.name === `Produto isolamento ${tag}`), `HTTP ${isolation.response.status} ${JSON.stringify(isolation.body)}`);
   } else {
     check("precondition loja independente para prova de isolamento", false, "nenhuma segunda loja disponível no sandbox");
   }

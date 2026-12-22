@@ -16,7 +16,7 @@ export function OperatorInboxLive() {
         return;
       }
       if (event.key !== "j" && event.key !== "k") return;
-      const rows = [...document.querySelectorAll<HTMLAnchorElement>("a.a2-inbox-row")];
+      const rows = [...document.querySelectorAll<HTMLAnchorElement>("a.a2-inbox-row, .task-row a.btn")];
       if (!rows.length) return;
       event.preventDefault();
       const index = rows.indexOf(document.activeElement as HTMLAnchorElement);

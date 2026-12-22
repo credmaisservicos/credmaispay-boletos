@@ -56,9 +56,12 @@ export function AdminReplyDraftGuard() {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element | null)?.closest?.("a[href]");
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.origin !== window.location.origin) return;
-      const next = new URL(link.href).searchParams.get("pedido");
+      const nextParams = new URL(link.href).searchParams;
+      const next = nextParams.get("abrir") ?? nextParams.get("pedido");
       const draft = document.querySelector<HTMLTextAreaElement>("textarea[name=response]");
-      if (!draft?.value.trim() || next === new URLSearchParams(window.location.search).get("pedido")) return;
+      const currentParams = new URLSearchParams(window.location.search);
+      const current = currentParams.get("abrir") ?? currentParams.get("pedido");
+      if (!draft?.value.trim() || next === current) return;
       if (!window.confirm("A resposta escrita para este cliente será descartada. Continuar?")) { event.preventDefault(); event.stopPropagation(); }
     };
     document.addEventListener("click", onClick, true);

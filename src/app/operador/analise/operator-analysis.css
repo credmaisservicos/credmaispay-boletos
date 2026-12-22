@@ -100,7 +100,8 @@
 .credit-analysis-page .a2-analysis-shortcuts { display: flex; gap: 5px; }
 .credit-analysis-page .a2-analysis-shortcuts .a2-button { gap: 5px; }
 .credit-analysis-lower-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: stretch; gap: 14px; }
-.credit-analysis-data { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; margin: 0; }
+.seq-col.facts .credit-analysis-lower-grid { grid-template-columns: minmax(0, 1fr); }
+.credit-analysis-data { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 0; }
 .credit-analysis-data > div { min-width: 0; }
 .credit-analysis-data dt { color: var(--admin-muted); font-size: 12.5px; }
 .credit-analysis-data dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; line-height: 1.45; }
