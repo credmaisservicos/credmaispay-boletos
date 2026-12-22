@@ -170,3 +170,9 @@
   .credit-analysis-tools-grid > section:first-child { border-top: 0; }
 }
 .credit-analysis-note { align-content: start; }
+
+/* The capacity panel sits in a narrow column: two metrics per row, values on one line where they fit. */
+.erp-shell #conteudo .a2-capacity-metrics .a2-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.erp-shell #conteudo .a2-capacity-metrics .a2-metric { min-width: 0; padding: 10px 12px; }
+.erp-shell #conteudo .a2-capacity-metrics .a2-metric > div > span { font-size: 11px; line-height: 1.3; text-transform: none; letter-spacing: 0; white-space: normal; }
+.erp-shell #conteudo .a2-capacity-metrics .a2-metric > strong { font-size: 16px; line-height: 1.25; word-break: normal; overflow-wrap: normal; hyphens: none; }

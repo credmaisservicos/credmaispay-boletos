@@ -37,12 +37,12 @@ export async function OperatorCapacityPanel({ client, applicationId, canCredit, 
   return <AdminPanel title="Capacidade de pagamento" description="Estimativa baseada nos extratos e compromissos. É apoio à decisão humana; não aprova, recusa ou bloqueia.">
     {message && <AdminAlert tone={message[1] ? "danger" : "success"}>{message[0]}</AdminAlert>}
     <div className="a2-capacity-state"><AdminBadge tone={tone}>{statusLabel}</AdminBadge><span>Política {CAPACITY_POLICY.version}</span></div>
-    <AdminMetrics>
+    <div className="a2-capacity-metrics"><AdminMetrics>
       <AdminMetric label={`Renda mensal${result.incomeSource ? ` (${result.incomeSource})` : ""}`} value={result.incomeCents === null ? "Não comprovada" : formatCents(result.incomeCents)} />
       <AdminMetric label="Despesas e compromissos" value={formatCents(result.expensesCents)} />
       <AdminMetric label="Sobra mensal" value={result.surplusCents === null ? "—" : formatCents(result.surplusCents)} />
       <AdminMetric label={result.status === "ready" ? "Parcela máxima sugerida" : "Estimativa provisória da parcela"} value={result.capCents === null ? "Sem teto definido" : formatCents(result.capCents)} />
-    </AdminMetrics>
+    </AdminMetrics></div>
     {result.declaredIncomeCents !== null && <p className="a2-muted-copy">Renda declarada: {formatCents(result.declaredIncomeCents)} · renda fixa lida: {formatCents(result.fixedIncomeCents)} · variável (menor mês): {formatCents(result.variableIncomeCents)}.</p>}
     {result.pendingReasons.length > 0 && <ul className="a2-capacity-reasons">{result.pendingReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
     {result.schedule && loaded.input.proposal && <section className="a2-capacity-proposal"><h3>Proposta no calendário de vencimentos</h3><p>{loaded.input.proposal.count}× de {formatCents(loaded.input.proposal.installmentCents)} ({loaded.input.proposal.frequency === "monthly" ? "mensal" : loaded.input.proposal.frequency === "weekly" ? "semanal" : "quinzenal"}) · equivale a {formatCents(result.schedule.monthlyEquivalentCents)}/mês · mês mais carregado ({formatMonth(`${result.schedule.maxMonth}-01`)}): {formatCents(result.schedule.maxMonthCents)}.</p><AdminAlert tone={result.schedule.withinCap === false ? "warning" : "info"}>{scheduleMessage}</AdminAlert></section>}
