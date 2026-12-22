@@ -231,6 +231,7 @@ export default async function StoreApplicationDetailPage({ params, searchParams 
     {erro === "entrada-uncertain" && <div className="form-error mb-4" role="alert">O Asaas pode ter recebido o pedido, mas não confirmou o resultado. Não tente gerar outra cobrança; peça à CredCompras para conferir a autorização antes de continuar.</div>}
     {erro === "cancelamento" && <div className="form-error mb-4" role="alert">Não foi possível cancelar. Informe o motivo, confirme e verifique se a solicitação ainda pode ser cancelada.</div>}
     {erro === "entrega" && <div className="form-error mb-4" role="alert">Não foi possível salvar os dados da entrega. Confira os campos e tente de novo.</div>}
+    {erro === "entrega-aceite" && <div className="form-error mb-4" role="alert">O cliente ainda não aceitou o contrato. Você pode agendar a entrega, mas só registre a data de entrega depois do aceite.</div>}
     {erro === "transferir" && <div className="form-error mb-4" role="alert">Não foi possível transferir a solicitação. Escolha um vendedor ativo da loja e tente de novo.</div>}
     {query.entrega && <div className="info-banner" role="status">Dados da entrega salvos.</div>}
     {query.transferida && <div className="info-banner" role="status">Solicitação transferida. O vendedor foi avisado.</div>}
