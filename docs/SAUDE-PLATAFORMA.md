@@ -383,7 +383,7 @@ Evidência:
 
 Pendências e decisões de produto:
 
-- A entrega do produto pode ser registrada antes do aceite do contrato. Bloquear afeta vendas antigas e depende de decisão.
 - Alertas não confirmados em `unzipper` (via exceljs) e `semver` (via next): atualizar exige imagem completa. Fica para manutenção separada.
 - Asaas, WhatsApp, e-mail e bureau não são exercitados no sandbox. Os testes param na fronteira dessas integrações.
-- Endurecimento de SSH, fail2ban e reinício do servidor de produção seguem aguardando decisão.
+- Servidor de produção: SSH só por chave, fail2ban ativo e kernel atualizado em 22/12/2026 (ver release-327552594d7a).
+- Entrega do produto só depois do aceite do contrato: regra ativa desde o release 327552594d7a.
