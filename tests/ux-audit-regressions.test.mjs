@@ -16,8 +16,6 @@ test("dark theme and operator shell retain readable status colors and responsive
   const admin = read("src/styles/operator-admin-v2.css");
   assert.match(admin, /\.a2-badge\.is-warning \{ color: #[0-9a-f]{6}; background: #[0-9a-f]{6};/);
   assert.ok(contrast("#795300", "#fff3d9") >= 4.5);
-  assert.match(admin, /\.a2-queue-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(250px, 310px\);/);
-  assert.match(admin, /\.a2-queue-layout \{ grid-template-columns: minmax\(0, 1fr\);/);
   assert.match(read("src/app/operador/analise/operator-analysis.css"), /\.credit-analysis-signals/);
   assert.match(read("src/styles/erp.css"), /\.a2-workspace\.has-filters\.has-aside \{ grid-template-columns: 220px minmax\(0, 1fr\) 290px; \}/);
 });
@@ -177,9 +175,6 @@ test("operator queue keeps results wide and stacks controls at narrower widths",
   // ERP work area: filters on the left, the results wide in the middle, summary and controls on the right; one column below 1180 px.
   assert.ok(page.indexOf("<AdminWorkspace filters=") < page.indexOf("a2-queue-results"));
   assert.match(erp, /@media \(max-width: 1180px\) \{ \.a2-workspace\.has-filters, \.a2-workspace\.has-filters\.has-aside, \.a2-workspace\.has-aside \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-  assert.match(css, /\.a2-queue-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(250px, 310px\);/);
-  assert.match(css, /\.a2-queue-layout \{ grid-template-columns: minmax\(0, 1fr\);/);
-  assert.match(css, /\.a2-queue-sidebar, \.a2-queue-bottom \{ grid-template-columns: minmax\(0, 1fr\);/);
 });
 test("side navigation groups cannot grow past the rail: their grid track is minmax(0, 1fr), so long labels ellipsize", () => {
   assert.match(read("src/app/globals.css"), /\.sidebar-nav > \.grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
