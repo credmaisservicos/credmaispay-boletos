@@ -48,7 +48,7 @@ export async function revokeBranchAccess(formData: FormData) {
   const storeId = z.uuid().safeParse(field(formData, "store_id"));
   const userId = z.uuid().safeParse(field(formData, "user_id"));
   if (!storeId.success || !userId.success) redirect("/operador/lojas");
-  const { data } = await context.client.rpc("revoke_branch_access", { p_user_id: userId.data, p_store_id: storeId.data });
+  const { data, error } = await context.client.rpc("revoke_branch_access", { p_user_id: userId.data, p_store_id: storeId.data });
   revalidatePath(`/operador/lojas/${storeId.data}`);
-  redirect(`/operador/lojas/${storeId.data}?filial=${data === "ok" ? "removida" : "ativa"}#filiais`);
+  redirect(`/operador/lojas/${storeId.data}?filial=${error ? "erro" : data === "ok" ? "removida" : "ativa"}#filiais`);
 }

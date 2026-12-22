@@ -4,6 +4,8 @@ import { bearerMatches } from "@/lib/security/secret";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { evolutionCollectionInboundConfig, parseEvolutionCollectionReply } from "@/lib/whatsapp/collection-inbound";
 
+const logPersistenceFailure = (code: string) => console.error(JSON.stringify({ level: 50, msg: "Evolution collection reply persistence failed", code }));
+
 export async function POST(request: Request) {
   const headers = { "Cache-Control": "no-store" };
   const config = evolutionCollectionInboundConfig();
@@ -23,8 +25,14 @@ export async function POST(request: Request) {
     if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503, headers });
     try {
       const { error } = await admin.rpc("process_evolution_collection_reply", reply);
-      if (error) return NextResponse.json({ error: "unavailable" }, { status: 503, headers });
-    } catch { return NextResponse.json({ error: "unavailable" }, { status: 503, headers }); }
+      if (error) {
+        logPersistenceFailure(error.code ?? "unknown");
+        return NextResponse.json({ error: "unavailable" }, { status: 503, headers });
+      }
+    } catch (error) {
+      logPersistenceFailure(error instanceof Error ? error.name : "unknown");
+      return NextResponse.json({ error: "unavailable" }, { status: 503, headers });
+    }
   }
   return NextResponse.json({ ok: true }, { headers });
 }

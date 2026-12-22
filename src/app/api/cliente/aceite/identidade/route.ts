@@ -15,7 +15,7 @@ const MAX_BYTES = 3 * CAPTURE_LIMITS.maxFrameBytes + 64 * 1024;
 
 async function context(admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>, token: string, saleId: string) {
   const { data, error } = await admin.rpc("customer_contract_face_capture_info", { p_token: token, p_sale_id: saleId });
-  return error ? null : data as { state: string; document_path?: string; document_mime?: string; document_id?: string; application_id?: string; store_id?: string } | null;
+  return error ? null : data as { state: string; previous?: string | null; document_path?: string; document_mime?: string; document_id?: string; application_id?: string; store_id?: string } | null;
 }
 
 export async function GET(request: Request) {
@@ -30,7 +30,8 @@ export async function GET(request: Request) {
   if (!info) return reply(503, "unavailable");
   if (info.state === "invalid_session") return reply(401, "invalid_session");
   if (info.state === "closed") return reply(409, "closed");
-  return NextResponse.json({ state: info.state }, { headers: noStore });
+  // A new capture after an expired review is still "collect" for the server; the screen says why it is asked again.
+  return NextResponse.json({ state: info.state === "collect" && info.previous === "expired" ? "expired" : info.state }, { headers: noStore });
 }
 
 export async function POST(request: Request) {

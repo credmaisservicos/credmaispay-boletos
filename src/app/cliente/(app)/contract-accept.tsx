@@ -26,6 +26,8 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const deadline = Date.now() + 4 * 60 * 1000;
     const refresh = async () => {
       try {
         const response = await fetch(`/api/cliente/aceite/identidade?sale_id=${encodeURIComponent(saleId)}`, { cache: "no-store" });
@@ -35,12 +37,16 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
           : payload.error === "invalid_session" ? "invalid_session"
           : payload.error === "closed" ? "closed" : "unavailable";
         setIdentityStatus(state);
-        if (state === "pending_review") timer = setTimeout(refresh, 5000);
+        if (state === "pending_review" && Date.now() < deadline) {
+          const delay = Math.min(5_000 * 2 ** Math.min(attempts, 3), 30_000);
+          attempts += 1;
+          timer = setTimeout(refresh, delay);
+        }
       } catch { if (active) setIdentityStatus("unavailable"); }
     };
     void refresh();
     return () => { active = false; if (timer) clearTimeout(timer); };
-  }, [saleId, identityStatus]);
+  }, [saleId]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setMessage("");
@@ -72,8 +78,8 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
   return <form onSubmit={submit} className="acc-form" aria-busy={busy}>
     <div className="acc-form-heading"><h3>Confirme seu aceite</h3></div>
     {identityStatus === "checking" && <p className="acc-note" role="status">Verificando se este contrato precisa de confirmação facial…</p>}
-    {identityStatus === "collect" && <div className="acc-identity"><h4>Confirme sua identidade com a câmera</h4><p>Usaremos o documento que você já enviou na ficha. Não é necessário enviá-lo novamente.</p><CaptureForm token="" sessionContract={{ saleId }} onSessionStatus={setIdentityStatus} /></div>}
-    {identityStatus === "pending_review" && <p className="acc-error" role="status">Recebemos sua facial. A conferência está em análise; o aceite ficará disponível quando ela for concluída.</p>}
+    {(identityStatus === "collect" || identityStatus === "expired") && <div className="acc-identity"><h4>Confirme sua identidade com a câmera</h4><p>{identityStatus === "expired" ? "A conferência anterior expirou. Faça uma nova captura para continuar; não é necessário enviar o documento novamente." : "Usaremos o documento que você já enviou na ficha. Não é necessário enviá-lo novamente."}</p><CaptureForm token="" sessionContract={{ saleId }} onSessionStatus={setIdentityStatus} /></div>}
+    {identityStatus === "pending_review" && <p className="acc-error" role="status">Recebemos sua facial. A conferência está em análise; o aceite ficará disponível quando ela for concluída. Você pode voltar mais tarde sem recarregar esta página.</p>}
     {identityStatus === "no_document" && <p className="acc-error" role="alert">Não encontramos uma imagem de documento na ficha. Fale com a loja para atualizar o cadastro.</p>}
     {identityStatus === "invalid_session" && <p className="acc-error" role="alert">Sua sessão expirou. Entre novamente para continuar.</p>}
     {identityStatus === "closed" && <p className="acc-error" role="status">Este contrato não está mais pendente. Atualize a página para ver a situação.</p>}

@@ -92,9 +92,11 @@ export async function resendStaffInvite(formData: FormData) {
   if (!userId.success) redirect("/loja/equipe?erro=usuario");
   // The session-scoped RPC proves the person belongs to this store; never trust the browser UUID alone.
   const storeId = context.membership!.store_id!;
-  const { data } = await context.client.rpc("store_member_access", { p_store_id: storeId });
+  const { data, error: accessError } = await context.client.rpc("store_member_access", { p_store_id: storeId });
+  if (accessError) redirect("/loja/equipe?erro=indisponivel");
   const member = ((data ?? []) as { user_id: string; email: string; last_sign_in_at: string | null }[]).find((row) => row.user_id === userId.data);
-  const { data: membership } = await context.client.from("user_memberships").select("role, active").eq("user_id", userId.data).eq("store_id", storeId).maybeSingle();
+  const { data: membership, error: membershipError } = await context.client.from("user_memberships").select("role, active").eq("user_id", userId.data).eq("store_id", storeId).maybeSingle();
+  if (membershipError) redirect("/loja/equipe?erro=indisponivel");
   if (!member || member.last_sign_in_at || membership?.role !== "store_staff" || !membership.active) redirect("/loja/equipe?erro=reenvio");
   const admin = createSupabaseAdminClient();
   if (!admin) redirect("/loja/equipe?erro=configuracao");

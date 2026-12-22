@@ -94,6 +94,14 @@ test("query failures stay distinct from empty movement records", async () => {
   assert.equal((await mod.readOperatorMovements(filters("baixas"), "")).status, "unavailable");
 });
 
+test("a failed destination join does not leave a charge row looking available", async () => {
+  const { mod } = fixture({ results: {
+    bank_charge_history: { count: 1, data: [{ charge_id: "pay_qa", target_kind: "installment", target_id: "installment-qa", store_id: "store-qa", amount_cents: 12000, created_at: "2026-10-08T14:00:00Z" }], error: null },
+    installments: { data: null, count: null, error: { code: "timeout" } },
+  } });
+  assert.equal((await mod.readOperatorMovements(filters("cobrancas"), "")).status, "unavailable");
+});
+
 
 test("a transfer reference can include every completed payout in an Asaas batch", async () => {
   const id = "00000000-0000-4000-8001-000000000004";

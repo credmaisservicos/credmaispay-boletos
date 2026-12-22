@@ -34,7 +34,7 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string,
   const money = (reconciliation as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
   const inbox = filaInbox + tickets + requests + messages.length + cancellations + tasks + failedPayouts + advances + lgpd + money + prospects + identities.length + staleContracts;
   return {
-    "/operador/caixa": inbox, "/operador/pendencias": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts + advances,
+    "/operador/caixa": inbox, "/operador/identidade": identities.length, "/operador/pendencias": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts + advances,
     "/operador/suporte": tickets, "/operador/atendimentos": requests, "/operador/cancelamentos": cancellations, "/operador/contratos": contracts,
     "/operador/equipe": review?.due ? 1 : 0,
   };

@@ -34,7 +34,8 @@ export async function addCustomerReference(formData: FormData) {
   const phone = field(formData, "phone").replace(/\D/g, "");
   const relation = z.enum(RELATIONS).safeParse(field(formData, "relation"));
   if (name.length < 2 || name.length > 120 || !/^\d{10,11}$/.test(phone) || !relation.success) redirect(`${back}?erro=referencia`);
-  const { count } = await context.client.from("customer_references").select("id", { count: "exact", head: true }).eq("customer_id", customerId.data);
+  const { count, error: countError } = await context.client.from("customer_references").select("id", { count: "exact", head: true }).eq("customer_id", customerId.data);
+  if (countError) redirect(`${back}?erro=indisponivel`);
   if ((count ?? 0) >= 5) redirect(`${back}?erro=referencia`);
   const { error } = await context.client.from("customer_references").insert({ store_id: context.membership!.store_id, customer_id: customerId.data, name, phone, relation: relation.data, created_by: context.user.id });
   revalidatePath(back);
