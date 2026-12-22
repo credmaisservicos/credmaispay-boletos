@@ -1,30 +1,19 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { Suspense } from "react";
-import type { ReactNode } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { AdminCsvButton } from "@/components/operator/admin-csv-button";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminBadge, AdminEmpty, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
-import { operatorCan } from "@/lib/operator/permissions";
-import { loadPortfolioReport, PROVISION_LABELS, provisionPercent, readPortfolioFilter } from "@/lib/operator/portfolio-report";
-import { loadRollRate, rollRateRows } from "@/lib/operator/portfolio-roll-rate";
-import { isPreviewMode } from "@/lib/preview/client";
+import { loadPortfolioReport, readPortfolioFilter } from "@/lib/operator/portfolio-report";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
-import { REPORT_PERIODS, numericRows, reportPeriod, type AgingRow, type MonthRow } from "@/lib/queries/reports";
+import { numericRows, reportPeriod, REPORT_PERIODS, type AgingRow, type MonthRow } from "@/lib/queries/reports";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
-import { formatCents, formatDateTime, formatDay, formatMonth } from "@/lib/ui/labels";
-import { ProvisionForm } from "./provision-form";
+import { formatCents, formatMonth } from "@/lib/ui/labels";
 import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
 
-const RedeHead = ({ title, description, eyebrow, actions }: { title: string; description?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode }) => <header className="screen-head"><div className="titles">{eyebrow && <div className="small muted">{eyebrow}</div>}<h1>{title}</h1>{description && <p className="lede">{description}</p>}</div>{actions && <div className="head-actions">{actions}</div>}</header>;
-const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
-const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => <article className={`metric${tone ? ` ${tone}` : ""}`}><div className="m-label">{label}</div><div className="m-value">{value}</div>{note && <div className="m-note">{note}</div>}</article>;
 import "./operator-reports.css";
 
 type ReportPoint = { key: string; label: string; value: number; display: string; compare?: number; compareDisplay?: string };
 
-function ReportLineChart({ title, caption, points, compareOn = false }: { title: string; caption?: string; points: ReportPoint[]; compareOn?: boolean }) {
+function ReportLineChart({ title, caption = "Financeiro", points, compareOn = false }: { title: string; caption?: string; points: ReportPoint[]; compareOn?: boolean }) {
   const width = 680;
   const height = 190;
   const values = points.flatMap((point) => [point.value, point.compare ?? point.value]);
@@ -48,54 +37,33 @@ function ReportLineChart({ title, caption, points, compareOn = false }: { title:
   </figure>;
 }
 
-async function RollRatePanel({ client, filters }: { client: SupabaseClient; filters: ReturnType<typeof readPortfolioFilter> }) {
-  const buckets = ["A vencer", ...PROVISION_LABELS, "Fora da carteira observada"];
-  const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
-  const roll = await loadRollRate(client, filters);
-  return <AdminPanel title="Mudança de faixa de atraso por mês" description="O roll rate acompanha as mesmas parcelas em duas capturas mensais consecutivas. O filtro por segmento usa o registro do primeiro mês.">
-    {!filters.valid ? <AdminAlert tone="danger">Confira os filtros da carteira.</AdminAlert> : !roll ? <AdminAlert tone="warning">Não foi possível consultar as capturas mensais.</AdminAlert> : roll.months.length === 0 ? <AdminEmpty title="Nenhuma captura mensal disponível" /> : roll.months.map((period) => <details className="a2-report-disclosure" key={period.next_month}><summary>{formatMonth(period.previous_month)} a {formatMonth(period.next_month)} · {period.unit_count ? `${period.unit_count} unidade(s)` : "Sem duas capturas"}</summary>{period.unit_count === 0 ? <p className="a2-muted">Este recorte ainda não tem capturas nos dois meses.</p> : period.transitions.length === 0 ? <p className="a2-muted">As unidades observadas não tinham parcelas em aberto na captura de origem.</p> : <><AdminTable label={`Mudança de faixa entre ${period.previous_month} e ${period.next_month}`}><thead><tr><th>Origem</th><th>Destino</th><th>Parcelas</th><th>% da faixa de origem</th><th>Saldo na origem</th></tr></thead><tbody>{rollRateRows(period.transitions).map((row) => <tr key={`${row.source_bucket}-${row.destination_bucket}`}><td>{buckets[row.source_bucket]}</td><td>{buckets[row.destination_bucket]}</td><td>{row.item_count}</td><td>{percent.format(row.share)}</td><td>{formatCents(row.opening_cents)}</td></tr>)}</tbody></AdminTable><p className="a2-muted">Fora da carteira observada indica ausência na segunda captura, que pode decorrer de pagamento, perda, cancelamento ou acordo.</p></>}</details>)}
-  </AdminPanel>;
-}
-
 export default async function OperatorReportsPage({ searchParams }: { searchParams: Promise<{ periodo?: string; comparar?: string; loja?: string; segmento?: string; provisao?: string }> }) {
-  const { client, membership } = await requireOperator();
+  const { client } = await requireOperator();
   const params = await searchParams;
   const { period, from, to } = reportPeriod(params.periodo);
   const filters = readPortfolioFilter(params);
-  const [{ data: monthData, error: monthError }, portfolioReport, { data: stores, error: storesError }, { data: cohortData, error: cohortError }] = await Promise.all([
-    client.rpc("financial_report", { p_from: from, p_to: to }), loadPortfolioReport(client, filters), loadOperatorStoreOptions(client, "reports"), client.rpc("sales_cohort_report", { p_from: from }),
+  const [{ data: monthData }, portfolioReport, { data: cohortData }, { data: stores }] = await Promise.all([
+    client.rpc("financial_report", { p_from: from, p_to: to }), loadPortfolioReport(client, filters), client.rpc("sales_cohort_report", { p_from: from }), loadOperatorStoreOptions(client),
   ]);
-  const canConfigure = operatorCan(membership.operator_role, "admin") && !await isPreviewMode();
   const months = numericRows<MonthRow>(monthData);
   const aging = portfolioReport?.aging ?? [];
-  const activeMonths = months.filter((row) => Object.entries(row).some(([key, value]) => key.endsWith("_cents") && Number(value) !== 0));
-  const quietMonths = months.length - activeMonths.length;
   const sum = (key: keyof MonthRow) => months.reduce((total, row) => total + Number(row[key]), 0);
   const agingSum = (key: keyof AgingRow) => aging.reduce((total, row) => total + Number(row[key]), 0);
   const received = sum("installments_received_cents") + sum("entries_received_cents");
-  const late = sum("late_charges_cents"), commission = sum("commission_cents"), fees = sum("fees_received_cents"), revenue = sum("credmais_revenue_cents");
+  const fees = sum("fees_received_cents"), revenue = sum("credmais_revenue_cents");
   const overdueTotal = agingSum("d1_30_cents") + agingSum("d31_60_cents") + agingSum("d61_90_cents") + agingSum("d90_plus_cents");
   const portfolio = overdueTotal + agingSum("current_cents");
   const pct = (part: number, total: number) => total ? `${(Math.round(part / total * 1000) / 10).toString().replace(".", ",")}%` : "—";
   const cohorts = ((cohortData ?? []) as { month: string; sales: number; sold_cents: number; cancelled: number; financed_cents: number; paid_cents: number; late_cents: number; late30_cents: number }[]).map((row) => ({ month: row.month, sales: Number(row.sales), sold: Number(row.sold_cents), cancelled: Number(row.cancelled), financed: Number(row.financed_cents), paid: Number(row.paid_cents), late: Number(row.late_cents), late30: Number(row.late30_cents) }));
-  const provision = portfolioReport?.buckets ?? [];
   const compare = params.comparar === "1";
-  const portfolioParams = { periodo: period.key, ...(compare ? { comparar: "1" } : {}), ...(filters.store ? { loja: filters.store } : {}), ...(filters.segment ? { segmento: filters.segment } : {}) };
-  const storeMissingFromOptions = filters.store && !(stores ?? []).some((store) => store.id === filters.store) ? filters.store : null;
   const previousFrom = new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1 - period.months, 1)).toISOString().slice(0, 10);
   const previousTo = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const { data: previousData, error: previousError } = compare ? await client.rpc("financial_report", { p_from: previousFrom, p_to: previousTo }) : { data: null, error: null };
   const previousMonths = numericRows<MonthRow>(previousData);
-  const previousSum = (key: keyof MonthRow) => previousMonths.reduce((total, row) => total + Number(row[key]), 0);
-  const previousReceived = previousSum("installments_received_cents") + previousSum("entries_received_cents");
   const compareOn = compare && !previousError;
-  const delta = (now: number, before: number) => !compareOn ? "" : before === 0 && now === 0 ? "sem movimento nos dois períodos" : `${now >= before ? "+" : "−"}${formatCents(Math.abs(now - before))} vs. período anterior`;
   const cashSeries = months.map((row, index) => { const before = previousMonths[index]; return { key: row.month, label: formatMonth(row.month).slice(0, 3), value: Number(row.credmais_revenue_cents), display: formatCents(Number(row.credmais_revenue_cents)), ...(compareOn && before ? { compare: Number(before.credmais_revenue_cents), compareDisplay: formatCents(Number(before.credmais_revenue_cents)) } : {}) }; });
-  const receivedSeries = months.map((row, index) => { const before = previousMonths[index]; const value = Number(row.installments_received_cents) + Number(row.entries_received_cents); return { key: row.month, label: formatMonth(row.month).slice(0, 3), value, display: formatCents(value), ...(compareOn && before ? { compare: Number(before.installments_received_cents) + Number(before.entries_received_cents), compareDisplay: formatCents(Number(before.installments_received_cents) + Number(before.entries_received_cents)) } : {}) }; });
-  const csvMoney = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
-  const monthlyCsv = [["Mês", "Parcelas recebidas (R$)", "Multa e juros (R$)", "Entradas (R$)", "Antecipações geradas (R$)", "Comissão (R$)", "Mensalidades (R$)", "Resultado de caixa (R$)"], ...activeMonths.map((row) => [row.month.slice(0, 7), csvMoney(row.installments_received_cents), csvMoney(row.late_charges_cents), csvMoney(row.entries_received_cents), csvMoney(row.payouts_generated_cents), csvMoney(row.commission_cents), csvMoney(row.fees_received_cents), csvMoney(row.credmais_revenue_cents)])];
 
-  return <AdminScreen><ProtoHead title="Resultados" lede="Financeiro, risco da carteira e atendimento — o retrato do negócio sem montar relatório na mão." actions={<><Link className="btn" href="/operador/financeiro">Financeiro</Link><a className="btn" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a></>} /><span className="screen-reader-only">Financeiro</span><div className="metrics"><ProtoMetric label="Receita no período" value={formatCents(revenue)} note="Comissões, mensalidades e taxas" /><ProtoMetric label="Recebido de clientes" value={formatCents(received)} note="Entradas, parcelas e acordos" /><ProtoMetric label="Carteira em aberto" value={formatCents(portfolio)} note={`${pct(overdueTotal, portfolio)} vencida`} tone="attn" /><ProtoMetric label="Mensalidades e adesões" value={formatCents(fees)} note="Pagas pelas lojas no período" /></div><ProtoCard title="Receita mês a mês" subtitle={period.label}><ReportLineChart title="Resultado bruto" points={cashSeries} compareOn={compareOn} /></ProtoCard><ProtoCard title="Safras de venda" subtitle="Inadimplência da safra por mês"><div className="table-wrap"><table className="tbl"><thead><tr><th>Mês da venda</th><th>Vendas</th><th>Vendido</th><th>Mais de 30 dias</th></tr></thead><tbody>{cohorts.map((row) => <tr key={row.month}><td className="cell-main">{formatMonth(`${row.month}-01`)}</td><td>{row.sales}</td><td>{formatCents(row.sold)}</td><td>{formatCents(row.late30)}</td></tr>)}</tbody></table></div></ProtoCard></AdminScreen>;
+  return <AdminScreen><ProtoHead title="Financeiro e resultados" lede="Financeiro, risco da carteira e atendimento — o retrato do negócio sem montar relatório na mão." actions={<><Link className="btn" href="/operador/financeiro">Financeiro</Link><a className="btn" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a></>} /><ProtoCard title="Período e filtros"><form className="inline-actions" action="/operador/relatorios"><label>Período<select name="periodo" defaultValue={period.key}>{REPORT_PERIODS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label><label>Loja<select name="loja" defaultValue={filters.store ?? ""}><option value="">Todas as lojas</option>{(stores ?? []).map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label><label>Segmento<select name="segmento" defaultValue={filters.segment ?? ""}><option value="">Todos os segmentos</option>{Object.entries(STORE_SEGMENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label><input type="checkbox" name="comparar" value="1" defaultChecked={compare} /> Comparar período anterior</label><button className="btn btn-primary" type="submit">Aplicar filtros</button></form></ProtoCard><div className="metrics"><ProtoMetric label="Receita no período" value={formatCents(revenue)} note="Comissões, mensalidades e taxas" /><ProtoMetric label="Recebido de clientes" value={formatCents(received)} note="Entradas, parcelas e acordos" /><ProtoMetric label="Carteira em aberto" value={formatCents(portfolio)} note={`${pct(overdueTotal, portfolio)} vencida`} tone="attn" /><ProtoMetric label="Mensalidades e adesões" value={formatCents(fees)} note="Pagas pelas lojas no período" /></div><ProtoCard title="Receita mês a mês" subtitle={period.label}><ReportLineChart title="Resultado bruto" points={cashSeries} compareOn={compareOn} /></ProtoCard><ProtoCard title="Safras de venda" subtitle="Inadimplência da safra por mês"><div className="table-wrap"><table className="tbl"><thead><tr><th>Mês da venda</th><th>Vendas</th><th>Vendido</th><th>Mais de 30 dias</th></tr></thead><tbody>{cohorts.map((row) => <tr key={row.month}><td className="cell-main">{formatMonth(`${row.month}-01`)}</td><td>{row.sales}</td><td>{formatCents(row.sold)}</td><td>{formatCents(row.late30)}</td></tr>)}</tbody></table></div></ProtoCard></AdminScreen>;
   /* legacy body retained below for the action/query migration
   return <AdminScreen><div className="rede-screen">
     <RedeHead eyebrow="Relatórios · financeiro" title="Relatórios financeiros" description="Compare resultados por período e confira os recebíveis em aberto." actions={<><Link className="btn" href="/operador/financeiro">Financeiro</Link><Link className="btn" href="/operador/relatorios/montar">Montar relatório</Link><Link className="btn" href="/operador/relatorios/atendimentos">Atendimentos</Link>{!monthError && operatorCan(membership.operator_role, "finance") && <a className="btn" href={`/operador/relatorios/exportar?periodo=${period.key}`}><Download size={14} aria-hidden="true" /> Exportar CSV</a>}</>} />

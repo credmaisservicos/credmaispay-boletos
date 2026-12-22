@@ -181,7 +181,7 @@ export default async function StorePayoutsPage({ searchParams }: { searchParams:
       <StoreActiveFilters items={activeFilters} clearHref={allRowsHref} />
       {!filters.valid && <ErrorNote>Confira o período e refaça a busca, se necessário.</ErrorNote>}
       {!error && <StoreResultSummary page={page} count={payouts.length} total={resultCount} />}
-      {error && filters.valid && <ErrorNote retry>Não foi possível consultar o extrato.</ErrorNote>}
+      {error && filters.valid && <ErrorNote retry>{payouts.length > 0 ? "Não foi possível confirmar o total; a lista pode estar incompleta. Tente novamente antes de decidir." : "Não foi possível consultar o extrato."}</ErrorNote>}
       {historyIncomplete && <ErrorNote retry>Parte das datas e tentativas não pôde ser consultada. As situações confirmadas do extrato continuam visíveis.</ErrorNote>}
       {!error && payouts.length === 0 && (filtering
         ? <EmptyGuide title="Nenhuma antecipação neste filtro" text="Mude o período ou a situação, ou volte para a lista completa." guide="recebimentos"><Link className="chronicle-button" data-primary href={allRowsHref}>Ver todas as antecipações</Link></EmptyGuide>

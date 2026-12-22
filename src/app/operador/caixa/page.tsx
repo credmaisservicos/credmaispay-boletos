@@ -11,7 +11,6 @@ import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
 import { Icon } from "@/components/op/icon";
-import { HeroSearch } from "@/components/op/hero-search";
 import { notificationHref, notificationText, type NotificationItem } from "@/lib/ui/notifications";
 import { operatorCan } from "@/lib/operator/permissions";
 import { RECONCILIATION_KINDS, type ReconciliationRow } from "@/lib/operator/reconciliation";
@@ -99,7 +98,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
   const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
   const all: Item[] = [
     ...(prospects ?? []).map(row => ({key:`prospect-${row.id}`,group:"comercial",kind:row.next_contact_on===today?"Retorno comercial hoje":"Retorno comercial vencido",icon:<AlarmClock size={20} aria-hidden="true"/>,title:row.name,detail:"Acompanhe o contato comercial na prospecção.",at:`${row.next_contact_on}T12:00:00-03:00`,href:`/operador/prospeccao?editar=${row.id}`,action:"Abrir contato",deadline:row.next_contact_on ? formatDay(row.next_contact_on) : undefined})),
-    ...(waiting ?? []).map(row => ({ key: `a-${row.id}`, group: "analise", kind: row.customer_waiting ? "Cliente aguardando na loja" : "Análise de crédito", icon: <FileText size={20} aria-hidden="true" />, title: `${storeName.get(row.store_id) ?? "Loja"} · ${row.protocol}`, detail: "Aguardando a primeira análise", at: row.submitted_at, storeId: row.store_id, applicationId: row.id, href: `/operador/solicitacoes/${row.id}`, action: canCredit ? "Analisar solicitação" : "Ver solicitação" })),
+    ...(waiting ?? []).map(row => ({ key: `a-${row.id}`, group: "analise", kind: row.customer_waiting ? "Cliente aguardando na loja" : "Análise de crédito", icon: <FileText size={20} aria-hidden="true" />, title: `${storeName.get(row.store_id) ?? "Loja"} · ${row.protocol}`, detail: "Aguardando a primeira análise", at: row.submitted_at, storeId: row.store_id, applicationId: row.id, href: canCredit ? `/operador/analise?id=${row.id}&queue_return=${encodeURIComponent("/operador/caixa")}` : `/operador/solicitacoes/${row.id}`, action: canCredit ? "Analisar solicitação" : "Ver solicitação" })),
     ...(failedPayouts ?? []).map(row => ({ key: `p-${row.id}`, group: "dinheiro", kind: "Antecipação com falha", icon: <Banknote size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", detail: `${money(Number(row.amount_cents))} não foi enviado. Confira a conta de recebimento e a situação da antecipação.`, at: row.created_at, href: "/operador/repasses", action: canFinance ? "Conferir antecipações" : "Ver antecipações" })),
     ...(advances ?? []).map(row => ({ key: `ad-${row.id}`, group: "dinheiro", kind: "Antecipação a aprovar", icon: <Banknote size={20} aria-hidden="true" />, storeId: row.store_id, title: storeName.get(row.store_id) ?? "Loja", ...(storeWithoutAccount.has(row.store_id)
       ? { detail: `${money(Number(row.amount_cents))} travado: a loja não tem conta de recebimento.`, href: `/operador/lojas/${row.store_id}?aba=config#conta`, action: "Cadastrar conta" }
@@ -188,7 +187,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     return <div className="task-row" key={item.key}>
       <div className="task-icon" style={{ background: look.bg, color: look.fg }}><Icon name={look.icon} size={19} /></div>
       <div className="task-body"><div className="task-title">{look.verb}: {item.title}</div><div className="task-sub">{item.detail || item.kind}</div></div>
-      <span className={`sla ${slaClass(item)}`} title={formatDateTime(item.at)}><Icon name="clock" size={12} />{item.kind === "Aceite parado" ? "parado" : "esperando"} {waitLabel(item.at)}{sla(item) === "is-bad" ? " · SLA estourado" : ""}</span>
+      <span className={`sla ${slaClass(item)}`} title={formatDateTime(item.at)}><Icon name="clock" size={12} />{item.kind === "Aceite parado" ? "parado" : "esperando"} {waitLabel(item.at)}{sla(item) === "is-bad" ? " · Prazo vencido" : ""}</span>
       <Link className={`btn ${button}`} href={item.href} prefetch={false}>{item.action}</Link>
     </div>;
   };
@@ -202,11 +201,10 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
     const onReminders = group === "meus";
     return <>
       <AdminLiveRefresh seconds={60} /><OperatorInboxLive />
-      <div className="screen-head"><div className="titles"><h1>Precisa de você</h1><div className="lede">{greeting}. Isto é o que espera ação sua hoje — cada item se resolve no botão, sem trocar de tela.</div></div></div>
+      <div className="screen-head"><div className="titles"><h1>Precisa de você</h1><div className="lede">{greeting}. Isto é o que espera ação sua hoje.</div></div></div>
       {flash && <AdminAlert tone="success">{FLASH[flash]}</AdminAlert>}
       {params.erro && ERRORS[params.erro] && <AdminAlert tone="danger">{ERRORS[params.erro]}</AdminAlert>}
       {failedSources.length > 0 && <AdminAlert tone="warning">Não foi possível carregar: {failedSources.join(", ")}. Os itens e contadores podem estar incompletos.</AdminAlert>}
-      <HeroSearch />
       <div style={{ marginBottom: 12 }}><div className="tabs" role="tablist">
         <Link className={`tab${onReminders ? "" : " active"}`} href="/operador/caixa" role="tab" aria-selected={!onReminders}>Precisa de você<span className="t-count">{needTotal}</span></Link>
         <Link className={`tab${onReminders ? " active" : ""}`} href="/operador/caixa?tipo=meus" role="tab" aria-selected={onReminders}>Meus lembretes<span className="t-count">{reminders.length}</span></Link>
@@ -241,7 +239,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
               <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Esperando há mais de 2 dias</span><b>{old}</b></div>
               <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Clientes aguardando na loja</span><b>{inStore}</b></div>
               <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Dinheiro aguardando</span><b>{money(moneyWaiting)}</b></div>
-              <div style={{ display: "flex", justifyContent: "space-between" }}><span className="muted">Rotinas automáticas</span><b style={jobProblems.length ? { color: "var(--red)" } : undefined}>{jobProblems.length ? `${jobProblems.length} com problema` : "Em dia"}</b></div>
+      <Link href="/operador/saude" style={{ display: "flex", justifyContent: "space-between", color: "inherit", textDecoration: "none" }}><span className="muted">Rotinas automáticas</span><b style={jobProblems.length ? { color: "var(--red)" } : undefined}>{jobProblems.length ? `${jobProblems.length} com problema` : "Em dia"}</b></Link>
             </div></div>
           <div className="card card-pad"><h2 className="section-title">Atalhos</h2>
             <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: 13, color: "var(--muted)" }}>

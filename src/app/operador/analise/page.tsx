@@ -65,7 +65,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
   const rank = (row: { status: string; customer_waiting: boolean; operator_priority: boolean | null }) => row.status === "in_review" ? 0 : row.operator_priority ? 1 : row.customer_waiting ? 2 : 3;
   const ordered = queue.filter((row) => !assignee.has(row.id) || assignee.get(row.id) === user.id)
     .sort((a, b) => rank(a) - rank(b) || String(a.submitted_at).localeCompare(String(b.submitted_at)));
-  const currentId = requested ?? (params.feito ? ordered.find((row) => row.id !== params.feito)?.id ?? null : null);
+  const currentId = requested ?? (params.feito ? ordered.find((row) => row.id !== params.feito)?.id ?? null : ordered[0]?.id ?? null);
   const next = nextAnalysis(ordered, currentId, params.feito, parseSeen(params.seen));
   const nextHref = next.id ? `/operador/analise?id=${next.id}&seen=${next.seen.join(",")}&${queueContext}` : null;
 
@@ -154,7 +154,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
       {takenByOther && <AdminAlert tone="warning">Outra pessoa assumiu esta solicitação. Só ela ou um administrador pode decidir.</AdminAlert>}
       {linkedLate.length > 0 && <AdminAlert tone="warning"><strong>Vínculos com parcelas vencidas:</strong> {linkedLate.map((link) => formatCpf(link.other) + " · " + formatCents(link.overdue)).join(" · ")}. <Link href={cpfHref(customer!.cpf) + "#mesma-pessoa"}>Conferir vínculos</Link></AdminAlert>}
 
-      <OperatorAnalysisControls nextHref={nextHref} canDecide={canDecide} showButtons={false} />
+      <OperatorAnalysisControls nextHref={nextHref} queueReturn={queueReturn} canDecide={canDecide} showButtons={false} />
       <div className="seq-grid">
         <main className="seq-col facts">
 
@@ -212,8 +212,7 @@ export default async function AnalysisModePage({ searchParams }: { searchParams:
         <aside className="seq-col decide" aria-label="Decisão de crédito">
           <AdminPanel title="Decisão" description="Você decide; a IA apenas sugere." className="credit-analysis-decision-panel">
             {canDecide ? <><div className="credit-analysis-progress"><span>Checklist</span><strong>{checkedCount} de {checklistItems.length}</strong><progress max={checklistItems.length} value={checkedCount} aria-label={checkedCount + " de " + checklistItems.length + " itens conferidos"} /></div>
-              <OperatorCreditDecision key={application.id} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} aiRequest={company ? null : aiRequest} />
-              {nextHref && <Link className="a2-button is-secondary" href={nextHref}>Próxima ficha</Link>}
+              <OperatorCreditDecision key={application.id} company={company} exposure={creditExposure?.[0]} storeExposure={storeExposure?.[0]} applicationId={application.id} customerName={customer?.full_name ?? "Cliente"} proposedAmount={application.proposed_sale_amount_cents} cashPrice={application.proposed_cash_price_cents} proposedEntry={application.proposed_entry_cents} proposedInstallmentCount={application.proposed_installment_count} paymentFrequency={application.proposed_payment_frequency} defaultAddonRateBps={rate} maxInstallments={storeMaxInstallments(settings, store?.segment)} today={today} validDays={Number(settings?.approval_valid_days ?? 7)} incomeCents={application.buyer_company ? null : customer?.monthly_income_cents ?? null} queueReturn={queueReturn} nextHref={nextHref} aiRequest={company ? null : aiRequest} />
             </> : <AdminAlert tone={takenByOther ? "warning" : "info"}>{takenByOther ? "Outra pessoa assumiu esta ficha." : application.status === "submitted" ? "A decisão está disponível apenas para analistas e administradores." : "Esta solicitação não está na fila de análise."}</AdminAlert>}
             {canDecide && application.status === "submitted" && <p className="credit-analysis-hint">Ao decidir, esta ficha ficará atribuída a você.</p>}
             <details className="credit-analysis-checklist"><summary>Conferência detalhada</summary><form action={saveChecklistInSequence}><input type="hidden" name="application_id" value={application.id} /><fieldset><legend>Itens conferidos</legend>{checklistItems.map((item) => <label key={item.key}><input type="checkbox" name="items" value={item.key} defaultChecked={checked.has(item.key)} />{item.label}</label>)}</fieldset><AdminSubmit className="is-secondary">Salvar checklist</AdminSubmit></form></details>

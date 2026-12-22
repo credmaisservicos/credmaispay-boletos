@@ -85,7 +85,7 @@ export function OperatorApplicationTable({ rows, canCredit, userId, returnTo }: 
         {canCredit && <td className="oat-check">{row.open && <input type="checkbox" aria-label={`Selecionar ${row.customer}`} checked={selected.includes(row.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id))} />}</td>}
         <td><Link className="oat-customer" href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}`}><strong>{row.customer}</strong><small>{row.protocol} · CPF {hideCpf(row.cpf)}</small></Link></td>
         {visible("store") && <td><Link href={`/operador/lojas/${row.storeId}`}>{row.store}</Link></td>}
-        {visible("amount") && <td><strong>{row.amount}</strong><small>{row.terms}</small></td>}
+        {visible("amount") && <td><strong className="block">{row.amount}</strong><small className="block">{row.terms}</small></td>}
         {visible("analyst") && <td>{row.assigned === "me" ? "Você" : row.analyst || "Sem responsável"}</td>}
         {visible("status") && <td><AdminBadge tone={statusTone(row.status)}>{row.statusLabel}</AdminBadge></td>}
         {visible("sent") && <td><time dateTime={row.sentAt}>{row.sentLabel}</time></td>}

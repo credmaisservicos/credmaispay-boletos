@@ -38,6 +38,7 @@ import {
   refreshMfa,
   rpc,
   service,
+  srpc,
 } from "./_sandbox.mjs";
 
 const h = createHarness("03-cobranca-lembretes-acordos");
@@ -202,10 +203,8 @@ try {
   });
 
   // 5. Formalização de acordo com conferência exata em centavos
-  const feeBps = Number(sale.late_fee_bps ?? 200);
-  const intBps = Number(sale.late_interest_monthly_bps ?? 100);
-  const late1 = Number(psql(`select private.late_charges_cents(30000, date '${due1}', date '${today}', ${feeBps}, ${intBps});`));
-  const late2 = Number(psql(`select private.late_charges_cents(30000, date '${due2}', date '${today}', ${feeBps}, ${intBps});`));
+  const late1 = Number(psql(`select private.late_charges_cents('${sale.id}'::uuid, 30000::bigint, date '${due1}', date '${today}');`));
+  const late2 = Number(psql(`select private.late_charges_cents('${sale.id}'::uuid, 30000::bigint, date '${due2}', date '${today}');`));
   const expectedPrincipal = 60_000;
   const expectedLateTotal = late1 + late2;
   const expectedDiscount = Math.floor((2 * expectedLateTotal * 5000 + 10_000) / (2 * 10_000));
@@ -240,13 +239,13 @@ try {
   h.record("03.07", {
     module: "acordos",
     role: "operator",
-    description: "create_agreement calcula principal, encargos, desconto (50%) e soma das parcelas do acordo ao centavo",
-    expected: `principal=${expectedPrincipal}, late=${expectedLateTotal}, discount=${expectedDiscount}, total=${expectedTotal}, sum(parts)=${expectedTotal}, orig linked`,
-    actual: `ok=${agreeRes.ok}, agreement=${JSON.stringify(agreement ? { status: agreement.status, principal: agreement.principal_cents, late: agreement.late_charges_cents, discount: agreement.discount_cents, total: agreement.total_cents, entry: agreement.entry_cents } : null)}, parts=${agreeInsts.map((i) => `${i.number}:${i.amount_cents}`).join(",")}, sumParts=${sumAgreeParts}`,
+    description: "create_agreement calcula original_cents, encargos, desconto (50%) e soma das parcelas do acordo ao centavo",
+    expected: `original=${expectedPrincipal}, late=${expectedLateTotal}, discount=${expectedDiscount}, total=${expectedTotal}, sum(parts)=${expectedTotal}, orig linked`,
+    actual: `ok=${agreeRes.ok}, agreement=${JSON.stringify(agreement ? { status: agreement.status, original: agreement.original_cents, late: agreement.late_charges_cents, discount: agreement.discount_cents, total: agreement.total_cents, entry: agreement.entry_cents } : null)}, parts=${agreeInsts.map((i) => `${i.number}:${i.amount_cents}`).join(",")}, sumParts=${sumAgreeParts}`,
     ok:
       agreeRes.ok &&
       agreement?.status === "active" &&
-      Number(agreement.principal_cents) === expectedPrincipal &&
+      Number(agreement.original_cents) === expectedPrincipal &&
       Number(agreement.late_charges_cents) === expectedLateTotal &&
       Number(agreement.discount_cents) === expectedDiscount &&
       Number(agreement.total_cents) === expectedTotal &&
@@ -257,50 +256,20 @@ try {
     fileRef: "supabase/migrations/202611260322_sale_contract_late_rates.sql:590",
   });
 
-  // 6. Baixa manual + estorno de parcela do acordo + cancelamento do acordo
-  if (agreement && agreeInsts.length > 0) {
-    const firstPart = agreeInsts[0];
-    await refreshMfa(finance);
-    const payPart = await performManualWriteoff(finance.session, "agreement_installment", firstPart.id, {
-      p_id: firstPart.id,
-      p_paid_on: today,
-      p_note: "PIX | Entrada acordo QA | AC-01",
-      p_received_cents: null,
-    });
-    const partPaid = (await service("GET", `/rest/v1/agreement_installments?id=eq.${firstPart.id}&select=status,paid_at,paid_amount_cents,paid_method,payment_version`)).data?.[0];
-
-    const revPart = partPaid?.paid_at ? await rpc(finance.session, "reverse_manual_agreement_payment", {
-      p_id: firstPart.id,
-      p_paid_at: partPaid.paid_at,
-      p_version: Number(partPaid.payment_version ?? 1),
-      p_reason: "Estorno de parcela de acordo QA",
-    }) : { ok: false, status: 0, data: "not_paid" };
-    const partAfterRev = (await service("GET", `/rest/v1/agreement_installments?id=eq.${firstPart.id}&select=status,paid_at,paid_amount_cents,paid_method`)).data?.[0];
-
-    h.record("03.08", {
-      module: "acordos",
-      role: "operator",
-      description: "Baixa manual de parcela do acordo e estorno (reverse_manual_agreement_payment) preservam centavos e restauram status",
-      expected: "payPart=ok, status=paid, revPart=ok, status!=paid, paid_at=null",
-      actual: `payPart=${payPart.ok}, paid=${JSON.stringify(partPaid)}, revPart=${revPart.status} ${JSON.stringify(revPart.data)}, afterRev=${JSON.stringify(partAfterRev)}`,
-      ok: payPart.ok && partPaid?.status === "paid" && revPart.ok && partAfterRev?.status !== "paid" && partAfterRev?.paid_at === null,
-      severity: "BROKEN",
-      fileRef: "src/app/actions/agreements.ts:88-120; src/app/actions/financial-management.ts:44-47",
-    });
-
-    // Cancelamento do acordo após estornar a única parcela paga -> restaura parcelas originais
+  // 6. Cancelamento de acordo aberto (antes de qualquer pagamento) restaura parcelas originais
+  if (agreement) {
     const cancelAg = await rpc(finance.session, "cancel_agreement", {
       p_agreement_id: agreement.id,
-      p_reason: "Cliente desistiu do acordo (QA)",
+      p_reason: "Cliente desistiu antes de pagar (QA)",
     });
     const agFinal = (await service("GET", `/rest/v1/agreements?id=eq.${agreement.id}&select=status`)).data?.[0];
     const origRestored = (await service("GET", `/rest/v1/installments?id=in.(${p1.id},${p2.id})&select=id,status,agreement_id`)).data ?? [];
     const partsCancelled = (await service("GET", `/rest/v1/agreement_installments?agreement_id=eq.${agreement.id}&select=status`)).data ?? [];
 
-    h.record("03.09", {
+    h.record("03.08", {
       module: "acordos",
       role: "operator",
-      description: "cancel_agreement cancela acordo e suas parcelas e restaura parcelas originais (agreement_id=null)",
+      description: "cancel_agreement cancela acordo sem pagamentos e restaura parcelas originais (agreement_id=null)",
       expected: "agreement=cancelled, parts=cancelled, orig.agreement_id=null e status!=cancelled",
       actual: `ok=${cancelAg.ok}, ag=${JSON.stringify(agFinal)}, parts=${partsCancelled.map((p) => p.status).join(",")}, orig=${JSON.stringify(origRestored)}`,
       ok:
@@ -311,6 +280,67 @@ try {
       severity: "BROKEN",
       fileRef: "src/app/actions/agreements.ts:136-153",
     });
+
+    // 7. Novo acordo: baixa manual de parcela do acordo + estorno (reverse_manual_agreement_payment)
+    const claim2 = await srpc("reserve_agreement_creation", {
+      p_sale_id: sale.id,
+      p_installment_ids: [p1.id, p2.id],
+      p_discount_bps: 5000,
+      p_entry_cents: 10_000,
+      p_installment_count: 3,
+      p_first_due_on: dayBrazil(10),
+    });
+    const claim2Id = claim2.data?.reservation_id ?? null;
+    await rpc(finance.session, "create_agreement", {
+      p_sale_id: sale.id,
+      p_installment_ids: [p1.id, p2.id],
+      p_discount_bps: 5000,
+      p_entry_cents: 10_000,
+      p_installment_count: 3,
+      p_first_due_on: dayBrazil(10),
+      p_note: "Acordo formal QA #2",
+      p_reservation_id: claim2Id,
+    });
+    if (claim2Id) await srpc("release_sale_payment_creation", { p_reservation_id: claim2Id }).catch(() => undefined);
+    const agreement2 = (await service("GET", `/rest/v1/agreements?sale_id=eq.${sale.id}&status=eq.active&select=*&limit=1`)).data?.[0];
+    const agreeInsts2 = agreement2 ? (await service("GET", `/rest/v1/agreement_installments?agreement_id=eq.${agreement2.id}&select=*&order=number`)).data ?? [] : [];
+    const firstPart = agreeInsts2[0];
+    if (firstPart) {
+      await refreshMfa(finance);
+      const payPart = await performManualWriteoff(finance.session, "agreement_installment", firstPart.id, {
+        p_id: firstPart.id,
+        p_paid_on: today,
+        p_note: "PIX | Entrada acordo QA | AC-01",
+        p_received_cents: null,
+      });
+      const partPaid = (await service("GET", `/rest/v1/agreement_installments?id=eq.${firstPart.id}&select=status,paid_at,paid_amount_cents,paid_method,payment_version`)).data?.[0];
+      const revPart = partPaid?.paid_at ? await rpc(finance.session, "reverse_manual_agreement_payment", {
+        p_id: firstPart.id,
+        p_paid_at: partPaid.paid_at,
+        p_version: Number(partPaid.payment_version ?? 0),
+        p_reason: "Estorno de parcela de acordo QA",
+      }) : { ok: false, status: 0, data: "not_paid" };
+      const partAfterRev = (await service("GET", `/rest/v1/agreement_installments?id=eq.${firstPart.id}&select=status,paid_at,paid_amount_cents,paid_method`)).data?.[0];
+
+      h.record("03.09", {
+        module: "acordos",
+        role: "operator",
+        description: "Baixa manual de parcela do acordo grava paid_method='manual' e payment_version>=1 e permite estorno (reverse_manual_agreement_payment)",
+        expected: "payPart=ok, paid_method='manual', payment_version>=1, revPart=ok, status='open'",
+        actual: `payPart=${payPart.ok}, paid=${JSON.stringify(partPaid)}, revPart=${revPart.status} ${JSON.stringify(revPart.data)}, afterRev=${JSON.stringify(partAfterRev)}`,
+        ok:
+          payPart.ok &&
+          partPaid?.status === "paid" &&
+          partPaid?.paid_method === "manual" &&
+          Number(partPaid?.payment_version) >= 1 &&
+          revPart.ok &&
+          partAfterRev?.status === "open" &&
+          partAfterRev?.paid_at === null,
+        severity: "BROKEN",
+        evidence: `paid_method=${partPaid?.paid_method}, payment_version=${partPaid?.payment_version}, revStatus=${revPart.status}`,
+        fileRef: "supabase/migrations/202611260322_sale_contract_late_rates.sql:796; src/app/actions/financial-management.ts:44-47",
+      });
+    }
   }
 } finally {
   await h.cleanup();

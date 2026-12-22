@@ -120,19 +120,19 @@ try {
     { role: "customer", fileLine: "src/app/api/ficha/[slug]/route.ts:99" },
   );
 
-  const preApps = await sb.restGet(ST, `store_pre_applications?store_id=eq.${storeId}&cpf=eq.${fichaCpf}&select=id,status&order=created_at.desc&limit=1`, storeHeaders);
+  const preApps = await sb.restGet(ST, `pre_applications?store_id=eq.${storeId}&cpf=eq.${fichaCpf}&select=id,status&order=created_at.desc&limit=1`, storeHeaders);
   const preApp = preApps.data?.[0];
   if (preApp?.id) createdPreAppIds.push(preApp.id);
   rep.check(
-    "loja enxerga a pré-ficha com status inicial 'new'",
+    "loja enxerga a pré-ficha em pre_applications com status inicial 'new'",
     Boolean(preApp?.id) && preApp.status === "new",
     `rows=${JSON.stringify(preApps.data)}`,
-    { role: "store", fileLine: "src/app/actions/store-tools.ts:95" },
+    { role: "store", fileLine: "src/app/loja/fichas/page.tsx:58" },
   );
 
   if (preApp?.id) {
     const openPre = await sb.rpc(ST, "set_pre_application_status", { p_id: preApp.id, p_status: "opened" }, storeHeaders);
-    const afterOpen = await sb.restGet(ST, `store_pre_applications?id=eq.${preApp.id}&select=status`, storeHeaders);
+    const afterOpen = await sb.restGet(ST, `pre_applications?id=eq.${preApp.id}&select=status`, storeHeaders);
     rep.check(
       "loja abre pré-ficha (status 'opened')",
       openPre.ok && afterOpen.data?.[0]?.status === "opened",
@@ -141,10 +141,17 @@ try {
     );
     const fichasPage = await sb.getPage(cfg.storeBase, "/loja/fichas", { session: ST, activeStoreId: storeId });
     rep.check(
-      "tela /loja/fichas abre sem erro (HTTP 200)",
-      fichasPage.status === 200 && !fichasPage.broken,
+      "tela /loja/fichas abre sem erro (HTTP 200) e mostra a ficha recebida",
+      fichasPage.status === 200 && !fichasPage.broken && fichasPage.text.includes("Carlos Ficha QA"),
       `HTTP ${fichasPage.status} broken=${fichasPage.broken}`,
-      { role: "store", fileLine: "src/app/loja/fichas/page.tsx" },
+      { role: "store", fileLine: "src/app/loja/fichas/page.tsx:58" },
+    );
+    const novaFromFicha = await sb.getPage(cfg.storeBase, `/loja/solicitacoes/nova?ficha=${preApp.id}`, { session: ST, activeStoreId: storeId });
+    rep.check(
+      "tela /loja/solicitacoes/nova?ficha=<id> carrega com dados da pré-ficha (HTTP 200)",
+      novaFromFicha.status === 200 && !novaFromFicha.broken && novaFromFicha.text.includes("Carlos Ficha QA"),
+      `HTTP ${novaFromFicha.status} broken=${novaFromFicha.broken}`,
+      { role: "store", fileLine: "src/app/loja/solicitacoes/nova/page.tsx" },
     );
   }
 
@@ -537,7 +544,7 @@ try {
 } finally {
   // Limpeza leve apenas das pré-fichas QA (propostas com auditoria ficam identificáveis por QA ou podem ser limpas)
   for (const id of createdPreAppIds) {
-    await sb.service("DELETE", `/rest/v1/store_pre_applications?id=eq.${id}`).catch(() => null);
+    await sb.service("DELETE", `/rest/v1/pre_applications?id=eq.${id}`).catch(() => null);
   }
 }
 

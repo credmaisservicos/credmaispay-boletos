@@ -451,6 +451,13 @@ try {
     `HTTP ${opCancelPage.status} broken=${opCancelPage.broken}`,
     { role: "operator", fileLine: "src/app/operador/cancelamentos/page.tsx:33" },
   );
+  // Verifica também qualidade dos dados exibidos na coluna 'Cliente' de /operador/cancelamentos
+  rep.check(
+    "tela /operador/cancelamentos exibe o nome do cliente ('Gabriel Cancelamento QA') na coluna Cliente",
+    opCancelPage.status === 200 && opCancelPage.text.includes("Gabriel Cancelamento QA"),
+    `coluna <th>Cliente</th> mostra nome da loja em vez do cliente (hasCustomerName=${opCancelPage.text.includes("Gabriel Cancelamento QA")}, hasStoreName=${opCancelPage.text.includes("Loja QA Sandbox")})`,
+    { role: "operator", category: "WRONG DATA", fileLine: "src/app/operador/cancelamentos/page.tsx:33" },
+  );
 
   if (cancelReq1Id) {
     const rejectCancel = await sb.rpc(OP, "decide_sale_cancellation", {
@@ -518,27 +525,52 @@ try {
     );
   }
 
-  // Fluxo 3: Cancelamento direto pelo operador (cancel_sale) na Venda 1
+  // Fluxo 3: Regra de negócio — venda JÁ ENTREGUE (Venda 1) bloqueia cancelamento (blocker='delivered')
   const blocker1 = await sb.rpc(OP, "sale_cancel_blocker", { p_sale_id: sale1.saleId });
-  const reserve1 = await sb.rpc(OP, "reserve_sale_cancellation", { p_sale_id: sale1.saleId, p_request_id: null });
-  const cancelDirect = await sb.rpc(OP, "cancel_sale", {
+  const reqCancelDelivered = await sb.rpc(ST, "request_sale_cancellation", {
     p_sale_id: sale1.saleId,
+    p_kind: "cancelamento",
+    p_reason: "Tentativa apos entrega QA",
+  }, storeHeaders);
+  const storeDeliveredDetail = await sb.getPage(cfg.storeBase, `/loja/solicitacoes/${sale1.applicationId}`, { session: ST, activeStoreId: storeId });
+  rep.check(
+    "regra de negócio: venda entregue (Venda 1) bloqueia cancelamento (blocker='delivered'), recusa pedido e avisa na ficha da loja",
+    blocker1.ok && blocker1.data === "delivered"
+      && !reqCancelDelivered.ok && String(reqCancelDelivered.data?.message ?? "").includes("delivered")
+      && storeDeliveredDetail.status === 200 && storeDeliveredDetail.text.includes("Produto entregue: a venda não pode mais ser cancelada"),
+    `blocker=${JSON.stringify(blocker1.data)} req=${reqCancelDelivered.status} ${JSON.stringify(reqCancelDelivered.data)} hasNotice=${storeDeliveredDetail.text.includes("Produto entregue: a venda não pode mais ser cancelada")}`,
+    { role: "store", fileLine: "supabase/migrations/202611110160_cancelled_sale_charges.sql:30" },
+  );
+
+  // Fluxo 4: Cancelamento direto pelo operador (cancel_sale) em venda NÃO entregue com entrada já paga (Venda 3)
+  const sale3 = await createAcceptedSale(ST, OP, storeId, {
+    fullName: "Helena CancelDireto QA",
+    saleAmountCents: 80000,
+    entryCents: 15000,
+    installmentCount: 4,
+    description: "Microondas Cancelamento Direto QA",
+  });
+  const entry3 = await manualWriteoffEntry(OP, sale3.saleId, dayInBrazil(0), "Dinheiro | Entrada Venda 3 QA | Recibo QA-003");
+  const blocker3 = await sb.rpc(OP, "sale_cancel_blocker", { p_sale_id: sale3.saleId });
+  const reserve3 = await sb.rpc(OP, "reserve_sale_cancellation", { p_sale_id: sale3.saleId, p_request_id: null });
+  const cancelDirect = await sb.rpc(OP, "cancel_sale", {
+    p_sale_id: sale3.saleId,
     p_reason: "Cancelamento direto administrativo teste QA",
   });
-  const sale1Cancelled = (await sb.service("GET", `/rest/v1/sales?id=eq.${sale1.saleId}&select=status,entry_status`)).data?.[0];
-  const inst1Cancelled = (await sb.service("GET", `/rest/v1/installments?sale_id=eq.${sale1.saleId}&select=status`)).data ?? [];
-  const auditCancel1 = (await sb.service("GET", `/rest/v1/audit_events?application_id=eq.${sale1.applicationId}&event_type=eq.sale.cancelled&select=details`)).data?.[0];
-  const expectedEntryStatusAfterCancel = entryWriteoff.awaitingSecond ? "cancelled" : "paid";
+  const sale3Cancelled = (await sb.service("GET", `/rest/v1/sales?id=eq.${sale3.saleId}&select=status,entry_status`)).data?.[0];
+  const inst3Cancelled = (await sb.service("GET", `/rest/v1/installments?sale_id=eq.${sale3.saleId}&select=status`)).data ?? [];
+  const auditCancel3 = (await sb.service("GET", `/rest/v1/audit_events?application_id=eq.${sale3.applicationId}&event_type=eq.sale.cancelled&select=details`)).data?.[0];
+  const expectedEntryStatus3 = entry3.awaitingSecond ? "cancelled" : "paid";
   rep.check(
-    `cancel_sale direto cancela Venda 1 e as 4 parcelas, preserva entry_status='${expectedEntryStatusAfterCancel}' e registra auditoria`,
-    blocker1.ok && blocker1.data === null
-      && reserve1.ok
+    `cancel_sale direto (venda não entregue) cancela Venda 3 e as 4 parcelas, preserva entry_status='${expectedEntryStatus3}' e registra auditoria`,
+    blocker3.ok && blocker3.data === null
+      && reserve3.ok
       && cancelDirect.ok
-      && sale1Cancelled?.status === "cancelled"
-      && sale1Cancelled?.entry_status === expectedEntryStatusAfterCancel
-      && inst1Cancelled.length === 4 && inst1Cancelled.every((i) => i.status === "cancelled")
-      && Number(auditCancel1?.details?.cancelled_installments) === 4,
-    `blocker=${JSON.stringify(blocker1.data)} reserve=${reserve1.status} cancel=${cancelDirect.status} ${JSON.stringify(cancelDirect.data)} sale=${JSON.stringify(sale1Cancelled)} audit=${JSON.stringify(auditCancel1)}`,
+      && sale3Cancelled?.status === "cancelled"
+      && sale3Cancelled?.entry_status === expectedEntryStatus3
+      && inst3Cancelled.length === 4 && inst3Cancelled.every((i) => i.status === "cancelled")
+      && Number(auditCancel3?.details?.cancelled_installments) === 4,
+    `blocker=${JSON.stringify(blocker3.data)} reserve=${reserve3.status} cancel=${cancelDirect.status} ${JSON.stringify(cancelDirect.data)} sale=${JSON.stringify(sale3Cancelled)} audit=${JSON.stringify(auditCancel3)}`,
     { role: "operator", fileLine: "supabase/migrations/202611220242_sale_cancellation_finance_permission.sql:2" },
   );
 } catch (err) {

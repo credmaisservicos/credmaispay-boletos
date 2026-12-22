@@ -55,6 +55,7 @@ function setup({ dataset = rows, salesCount = 6000 } = {}) {
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: "finance" } }) },
     "@/lib/operator/permissions": { operatorCan: () => false },
     "@/components/pending-submit": { PendingSubmit: hidden },
+    "@/components/op/icon": { Icon: hidden },
     "@/components/operator/related-nav": { OperatorRelatedNav: hidden },
     "@/components/ui/list-toolbar": { ListToolbar: hidden },
     "@/components/modal-action": { ModalAction: hidden },

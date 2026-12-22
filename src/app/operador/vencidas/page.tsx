@@ -39,14 +39,31 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const items = result?.items ?? [];
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name]));
   const sales = await loadSaleContexts(client, items.map((item) => item.sale_id));
+  const customerIds = [...new Set([...sales.values()].flatMap((sale) => sale.customerId ? [sale.customerId] : []))];
+  const { data: customerRows } = await selectByIds<{ id: string; phone: string | null }>(client, "customers", "id, phone", customerIds);
+  const customerPhone = new Map((customerRows ?? []).map((row) => [row.id, row.phone ?? ""]));
   const contactRows = await selectByIds<{ sale_id: string; created_at: string; promised_on: string | null }>(client, "collection_contacts", "sale_id, created_at, promised_on", items.map((item) => item.sale_id), "sale_id");
   const latestContact = new Map(contactRows.data.map((row) => [row.sale_id, row]));
-  const protoRows: CollectionProtoRow[] = items.map((item) => {
+  const protoRowsBySale = new Map<string, CollectionProtoRow>();
+  for (const item of items) {
     const sale = sales.get(item.sale_id);
     const contact = latestContact.get(item.sale_id);
-    return { sale_id: item.sale_id, application_id: sale?.applicationId ?? "", store_name: storeName.get(item.store_id) ?? "Loja", customer_name: sale?.customerName ?? "Cliente", phone: "", overdue_cents: Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(settings, sale ?? null)), overdue_count: 1, max_days_late: Number(item.late_days), last_contact_at: contact?.created_at ?? null, promised_on: contact?.promised_on ?? null, broken_promise: false };
-  });
-  const protoBySale = new Map<string, CollectionProtoInstallment[]>(items.map((item) => [item.sale_id, [{ id: item.id, sale_id: item.sale_id, installment_number: item.installment_number, due_on: item.due_on, amount_cents: Number(item.amount_cents), boleto_url: item.boleto_url, digitable_line: null, written_off_at: item.written_off_at }]]));
+    const lateAmount = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(settings, sale ?? null));
+    const previous = protoRowsBySale.get(item.sale_id);
+    if (previous) {
+      previous.overdue_cents += lateAmount;
+      previous.overdue_count += 1;
+      previous.max_days_late = Math.max(previous.max_days_late, Number(item.late_days));
+    } else {
+      protoRowsBySale.set(item.sale_id, { sale_id: item.sale_id, application_id: sale?.applicationId ?? "", store_name: storeName.get(item.store_id) ?? "Loja", customer_name: sale?.customerName ?? "Cliente", phone: customerPhone.get(sale?.customerId ?? "") ?? "", overdue_cents: lateAmount, overdue_count: 1, max_days_late: Number(item.late_days), last_contact_at: contact?.created_at ?? null, promised_on: contact?.promised_on ?? null, broken_promise: false });
+    }
+  }
+  const protoRows = [...protoRowsBySale.values()];
+  const protoBySale = new Map<string, CollectionProtoInstallment[]>();
+  for (const item of items) {
+    const installment = { id: item.id, sale_id: item.sale_id, installment_number: item.installment_number, due_on: item.due_on, amount_cents: Number(item.amount_cents), boleto_url: item.boleto_url, digitable_line: null, written_off_at: item.written_off_at };
+    protoBySale.set(item.sale_id, [...(protoBySale.get(item.sale_id) ?? []), installment]);
+  }
   const currentQuery = new URLSearchParams();
   if (rawQuery) currentQuery.set("q", rawQuery);
   if (storeFilter) currentQuery.set("loja", storeFilter);
@@ -56,6 +73,10 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   const returnTo = `/operador/vencidas${q}`;
   const total = result?.total_cents ?? null;
   const noContact = result?.no_contact ?? null;
+  const [{ count: activeAgreementCount, error: activeAgreementError }, { count: writtenOffCount, error: writtenOffError }] = await Promise.all([
+    client.from("agreements").select("id", { count: "exact", head: true }).eq("status", "active"),
+    client.from("installments").select("id", { count: "exact", head: true }).not("written_off_at", "is", null),
+  ]);
   const overdueHref = (path: string) => `${path}${q}`;
   const pageHref = (target: number) => {
     const search = new URLSearchParams(currentQuery);
@@ -73,7 +94,7 @@ export default async function OperatorOverduePage({ searchParams }: { searchPara
   return <>
     
     <div className="screen-head"><div className="titles"><h1>Cobrança</h1><div className="lede">Quem contatar agora, quem está atrasado ou em acordo, e todas as parcelas — numa tela só, com a conversa no painel ao lado.</div></div><div className="head-actions"><Link className="btn" href="/operador/cobranca-hoje"><Icon name="calendar" size={15} />Cobrança de hoje</Link></div></div>
-    <div className="metrics"><div className="metric"><div className="m-label">Para contatar hoje</div><div className="m-value">{error || noContact === null ? "—" : noContact}</div><div className="m-note">clientes sem contato na carteira vencida</div></div><div className="metric risk"><div className="m-label">Em atraso</div><div className="m-value">{error || total === null ? "—" : formatCents(total)}</div><div className="m-note">{result?.total_count ?? "—"} parcelas em atraso</div></div><div className="metric"><div className="m-label">Em acordo</div><div className="m-value">—</div><div className="m-note">indisponível nesta fila</div></div><div className="metric"><div className="m-label">Perdas registradas</div><div className="m-value zero">—</div><div className="m-note">indisponível nesta fila</div></div></div>
+    <div className="metrics"><div className="metric"><div className="m-label">Para contatar hoje</div><div className="m-value">{error || noContact === null ? "—" : noContact}</div><div className="m-note">clientes sem contato na carteira vencida</div></div><div className="metric risk"><div className="m-label">Em atraso</div><div className="m-value">{error || total === null ? "—" : formatCents(total)}</div><div className="m-note">{result?.total_count ?? "—"} parcelas em atraso</div></div><div className="metric"><div className="m-label">Em acordo</div><div className="m-value">{activeAgreementError ? "—" : activeAgreementCount ?? 0}</div><div className="m-note">acordos ativos</div></div><div className="metric"><div className="m-label">Perdas registradas</div><div className="m-value zero">{writtenOffError ? "—" : writtenOffCount ?? 0}</div><div className="m-note">parcelas marcadas como perda</div></div></div>
     <CollectionProtoTable rows={protoRows} bySale={protoBySale} today={today} returnTo={returnTo} openId={params.abrir} canSend={canFinance} whatsappOpen={await getAnyConnectionState() === "open"} emailReady={Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL)} updatedAmount={(item) => Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(settings, sales.get(item.sale_id) ?? null))} reasonLabel={() => "Atrasada"} tabs={[{ href: overdueHref("/operador/cobranca-hoje"), label: "Hoje" }, { href: overdueHref("/operador/vencidas"), label: "Atrasados e acordos", count: result?.total_count ?? 0, active: true }, { href: overdueHref("/operador/cobrancas"), label: "Todas as parcelas" }]} searchValue={rawQuery} savedFilters={savedFilters} />
     {!error && totalPages > 1 && <nav className="pagination" aria-label="Páginas de parcelas vencidas"><span>Página {page} de {totalPages}</span>{page > 1 && <Link className="btn btn-sm" href={pageHref(page - 1)}>Anterior</Link>}{page < totalPages && <Link className="btn btn-sm" href={pageHref(page + 1)}>Próxima</Link>}</nav>}
   </>;

@@ -202,6 +202,7 @@ test("preapproval filters reject inherited keys before querying", async () => {
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [], error: null }) },
     "@/components/list-pagination": { positivePage: () => 1, ListPagination: "ListPagination" },
     "./copy-message": {},
+    "./preapproval-batch-revoke": {},
     "./operator-preapprovals.css": {},
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-06", formatCents: String, formatCpf: String, formatDateTime: String, formatDay: String },
     "@/lib/ui/search-params.mjs": { queryText: storeQueryText },

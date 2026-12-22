@@ -15,7 +15,7 @@ export type OpSiblings = { label: string; tabs: { href: string; label: string }[
 
 const COLLAPSED_KEY = "cc-op-sidebar-collapsed";
 /** Routes already rebuilt with the prototype markup. */
-const PROTOTYPE_SCREENS = ["/operador/caixa", "/operador/fila", "/operador/solicitacoes", "/operador/cobranca-hoje", "/operador/vencidas", "/operador/cobrancas", "/operador/atendimentos", "/operador/financeiro", "/operador/vencidas", "/operador/contratos"];
+const PROTOTYPE_SCREENS = ["/operador/caixa", "/operador/fila", "/operador/cobranca-hoje", "/operador/vencidas", "/operador/cobrancas", "/operador/atendimentos", "/operador/financeiro", "/operador/vencidas", "/operador/contratos", "/operador/lojas"];
 const collapsedListeners = new Set<() => void>();
 let collapsedMemory: boolean | null = null;
 function readCollapsed() {

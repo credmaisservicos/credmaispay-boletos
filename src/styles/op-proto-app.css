@@ -8,6 +8,8 @@
 .op-proto .content :is(.a2-preview-notice, .a2-deadline-notice) { margin: 0 0 14px; border-radius: 8px; }
 /* Old page eyebrows ("Financeiro", "Rede CredCompras") repeat the top bar breadcrumb. */
 .op-proto .content :is(.a2-eyebrow, .a2-toolbar-title > small) { display: none; }
+/* Normalize legacy search controls inside the prototype shell: one field, one border. */
+.op-proto .search-box { display: inline-flex; flex: 0 1 auto; align-items: center; height: auto; gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; }
 /* Row "Mais" menu of the prototype without script: <details class="op-menu"><summary class="btn btn-sm">…</summary><div class="menu">…</div></details>.
    Items are <button> (inside a form) or <a>, styled like the prototype menu buttons. */
 .op-proto details.op-menu { position: relative; display: inline-block; }
@@ -26,6 +28,7 @@
 .op-proto .content .form-field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { width: 100%; }
 .op-proto .content :is(.rates-grid, .form-grid) { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .op-proto .content .inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.op-proto .content .inline-actions > label { display: inline-flex; align-items: center; gap: 6px; }
 .op-proto .content .form-microcopy { margin: 0; font-size: 12.5px; color: var(--muted); }
 .op-proto .content .form-error { margin: 0; font-size: 13px; color: var(--red); }
 .op-proto .content .info-banner { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--blue-soft); color: var(--ink); font-size: 13px; }

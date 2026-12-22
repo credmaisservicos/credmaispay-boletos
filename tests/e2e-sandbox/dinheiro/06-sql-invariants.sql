@@ -107,6 +107,13 @@ begin
     (v_inst_a, v_store_a, v_sale_a, 1, current_date + 30, 100000),
     (v_inst_b, v_store_b, v_sale_b, 1, current_date + 30, 80000);
 
+  if not exists(select 1 from public.sale_contracts where sale_id = v_sale_a) then
+    insert into public.sale_contracts(sale_id, store_id, template_version, body, body_sha256, status)
+    values
+      (v_sale_a, v_store_a, 1, 'Contrato SQL QA A', repeat('b', 64), 'pending'),
+      (v_sale_b, v_store_b, 1, 'Contrato SQL QA B', repeat('c', 64), 'pending');
+  end if;
+
   update public.sale_contracts set
     status = 'accepted', accepted_at = now(), accepted_name = 'Cliente SQL',
     accepted_ip = '192.0.2.10', accepted_user_agent = 'SQL QA', accepted_sha256 = body_sha256,

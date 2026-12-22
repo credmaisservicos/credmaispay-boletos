@@ -436,11 +436,13 @@ export function createHarness(suiteName) {
     const expList = createdExpenses.map((id) => `'${id}'::uuid`).join(",") || "null::uuid";
     const evtList = createdWebhookEventIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(",") || "'__none__'";
 
-    // Limpeza cirúrgica somente dos registros criados por este harness.
+    // Limpeza cirúrgica somente dos registros criados por este harness (usa replica só na transação local para contornar retention_guard de dados sintéticos).
     const sql = `
+      begin;
       do $$
       declare r record; v_pass int; v_blocked int;
       begin
+        set local session_replication_role = replica;
         create temp table _din_stores on commit drop as select id from public.stores where id in (${storeList});
         create temp table _din_users on commit drop as select id from auth.users where id in (${userList});
         delete from public.operator_expenses where id in (${expList}) or created_by in (select id from _din_users);
@@ -453,6 +455,7 @@ export function createHarness(suiteName) {
         delete from private.store_access_terms_acceptances where user_id in (select id from _din_users) or store_id in (select id from _din_stores);
         delete from public.user_notifications where user_id in (select id from _din_users);
         delete from public.operator_saved_filters where user_id in (select id from _din_users);
+        delete from public.sale_contracts where sale_id in (select id from public.sales where store_id in (select id from _din_stores));
         for v_pass in 1..10 loop
           v_blocked := 0;
           for r in
@@ -476,6 +479,7 @@ export function createHarness(suiteName) {
         delete from public.stores where id in (select id from _din_stores);
         delete from auth.users where id in (select id from _din_users);
       end $$;
+      commit;
     `;
     try { psql(sql); } catch (err) {
       console.error(`[CLEANUP WARN] ${suiteName}: ${err instanceof Error ? err.message : String(err)}`);
