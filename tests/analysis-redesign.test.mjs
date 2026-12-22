@@ -19,7 +19,7 @@ test("analysis decision keeps the three choices on one control and opens the nex
   const page = read("src/app/operador/analise/page.tsx");
   assert.match(decision, /label: "Pedir info"/);
   assert.match(decision, /Registrar decisão e abrir próxima/);
-  assert.match(page, /className="credit-analysis-checklist-inline"/);
+  assert.match(page, /className="credit-analysis-checklist-fold"/);
 });
 
 test("analysis facts expose compact alerts and folded secondary sections", () => {

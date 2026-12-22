@@ -63,6 +63,15 @@ export function OperatorDocumentViewer({ documents, canCredit, preview = false }
     : document.precheck?.status === "ok"
       ? ["precheck ok", "success"] as const
       : ["sem leitura", "neutral"] as const;
+  const shortLabel = (label: string) => {
+    const [name, monthText] = label.split(" · ");
+    const compactName = name.replace(/^Comprovante de /, "").replace(/^Extrato bancário$/, "Extrato");
+    if (!monthText) return compactName;
+    const match = monthText.match(/^([a-zçãé]+) de (\d{4})$/i);
+    if (!match) return compactName;
+    const months: Record<string, string> = { janeiro: "jan", fevereiro: "fev", março: "mar", abril: "abr", maio: "mai", junho: "jun", julho: "jul", agosto: "ago", setembro: "set", outubro: "out", novembro: "nov", dezembro: "dez" };
+    return `${compactName} ${months[match[1].toLowerCase()] ?? match[1].slice(0, 3).toLowerCase()}/${match[2].slice(-2)}`;
+  };
   const renderFile = (document: AnalysisDocument, secondary = false) => document.mime.startsWith("image/")
     // eslint-disable-next-line @next/next/no-img-element -- signed access passes through the audited document route.
     ? <img src={documentSrc(document.id, document.mime, preview)} alt={document.label} style={secondary ? undefined : { transform: `scale(${zoom}) rotate(${rotation}deg)`, transformOrigin: "center top" }} />
@@ -73,7 +82,7 @@ export function OperatorDocumentViewer({ documents, canCredit, preview = false }
       <div className="a2-doc-picker">
         <button type="button" className="a2-doc-step" onClick={() => choose(Math.max(0, index - 1))} disabled={index === 0} aria-label="Arquivo anterior"><ChevronLeft size={18} aria-hidden="true" /></button>
         <div className="a2-doc-tabs" role="tablist" aria-label="Documentos da ficha">
-          {documents.map((document, position) => { const [status, tone] = documentStatus(document); return <button key={document.id} id={`${viewerId}-tab-${document.id}`} type="button" role="tab" aria-selected={current.id === document.id} aria-controls={`${viewerId}-panel-${document.id}`} className={`a2-doc-tab${current.id === document.id ? " is-current" : ""}`} onClick={() => choose(position)}><span>{position + 1}. {document.label}</span><small className={`a2-doc-status is-${tone}`}>{status}</small>{checked.includes(document.id) && <Check size={13} aria-label="Conferido" />}</button>; })}
+          {documents.map((document, position) => { const [status, tone] = documentStatus(document); return <button key={document.id} id={`${viewerId}-tab-${document.id}`} title={document.label} type="button" role="tab" aria-selected={current.id === document.id} aria-controls={`${viewerId}-panel-${document.id}`} className={`a2-doc-tab${current.id === document.id ? " is-current" : ""}`} onClick={() => choose(position)}><span>{position + 1} {shortLabel(document.label)}</span><small className={`a2-doc-status is-${tone}`} title={status} aria-label={status}><i aria-hidden="true" /> <span className="a2-sr-only">{status}</span></small>{checked.includes(document.id) && <span className="a2-doc-checked" aria-label="Conferido">✓</span>}</button>; })}
         </div>
         <button type="button" className="a2-doc-step" onClick={() => choose(Math.min(documents.length - 1, index + 1))} disabled={index === documents.length - 1} aria-label="Próximo arquivo"><ChevronRight size={18} aria-hidden="true" /></button>
         <span className="a2-doc-progress">{reviewed} de {documents.length} conferidos</span>
