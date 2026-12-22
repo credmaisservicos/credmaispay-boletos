@@ -9,11 +9,10 @@ const count = async (query: PromiseLike<{ count: number | null }>) => (await que
 /** Rows returned by an RPC, or none when it fails (a badge must never break the page). */
 const rpcRows = async (query: PromiseLike<{ data: unknown }>) => { const { data } = await query; return Array.isArray(data) ? data : []; };
 
-export async function loadOperatorCounts(client: SupabaseClient, userId: string, administrator = false, canSeeCredit = false): Promise<NavCounts> {
+export async function loadOperatorCounts(client: SupabaseClient, userId: string, administrator = false): Promise<NavCounts> {
   const head = { count: "exact" as const, head: true };
-  const [fila, onlineForms, tickets, requests, cancellations, tasks, contracts, failedPayouts, advances, lgpd, messages, reconciliation, prospects, review] = await Promise.all([
+  const [fila, tickets, requests, cancellations, tasks, contracts, failedPayouts, advances, lgpd, messages, reconciliation, prospects, review] = await Promise.all([
     count(client.from("applications").select("id", head).eq("status", "submitted")),
-    canSeeCredit ? count(client.from("pre_applications").select("id", head).in("status", ["new", "opened"])) : Promise.resolve(0),
     count(client.from("support_tickets").select("id", head).eq("status", "open")),
     count(client.from("customer_requests").select("id", head).eq("status", "open")),
     count(client.from("sale_cancellation_requests").select("id", head).eq("status", "pending")),
@@ -31,7 +30,7 @@ export async function loadOperatorCounts(client: SupabaseClient, userId: string,
   const money = (reconciliation as { kind: string; item_count: number }[]).filter((row) => row.kind !== "payout_stuck").reduce((sum, row) => sum + Number(row.item_count), 0);
   const inbox = fila + tickets + requests + messages.length + cancellations + tasks + failedPayouts + advances + lgpd + money + prospects;
   return {
-    "/operador/caixa": inbox, "/operador/pendencias": tasks, "/operador/fila": fila, "/operador/fichas": onlineForms, "/operador/repasses": failedPayouts + advances,
+    "/operador/caixa": inbox, "/operador/pendencias": tasks, "/operador/fila": fila, "/operador/repasses": failedPayouts + advances,
     "/operador/suporte": tickets, "/operador/atendimentos": requests, "/operador/cancelamentos": cancellations, "/operador/contratos": contracts,
     "/operador/equipe": review?.due ? 1 : 0,
   };
