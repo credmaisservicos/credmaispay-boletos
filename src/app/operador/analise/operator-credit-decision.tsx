@@ -33,7 +33,7 @@ type Props = {
   aiRequest: { text: string; documents: string[] } | null;
 };
 
-const OPTIONS: { value: Decision; label: string }[] = [{ value: "approved", label: "Aprovar" }, { value: "needs_information", label: "Pedir ajuste" }, { value: "rejected", label: "Recusar" }];
+const OPTIONS: { value: Decision; label: string }[] = [{ value: "approved", label: "Aprovar" }, { value: "needs_information", label: "Pedir info" }, { value: "rejected", label: "Recusar" }];
 const DOC_GROUPS = [["identity", "Identidade"], ["address", "Endereço"], ["bank_statement", "Extratos"], ["income", "Renda"], ["other", "Outro"]] as const;
 const TEMPLATES: Record<"needs_information" | "rejected", { label: string; text: string; docs?: string[] }[]> = {
   needs_information: [
@@ -134,7 +134,6 @@ export function OperatorCreditDecision(props: Props) {
   return <div className="a2-decision-wrap" id="analysis-decision">
     <form ref={form} action={formAction} className="a2-decision-form" onSubmitCapture={onSubmitCapture} inert={waiting}>
       <input type="hidden" name="mode" value="analise" /><input type="hidden" name="application_id" value={applicationId} /><input type="hidden" name="queue_return" value={queueReturn} />
-      <p className="a2-decision-note">Decisão humana. A IA apenas sugere.</p>
       <fieldset className="a2-decision-options"><legend className="screen-reader-only">Decisão</legend>{OPTIONS.map((option) => <label key={option.value} className={action === option.value ? "is-selected" : ""}><input type="radio" name="action" value={option.value} checked={action === option.value} onChange={() => setAction(option.value)} />{option.label}</label>)}</fieldset>
 
       {action === "approved" && <>
@@ -165,7 +164,7 @@ export function OperatorCreditDecision(props: Props) {
       {action === "needs_information" && docs.length === 0 && <p className="a2-decision-hint" role="status">Marque ao menos um documento.</p>}
       {aiRequest && <button className="a2-button is-secondary" type="button" onClick={() => { setAction("needs_information"); setReason(aiRequest.text); setDocs(aiRequest.documents); }}>Usar apontamentos da IA</button>}
       {state.message && <p className="a2-alert is-danger" role="alert">{state.message}</p>}
-      <button className="a2-button is-primary a2-decision-submit" type="submit" disabled={invalid || waiting || pending}>{pending ? "Salvando…" : waiting ? "Registrando em instantes…" : "Registrar decisão e avançar"}</button>
+      <button className="a2-button is-primary a2-decision-submit" type="submit" disabled={invalid || waiting || pending}>{pending ? "Salvando…" : waiting ? "Registrando em instantes…" : "Registrar decisão e abrir próxima"}</button>
       <p className="a2-decision-hint">Após confirmar, há {UNDO_MS / 1000} segundos para desfazer. Os atalhos apenas escolhem a opção.</p>
     </form>
     {waiting && <div className="a2-decision-toast" role="status"><span>Registrando {action === "approved" ? "aprovação" : action === "rejected" ? "recusa" : "pedido de ajuste"} de {customerName}…</span><div><button type="button" onClick={sendNow}>Enviar agora</button><button type="button" onClick={undo}>Desfazer</button></div></div>}
