@@ -51,6 +51,12 @@ export async function searchCommerce(client: SupabaseClient, term: string, appli
   const knownRefs = unknownApps.length ? await client.from("applications").select("id,protocol").in("id", unknownApps) : empty;
   for (const row of (knownRefs.data ?? []) as RelatedApplication[]) applicationById.set(row.id, row);
 
+  const queryError = sales.error || exactInstallments.error || linkedBills.error || billSales.error
+    || operatorPayouts.error || payoutSales.error || storePayouts.error || knownRefs.error;
+  // Do not expose partial financial search results. A failed join can otherwise
+  // look like a valid empty section and hide records the operator is looking for.
+  if (queryError) return { vendas: [], boletos: [], antecipacoes: [], error: true };
+
   const detail = (applicationId: string) => {
     const app = applicationById.get(applicationId);
     return app ? [app.customerName, app.protocol].filter(Boolean).join(" · ") : undefined;
@@ -73,5 +79,5 @@ export async function searchCommerce(client: SupabaseClient, term: string, appli
     const query = new URLSearchParams({ origem: "antecipacao", ...(payout.protocol ? { q: payout.protocol } : {}) });
     return { id: payout.id, href: `/loja/repasses?${query}#extrato`, label: "Antecipação", amountCents: payout.amount_cents, detail: [payout.customer_name, payout.protocol].filter(Boolean).join(" · ") };
   });
-  return { vendas, boletos, antecipacoes, error: Boolean(sales.error || exactInstallments.error || linkedBills.error || billSales.error || operatorPayouts.error || payoutSales.error || storePayouts.error || knownRefs.error) };
+  return { vendas, boletos, antecipacoes, error: false };
 }

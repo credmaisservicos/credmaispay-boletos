@@ -115,6 +115,7 @@ export async function readOperatorMovements(filters: MovementFilters, protocol: 
         const charges = error ? [] : (data ?? []) as Tables<"bank_charge_history">[];
         const ids = (kind: string) => [...new Set(charges.filter((row) => row.target_kind === kind).map((row) => row.target_id))];
         const destinations = new Map<string, string>();
+        let destinationError: unknown = null;
         const sources = [
           ["entry", "sales", "id,application_id"],
           ["installment", "installments", "id,sales(application_id)"],
@@ -127,12 +128,16 @@ export async function readOperatorMovements(filters: MovementFilters, protocol: 
           const targetIds = ids(kind);
           if (!targetIds.length) return;
           const matches = await client.from(table).select(columns).in("id", targetIds);
+          if (matches.error) {
+            destinationError ??= matches.error;
+            return;
+          }
           for (const match of (matches.data ?? []) as unknown as SaleDestination[]) {
             const id = match.application_id ?? linkedApplication(match.sales) ?? linkedApplication(match.agreements?.sales);
             if (id) destinations.set(`${kind}:${match.id}`, id);
           }
         }));
-        return { count, error, rows: charges.map((row) => {
+        return { count, error: error ?? destinationError, rows: charges.map((row) => {
           const application = destinations.get(`${row.target_kind}:${row.target_id}`);
           return { key: row.charge_id, date: row.created_at, label: Object.hasOwn(CHARGE_LABELS, row.target_kind) ? CHARGE_LABELS[row.target_kind] : "Cobrança", reference: row.charge_id, value: Number(row.amount_cents), href: application ? `/operador/solicitacoes/${application}` : `/operador/lojas/${row.store_id}`, action: application ? "Abrir solicitação" : "Abrir loja" };
         }) };

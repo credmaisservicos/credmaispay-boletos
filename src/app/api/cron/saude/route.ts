@@ -143,6 +143,7 @@ export async function POST(request: Request) {
   if (bankConfigError && !cronPaused(heartbeats)) jobProblems.push({ job: "asaas_config", label: "Configuração do Asaas", problem: "configuração inválida" });
   if (contractArtifactsCleanupFailed) jobProblems.push({ job: "contract_identity_cleanup", label: "Imagens do aceite", problem: "remoção pendente" });
   if (whatsappLinksCleanupFailed) jobProblems.push({ job: "whatsapp_links_cleanup", label: "Vínculos de resposta do WhatsApp", problem: "remoção pendente" });
+  if (documentCleanup.failed) jobProblems.push({ job: "store_signup_document_cleanup", label: "Documentos de cadastro", problem: "remoção pendente" });
   if (similarCustomersRefreshed === null) jobProblems.push({ job: "customer_similarity", label: "Cadastros parecidos", problem: "índice indisponível" });
   if (webhookLogError) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "não foi possível consultar a fila local" });
   else if (localWebhookProblem) jobProblems.push({ job: "asaas_webhook", label: "Webhook do Asaas", problem: "há evento local sem processamento há pelo menos 15 minutos" });

@@ -36,7 +36,8 @@ export async function completeTraining(module: string, answers: number[]): Promi
 
 export async function acceptStaffTerms() {
   const context = await store();
-  await context.client.from("staff_terms").insert({ user_id: context.user.id, store_id: context.membership!.store_id, version: 1 });
+  const { error } = await context.client.from("staff_terms").insert({ user_id: context.user.id, store_id: context.membership!.store_id, version: 1 });
+  if (error) redirect("/loja?erro=termos");
   revalidatePath("/loja");
   redirect("/loja");
 }
@@ -45,7 +46,8 @@ export async function sendStoreNps(formData: FormData) {
   const context = await store();
   const score = Number(field(formData, "score"));
   if (!Number.isInteger(score) || score < 0 || score > 10) redirect("/loja?nps=erro");
-  await context.client.from("store_nps").insert({ store_id: context.membership!.store_id, user_id: context.user.id, score, comment: field(formData, "comment").slice(0, 1000) || null });
+  const { error } = await context.client.from("store_nps").insert({ store_id: context.membership!.store_id, user_id: context.user.id, score, comment: field(formData, "comment").slice(0, 1000) || null });
+  if (error) redirect("/loja?nps=erro");
   revalidatePath("/loja");
   redirect("/loja?nps=1");
 }

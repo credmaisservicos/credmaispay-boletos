@@ -155,13 +155,15 @@ export async function remindStoreAboutOffers(formData: FormData) {
   if (!store.success) redirect(withParam(to, "erro=aviso"));
   // Offers are per CPF, not per store: start from the store's customers, then their active offers.
   // shortcut: reads up to 2000 customers of the store; move to an RPC if stores grow past that.
-  const { data: customers } = await context.client.from("customers").select("cpf, full_name").eq("store_id", store.data).limit(2000);
+  const { data: customers, error: customersError } = await context.client.from("customers").select("cpf, full_name").eq("store_id", store.data).limit(2000);
+  if (customersError) redirect(withParam(to, "erro=indisponivel"));
   const names = new Map((customers ?? []).map((row) => [row.cpf as string, row.full_name as string]));
   const cpfs = [...names.keys()];
   const mine: { amount_cents: number; valid_until: string; cpf: string }[] = [];
   // Chunks keep the PostgREST URL short.
   for (let start = 0; start < cpfs.length; start += 150) {
-    const { data: rows } = await context.client.from("cpf_preapprovals").select("amount_cents, valid_until, cpf").is("revoked_at", null).gte("valid_until", todayInBrazil()).in("cpf", cpfs.slice(start, start + 150)).limit(200);
+    const { data: rows, error: rowsError } = await context.client.from("cpf_preapprovals").select("amount_cents, valid_until, cpf").is("revoked_at", null).gte("valid_until", todayInBrazil()).in("cpf", cpfs.slice(start, start + 150)).limit(200);
+    if (rowsError) redirect(withParam(to, "erro=indisponivel"));
     mine.push(...(rows ?? []));
   }
   mine.sort((a, b) => a.valid_until.localeCompare(b.valid_until));

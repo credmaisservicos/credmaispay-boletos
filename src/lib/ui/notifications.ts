@@ -14,7 +14,7 @@ export const NOTIFICATION_TYPES = [
   { key: "credito", label: "Crédito", events: ["application.submitted", "application.approved", "application.rejected", "application.needs_information", "application.transferred", "pre_application.received", "approval.expiring", "approval.expired", "preapproval.expiring", "document.flagged", "upload.received", "contract.accepted"] },
   { key: "financeiro", label: "Financeiro", events: ["payout.created", "payout.completed", "payout.failed", "payment.review", "fee.created", "fee.block_warning", "fee.tariff_scheduled", "fee.tariff_blocked", "agreement.created", "agreement.offer_requested", "agreement.proposal_accepted", "collection.promise_broken", "credit.low_balance", "entry.pix_expired"] },
   { key: "vendas", label: "Vendas", events: ["sale.completed", "sale.cancelled", "sale.cancellation_requested", "sale.cancellation_decided"] },
-  { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized"] },
+  { key: "atendimento", label: "Atendimento", events: ["application.message", "support.message", "customer.request", "customer.rating", "customer.unrecognized", "contract.identity_review"] },
   { key: "gestao", label: "Gestão e avisos", events: ["store.signup_submitted", "store.onboarding_idle", "store.payout_changed", "sensitive.action", "lgpd.request", "lgpd.due", "task.due", "material.new", "announcement.new", "import.completed"] },
 ] as const;
 
@@ -68,6 +68,7 @@ export function notificationText(item: Pick<NotificationItem, "event_type" | "de
     case "document.flagged": return `Documento com problema: ${typeof details.issue === "string" ? details.issue : "confira a solicitação"}. Envie de novo.`;
     case "sale.completed": return `Venda concluída pela loja: ${money(details.amount_cents)} em ${details.installments ?? ""}x. Registre os boletos de todas as parcelas para o cliente poder pagar a qualquer momento.`;
     case "contract.accepted": return "O cliente aceitou o contrato pelo link.";
+    case "contract.identity_review": return "A identidade do contrato precisa de conferência manual. Abra Identidade antes do prazo.";
     case "collection.promise_broken": return `Promessa de pagamento não cumprida (prometida para ${typeof details.promised_on === "string" ? details.promised_on.split("-").reverse().join("/") : "data combinada"}). Retome o contato.`;
     case "pre_application.received": return `Nova ficha online recebida${typeof details.name === "string" ? ` de ${details.name}` : ""}. Abra em Fichas recebidas.`;
     case "application.message": return `Nova mensagem${typeof details.protocol === "string" ? ` na solicitação ${details.protocol}` : ""}: ${typeof details.preview === "string" ? details.preview : ""}`;
@@ -136,6 +137,7 @@ export function notificationHref(item: Pick<NotificationItem, "event_type" | "hr
     case "sale.cancellation_decided": return applicationHref ? `${applicationHref}${operator ? "?aba=venda#venda" : "/venda"}` : storedHref ?? (operator ? "/operador/vendas" : "/loja/pos-venda");
     case "sale.cancellation_requested": return storedHref ?? (operator ? "/operador/cancelamentos" : applicationHref ?? "/loja/pos-venda");
     case "contract.accepted": return applicationHref ? `${applicationHref}${operator ? "?aba=venda#venda" : "#contrato-status"}` : storedHref ?? `${prefix}/solicitacoes`;
+    case "contract.identity_review": return operator ? "/operador/identidade" : storedHref ?? inbox;
     case "payout.created": return stored?.search ? storedHref! : history;
     case "payout.completed": return stored?.search ? storedHref! : `${prefix}/repasses?filtro=concluidos${operator ? "#historico" : "#extrato"}`;
     case "payout.failed": return stored?.search ? storedHref! : `${prefix}/repasses?filtro=falhas${operator ? "#historico" : "#extrato"}`;

@@ -39,7 +39,13 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
     let customers = client.from("customers").select("id").limit(200);
     if (options.storeId) customers = customers.eq("store_id", options.storeId);
     customers = customers.or(term.digits.length >= 3 ? `full_name.ilike.*${term.text}*,cpf.like.*${term.digits}*` : `full_name.ilike.*${term.text}*`);
-    const { data: matches } = await customers;
+    const { data: matches, error: customerSearchError } = await customers;
+    // A failed customer lookup must not degrade a name/CPF search into a
+    // protocol-only search, which would make the screen look complete while
+    // silently dropping matching customers.
+    if (customerSearchError) {
+      return { rows: [], customers: new Map<string, string>(), customerCpfs: new Map<string, string>(), stores: new Map<string, string>(), error: customerSearchError };
+    }
     const ids = (matches ?? []).map((row) => row.id);
     filter = ids.length ? `protocol.ilike.*${term.text}*,customer_id.in.(${ids.join(",")})` : `protocol.ilike.*${term.text}*`;
   }
@@ -57,7 +63,7 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
   };
   // The API returns at most 1000 rows per request: larger limits are read page by page.
   const { data, error } = limit <= 1000 ? await build().limit(limit) : await selectAllPages((from, to) => build().range(from, Math.min(to, limit - 1)), limit);
-  if (error || !data?.length) return { rows: (data ?? []) as ApplicationListRow[], customers: new Map<string, string>(), customerCpfs: new Map<string, string>(), stores: new Map<string, string>(), error };
+  if (error || !data?.length) return { rows: error ? [] : (data ?? []) as ApplicationListRow[], customers: new Map<string, string>(), customerCpfs: new Map<string, string>(), stores: new Map<string, string>(), error };
 
   const customerIds = [...new Set(data.map((row) => row.customer_id))];
   const storeIds = [...new Set(data.map((row) => row.store_id))];
@@ -66,12 +72,13 @@ export async function loadApplicationRows(client: SupabaseClient, options: {
     selectByIds<{ id: string; name: string }>(client, "stores", "id, name", storeIds),
   ]);
 
+  const metadataError = customerResult.error ?? storeResult.error;
   return {
-    rows: data as ApplicationListRow[],
-    customers: new Map(customerResult.data.map((row) => [row.id, row.full_name])),
-    customerCpfs: new Map(customerResult.data.map((row) => [row.id, row.cpf])),
-    stores: new Map(storeResult.data.map((row) => [row.id, row.name])),
-    error: customerResult.error ?? storeResult.error,
+    rows: metadataError ? [] : data as ApplicationListRow[],
+    customers: metadataError ? new Map<string, string>() : new Map(customerResult.data.map((row) => [row.id, row.full_name])),
+    customerCpfs: metadataError ? new Map<string, string>() : new Map(customerResult.data.map((row) => [row.id, row.cpf])),
+    stores: metadataError ? new Map<string, string>() : new Map(storeResult.data.map((row) => [row.id, row.name])),
+    error: metadataError,
   };
 }
 

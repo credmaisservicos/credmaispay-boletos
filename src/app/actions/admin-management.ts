@@ -33,7 +33,8 @@ export async function returnStoreSignupForCorrection(_previous: { link?: string;
   const context = await operator(true);
   const id = uuid(data), why = z.string().min(3).max(500).safeParse(field(data, "reason"));
   if (!id.success || !why.success) return { error: "Informe o motivo da correção (3 a 500 caracteres)." };
-  const { data: request } = await context.client.from("store_signup_requests").select("data").eq("id", id.data).maybeSingle();
+  const { data: request, error: requestError } = await context.client.from("store_signup_requests").select("data").eq("id", id.data).maybeSingle();
+  if (requestError) return { error: "Não foi possível conferir o cadastro. Tente novamente." };
   const token = randomBytes(24).toString("base64url");
   const { error } = await context.client.rpc("return_store_signup_for_correction", { p_id: id.data, p_reason: why.data, p_token_hash: createHash("sha256").update(token).digest("hex") });
   if (error) return { error: "Não foi possível devolver. Confira se já existe uma revisão em análise." };
@@ -60,8 +61,8 @@ export async function reanalyzeStoreSignup(data: FormData) {
   const context = await operator(true), id = uuid(data), why = reason(data);
   const back = "/operador/lojas/cadastros";
   if (!id.success || !why.success) done(back, false);
-  const { data: original } = await context.client.from("store_signup_requests").select("data, status").eq("id", id.data).eq("status", "rejected").maybeSingle();
-  if (!original) done(back, false);
+  const { data: original, error: originalError } = await context.client.from("store_signup_requests").select("data, status").eq("id", id.data).eq("status", "rejected").maybeSingle();
+  if (originalError || !original) done(back, false);
   const signup = original.data as { person_type?: string; cnpj_card_object_path?: string };
   let documentPath: string | null = null;
   if ((signup.person_type ?? "pj") === "pj") {

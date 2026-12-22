@@ -9,7 +9,7 @@ const loan = { id: saleId, application_id: applicationId, sale_amount_cents: 900
 const installment = { id: "inst", sale_id: saleId, installment_number: 1, amount_cents: 30000, due_on: "2026-12-10", boleto_url: "https://example.invalid/boleto" };
 const tables = { sales: [loan], installments: [installment], store_payouts: [{ id: "payout", sale_id: saleId, amount_cents: 85000 }] };
 
-function setup() {
+function setup(failTable = null) {
   const calls = [];
   const { outputText } = ts.transpileModule(readFileSync(new URL("../src/lib/queries/search-commerce.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   const exports = {};
@@ -22,7 +22,7 @@ function setup() {
   } : {}, exports);
   const client = { from(table) {
     calls.push([table]);
-    const query = new Proxy({}, { get(_, key) { return key === "then" ? (resolve) => resolve({ data: tables[table], error: null }) : () => query; } });
+    const query = new Proxy({}, { get(_, key) { return key === "then" ? (resolve) => resolve({ data: failTable === table ? null : tables[table], error: failTable === table ? { code: "offline" } : null }) : () => query; } });
     return query;
   } };
   return { client, calls, search: exports.searchCommerce };
@@ -43,4 +43,13 @@ test("a loja consulta antecipações sem exigir acesso a propostas e pula dados 
   assert.equal(hits.boletos.length, 0);
   assert.equal(hits.antecipacoes[0].href, "/loja/repasses?origem=antecipacao&q=CMP-123#extrato");
   assert.deepEqual(calls, [["store_payout_page", { origem: "antecipacao" }, 1, "Ana"]]);
+});
+
+test("a busca financeira não mostra resultados parciais quando uma leitura falha", async () => {
+  const { client, search } = setup("sales");
+  const hits = await search(client, "CMP-123", [{ id: applicationId, protocol: "CMP-123" }], "operator");
+  assert.equal(hits.error, true);
+  assert.deepEqual(hits.vendas, []);
+  assert.deepEqual(hits.boletos, []);
+  assert.deepEqual(hits.antecipacoes, []);
 });

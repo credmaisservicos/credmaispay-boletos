@@ -4,7 +4,8 @@ import { processAsaasWebhook } from "@/lib/bank/asaas-webhook";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readBoundedJson, BodyTooLargeError } from "@/lib/http/bounded-body";
 const text = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 200 ? value : null;
-const json = NextResponse.json;
+const json = (body: unknown, init: { status?: number } = {}) => NextResponse.json(body, { ...init, headers: { "Cache-Control": "no-store" } });
+const logPersistenceFailure = (code: string) => console.error(JSON.stringify({ level: 50, msg: "Asaas webhook persistence failed", code }));
 export async function POST(request: Request) {
   const config = getBankConfig(), secret = process.env.ASAAS_WEBHOOK_TOKEN;
   if (!config || !secret) return json({ error: "not_configured" }, { status: 503 });
@@ -31,13 +32,22 @@ export async function POST(request: Request) {
       p_environment: config.environment, p_event_id: eventId, p_event_type: type, p_remote_id: remoteId,
       p_contract_id: reference && /^[A-Za-z0-9:_-]{1,100}$/.test(reference) ? reference : null,
     });
-    if (error || !data) return json({ error: "persistence_unavailable" }, { status: 503 });
+    if (error || !data) {
+      logPersistenceFailure(error?.code ?? "empty_result");
+      return json({ error: "persistence_unavailable" }, { status: 503 });
+    }
     return json({ outcome: data });
   }
   const { error: saveError } = await admin.from("asaas_webhook_log").upsert({ event_id: eventId, event_type: type, remote_id: remoteId }, { onConflict: "event_id", ignoreDuplicates: true });
-  if (saveError) return json({ error: "persistence_unavailable" }, { status: 503 });
+  if (saveError) {
+    logPersistenceFailure(saveError.code ?? "unknown");
+    return json({ error: "persistence_unavailable" }, { status: 503 });
+  }
   const { data: logged, error: logError } = await admin.from("asaas_webhook_log").select("*").eq("event_id", eventId).maybeSingle();
-  if (logError || !logged) return json({ error: "persistence_unavailable" }, { status: 503 });
+  if (logError || !logged) {
+    logPersistenceFailure(logError?.code ?? "empty_result");
+    return json({ error: "persistence_unavailable" }, { status: 503 });
+  }
   if (logged.queued_at && logged.event_type === type && logged.remote_id === remoteId) {
     return json({ outcome: logged.processed_at ? "duplicate" : "queued" });
   }

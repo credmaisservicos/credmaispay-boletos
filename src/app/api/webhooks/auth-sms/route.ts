@@ -9,7 +9,8 @@ import { settleWithin } from "@/lib/http/settle-within.mjs";
 // Supabase Auth drops the hook after 5 s and discards the code, so a slower delivery is confirmed early and goes on.
 const HOOK_ANSWER_MS = 2_500;
 
-const fail = (status: number, message: string) => NextResponse.json({ error: { http_code: status, message } }, { status });
+const noStore = { "Cache-Control": "no-store" };
+const fail = (status: number, message: string) => NextResponse.json({ error: { http_code: status, message } }, { status, headers: noStore });
 
 /**
  * Send SMS hook of Supabase Auth, used only for the two-step verification code of a phone factor. The code goes
@@ -27,7 +28,18 @@ export async function POST(request: Request) {
   if (!userId || !otp || !/^\d{6}$/.test(otp)) return fail(400, "invalid payload");
   const admin = createSupabaseAdminClient();
   if (!admin) return fail(503, "unavailable");
-  const { data } = await admin.rpc("mfa_message_target", { p_user: userId });
+  let data: unknown;
+  let error: { code?: string } | null;
+  try {
+    ({ data, error } = await admin.rpc("mfa_message_target", { p_user: userId }));
+  } catch (caught) {
+    logger.error({ code: caught instanceof Error ? caught.name : "unknown" }, "Two-step code target lookup failed");
+    return fail(503, "unavailable");
+  }
+  if (error) {
+    logger.error({ code: error.code }, "Two-step code target lookup failed");
+    return fail(503, "unavailable");
+  }
   const target = (data as { phone: string }[] | null)?.[0];
   if (!target) return fail(403, "no phone factor");
   const text = `CredCompras: seu código de verificação é ${otp}. Ele vale 5 minutos. Não compartilhe com ninguém.`;
@@ -42,5 +54,5 @@ export async function POST(request: Request) {
   const delivery = deliver();
   after(() => delivery);
   const sent = await settleWithin(delivery, HOOK_ANSWER_MS - (Date.now() - startedAt));
-  return sent === false ? fail(502, "whatsapp failed") : NextResponse.json({});
+  return sent === false ? fail(502, "whatsapp failed") : NextResponse.json({}, { headers: noStore });
 }

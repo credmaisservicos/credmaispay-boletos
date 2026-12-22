@@ -61,7 +61,7 @@ test("connected number lookup returns the owner phone without provider credentia
   assert.equal(number, "5511999999999");
 });
 
-function collectionAction() {
+function collectionAction(queueError = false) {
   const calls = [];
   const reserved = new Set();
   const rows = {
@@ -89,6 +89,7 @@ function collectionAction() {
     async rpc(name, args) {
       if (name === "collection_policy_calendar") return { data: { late_fee_bps: 200, late_interest_monthly_bps: 100, holidays: [] }, error: null };
       calls.push({ name, args });
+      if (name === "collection_queue_today" && queueError) return { data: null, error: { code: "offline" } };
       if (name === "claim_collection_send") {
         const claimed = args.p_channels.filter((channel) => !reserved.has(channel));
         claimed.forEach((channel) => reserved.add(channel));
@@ -178,4 +179,10 @@ test("batch collection keeps the visible filters while loading the full daily qu
     error.message === "redirect:" + path + "&cobranca=erro");
   await assert.rejects(sendBatch("https://example.invalid/operador/cobranca-hoje", []), (error) =>
     error.message === "redirect:/operador/cobranca-hoje?cobranca=erro");
+});
+
+test("batch collection reports an unavailable queue instead of claiming zero sends", async () => {
+  const { sendBatch } = collectionAction(true);
+  await assert.rejects(sendBatch("/operador/cobranca-hoje"), (error) =>
+    error.message === "redirect:/operador/cobranca-hoje?cobranca=falhou&motivo=indisponivel");
 });

@@ -25,7 +25,7 @@ const NAV: ProtoNavGroup[] = [
     { id: "fila", label: "Fila de análise", icon: "inbox", href: "/operador/fila", countPaths: ["/operador/fila"], hot: true, also: ["/operador/solicitacoes", "/operador/restricoes"] },
     { id: "analisar", label: "Analisar", icon: "layers", href: "/operador/analise" },
     { id: "fichas-online", label: "Fichas online", icon: "globe", href: "/operador/fichas" },
-    { id: "identidade", label: "Identidade", icon: "idcard", href: "/operador/identidade", hot: true },
+    { id: "identidade", label: "Identidade", icon: "idcard", href: "/operador/identidade", countPaths: ["/operador/identidade"], hot: true },
     { id: "aceite", label: "Aguardando aceite", icon: "clock", href: "/operador/contratos", countPaths: ["/operador/contratos"] },
     { id: "consultas", label: "Consultas de crédito", icon: "search", href: "/operador/consultas" },
     { id: "preaprovados", label: "Pré-aprovados", icon: "star", href: "/operador/pre-aprovados" },

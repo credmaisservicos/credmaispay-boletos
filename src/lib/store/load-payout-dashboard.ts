@@ -28,6 +28,10 @@ export async function loadStorePayoutDashboard({ client, storeId }: Awaited<Retu
 
   const calendar = calendarResult.error ? null : readPayoutCalendar(calendarResult.data);
   const credits = creditResult?.error ? null : readPayoutCreditPage(creditResult?.data);
-  return { store, storeError, summaryRows, summaryError, payoutPage, calendar, credits, usesParentDestination: Boolean(destinationUnit.data?.parent_store_id),
+  // The page uses payoutPage.error as its single unavailable state. Keep all
+  // auxiliary failures there too; otherwise a failed summary/calendar lookup
+  // is rendered as a valid zero/empty dashboard.
+  const dashboardError = payoutPage.error ?? storeError ?? summaryError ?? calendarResult.error ?? creditResult?.error ?? destinationUnit.error ?? (receipts.error || history.error);
+  return { store, storeError, summaryRows, summaryError, payoutPage: { ...payoutPage, error: dashboardError }, calendar, credits, usesParentDestination: Boolean(destinationUnit.data?.parent_store_id),
     payouts, resultCount, page, receiptIds, historyById, historyIncomplete };
 }

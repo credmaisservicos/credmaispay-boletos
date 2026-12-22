@@ -107,7 +107,8 @@ export async function sendCollectionToAll(formData: FormData) {
   const channels = channelsOf(formData);
   const path = back(String(formData.get("return_to") ?? ""));
   if (!channels.length) redirect(withParam(path, "cobranca=erro"));
-  const { data } = await context.client.rpc("collection_queue_today");
+  const { data, error } = await context.client.rpc("collection_queue_today");
+  if (error) redirect(withParam(path, "cobranca=falhou&motivo=indisponivel"));
   const startOfDay = new Date(`${today()}T00:00:00-03:00`).getTime();
   const targets = ((data ?? []) as { sale_id: string; last_contact_at: string | null }[])
     .filter((row) => !row.last_contact_at || Date.parse(row.last_contact_at) < startOfDay).slice(0, 40);
