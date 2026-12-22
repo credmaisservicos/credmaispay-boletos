@@ -95,7 +95,7 @@ test("the overview distinguishes the current delinquency from monthly vintages w
 test("the authenticated store detail loads risk only on the overview and keeps ceiling changes admin-only", () => {
   const page = readFileSync(new URL("../src/app/operador/lojas/[id]/page.tsx", import.meta.url), "utf8");
   assert.match(page, /await requireOperator\(\)[\s\S]*await loadOperatorStore\(context, id, searchParams\)/);
-  assert.match(page, /<StoreRiskOverview[^\n]*settingsHref=\{canAdmin \?/);
+  assert.match(page, /<StoreRiskOverview[^>]*settingsHref=\{canAdmin \?/);
   assert.match(page, /canAdmin[\s\S]*?<form action=\{saveStoreCreditPortfolio\}/);
 });
 
