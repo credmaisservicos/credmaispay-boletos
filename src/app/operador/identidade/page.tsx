@@ -8,6 +8,7 @@ import { formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
 import { reviewContractIdentity } from "./actions";
 import { DocumentOcrForm } from "./document-ocr-form";
+import { AdminHeading } from "@/components/operator/admin-ui";
 
 const ARTIFACTS = {
   document: "Frente do documento",
@@ -74,14 +75,10 @@ export default async function ContractIdentityReviewsPage({ searchParams }: { se
 
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Identidade</h1>
-          <div className="lede">
-            Documentos e selfies que a conferência automática não conseguiu validar. Você decide: confirmar ou pedir fotos novas.
-          </div>
-        </div>
-      </div>
+      <AdminHeading
+        title="Identidade"
+        description="Documentos e selfies que a conferência automática não conseguiu validar. Você decide: confirmar ou pedir fotos novas."
+      />
       {notice && (
         <div className="card card-pad" role="status">
           {notice}

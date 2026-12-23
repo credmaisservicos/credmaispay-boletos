@@ -9,6 +9,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { formatDay, formatCents } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
+import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
 
 type Reminder = {
   id: string;
@@ -80,38 +81,23 @@ export default async function OperatorBillingRemindersPage({
           Voltar à cobrança
         </Link>
       </div>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Avisos automáticos</h1>
-          <div className="lede">
-            Mensagens que o sistema manda sozinho para o cliente. Acompanhe a fila e investigue falhas antes de reagendar.
-          </div>
-        </div>
-        <div className="head-actions">
-          <Link className="btn" href="/operador/configuracoes/cobranca">
-            Régua de cobrança
-          </Link>
-        </div>
-      </div>
-      <div className="metrics">
-        <div className="metric">
-          <div className="m-label">Falhas</div>
-          <div className="m-value">{filter.status === "failed" ? rows.length : "—"}</div>
-          <div className="m-note">Revise o motivo antes de reagendar</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Programadas</div>
-          <div className="m-value">{filter.status === "scheduled" ? rows.length : "—"}</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Em processamento</div>
-          <div className="m-value">{filter.status === "sending" ? rows.length : "—"}</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Aceitas pelo provedor</div>
-          <div className="m-value">{filter.status === "sent" ? rows.length : "—"}</div>
-        </div>
-      </div>
+      <AdminHeading
+        title="Avisos automáticos"
+        description="Mensagens que o sistema manda sozinho para o cliente. Acompanhe a fila e investigue falhas antes de reagendar."
+        actions={
+          <>
+            <Link className="btn" href="/operador/configuracoes/cobranca">
+              Régua de cobrança
+            </Link>
+          </>
+        }
+      />
+      <AdminMetrics>
+        <AdminMetric label="Falhas" value={filter.status === "failed" ? rows.length : "—"} hint="Revise o motivo antes de reagendar" />
+        <AdminMetric label="Programadas" value={filter.status === "scheduled" ? rows.length : "—"} />
+        <AdminMetric label="Em processamento" value={filter.status === "sending" ? rows.length : "—"} />
+        <AdminMetric label="Aceitas pelo provedor" value={filter.status === "sent" ? rows.length : "—"} />
+      </AdminMetrics>
       <div className="card">
         <div className="toolbar">
           <nav className="tabs" aria-label="Situação dos envios">

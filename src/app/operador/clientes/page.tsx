@@ -6,7 +6,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { CUSTOMER_FILTERS, loadOperatorCustomers, type OperatorCustomer } from "@/lib/operator/customers";
 import { formatCents } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
-import { AdminPagination } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminPagination } from "@/components/operator/admin-ui";
 
 const PAGE = 50;
 const maskedCpf = (value: string) => {
@@ -224,15 +224,11 @@ export default async function OperatorCustomersPage({
   const primaryStore = (row: OperatorCustomer) => [...row.stores].map((id) => storeName.get(id) ?? "Loja")[0] ?? "Loja";
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Clientes</h1>
-          <div className="lede">
-            Todos os clientes da rede, com limite, quanto já usaram e se estão em dia. A ficha completa abre no painel.
-          </div>
-        </div>
-        {canExport && (
-          <div className="head-actions">
+      <AdminHeading
+        title="Clientes"
+        description="Todos os clientes da rede, com limite, quanto já usaram e se estão em dia. A ficha completa abre no painel."
+        actions={
+          canExport && (
             <details className="op-menu">
               <summary className="btn">
                 Mais <Icon name="chevD" size={13} />
@@ -245,9 +241,9 @@ export default async function OperatorCustomersPage({
                 <a href={fullCpfExportHref(exportHref)}>CSV com CPF completo</a>
               </div>
             </details>
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
       <div className="card">
         <div className="toolbar">
           <form className="search-box" method="get">

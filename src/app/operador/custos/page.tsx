@@ -4,6 +4,7 @@ import { EXPENSE_CATEGORIES, EXPENSE_STATUSES, operatorMonthRange, type Operator
 import { commercialParams, commercialRange, commercialSearch } from "@/lib/commercial-reporting";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { ExpenseForm, MarkPaidForm } from "./expense-form";
+import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
 
 export default async function CostsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { client, user } = await requireOperatorPermission("finance");
@@ -52,41 +53,39 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
   };
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Despesas</h1>
-          <p className="lede">Contas da CredCompras no mês.</p>
-        </div>
-        <div className="head-actions">
-          <details className="op-menu">
-            <summary className="btn btn-primary">＋ Lançar despesa</summary>
-            <div className="menu" style={{ minWidth: 340, padding: 14 }}>
-              <ExpenseForm key={`${user.id}:new:${month}`} returnParams={params} month={month} />
-            </div>
-          </details>
-        </div>
-      </div>
-      <div className="metrics">
-        <div className="metric">
-          <div className="m-label">Despesas de {label}</div>
-          <div className="m-value">
-            {summaryData
-              ? formatCents(Number(summaryData.expenses_paid_cents) + Number(summaryData.expenses_planned_cents))
-              : "Indisponível"}
-          </div>
-          <div className="m-note">somando pagas e a pagar</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Já pagas</div>
-          <div className="m-value">{summaryData ? formatCents(Number(summaryData.expenses_paid_cents)) : "Indisponível"}</div>
-          <div className="m-note">despesas quitadas</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">A pagar</div>
-          <div className="m-value">{summaryData ? formatCents(Number(summaryData.expenses_planned_cents)) : "Indisponível"}</div>
-          <div className="m-note">despesas previstas</div>
-        </div>
-      </div>
+      <AdminHeading
+        title="Despesas"
+        description="Contas da CredCompras no mês."
+        actions={
+          <>
+            <details className="op-menu">
+              <summary className="btn btn-primary">＋ Lançar despesa</summary>
+              <div className="menu" style={{ minWidth: 340, padding: 14 }}>
+                <ExpenseForm key={`${user.id}:new:${month}`} returnParams={params} month={month} />
+              </div>
+            </details>
+          </>
+        }
+      />
+      <AdminMetrics>
+        <AdminMetric
+          label={<>Despesas de {label}</>}
+          value={
+            summaryData ? formatCents(Number(summaryData.expenses_paid_cents) + Number(summaryData.expenses_planned_cents)) : "Indisponível"
+          }
+          hint="somando pagas e a pagar"
+        />
+        <AdminMetric
+          label="Já pagas"
+          value={summaryData ? formatCents(Number(summaryData.expenses_paid_cents)) : "Indisponível"}
+          hint="despesas quitadas"
+        />
+        <AdminMetric
+          label="A pagar"
+          value={summaryData ? formatCents(Number(summaryData.expenses_planned_cents)) : "Indisponível"}
+          hint="despesas previstas"
+        />
+      </AdminMetrics>
       <div className="card">
         <div className="toolbar">
           <span className="section-sub">Competência: {label}</span>

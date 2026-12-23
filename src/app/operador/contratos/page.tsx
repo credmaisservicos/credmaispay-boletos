@@ -9,7 +9,7 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime } from "@/lib/ui/labels";
 import { positivePage } from "@/components/list-pagination";
-import { AdminPagination } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminPagination } from "@/components/operator/admin-ui";
 
 const clock = () => Date.now();
 const DELIVERY_STATUS: Record<string, string> = {
@@ -84,14 +84,10 @@ export default async function PendingContractsPage({
 
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Aguardando aceite</h1>
-          <div className="lede">
-            Contratos aprovados que o cliente ainda não assinou. Passou de 2 dias, vale um lembrete — a venda só vale depois do aceite.
-          </div>
-        </div>
-      </div>
+      <AdminHeading
+        title="Aguardando aceite"
+        description="Contratos aprovados que o cliente ainda não assinou. Passou de 2 dias, vale um lembrete — a venda só vale depois do aceite."
+      />
       {params.enviado && (
         <div className="card card-pad" role="status">
           Pedido de envio aceito por pelo menos um provedor. Isso não confirma recebimento ou leitura pelo cliente.

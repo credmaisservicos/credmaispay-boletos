@@ -1,5 +1,5 @@
 import "./operator-store-detail.css";
-import { AdminBadge, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminBadge, AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
 import Link from "next/link";
 import { ArrowLeft, MessageCircle, Phone } from "lucide-react";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -7,7 +7,7 @@ import { type OperatorStoreDetailQuery } from "@/lib/operator/load-store";
 import { storeDirectoryHref } from "@/lib/operator/store-directory.mjs";
 import { StoreCustomers } from "./store-customers";
 import { searchTerm } from "@/lib/security/document-ref.mjs";
-import { loadStoreView, RedeHead } from "./store-view";
+import { loadStoreView } from "./store-view";
 import { OverviewTab } from "./overview-tab";
 import { HistoryTab } from "./history-tab";
 import { ConfigAccess } from "./config-access";
@@ -48,7 +48,7 @@ export default async function OperatorStoreDetailPage({
   return (
     <AdminScreen>
       <div className="osd-page">
-        <RedeHead
+        <AdminHeading
           eyebrow={`Loja · ${store.slug}`}
           title={store.name}
           description={`${statusLabel}${storeLocation ? ` · ${storeLocation}` : ""}`}

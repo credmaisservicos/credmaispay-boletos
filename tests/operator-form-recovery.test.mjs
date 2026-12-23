@@ -102,7 +102,8 @@ test("invalid scheduled dates and unavailable invitations preserve drafts withou
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap(item => nodes(item, predicate));
   if (!tree || typeof tree !== "object") return [];
-  return [...(predicate(tree) ? [tree] : []), ...nodes(tree.props?.children, predicate)];
+  // Element props such as AdminHeading actions are searched as well as children.
+  return [...(predicate(tree) ? [tree] : []), ...Object.values(tree.props ?? {}).flatMap(value => nodes(value, predicate))];
 }
 for (const [path, component, values, props] of [
   ["custos/expense-form", "ExpenseForm", expense, { month: "2026-11", returnParams: { q: "internet", pagina: "2" } }],

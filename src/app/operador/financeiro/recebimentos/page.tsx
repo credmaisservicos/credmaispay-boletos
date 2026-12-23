@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminPagination } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminMetric, AdminMetrics, AdminPagination } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -82,13 +82,11 @@ export default async function OperatorReceivablesPage({
   const value = (key: keyof NonNullable<typeof totals>) => (totals ? formatCents(totals[key].cents) : "Indisponível");
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Recebimentos</h1>
-          <p className="lede">Parcelas que vão entrar, as atrasadas e as já pagas. Exporte para conferir com o extrato quando precisar.</p>
-        </div>
-        <div className="head-actions">
-          {canExport && (
+      <AdminHeading
+        title="Recebimentos"
+        description="Parcelas que vão entrar, as atrasadas e as já pagas. Exporte para conferir com o extrato quando precisar."
+        actions={
+          canExport && (
             <details className="op-menu">
               <summary className="btn">
                 <Icon name="download" size={15} /> Exportar <Icon name="chevD" size={13} />
@@ -97,33 +95,31 @@ export default async function OperatorReceivablesPage({
                 <a href={exportHref}>Exportar CSV</a>
               </div>
             </details>
-          )}
-        </div>
-      </div>
-      <div className="metrics">
-        <div className="metric">
-          <div className="m-label">A receber (próximas parcelas)</div>
-          <div className="m-value">{value("proximos")}</div>
-          <div className="m-note">{totals ? `${totals.proximos.count} parcelas a vencer` : "Resumo indisponível"}</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Em atraso</div>
-          <div className="m-value">{value("atrasados")}</div>
-          <div className="m-note">{totals ? `${totals.atrasados.count} parcelas vencidas` : "Resumo indisponível"}</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Recebido no período</div>
-          <div className="m-value">{value("pagos")}</div>
-          <div className="m-note">{totals ? `${totals.pagos.count} parcelas pagas` : "Resumo indisponível"}</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Total no filtro</div>
-          <div className="m-value">
-            {totals ? formatCents(Object.values(totals).reduce((sum, item) => sum + item.cents, 0)) : "Indisponível"}
-          </div>
-          <div className="m-note">valores carregados</div>
-        </div>
-      </div>
+          )
+        }
+      />
+      <AdminMetrics>
+        <AdminMetric
+          label="A receber (próximas parcelas)"
+          value={value("proximos")}
+          hint={totals ? `${totals.proximos.count} parcelas a vencer` : "Resumo indisponível"}
+        />
+        <AdminMetric
+          label="Em atraso"
+          value={value("atrasados")}
+          hint={totals ? `${totals.atrasados.count} parcelas vencidas` : "Resumo indisponível"}
+        />
+        <AdminMetric
+          label="Recebido no período"
+          value={value("pagos")}
+          hint={totals ? `${totals.pagos.count} parcelas pagas` : "Resumo indisponível"}
+        />
+        <AdminMetric
+          label="Total no filtro"
+          value={totals ? formatCents(Object.values(totals).reduce((sum, item) => sum + item.cents, 0)) : "Indisponível"}
+          hint="valores carregados"
+        />
+      </AdminMetrics>
       <div className="grid-main-side">
         <div>
           <div className="card">

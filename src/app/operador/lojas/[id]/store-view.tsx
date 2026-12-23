@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { createStoreFeeCharge } from "@/app/actions/fees";
 import { CopyButton } from "@/components/copy-button";
@@ -15,27 +14,6 @@ import { addDays } from "@/lib/ui/dates";
 import { registrationMissing, STORE_SEGMENTS } from "@/lib/store/registration";
 import { ErrorNote } from "@/components/ui";
 import { phoneDigits, storeAlerts, storeHealthLevel } from "@/lib/store/health";
-
-export const RedeHead = ({
-  title,
-  description,
-  eyebrow,
-  actions,
-}: {
-  title: string;
-  description?: ReactNode;
-  eyebrow?: ReactNode;
-  actions?: ReactNode;
-}) => (
-  <header className="screen-head">
-    <div className="titles">
-      {eyebrow && <div className="small muted">{eyebrow}</div>}
-      <h1>{title}</h1>
-      {description && <p className="lede">{description}</p>}
-    </div>
-    {actions && <div className="head-actions">{actions}</div>}
-  </header>
-);
 
 export function Data({ label, value }: { label: string; value: string }) {
   return (

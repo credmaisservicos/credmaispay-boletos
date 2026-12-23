@@ -6,6 +6,7 @@ import { Icon } from "@/components/op/icon";
 import { supportId, supportListQuery, supportProtocol } from "@/lib/support-form-state";
 import { SUPPORT_CATEGORIES } from "@/lib/support-form-state";
 import { waitLabel } from "@/lib/ui/labels";
+import { AdminHeading } from "@/components/operator/admin-ui";
 
 type TicketRow = {
   id: string;
@@ -142,18 +143,18 @@ export async function OperatorSupportInbox({
   };
   return (
     <div>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Suporte às lojas</h1>
-          <div className="lede">Chamados das lojas parceiras, com a conversa no painel ao lado. Loja esperando é venda parada.</div>
-        </div>
-        <div className="head-actions">
-          <Link className="btn" href="/operador/respostas">
-            <Icon name="message" size={15} />
-            Respostas prontas
-          </Link>
-        </div>
-      </div>
+      <AdminHeading
+        title="Suporte às lojas"
+        description="Chamados das lojas parceiras, com a conversa no painel ao lado. Loja esperando é venda parada."
+        actions={
+          <>
+            <Link className="btn" href="/operador/respostas">
+              <Icon name="message" size={15} />
+              Respostas prontas
+            </Link>
+          </>
+        }
+      />
       <div className="card">
         <div className="toolbar">
           <span style={{ flex: 1 }} />

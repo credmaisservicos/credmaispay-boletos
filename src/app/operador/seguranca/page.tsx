@@ -1,11 +1,19 @@
 import Link from "next/link";
 import { endUserSessions } from "@/app/actions/compliance";
-import { AdminAlert, AdminBadge, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import {
+  AdminAlert,
+  AdminBadge,
+  AdminHeading,
+  AdminMetric,
+  AdminMetrics,
+  AdminPanel,
+  AdminScreen,
+  AdminTable,
+} from "@/components/operator/admin-ui";
 import { AdminConfirmFormButton } from "@/components/operator/admin-settings-history-controls";
 import { requireOperator } from "@/lib/operator/context";
 import { formatDateTime } from "@/lib/ui/labels";
 import { OPERATOR_ROLE_LABELS, operatorCan, type OperatorRole } from "@/lib/operator/permissions";
-import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
 
 const SECURITY_TYPES: Record<string, string> = {
   "settings.changed": "Configuração alterada",
@@ -104,9 +112,9 @@ export default async function OperatorSecurityPage({
     <AdminScreen>
       {params.sessoes && <AdminAlert tone="success">Sessões encerradas. A pessoa precisará entrar novamente.</AdminAlert>}
       {params.erro && <AdminAlert tone="danger">Não foi possível encerrar as sessões. Atualize a página e tente novamente.</AdminAlert>}
-      <ProtoHead
+      <AdminHeading
         title="Segurança"
-        lede="Sua conta é a única do painel: sessões abertas, verificação em duas etapas e proteções dos dados."
+        description="Sua conta é a única do painel: sessões abertas, verificação em duas etapas e proteções dos dados."
         actions={
           <>
             <Link className="btn" href="/operador/auditoria">
@@ -121,7 +129,7 @@ export default async function OperatorSecurityPage({
         }
       />
       <div className="grid-2">
-        <ProtoCard title="Sua conta">
+        <AdminPanel title="Sua conta">
           <dl className="a2-account-facts">
             <div>
               <dt>Nome</dt>
@@ -136,8 +144,8 @@ export default async function OperatorSecurityPage({
               <dd>{user.last_sign_in_at ? formatDateTime(user.last_sign_in_at) : "Indisponível"}</dd>
             </div>
           </dl>
-        </ProtoCard>
-        <ProtoCard title="Proteções">
+        </AdminPanel>
+        <AdminPanel title="Proteções">
           <div className="task-list">
             <div className="task-row">
               <span className="task-body">
@@ -154,28 +162,28 @@ export default async function OperatorSecurityPage({
               <AdminBadge tone="success">Ativa</AdminBadge>
             </div>
           </div>
-        </ProtoCard>
+        </AdminPanel>
       </div>
-      <div className="metrics">
-        <ProtoMetric
+      <AdminMetrics>
+        <AdminMetric
           label="Equipe ativa com 2FA"
           value={teamError ? "Indisponível" : `${active.length - withoutMfa.length} de ${active.length}`}
-          note={mfaRequired ? "Obrigatória para operadores" : "Opcional para operadores"}
+          hint={mfaRequired ? "Obrigatória para operadores" : "Opcional para operadores"}
         />
-        <ProtoMetric label="Eventos sensíveis em 24 h" value={String(last24h)} note="Consulte a auditoria" />
-        <ProtoMetric
+        <AdminMetric label="Eventos sensíveis em 24 h" value={String(last24h)} hint="Consulte a auditoria" />
+        <AdminMetric
           label="Sem 2FA"
           value={teamError ? "—" : String(withoutMfa.length)}
-          note="Contas ativas"
+          hint="Contas ativas"
           tone={withoutMfa.length ? "attn" : undefined}
         />
-        <ProtoMetric
+        <AdminMetric
           label="Convites sem acesso"
           value={teamError ? "—" : String(neverSignedIn.length)}
-          note="Contas que ainda não entraram"
+          hint="Contas que ainda não entraram"
         />
-      </div>
-      <ProtoCard title="Acessos da equipe">
+      </AdminMetrics>
+      <AdminPanel title="Acessos da equipe">
         {teamError ? (
           <AdminAlert tone="danger">Não foi possível carregar os acessos.</AdminAlert>
         ) : (
@@ -220,8 +228,8 @@ export default async function OperatorSecurityPage({
             </tbody>
           </AdminTable>
         )}
-      </ProtoCard>
-      <ProtoCard title="Sessões e eventos sensíveis">
+      </AdminPanel>
+      <AdminPanel title="Sessões e eventos sensíveis">
         <nav className="tabs" aria-label="Filtrar eventos">
           <Link className={selectedType === "todos" ? "tab active" : "tab"} href={hrefFor("")}>
             Todos
@@ -252,40 +260,7 @@ export default async function OperatorSecurityPage({
             ))}
           </tbody>
         </AdminTable>
-      </ProtoCard>
+      </AdminPanel>
     </AdminScreen>
   );
-  /* legacy body retained below for the action/query migration
-  return <AdminScreen><div className="rede-screen">
-    <RedeHead eyebrow="Sistema · Acesso" title="Segurança" description="Acompanhe proteção da equipe, sessões e alterações sensíveis."
-      actions={<><Link className="btn" href="/operador/auditoria">Auditoria completa</Link>{admin && <Link className="btn btn-primary" href="/operador/equipe">Gerenciar equipe</Link>}</>} />
-    {params.sessoes && <AdminAlert tone="success">Sessões encerradas. A pessoa precisará entrar novamente.</AdminAlert>}
-    {params.erro && <AdminAlert tone="danger">Não foi possível encerrar as sessões. Atualize a página e tente novamente.</AdminAlert>}
-    <RedeMetrics>
-      <RedeMetric label="Equipe ativa com 2FA" value={teamError ? "Indisponível" : `${active.length - withoutMfa.length} de ${active.length}`} note={platformError || !platform ? "Exigência da plataforma indisponível" : mfaRequired ? "Obrigatória para operadores" : "Opcional para operadores"} />
-      <RedeMetric label="Eventos sensíveis em 24 h" value={String(last24h)} note={last24h ? "Consulte a linha do tempo abaixo" : "Nenhum evento recente"} />
-      <RedeMetric label="Sem 2FA" value={teamError ? "—" : String(withoutMfa.length)} note="Contas ativas" tone={withoutMfa.length ? "attn" : undefined} />
-      <RedeMetric label="Convites sem acesso" value={teamError ? "—" : String(neverSignedIn.length)} note="Contas ativas que ainda não entraram" />
-    </RedeMetrics>
-
-    <div className="grid-2">
-      <AdminPanel title="Atenção no acesso" description="Pendências de autenticação e convites.">
-        {teamError ? <AdminAlert tone="danger">Os dados da equipe estão indisponíveis.</AdminAlert> : alerts.length === 0 ? <AdminEmpty title="A equipe ativa está em dia" description="Todos os operadores usam 2FA e não há convites sem primeiro acesso." /> : <ul className="a2-plain-list">{alerts.map((alert) => <li key={alert.key}><strong>{alert.text}</strong><span>{alert.hint}</span></li>)}</ul>}
-      </AdminPanel>
-      <AdminPanel title="Acessos da equipe" description={`${active.length} conta(s) ativa(s).` }>
-        {teamError ? <AdminAlert tone="danger">Não foi possível carregar os acessos.</AdminAlert> : active.length === 0 ? <AdminEmpty title="Nenhum operador ativo" /> : <AdminTable label="Acessos dos operadores"><thead><tr><th>Conta</th><th>Perfil</th><th>2FA</th><th>Último acesso</th>{admin && <th>Sessões</th>}{admin && <th>Ação</th>}</tr></thead><tbody>{active.map((member) => {
-          const recentSessions = sessions.get(member.user_id) ?? null;
-          return <tr key={member.user_id}><td>{member.email}{member.user_id === user.id ? " (você)" : ""}</td><td>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role}</td><td>{member.mfa_enabled ? "Ativa" : "Pendente"}</td><td>{member.last_sign_in_at ? formatDateTime(member.last_sign_in_at) : "Ainda não entrou"}</td>{admin && <td>{recentSessions === null ? "Indisponível" : recentSessions}</td>}{admin && <td>{member.user_id !== user.id && recentSessions !== null && recentSessions > 0 ? <form action={endUserSessions} className="a2-inline-form"><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="return_to" value="/operador/seguranca" /><AdminConfirmFormButton confirmation={`Encerrar todas as sessões de ${member.email}? A pessoa precisará entrar novamente.`}>Encerrar sessões</AdminConfirmFormButton></form> : "—"}</td>}</tr>;
-        })}</tbody></AdminTable>}
-        {admin && <p className="a2-muted">Sessões recentes: {[...sessions.values()].some((value) => value === null) ? "dados parciais" : [...sessions.values()].reduce<number>((sum, value) => sum + (value ?? 0), 0)}.</p>}
-      </AdminPanel>
-    </div>
-
-    <AdminPanel title="Eventos sensíveis" description={`Até ${LIMIT} eventos, do mais recente ao mais antigo. Quem não é operador aparece identificado pelo final do usuário.`}>
-      <nav className="a2-filter-links" aria-label="Filtrar eventos">{[["todos", "Todos", hrefFor("")], ...eventTypes.map(([key, label]) => [key, label, hrefFor(key)])].map(([key, label, href]) => <Link key={key} href={href} aria-current={selectedType === key ? "page" : undefined}>{label}</Link>)}</nav>
-      {(security.error || audit.error) && <AdminAlert tone="warning">Não foi possível carregar todos os eventos.</AdminAlert>}
-      {rows.length === 0 && !security.error && !audit.error ? <AdminEmpty title="Nenhum evento para este filtro" /> : <AdminTable label="Linha do tempo de segurança e auditoria"><thead><tr><th>Data e hora</th><th>Evento</th><th>Responsável</th><th>Loja</th><th>Detalhes</th><th>Registro</th></tr></thead><tbody>{rows.map((row) => <tr key={`${row.event_type}-${row.id}`}><td>{formatDateTime(row.created_at)}</td><td>{TYPES[row.event_type] ?? row.event_type}</td><td>{who(row.actor_id)}</td><td>{row.store_id ? <Link className="a2-text-link" href={`/operador/lojas/${row.store_id}`}>{storeName.get(row.store_id) ?? "Loja"}</Link> : "—"}</td><td>{describe(row, who) || "—"}</td><td>{row.application_id ? <Link className="a2-text-link" href={`/operador/solicitacoes/${row.application_id}`}>Abrir ficha</Link> : "—"}</td></tr>)}</tbody></AdminTable>}
-    </AdminPanel>
-  </div></AdminScreen>;
-  */
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AdminAlert, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { operatorCan } from "@/lib/operator/permissions";
-import { loadDashboardView, RedeHead, integer } from "./dashboard-view";
+import { loadDashboardView, integer } from "./dashboard-view";
 import { DashboardQueueAndResults } from "./dashboard-queue";
 import { DashboardIndicators } from "./dashboard-indicators";
 import { DashboardStores } from "./dashboard-stores";
@@ -18,7 +18,7 @@ export default async function OperatorDashboardPage({
   return (
     <AdminScreen>
       <div className="rede-screen">
-        <RedeHead
+        <AdminHeading
           eyebrow="Operação"
           title="Painel gerencial"
           description="Prioridades da equipe, resultados financeiros e desempenho das lojas."

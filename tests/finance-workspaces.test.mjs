@@ -49,7 +49,8 @@ function find(tree, type) {
   if (!tree) return [];
   if (Array.isArray(tree)) return tree.flatMap((item) => find(item, type));
   if (typeof tree.type === "function") return find(tree.type(tree.props), type);
-  return [...(tree.type === type ? [tree.props] : []), ...find(tree.props?.children, type)];
+  // Props such as AdminHeading actions hold elements too, not only children.
+  return [...(tree.type === type ? [tree.props] : []), ...Object.values(tree.props ?? {}).flatMap((value) => find(value, type))];
 }
 
 test("the operator workspace keeps open exceptions, approvals and failed sends distinct", async () => {

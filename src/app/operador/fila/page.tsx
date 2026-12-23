@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/op/icon";
-import { AdminAlert, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { deleteQueueFilter, saveQueueFilter } from "@/app/actions/operator-saved-filters";
@@ -157,37 +157,34 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     <AdminScreen>
       <QueueKeyboardControls />
       <div className="op-proto-credit">
-        <div className="screen-head">
-          <div className="titles">
-            <h1>Fila de análise</h1>
-            <div className="lede">
-              Solicitações de crédito esperando decisão. &quot;Analisar&quot; abre o modo sequência; clicar na linha mostra a ficha completa
-              sem sair da fila.
-            </div>
-          </div>
-          <div className="head-actions">
-            {canCredit && (
-              <form action={claimNextApplication}>
-                {queueForm}
-                <button className="btn btn-primary" type="submit">
-                  <Icon name="layers" size={15} />
-                  Analisar em sequência
-                </button>
-              </form>
-            )}
-            <details className="op-menu">
-              <summary className="btn">
-                Mais <Icon name="chevD" size={13} />
-              </summary>
-              <div className="menu">
-                <Link href="/operador/solicitacoes">Todas as solicitações</Link>
-                <div className="menu-sep" />
-                {canCredit && <Link href="/operador/fila?ordem=maior">Ordenar por maior valor</Link>}
-                {isAdmin && <Link href={`${hrefFor(filter)}#controles`}>Controles da fila</Link>}
-              </div>
-            </details>
-          </div>
-        </div>
+        <AdminHeading
+          title="Fila de análise"
+          description='Solicitações de crédito esperando decisão. "Analisar" abre o modo sequência; clicar na linha mostra a ficha completa sem sair da fila.'
+          actions={
+            <>
+              {canCredit && (
+                <form action={claimNextApplication}>
+                  {queueForm}
+                  <button className="btn btn-primary" type="submit">
+                    <Icon name="layers" size={15} />
+                    Analisar em sequência
+                  </button>
+                </form>
+              )}
+              <details className="op-menu">
+                <summary className="btn">
+                  Mais <Icon name="chevD" size={13} />
+                </summary>
+                <div className="menu">
+                  <Link href="/operador/solicitacoes">Todas as solicitações</Link>
+                  <div className="menu-sep" />
+                  {canCredit && <Link href="/operador/fila?ordem=maior">Ordenar por maior valor</Link>}
+                  {isAdmin && <Link href={`${hrefFor(filter)}#controles`}>Controles da fila</Link>}
+                </div>
+              </details>
+            </>
+          }
+        />
         {params.erro && <AdminAlert tone="danger">Não foi possível concluir a ação. Atualize a fila e tente novamente.</AdminAlert>}
         {params.meta && <AdminAlert tone="success">Meta de resposta salva.</AdminAlert>}
         {params.salvo && <AdminAlert tone="success">Filtro salvo.</AdminAlert>}

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { AdminAlert, AdminEmpty, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminEmpty, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 import { operatorCan } from "@/lib/operator/permissions";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, waitLabel } from "@/lib/ui/labels";
-import { type DashboardView, RedeMetrics, RedeMetric, PERIODS, percent, integer } from "./dashboard-view";
+import { type DashboardView, PERIODS, percent, integer } from "./dashboard-view";
 
 export function DashboardQueueAndResults({ view }: { view: DashboardView }) {
   const {
@@ -114,25 +114,25 @@ export function DashboardQueueAndResults({ view }: { view: DashboardView }) {
           </button>
         </form>
         {!error && (
-          <RedeMetrics>
-            <RedeMetric
+          <AdminMetrics>
+            <AdminMetric
               label="Vendas financiadas"
               value={formatCents(total("sold_cents"))}
-              note={`${integer.format(sales)} venda(s) · ${delta("sold_cents", true)}`}
+              hint={`${integer.format(sales)} venda(s) · ${delta("sold_cents", true)}`}
             />
-            <RedeMetric
+            <AdminMetric
               label="Recebido no período"
               value={periodReceived == null ? "Indisponível" : formatCents(periodReceived)}
-              note="Entradas e parcelas pagas no período"
+              hint="Entradas e parcelas pagas no período"
             />
-            <RedeMetric label="Carteira em aberto" value={formatCents(open)} note="Saldo atual de parcelas não quitadas" />
-            <RedeMetric
+            <AdminMetric label="Carteira em aberto" value={formatCents(open)} hint="Saldo atual de parcelas não quitadas" />
+            <AdminMetric
               label="Parcelas vencidas"
               value={formatCents(overdue)}
-              note={`${percent(overdue, open)} da carteira atual`}
+              hint={`${percent(overdue, open)} da carteira atual`}
               tone="attn"
             />
-          </RedeMetrics>
+          </AdminMetrics>
         )}
       </AdminPanel>
     </>
