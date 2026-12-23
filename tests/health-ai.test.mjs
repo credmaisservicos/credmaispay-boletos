@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
-import { readSource } from "./_source.mjs";
+import { readSource, routeSource } from "./_source.mjs";
 
 const { heartbeatProblems, backupOffsiteWarning } = loadTs("src/lib/health.ts", { "server-only": {} });
 
@@ -30,7 +30,7 @@ test("a local-only backup is recognized as a warning for the operator alert", ()
 });
 
 test("Asaas anomaly panel shows the provider payment ID needed for reconciliation", () => {
-  const page = readSource(new URL("../src/app/operador/saude/page.tsx", import.meta.url));
+  const page = routeSource("src/app/operador/saude/page.tsx");
   assert.match(page, /select\("id, reason, recorded_event_type, recorded_remote_id, received_event_type, received_remote_id/);
   assert.match(page, /row\.recorded_remote_id\} \u2192 \{row\.received_remote_id/);
 });

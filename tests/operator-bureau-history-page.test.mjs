@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
-import { loadTs } from "./_ts-module.mjs";
+import { loadTs, loadTsTree } from "./_ts-module.mjs";
 
 const { jsx } = jsxRuntime;
 const storeId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -50,7 +50,7 @@ function setup({ dataset = rows, salesCount = 6000 } = {}) {
   };
   const hidden = () => null;
   const imports = { "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" } };
-  const { default: Page } = loadTs("src/app/operador/consultas/page.tsx", {
+  const { default: Page } = loadTsTree("src/app/operador/consultas/page.tsx", {
     ...imports,
     "@/lib/operator/context": { requireOperator: async () => ({ client, membership: { operator_role: "finance" } }) },
     "@/lib/operator/permissions": { operatorCan: () => false },

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { routeSource } from "./_source.mjs";
 import { test } from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -18,7 +19,7 @@ test("consultas mantêm documento, finalidade, seleção e confirmação na orde
 });
 
 test("histórico e exportação usam os filtros na seção de resultados", () => {
-  const page = read("src/app/operador/consultas/page.tsx");
+  const page = routeSource("src/app/operador/consultas/page.tsx");
   const history = page.slice(page.indexOf('id="cs-historico"'));
   assert.match(page, /<AdminCsvButton/);
   assert.match(history, /className="a2-consult-tabs"/);

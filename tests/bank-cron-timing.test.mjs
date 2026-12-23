@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
-import { loadTs } from "./_ts-module.mjs";
+import { loadTs, loadTsTree } from "./_ts-module.mjs";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
 const empty = { data: null, error: null };
@@ -179,7 +179,7 @@ test("Operator Health renders job duration and distinguishes queue depth from al
     { check_key: "ai_reviews_pending", item_count: 203 },
     { check_key: "statement_extractions_pending", item_count: 0 },
   ], error: null };
-  const { default: Page } = loadTs("src/app/operador/saude/page.tsx", {
+  const { default: Page } = loadTsTree("src/app/operador/saude/page.tsx", {
     "react/jsx-runtime": jsx,
     "next/link": { default: function Link({ href, children }) { return jsx.jsx("a", { href, children }); } },
     "lucide-react": { RefreshCw: () => null },
