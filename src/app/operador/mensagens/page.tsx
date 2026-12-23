@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminMessageEditor } from "@/components/operator/admin-message-editor";
-import { ProtoCard, ProtoHead } from "@/components/op/proto-primitives";
+
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { DEFAULT_MESSAGES, MESSAGE_KEYS, type MessageKey } from "@/lib/messages/templates";
 import { formatDateTime } from "@/lib/ui/labels";
@@ -26,9 +26,9 @@ export default async function MessageTemplatesPage({
   const template = custom ?? { ...DEFAULT_MESSAGES[selectedKey], updated_at: null };
   return (
     <AdminScreen>
-      <ProtoHead
+      <AdminHeading
         title="Mensagens automáticas"
-        lede="Os textos que o sistema manda sozinho. Variáveis como {{nome}} e {{valor}} são trocadas na hora do envio."
+        description="Os textos que o sistema manda sozinho. Variáveis como {{nome}} e {{valor}} são trocadas na hora do envio."
         actions={
           <Link className="btn btn-primary" href="/operador/mensagens?texto=whatsapp_welcome">
             Nova mensagem
@@ -38,7 +38,7 @@ export default async function MessageTemplatesPage({
       {params.salvo && <AdminAlert tone="success">Modelo salvo. Vale para os próximos envios.</AdminAlert>}
       {params.erro && <AdminAlert tone="danger">Não foi possível salvar o modelo. Atualize a página e tente novamente.</AdminAlert>}
       {error && <AdminAlert tone="danger">Não foi possível carregar os modelos salvos.</AdminAlert>}
-      <ProtoCard>
+      <AdminPanel>
         <div className="table-wrap">
           <table className="tbl">
             <thead>
@@ -68,10 +68,10 @@ export default async function MessageTemplatesPage({
             </tbody>
           </table>
         </div>
-      </ProtoCard>
-      <ProtoCard
+      </AdminPanel>
+      <AdminPanel
         title={selected.label}
-        subtitle={
+        description={
           custom
             ? `Texto personalizado · salvo em ${formatDateTime(custom.updated_at)}`
             : "Texto padrão do sistema. Salvar cria uma versão personalizada."
@@ -86,7 +86,7 @@ export default async function MessageTemplatesPage({
           body={template.body}
           custom={Boolean(custom)}
         />
-      </ProtoCard>
+      </AdminPanel>
     </AdminScreen>
   );
 }

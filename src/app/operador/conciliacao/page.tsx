@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminPagination } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminMetric, AdminMetrics, AdminPagination } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import {
@@ -73,17 +73,17 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       `/operador/conciliacao?historico=1&natureza=${encodeURIComponent(historyKind)}&referencia=${encodeURIComponent(reference)}&situacao=${encodeURIComponent(params.situacao ?? "")}&resolucao=${encodeURIComponent(params.resolucao ?? "")}&de=${encodeURIComponent((params as Params & { de?: string }).de ?? "")}&ate=${encodeURIComponent((params as Params & { ate?: string }).ate ?? "")}&pagina=${next}`;
     return (
       <>
-        <div className="screen-head">
-          <div className="titles">
-            <h1>Conciliação</h1>
-            <p className="lede">Histórico de conferências e tratamentos financeiros.</p>
-          </div>
-          <div className="head-actions">
-            <Link className="btn" href="/operador/conciliacao">
-              Voltar à conciliação
-            </Link>
-          </div>
-        </div>
+        <AdminHeading
+          title="Conciliação"
+          description="Histórico de conferências e tratamentos financeiros."
+          actions={
+            <>
+              <Link className="btn" href="/operador/conciliacao">
+                Voltar à conciliação
+              </Link>
+            </>
+          }
+        />
         <div className="card">
           <div className="table-wrap">
             <table className="tbl">
@@ -163,46 +163,40 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
       : null;
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Conciliação</h1>
-          <p className="lede">
-            O que caiu no Asaas e ainda não bateu com uma parcela do sistema. Vincule, dê baixa ou registre o tratamento.
-          </p>
-        </div>
-        <div className="head-actions">
-          <details className="op-menu">
-            <summary className="btn">Mais</summary>
-            <div className="menu">
-              <Link href="/operador/conciliacao/exportar">Exportar CSV</Link>
-              <Link href="/operador/conciliacao/asaas">Avisos do Asaas</Link>
-              <Link href="/operador/conciliacao?historico=1">Histórico</Link>
-            </div>
-          </details>
-        </div>
-      </div>
+      <AdminHeading
+        title="Conciliação"
+        description="O que caiu no Asaas e ainda não bateu com uma parcela do sistema. Vincule, dê baixa ou registre o tratamento."
+        actions={
+          <>
+            <details className="op-menu">
+              <summary className="btn">Mais</summary>
+              <div className="menu">
+                <Link href="/operador/conciliacao/exportar">Exportar CSV</Link>
+                <Link href="/operador/conciliacao/asaas">Avisos do Asaas</Link>
+                <Link href="/operador/conciliacao?historico=1">Histórico</Link>
+              </div>
+            </details>
+          </>
+        }
+      />
       {feedback && (
         <div className={`alert ${params.erro ? "danger" : "success"}`} role="status">
           {feedback}
         </div>
       )}
-      <div className="metrics">
-        <div className="metric">
-          <div className="m-label">Esperando conciliação</div>
-          <div className="m-value">{summaryError ? "—" : open}</div>
-          <div className="m-note">movimentações sem bater com o sistema</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Valor sem vínculo</div>
-          <div className="m-value">{summaryError ? "Indisponível" : formatCents(totalAmount)}</div>
-          <div className="m-note">somando os itens pendentes</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Divergências</div>
-          <div className="m-value">{summaryError ? "—" : (totals.get("payment_problem")?.count ?? 0)}</div>
-          <div className="m-note">valor diferente do esperado</div>
-        </div>
-      </div>
+      <AdminMetrics>
+        <AdminMetric label="Esperando conciliação" value={summaryError ? "—" : open} hint="movimentações sem bater com o sistema" />
+        <AdminMetric
+          label="Valor sem vínculo"
+          value={summaryError ? "Indisponível" : formatCents(totalAmount)}
+          hint="somando os itens pendentes"
+        />
+        <AdminMetric
+          label="Divergências"
+          value={summaryError ? "—" : (totals.get("payment_problem")?.count ?? 0)}
+          hint="valor diferente do esperado"
+        />
+      </AdminMetrics>
       <div className="card">
         <div className="toolbar">
           <nav className="tabs">

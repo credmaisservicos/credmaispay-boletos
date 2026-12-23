@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminAlert } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
 import { contactLinks } from "@/lib/operator/service-rules.mjs";
 import { formatCpf } from "@/lib/ui/labels";
@@ -47,54 +47,58 @@ export function RequestsHeader({ view }: { view: RequestsView }) {
           ) : null;
         })()}
 
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Clientes do app</h1>
-          <div className="lede">
-            Conversas de clientes pelo aplicativo, com o tempo de espera de cada uma. Responder abre o painel sem sair da lista.
-          </div>
-        </div>
-        <div className="head-actions">
-          <Link className="btn" href="/operador/respostas">
-            <Icon name="message" size={15} />
-            Respostas prontas
-          </Link>
-        </div>
-      </div>
-      <div className="metrics">
-        <div className="metric">
-          <div className="m-label">Tempo médio</div>
-          <div className="m-value">
-            <strong>
-              {metricsValid && metrics?.average_response_ms != null ? `${Math.round(metrics.average_response_ms / 60000)} min` : "—"}
-            </strong>
-          </div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Avaliação média</div>
-          <div className="m-value">
-            <strong>
-              {metricsValid && metrics?.average_rating != null ? `${String(metrics.average_rating).replace(".", ",")} / 5` : "—"}
-            </strong>
-          </div>
-          <div className="m-note">
-            {metricsValid && metrics?.rating_count != null ? `${metrics.rating_count} avaliações` : "indisponível"}
-          </div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Histórico recente</div>
-          <div className="m-value">
-            <strong>{totalRequests ?? "—"}</strong>
-          </div>
-          <div className="m-note">{result?.count ?? "—"} no filtro</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Aguardando há mais de um dia</div>
-          <div className="m-value">
-            <strong>{waitingRequests ?? "—"}</strong>
-          </div>
-        </div>
-      </div>
+      <AdminHeading
+        title="Clientes do app"
+        description="Conversas de clientes pelo aplicativo, com o tempo de espera de cada uma. Responder abre o painel sem sair da lista."
+        actions={
+          <>
+            <Link className="btn" href="/operador/respostas">
+              <Icon name="message" size={15} />
+              Respostas prontas
+            </Link>
+          </>
+        }
+      />
+      <AdminMetrics>
+        <AdminMetric
+          label="Tempo médio"
+          value={
+            <>
+              <strong>
+                {metricsValid && metrics?.average_response_ms != null ? `${Math.round(metrics.average_response_ms / 60000)} min` : "—"}
+              </strong>
+            </>
+          }
+        />
+        <AdminMetric
+          label="Avaliação média"
+          value={
+            <>
+              <strong>
+                {metricsValid && metrics?.average_rating != null ? `${String(metrics.average_rating).replace(".", ",")} / 5` : "—"}
+              </strong>
+            </>
+          }
+          hint={metricsValid && metrics?.rating_count != null ? `${metrics.rating_count} avaliações` : "indisponível"}
+        />
+        <AdminMetric
+          label="Histórico recente"
+          value={
+            <>
+              <strong>{totalRequests ?? "—"}</strong>
+            </>
+          }
+          hint={<>{result?.count ?? "—"} no filtro</>}
+        />
+        <AdminMetric
+          label="Aguardando há mais de um dia"
+          value={
+            <>
+              <strong>{waitingRequests ?? "—"}</strong>
+            </>
+          }
+        />
+      </AdminMetrics>
       <nav className="tabs" aria-label="Situação dos atendimentos">
         {[
           ["abertos", "Abertos"],

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminMetric } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -110,19 +110,17 @@ export default async function OperatorFinancePage(
   const daily = await Promise.all(
     Array.from({ length: days }, (_, index) => {
       const date = isoDay(today, index);
-      return client
-        .rpc("operator_receivables_summary", { p_store_id: null, p_from: date, p_to: date })
-        .then((result) => ({
-          date,
-          cents:
-            result.error || !Array.isArray(result.data)
-              ? null
-              : Number(
-                  (result.data as { view: string; amount_cents: number }[])
-                    .filter((row) => row.view === "proximos")
-                    .reduce((sum, row) => sum + Number(row.amount_cents), 0),
-                ),
-        }));
+      return client.rpc("operator_receivables_summary", { p_store_id: null, p_from: date, p_to: date }).then((result) => ({
+        date,
+        cents:
+          result.error || !Array.isArray(result.data)
+            ? null
+            : Number(
+                (result.data as { view: string; amount_cents: number }[])
+                  .filter((row) => row.view === "proximos")
+                  .reduce((sum, row) => sum + Number(row.amount_cents), 0),
+              ),
+      }));
     }),
   );
   const maxDaily = Math.max(1, ...daily.map((item) => item.cents ?? 0));
@@ -130,30 +128,30 @@ export default async function OperatorFinancePage(
   return (
     <>
       <style>{`.bar-chart{display:grid;grid-template-columns:repeat(${days},minmax(0,1fr));align-items:end;gap:8px;height:170px}.bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}.bar-col .bar{width:100%;max-width:30px;border-radius:4px 4px 0 0;background:var(--blue)}.bar-col .bar-value{font-size:11px}.money-line{display:flex;justify-content:space-between;gap:12px}.positive{color:var(--green)}.negative{color:var(--red)}`}</style>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Visão geral do dinheiro</h1>
-          <p className="lede">Quanto entrou, quanto vai entrar e quanto você deve às lojas — sem precisar abrir cinco telas.</p>
-        </div>
-        <div className="head-actions">
-          <Link className="btn" href="/operador/financeiro/recebimentos">
-            Recebimentos
-          </Link>
-          <Link className="btn btn-primary" href="/operador/repasses">
-            Antecipações
-          </Link>
-          <details className="op-menu">
-            <summary className="btn">
-              Mais <Icon name="chevD" size={13} />
-            </summary>
-            <div className="menu">
-              <Link href="/operador/tesouraria">Tesouraria</Link>
-              <Link href="/operador/movimentacoes">Movimentações</Link>
-            </div>
-          </details>
-        </div>
-      </div>
-      <div className="metrics">
+      <AdminHeading
+        title="Visão geral do dinheiro"
+        description="Quanto entrou, quanto vai entrar e quanto você deve às lojas — sem precisar abrir cinco telas."
+        actions={
+          <>
+            <Link className="btn" href="/operador/financeiro/recebimentos">
+              Recebimentos
+            </Link>
+            <Link className="btn btn-primary" href="/operador/repasses">
+              Antecipações
+            </Link>
+            <details className="op-menu">
+              <summary className="btn">
+                Mais <Icon name="chevD" size={13} />
+              </summary>
+              <div className="menu">
+                <Link href="/operador/tesouraria">Tesouraria</Link>
+                <Link href="/operador/movimentacoes">Movimentações</Link>
+              </div>
+            </details>
+          </>
+        }
+      />
+      <AdminMetrics>
         <Link href={`/operador/financeiro/recebimentos?ver=pagos&de=${monthStart}&ate=${today}`}>
           <AdminMetric
             label={`Recebido em ${monthLabel}`}
@@ -190,7 +188,7 @@ export default async function OperatorFinancePage(
             }
           />
         </Link>
-      </div>
+      </AdminMetrics>
       <div className="grid-main-side">
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div className="card card-pad">

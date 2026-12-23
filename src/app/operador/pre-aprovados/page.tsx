@@ -4,7 +4,7 @@ import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals"
 import { editPreapproval, extendPreapprovals, remindStoreAboutOffers } from "@/app/actions/credit-lists";
 import { AdminConfirmAction } from "@/components/operator/admin-confirm-action";
 import { AdminCsvButton } from "@/components/operator/admin-csv-button";
-import { AdminAlert, AdminEmpty, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminEmpty, AdminHeading, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
 import { positivePage } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -140,44 +140,41 @@ export default async function PreapprovalsPage({
 
   return (
     <AdminScreen>
-      <header className="screen-head">
-        <div className="titles">
-          <h1>Pré-aprovados</h1>
-          <div className="lede">
-            Ofertas válidas para a próxima compra; cada compra ainda passa pela análise humana. Avise a loja para ela chamar o cliente antes
-            de vencer.
-          </div>
-        </div>
-        <div className="head-actions">
-          <OperatorPreapprovalDisclosure label="Conceder pré-aprovado" title="Nova oferta">
-            {grantForm()}
-          </OperatorPreapprovalDisclosure>
-          <details className="op-menu">
-            <summary className="btn">
-              Mais <Icon name="chevD" size={13} />
-            </summary>
-            <div className="menu">
-              <Link href={href({ filtro: "history" })}>Ver histórico</Link>
-              <div className="menu-sep" />
-              <AdminCsvButton
-                filename="pre-aprovados.csv"
-                label="Exportar CSV"
-                rows={[
-                  ["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"],
-                  ...rows.map((row) => [
-                    row.full_name ?? "",
-                    formatCpf(row.cpf),
-                    (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","),
-                    row.max_installments ? String(row.max_installments) : "",
-                    row.valid_until,
-                    row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida",
-                  ]),
-                ]}
-              />
-            </div>
-          </details>
-        </div>
-      </header>
+      <AdminHeading
+        title="Pré-aprovados"
+        description="Ofertas válidas para a próxima compra; cada compra ainda passa pela análise humana. Avise a loja para ela chamar o cliente antes de vencer."
+        actions={
+          <>
+            <OperatorPreapprovalDisclosure label="Conceder pré-aprovado" title="Nova oferta">
+              {grantForm()}
+            </OperatorPreapprovalDisclosure>
+            <details className="op-menu">
+              <summary className="btn">
+                Mais <Icon name="chevD" size={13} />
+              </summary>
+              <div className="menu">
+                <Link href={href({ filtro: "history" })}>Ver histórico</Link>
+                <div className="menu-sep" />
+                <AdminCsvButton
+                  filename="pre-aprovados.csv"
+                  label="Exportar CSV"
+                  rows={[
+                    ["Nome", "CPF", "Valor (R$)", "Parcelas", "Válida até", "Situação"],
+                    ...rows.map((row) => [
+                      row.full_name ?? "",
+                      formatCpf(row.cpf),
+                      (Number(row.amount_cents) / 100).toFixed(2).replace(".", ","),
+                      row.max_installments ? String(row.max_installments) : "",
+                      row.valid_until,
+                      row.revoked_at ? "Revogada" : row.valid_until >= today ? "Em vigor" : "Vencida",
+                    ]),
+                  ]}
+                />
+              </div>
+            </details>
+          </>
+        }
+      />
       {params.preaprovado && (
         <AdminAlert tone="success">
           {(

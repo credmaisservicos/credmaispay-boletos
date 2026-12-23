@@ -2,9 +2,9 @@ import "./operator-health.css";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { AdminLiveRefresh } from "@/components/operator/admin-live-refresh";
-import { AdminAlert, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics, AdminScreen } from "@/components/operator/admin-ui";
 import { formatDateTime } from "@/lib/ui/labels";
-import { loadHealthView, RedeHead, RedeMetrics, RedeMetric } from "./health-view";
+import { loadHealthView } from "./health-view";
 import { HealthSummary } from "./health-summary";
 import { HealthJobs } from "./health-jobs";
 import { HealthIntegrations } from "./health-integrations";
@@ -31,7 +31,7 @@ export default async function OperatorHealthPage() {
     <AdminScreen>
       <div className="rede-screen">
         <AdminLiveRefresh seconds={60} />
-        <RedeHead
+        <AdminHeading
           eyebrow="Sistema · Atualização automática a cada minuto"
           title="Monitoramento do sistema"
           description={`Verificado em ${formatDateTime(new Date(now).toISOString())}.`}
@@ -47,25 +47,25 @@ export default async function OperatorHealthPage() {
             </>
           }
         />
-        <RedeMetrics>
-          <RedeMetric
+        <AdminMetrics>
+          <AdminMetric
             label="Pontos de atenção"
             value={attention}
-            note={dataErrors ? `${dataErrors} consulta(s) indisponível(is)` : "Filas, rotinas, integrações e avisos"}
+            hint={dataErrors ? `${dataErrors} consulta(s) indisponível(is)` : "Filas, rotinas, integrações e avisos"}
             tone={attention ? "attn" : undefined}
           />
-          <RedeMetric
+          <AdminMetric
             label="Rotinas em dia"
             value={beatsError ? "—" : `${inOrder} de ${jobs.length}`}
-            note={paused ? "Rotinas pausadas para manutenção" : "Última execução comparada ao intervalo esperado"}
+            hint={paused ? "Rotinas pausadas para manutenção" : "Última execução comparada ao intervalo esperado"}
           />
-          <RedeMetric label="Filas com alerta" value={checksError ? "—" : alertQueues} note="Itens aguardando tratamento" />
-          <RedeMetric
+          <AdminMetric label="Filas com alerta" value={checksError ? "—" : alertQueues} hint="Itens aguardando tratamento" />
+          <AdminMetric
             label="Divergências Asaas"
             value={anomaliesError ? "—" : (anomalies?.length ?? 0)}
-            note="Eventos recentes sem liquidação automática"
+            hint="Eventos recentes sem liquidação automática"
           />
-        </RedeMetrics>
+        </AdminMetrics>
         {dataErrors > 0 && (
           <AdminAlert tone="warning">
             Parte dos dados de monitoramento está indisponível. O estado das seções afetadas aparece abaixo.

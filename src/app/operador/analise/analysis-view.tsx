@@ -118,14 +118,10 @@ export async function loadAnalysisView({
     return {
       early: (
         <AdminScreen>
-          <header className="screen-head">
-            <div className="titles">
-              <h1>Analisar em modo sequência</h1>
-              <div className="lede">
-                Uma ficha por vez: fatos à esquerda, documento no meio, decisão à direita. Depois de decidir, a próxima abre sozinha.
-              </div>
-            </div>
-          </header>
+          <AdminHeading
+            title="Analisar em modo sequência"
+            description="Uma ficha por vez: fatos à esquerda, documento no meio, decisão à direita. Depois de decidir, a próxima abre sozinha."
+          />
           <div className="card card-pad" style={{ maxWidth: 640 }}>
             <h2 className="section-title">{ordered.length} fichas esperando</h2>
             <p className="muted" style={{ margin: "6px 0 16px" }}>

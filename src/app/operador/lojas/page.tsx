@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { z } from "zod";
-import { AdminScreen } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
 import { Icon } from "@/components/op/icon";
 import { selectAllPages } from "@/lib/queries/batch";
@@ -278,22 +278,18 @@ export default async function OperatorStoresPage({
   };
   return (
     <AdminScreen>
-      <header className="screen-head">
-        <div className="titles">
-          <h1>Lojas</h1>
-          <p className="lede">
-            A rede inteira num lugar: vendas, inadimplência e saúde de cada loja. A ficha completa abre no painel, sem sair da lista.
-          </p>
-        </div>
-        {canReviewSignups && (
-          <div className="head-actions">
+      <AdminHeading
+        title="Lojas"
+        description="A rede inteira num lugar: vendas, inadimplência e saúde de cada loja. A ficha completa abre no painel, sem sair da lista."
+        actions={
+          canReviewSignups && (
             <Link className="btn btn-primary" href="/operador/lojas/nova">
               <Icon name="plus" size={15} />
               Nova loja
             </Link>
-          </div>
-        )}
-      </header>
+          )
+        }
+      />
       {params.erro && (
         <div className="card card-pad" role="alert">
           Não foi possível concluir a ação.

@@ -6,6 +6,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
+import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
 
 type Request = {
   id: string;
@@ -96,33 +97,24 @@ export default async function OperatorCancellationRequestsPage({
             : "";
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Cancelamentos</h1>
-          <div className="lede">Pedidos para cancelar uma venda já aprovada. Confira a regra e o efeito nas parcelas antes de decidir.</div>
-        </div>
-        <div className="head-actions">
-          <Link className="btn" href="/operador/vendas">
-            Ver vendas
-          </Link>
-        </div>
-      </div>
+      <AdminHeading
+        title="Cancelamentos"
+        description="Pedidos para cancelar uma venda já aprovada. Confira a regra e o efeito nas parcelas antes de decidir."
+        actions={
+          <>
+            <Link className="btn" href="/operador/vendas">
+              Ver vendas
+            </Link>
+          </>
+        }
+      />
       {params.decidido && <div className="notice success">Decisão registrada e loja avisada.</div>}
       {errorText && <div className="notice danger">{errorText}</div>}
-      <div className="metrics">
-        <div className="metric">
-          <div className="m-label">Pendentes</div>
-          <div className="m-value">{pending.count ?? "—"}</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Aprovados</div>
-          <div className="m-value">{approved.count ?? "—"}</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Recusados</div>
-          <div className="m-value">{rejected.count ?? "—"}</div>
-        </div>
-      </div>
+      <AdminMetrics>
+        <AdminMetric label="Pendentes" value={pending.count ?? "—"} />
+        <AdminMetric label="Aprovados" value={approved.count ?? "—"} />
+        <AdminMetric label="Recusados" value={rejected.count ?? "—"} />
+      </AdminMetrics>
       <div className="card">
         <div className="toolbar">
           <nav className="tabs" aria-label="Filtrar pedidos">

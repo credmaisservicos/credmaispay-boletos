@@ -171,12 +171,9 @@ test("dashboard pagination, search and period controls retain sorting", async ()
 });
 test("dashboard keeps its primary action and export reachable in the heading", async () => {
   const tree = await reportPage("painel", {});
-  const headingComponent = nodes(tree, node => node.type?.name === "RedeHead")[0];
-  const heading = headingComponent.type(headingComponent.props);
-  assert.equal(heading.type, "header");
-  assert.equal(heading.props.className, "screen-head");
-  const actionsGroup = nodes(heading, node => node.type === "div" && node.props.className === "head-actions")[0];
-  const actions = nodes(actionsGroup, node => ["Link", "a"].includes(node.type));
+  const heading = nodes(tree, node => node.type === "AdminHeading")[0];
+  assert.ok(heading, "the dashboard uses the shared operator heading");
+  const actions = nodes(heading.props.actions, node => ["Link", "a"].includes(node.type));
   assert.ok(actions.some(node => node.props.href === "/operador/caixa"));
   assert.ok(actions.some(node => node.props.href.startsWith("/operador/painel/exportar")));
 });

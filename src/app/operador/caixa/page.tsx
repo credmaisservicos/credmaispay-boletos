@@ -69,12 +69,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
       <>
         <AdminLiveRefresh seconds={60} />
         <OperatorInboxLive />
-        <div className="screen-head">
-          <div className="titles">
-            <h1>Precisa de você</h1>
-            <div className="lede">{greeting}. Isto é o que espera ação sua hoje.</div>
-          </div>
-        </div>
+        <AdminHeading title="Precisa de você" description={<>{greeting}. Isto é o que espera ação sua hoje.</>} />
         {flash && <AdminAlert tone="success">{FLASH[flash]}</AdminAlert>}
         {params.erro && ERRORS[params.erro] && <AdminAlert tone="danger">{ERRORS[params.erro]}</AdminAlert>}
         {failedSources.length > 0 && (

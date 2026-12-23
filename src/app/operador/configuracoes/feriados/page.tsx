@@ -2,11 +2,10 @@ import { addHoliday, removeHoliday } from "@/app/actions/wave2";
 import { editHoliday } from "@/app/actions/admin-management";
 import { AdminSettingsForm } from "@/components/operator/admin-settings";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
-import { AdminScreen } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDay, todayInBrazil } from "@/lib/ui/labels";
-import { ProtoCard, ProtoHead } from "@/components/op/proto-primitives";
 
 export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ salvo?: string; erro?: string }> }) {
   const { client, membership } = await requireOperator();
@@ -19,10 +18,10 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const holidays = result.data ?? [];
   return (
     <AdminScreen>
-      <ProtoHead
+      <AdminHeading
         eyebrow="Configurações"
         title="Feriados"
-        lede="Dias em que vencimentos e envios automáticos são empurrados para o próximo dia útil."
+        description="Dias em que vencimentos e envios automáticos são empurrados para o próximo dia útil."
         actions={
           canEdit ? (
             <details className="op-menu">
@@ -46,7 +45,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
       />
       {params.salvo && <p className="notice success">Feriados atualizados.</p>}
       {params.erro && <p className="notice danger">Não foi possível salvar. Confira a data e o nome.</p>}
-      <ProtoCard>
+      <AdminPanel>
         {!holidays.length ? (
           <p className="empty-state">Nenhum feriado cadastrado neste período.</p>
         ) : (
@@ -101,7 +100,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
         )}
-      </ProtoCard>
+      </AdminPanel>
     </AdminScreen>
   );
 }

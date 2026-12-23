@@ -11,6 +11,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { selectAllPages } from "@/lib/queries/batch";
 import { FEE_STATUS, feeTitle, formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
+import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
 
 type OperatorFee = {
   id: string;
@@ -72,64 +73,59 @@ export default async function OperatorFeesPage({
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Mensalidades</h1>
-          <p className="lede">
-            O que cada loja paga por mês para usar a CredCompras. Atraso de mensalidade não bloqueia a loja de imediato — primeiro a gente
-            cobra.
-          </p>
-        </div>
-      </div>
-      {params.erro && <div className="alert danger">Não foi possível concluir a ação. Atualize a página e tente de novo.</div>}
-      {params.baixa && <div className="alert success">Pagamento registrado.</div>}
-      {params.cancelado && <div className="alert success">Cobrança cancelada.</div>}
-      <div className="metrics">
-        <div className="metric">
-          <div className="m-label">Mensalidades de {label}</div>
-          <div className="m-value">
-            {currentFees ? formatCents(currentFees.reduce((sum, row) => sum + Number(row.amount_cents), 0)) : "Indisponível"}
-          </div>
-          <div className="m-note">somando o conjunto completo</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Já recebidas</div>
-          <div className="m-value">
-            {currentFees
+      <AdminHeading
+        title="Mensalidades"
+        description="O que cada loja paga por mês para usar a CredCompras. Atraso de mensalidade não bloqueia a loja de imediato — primeiro a gente cobra."
+      />
+      {params.erro && <AdminAlert tone="danger">Não foi possível concluir a ação. Atualize a página e tente de novo.</AdminAlert>}
+      {params.baixa && <AdminAlert tone="success">Pagamento registrado.</AdminAlert>}
+      {params.cancelado && <AdminAlert tone="success">Cobrança cancelada.</AdminAlert>}
+      <AdminMetrics>
+        <AdminMetric
+          label={<>Mensalidades de {label}</>}
+          value={currentFees ? formatCents(currentFees.reduce((sum, row) => sum + Number(row.amount_cents), 0)) : "Indisponível"}
+          hint="somando o conjunto completo"
+        />
+        <AdminMetric
+          label="Já recebidas"
+          value={
+            currentFees
               ? formatCents(currentFees.filter((row) => row.status === "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0))
-              : "Indisponível"}
-          </div>
-          <div className="m-note">
-            {currentFees ? currentFees.filter((row) => row.status === "paid").length : "—"} mensalidades pagas{store ? " nesta loja" : ""}
-          </div>
-        </div>
-        <div className="metric">
-          <div className="m-label">Em atraso</div>
-          <div className="m-value">
-            {currentFees
+              : "Indisponível"
+          }
+          hint={
+            <>
+              {currentFees ? currentFees.filter((row) => row.status === "paid").length : "—"} mensalidades pagas{store ? " nesta loja" : ""}
+            </>
+          }
+        />
+        <AdminMetric
+          label="Em atraso"
+          value={
+            currentFees
               ? formatCents(
                   currentFees
                     .filter((row) => row.status === "open" && row.due_on < today)
                     .reduce((sum, row) => sum + Number(row.amount_cents), 0),
                 )
-              : "Indisponível"}
-          </div>
-          <div className="m-note">vencidas e abertas</div>
-        </div>
-        <div className="metric">
-          <div className="m-label">A vencer</div>
-          <div className="m-value">
-            {currentFees
+              : "Indisponível"
+          }
+          hint="vencidas e abertas"
+        />
+        <AdminMetric
+          label="A vencer"
+          value={
+            currentFees
               ? formatCents(
                   currentFees
                     .filter((row) => row.status === "open" && row.due_on >= today)
                     .reduce((sum, row) => sum + Number(row.amount_cents), 0),
                 )
-              : "Indisponível"}
-          </div>
-          <div className="m-note">neste mês</div>
-        </div>
-      </div>
+              : "Indisponível"
+          }
+          hint="neste mês"
+        />
+      </AdminMetrics>
       <div className="card">
         <div className="toolbar">
           <nav className="tabs" aria-label="Filtrar mensalidades">

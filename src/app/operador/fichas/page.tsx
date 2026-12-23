@@ -2,6 +2,7 @@ import { Icon } from "@/components/op/icon";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
+import { AdminHeading } from "@/components/operator/admin-ui";
 
 const STATUS_LABELS: Record<string, string> = { new: "Nova", opened: "Em atendimento" };
 
@@ -31,15 +32,10 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
   );
   return (
     <>
-      <div className="screen-head">
-        <div className="titles">
-          <h1>Fichas online</h1>
-          <div className="lede">
-            Formulários em que o cliente ainda precisa terminar de enviar os documentos. Quando a documentação fica completa, a ficha é
-            enviada automaticamente para a fila de análise.
-          </div>
-        </div>
-      </div>
+      <AdminHeading
+        title="Fichas online"
+        description="Formulários em que o cliente ainda precisa terminar de enviar os documentos. Quando a documentação fica completa, a ficha é enviada automaticamente para a fila de análise."
+      />
       {error ? (
         <div className="card">
           <div className="empty">

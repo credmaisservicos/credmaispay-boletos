@@ -135,7 +135,7 @@ test("payout summary and monthly failures never render zero metrics or an empty 
     "@/lib/bank/asaas-api": { getBankConfig: () => null },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => null },
   });
-  const metrics = nodes(tree, node => node.type === "div" && node.props.className === "metric");
+  const metrics = nodes(tree, node => node.type === "article" && /^a2-metric/.test(node.props.className));
   assert.equal(metrics.length, 4);
   assert.match(text(metrics.find(metric => text(metric).includes("Aguardando aprovação"))), /0/);
   const failedStatuses = metrics.filter(metric => !text(metric).includes("Aguardando aprovação"));
@@ -150,7 +150,7 @@ test("reconciliation failure distinguishes unknown totals from no pending money"
   const tree = await page("../src/app/operador/conciliacao/page.tsx", client({ rpc: { operator_reconciliation_summary: failure, operator_reconciliation_page: failure } }), {
     "@/lib/operator/reconciliation": { RECONCILIATION_KINDS: { unknown_charge: { label: "Unknown" } }, RECONCILIATION_KIND_KEYS: ["unknown_charge"], isReconciliationKind: () => false },
   });
-  const metrics = nodes(tree, node => node.type === "div" && node.props.className === "metric");
+  const metrics = nodes(tree, node => node.type === "article" && /^a2-metric/.test(node.props.className));
   assert.equal(metrics.length, 3);
   assert.doesNotMatch(text(tree), /Nada a conferir|nada em aberto/);
   const select = nodes(tree, node => node.type === "select" && node.props.name === "tipo")[0];

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { TeamInviteForm } from "./team-invite-form";
 import { setOperatorAccess } from "@/app/actions/operator-team";
@@ -11,7 +11,7 @@ import { requireOperatorPermission } from "@/lib/operator/context";
 import { OPERATOR_ROLE_LABELS, type OperatorRole } from "@/lib/operator/permissions";
 import { formatDateTime } from "@/lib/ui/labels";
 import "./operator-team.css";
-import { ProtoCard, ProtoHead, ProtoMetric } from "@/components/op/proto-primitives";
+
 const MESSAGES: Record<string, string> = {
   dados: "Confira o e-mail e o papel escolhido.",
   configuracao: "Convites não estão disponíveis no momento.",
@@ -133,10 +133,10 @@ export default async function OperatorTeamPage({
       {params.erro && (
         <AdminAlert tone="danger">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo."}</AdminAlert>
       )}
-      <ProtoHead
+      <AdminHeading
         eyebrow="Sistema"
         title="Equipe CredCompras"
-        lede="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel."
+        description="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel."
         actions={
           <>
             <Link className="btn" href="/operador/equipe/funcoes">
@@ -145,15 +145,15 @@ export default async function OperatorTeamPage({
           </>
         }
       />
-      <div className="metrics">
-        <ProtoMetric label="Ativos" value={active.length} note="Operadores com acesso" />
-        <ProtoMetric label="Sem 2FA" value={withoutMfa} note="Ativação recomendada" tone={withoutMfa ? "attn" : undefined} />
-        <ProtoMetric label="Convites sem acesso" value={invited} note="Ainda não entraram" />
-      </div>
+      <AdminMetrics>
+        <AdminMetric label="Ativos" value={active.length} hint="Operadores com acesso" />
+        <AdminMetric label="Sem 2FA" value={withoutMfa} hint="Ativação recomendada" tone={withoutMfa ? "attn" : undefined} />
+        <AdminMetric label="Convites sem acesso" value={invited} hint="Ainda não entraram" />
+      </AdminMetrics>
       <div className="grid-main-side">
-        <ProtoCard
+        <AdminPanel
           title="Operadores"
-          subtitle={`${members.length} pessoa(s) neste filtro`}
+          description={`${members.length} pessoa(s) neste filtro`}
           actions={
             <nav className="tabs" aria-label="Filtrar operadores">
               <Link className={view === "ativos" ? "tab active" : "tab"} href="/operador/equipe?filtro=ativos">
@@ -252,56 +252,14 @@ export default async function OperatorTeamPage({
               </tbody>
             </table>
           </div>
-        </ProtoCard>
+        </AdminPanel>
         <aside>
-          <ProtoCard title="Adicionar operador" subtitle="O e-mail não pode ser de usuário de loja.">
+          <AdminPanel title="Adicionar operador" description="O e-mail não pode ser de usuário de loja.">
             <TeamInviteForm key={user.id} view={view} />
-          </ProtoCard>
+          </AdminPanel>
           {reviewPanel}
         </aside>
       </div>
     </AdminScreen>
   );
-  /* legacy body retained below for the action/query migration
-  return <AdminScreen>
-    <SettingsScreenHead eyebrow="Sistema" title="Equipe CredCompras" description="Quem opera o sistema e o que cada pessoa pode fazer. Todos consultam; as ações dependem do papel." actions={<div className="eq2-heading-actions"><Link className="btn btn-soft-blue" href="/operador/equipe/cobranca">Produtividade e prazos</Link><Link className="btn btn-soft-blue" href="/operador/equipe/funcoes">Acessos por função</Link></div>} />
-    {params.convite && <AdminAlert tone="success">Operador adicionado. Quem ainda não tinha conta recebe um e-mail para criar a senha.</AdminAlert>}
-    {params.atualizado && <AdminAlert tone="success">Acesso atualizado.</AdminAlert>}
-    {params["2fa"] && <AdminAlert tone="success">Verificação em duas etapas redefinida. A pessoa entra só com a senha e deve ativar a 2FA de novo em Minha conta.</AdminAlert>}
-    {params.sessoes && <AdminAlert tone="success">Sessões encerradas. A pessoa precisa entrar de novo em até cerca de 1 hora (o acesso já aberto vale até expirar).</AdminAlert>}
-    {params.erro && <AdminAlert tone="danger">{MESSAGES[params.erro] ?? "Não foi possível concluir. Confira os dados e tente de novo; se continuar, atualize a página."}</AdminAlert>}
-    {error && <AdminAlert tone="danger">Não foi possível carregar a equipe.</AdminAlert>}
-    {reviewPanel}
-    <div className="metrics">
-      <AdminMetric label="Ativos" value={active.length} hint="Operadores com acesso" />
-      <AdminMetric label="Sem 2FA" value={withoutMfa} hint={mfaRequired ? "A plataforma exige 2FA" : "Ativação recomendada"} />
-      <AdminMetric label="Convites sem acesso" value={invited} hint="Ainda não entraram" />
-    </div>
-    <div className="eq2-layout">
-      <AdminPanel title="Operadores" description={`${members.length} pessoa(s) neste filtro`} className="eq2-people-panel" actions={<nav className="eq2-filter-tabs" aria-label="Filtrar operadores"><Link href="/operador/equipe?filtro=ativos" aria-current={view === "ativos" ? "page" : undefined}>Ativos <span>{all.filter((member) => member.active).length}</span></Link><Link href="/operador/equipe?filtro=desativados" aria-current={view === "desativados" ? "page" : undefined}>Desativados <span>{all.filter((member) => !member.active).length}</span></Link><Link href="/operador/equipe?filtro=todos" aria-current={view === "todos" ? "page" : undefined}>Todos <span>{all.length}</span></Link></nav>}>
-        {members.length === 0 && !error ? <AdminEmpty title="Nenhuma pessoa neste filtro" description="Adicione um operador ao lado ou altere o filtro." /> : <ul className="eq2-member-list">{members.map((member) => {
-          const self = member.user_id === user.id;
-          const recent = sessions.get(member.user_id) ?? null;
-          return <li key={member.user_id} className={`eq2-member${member.active ? "" : " is-off"}`}>
-            <header className="eq2-member-heading"><div className="eq2-member-identity"><span className="eq2-avatar" aria-hidden="true">{member.email.slice(0, 1).toUpperCase()}</span><div><strong>{member.email}{self ? " (você)" : ""}</strong><p>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role} · {member.active ? "ativo" : "desativado"} · {member.last_sign_in_at ? `último acesso ${formatDateTime(member.last_sign_in_at)}` : "ainda não entrou"}</p></div></div><AdminBadge tone={member.mfa_enabled ? "success" : mfaRequired && member.active ? "danger" : "warning"}>{member.mfa_enabled ? "2FA ativa" : "Sem 2FA"}</AdminBadge></header>
-            {!member.mfa_enabled && <p className="eq2-member-note">{mfaRequired ? "A plataforma exige 2FA: sem ela a pessoa não acessa o painel." : "Peça que a pessoa ative a 2FA em Minha conta."}</p>}
-            {recent === null && <p className="eq2-member-note">Acessos recentes indisponíveis.</p>}
-            {recent && recent.length > 0 && <details className="eq2-sessions"><summary>Acessos recentes ({recent.length})</summary><ul>{recent.map((session, index) => <li key={`${session.created_at}-${index}`}>{formatDateTime(session.created_at)} · {browser(session.user_agent)}{session.ip ? ` · IP ${session.ip}` : ""}</li>)}</ul></details>}
-            {!self && <div className="eq2-member-actions">
-              <details className="eq2-action-disclosure"><summary className="a2-button is-secondary">Alterar papel</summary><form action={setOperatorAccess} className="eq2-action-form"><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="active" value={String(member.active)} /><label className="a2-field">Novo papel<select name="operator_role" defaultValue={member.operator_role}>{roleEntries.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><p className="eq2-action-help">A mudança afeta as permissões no próximo acesso e fica na auditoria.</p><label className="eq2-confirm-label"><input type="checkbox" required /> Confirmo a mudança de papel.</label><AdminSubmit className="is-primary" pendingLabel="Salvando…">Salvar papel</AdminSubmit></form></details>
-              {!member.active && <form action={setOperatorAccess} className="eq2-inline-form"><input type="hidden" name="user_id" value={member.user_id} /><input type="hidden" name="operator_role" value={member.operator_role} /><input type="hidden" name="active" value="true" /><AdminSubmit className="is-secondary" pendingLabel="Reativando…">Reativar acesso</AdminSubmit></form>}
-              {member.active && <>{actionDisclosure(setOperatorAccess, { user_id: member.user_id, operator_role: member.operator_role, active: "false" }, member.last_sign_in_at ? "Desativar acesso" : "Cancelar convite", member.last_sign_in_at ? "A pessoa perde o acesso ao painel ao salvar. O histórico é preservado e você pode reativar depois." : "Desativa o acesso deste convite. O histórico é preservado e o link de e-mail não concede acesso ao painel.", member.last_sign_in_at ? "Confirmo desativar o acesso" : "Confirmo cancelar o convite")}</>}
-              {member.mfa_enabled && actionDisclosure(resetUserMfa, { user_id: member.user_id, return_to: "/operador/equipe" }, "Redefinir 2FA", `Confirme a identidade de ${member.email} antes de redefinir. A 2FA desta conta será removida até uma nova ativação. A ação fica na auditoria.`, "Confirmo a redefinição")}
-              {recent && recent.length > 0 && actionDisclosure(endUserSessions, { user_id: member.user_id, return_to: "/operador/equipe" }, "Encerrar sessões", `Encerra as sessões de ${member.email} em todos os aparelhos. O acesso já aberto pode valer até expirar, em cerca de 1 hora.`, "Confirmo o encerramento")}
-            </div>}
-          </li>;
-        })}</ul>}
-      </AdminPanel>
-      <aside className="eq2-side">
-        <AdminPanel title="Adicionar operador" description="O e-mail não pode ser de usuário de loja." className="eq2-invite-panel"><TeamInviteForm key={user.id} view={view} /><p className="eq2-copy">Peça que cada operador ative a 2FA em Minha conta.</p></AdminPanel>
-        <AdminPanel title="O que cada papel faz" description="As permissões efetivas permanecem definidas no servidor." className="eq2-roles-panel"><dl className="eq2-roles">{roleEntries.map(([role, label]) => <div key={role}><dt>{label}<span>{all.filter((member) => member.active && member.operator_role === role).length} ativo(s)</span></dt><dd><ul>{ROLE_CAPABILITIES[role].can.map((item) => <li key={item} className="is-can">{item}</li>)}{ROLE_CAPABILITIES[role].cannot.map((item) => <li key={item} className="is-cannot">Não: {item.toLowerCase()}</li>)}</ul></dd></div>)}</dl></AdminPanel>
-      </aside>
-    </div>
-  </AdminScreen>;
-  */
 }

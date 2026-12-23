@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import {
   asaasConfigurationProblem,
   backupOffsiteWarning,
@@ -15,37 +14,6 @@ import { getBankConfig } from "@/lib/bank/asaas";
 import { bureauConfigured } from "@/lib/bureau/ecredpro";
 import { requireOperator } from "@/lib/operator/context";
 import { aiReviewConfigured } from "@/lib/ai/credit-review";
-
-export const RedeHead = ({
-  title,
-  description,
-  eyebrow,
-  actions,
-}: {
-  title: string;
-  description?: ReactNode;
-  eyebrow?: ReactNode;
-  actions?: ReactNode;
-}) => (
-  <header className="screen-head">
-    <div className="titles">
-      {eyebrow && <div className="small muted">{eyebrow}</div>}
-      <h1>{title}</h1>
-      {description && <p className="lede">{description}</p>}
-    </div>
-    {actions && <div className="head-actions">{actions}</div>}
-  </header>
-);
-
-export const RedeMetrics = ({ children }: { children: ReactNode }) => <div className="metrics">{children}</div>;
-
-export const RedeMetric = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: "attn" | "risk" }) => (
-  <article className={`metric${tone ? ` ${tone}` : ""}`}>
-    <div className="m-label">{label}</div>
-    <div className="m-value">{value}</div>
-    {note && <div className="m-note">{note}</div>}
-  </article>
-);
 
 export type ProviderMetric = {
   provider: string;
