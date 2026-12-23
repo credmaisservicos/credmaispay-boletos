@@ -4,7 +4,7 @@ import { resendApprovedStoreInvite } from "@/app/actions/store-signup";
 import { SettingsSubmitButton } from "@/components/operator/settings-form";
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
-import { inviteStoreMember, setStoreMemberActive } from "@/app/actions/applications";
+import { inviteStoreMember, setStoreMemberActive } from "@/app/actions/stores";
 import { endUserSessions } from "@/app/actions/compliance";
 import { ConfirmAction } from "@/components/confirm-action";
 import { formatCents, formatDateTime, formatDay } from "@/lib/ui/labels";

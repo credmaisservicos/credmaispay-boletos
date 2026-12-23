@@ -49,7 +49,7 @@ test("AI workers select pending work before applying the batch limit and claim i
 });
 
 test("privileged invites check the server MFA gate before creating an admin client", () => {
-  for (const path of ["src/app/actions/operator-team.ts", "src/app/actions/applications.ts"]) {
+  for (const path of ["src/app/actions/operator-team.ts", "src/app/actions/stores.ts"]) {
     const source = read(path);
     assert.match(source, /operator_mfa_required/);
     assert.ok(source.indexOf("operator_mfa_required") < source.lastIndexOf("const admin = createSupabaseAdminClient()"), path);

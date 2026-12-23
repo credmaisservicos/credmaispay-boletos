@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, type InputHTMLAttributes } from "react";
-import { saveStoreContacts, type StoreContactState } from "@/app/actions/applications";
+import { saveStoreContacts, type StoreContactState } from "@/app/actions/stores";
 import { PendingSubmit } from "@/components/pending-submit";
 
 type ContactProps = Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "defaultValue"> & {

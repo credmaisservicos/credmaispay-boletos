@@ -20,7 +20,7 @@ for (const [area, action, rpc, fields] of [
     event: "00000000-0000-4000-8000-000000000123", keys: "approval_valid_days",
   }],
   ["settings-revert", "approveFinancialSetting", "approve_financial_settings", { approval_id: storeId }],
-  ["applications", "saveDefaultAddonRate", "set_default_payment_rates", {
+  ["stores", "saveDefaultAddonRate", "set_default_payment_rates", {
     monthly_percent: "5", weekly_percent: "2", fortnightly_percent: "3",
   }],
   ["fees", "savePlatformFees", "set_platform_fees", {

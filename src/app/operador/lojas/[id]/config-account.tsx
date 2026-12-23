@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { setStoreActive } from "@/app/actions/applications";
+import { setStoreActive } from "@/app/actions/stores";
 import { setStorePayoutDestination } from "@/app/actions/payments";
 import { ConfirmAction } from "@/components/confirm-action";
 import { operatorStoreHref } from "@/lib/operator/store-directory.mjs";

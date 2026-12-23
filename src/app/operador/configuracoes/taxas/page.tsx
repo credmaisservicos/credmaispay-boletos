@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { saveDefaultAddonRate } from "@/app/actions/applications";
+import { saveDefaultAddonRate } from "@/app/actions/stores";
 import { AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { AdminImpactSubmit, AdminSettingsForm, AdminRestoreDefaults } from "@/components/operator/admin-settings";
 import { AdminSettingsHeading } from "@/components/operator/admin-settings-history";
