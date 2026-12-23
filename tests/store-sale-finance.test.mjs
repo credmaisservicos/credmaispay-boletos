@@ -5,6 +5,7 @@ import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import * as progress from "../src/lib/store/advance-progress.mjs";
+import { routeSource } from "./_source.mjs";
 
 const source = (name) => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 const cardSource = source("src/components/store/advance-card.tsx");
@@ -59,7 +60,7 @@ test("the sale payout read is scoped to the authorized unit and the operator ope
   const store = source("src/lib/store/load-application.ts");
   assert.match(store, /storeCan\(membership, "repasses_ler"\)\s*\?\s*client\.from\("store_payouts"\)\.select\("id,[^"]+"\)\.eq\("store_id", storeId\)\.eq\("sale_id", sale\.id\)/);
   assert.doesNotMatch(store.match(/\.from\("store_payouts"\)\.select\("[^"]+"\)/)?.[0] ?? "", /provider_transfer_id/);
-  const operator = source("src/app/operador/solicitacoes/[id]/page.tsx");
+  const operator = routeSource("src/app/operador/solicitacoes/[id]/page.tsx");
   assert.match(operator, /historico: "1", tipo: "payout_event", ref: advance\.provider_transfer_id/);
 });
 

@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { jsx, jsxs, Fragment } from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadTs } from "./_ts-module.mjs";
+import { routeSource } from "./_source.mjs";
 
 const { OperatorRelatedNav } = loadTs("src/components/operator/related-nav.tsx", {
   "react/jsx-runtime": { jsx, jsxs, Fragment },
@@ -42,7 +43,7 @@ test("as abas de tesouraria e ajustes acompanham a autorização dos destinos", 
 });
 
 test("as notas internas da loja têm um único local de edição e leitura", () => {
-  const source = readFileSync(new URL("../src/app/operador/lojas/[id]/page.tsx", import.meta.url), "utf8");
+  const source = routeSource("src/app/operador/lojas/[id]/page.tsx");
   assert.equal((source.match(/<h2[^>]*>Notas internas<\/h2>/g) ?? []).length, 1);
   assert.match(source, /id="notas"/);
   assert.match(source, /action=\{saveStoreNotes\}/);

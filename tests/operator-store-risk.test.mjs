@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
 import * as activeUnit from "../src/lib/store/active-unit.mjs";
 import { loadTs } from "./_ts-module.mjs";
+import { routeSource } from "./_source.mjs";
 
 const storeId = "61000000-0000-4000-8000-000000000001";
 const otherId = "61000000-0000-4000-8000-000000000002";
@@ -93,7 +94,7 @@ test("the overview distinguishes the current delinquency from monthly vintages w
 });
 
 test("the authenticated store detail loads risk only on the overview and keeps ceiling changes admin-only", () => {
-  const page = readFileSync(new URL("../src/app/operador/lojas/[id]/page.tsx", import.meta.url), "utf8");
+  const page = routeSource("src/app/operador/lojas/[id]/page.tsx");
   assert.match(page, /await requireOperator\(\)[\s\S]*await loadOperatorStore\(context, id, searchParams\)/);
   assert.match(page, /<StoreRiskOverview[^>]*settingsHref=\{canAdmin \?/);
   assert.match(page, /canAdmin[\s\S]*?<form action=\{saveStoreCreditPortfolio\}/);

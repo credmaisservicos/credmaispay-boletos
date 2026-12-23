@@ -4,6 +4,7 @@ import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { loadTs } from "./_ts-module.mjs";
+import { routeSource } from "./_source.mjs";
 
 const terms = loadTs("src/lib/billing/payment-terms.ts");
 const format = loadTs("src/lib/format.ts");
@@ -69,8 +70,7 @@ for (const [path, name] of [
 
 test("the store and operator decision summaries read the recorded total", () => {
   for (const panel of ["loja", "operador"]) {
-    const path = new URL(`../src/app/${panel}/solicitacoes/[id]/page.tsx`, import.meta.url);
-    const text = readFileSync(path, "utf8");
+    const text = routeSource(`src/app/${panel}/solicitacoes/[id]/page.tsx`);
     assert.match(text, /paymentComposition\(\{[^}]*totalInstallmentsCents: decision\.approved_total_installments_cents/);
   }
 });
