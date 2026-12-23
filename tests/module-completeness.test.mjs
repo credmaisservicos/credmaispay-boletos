@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
-import { loadTs } from "./_ts-module.mjs";
+import { loadTs, loadTsTree } from "./_ts-module.mjs";
 import { storeContactPhone } from "../src/lib/store/list-filters.ts";
 import { operatorCan } from "../src/lib/operator/permissions.ts";
 import * as customerEmail from "../src/lib/customer/email.ts";
@@ -254,7 +254,7 @@ test("migration keeps authorized sources and explicit privileges for pagination 
   assert.match(sql, /grant execute on function public\.operator_reconciliation_page\(text,integer\) to authenticated/);
 });
 test("read-only preview supplies the new page contracts and denies cross-panel calls", () => {
-  const { previewRpc } = load("../src/lib/preview/rpc.ts", { "@/lib/preview/fixtures": { PREVIEW_TABLES: { stores: [{ id: "a", name: "Same", active: true, slug: "a" }, { id: "b", name: "Same", active: true, slug: "b" }] } } });
+  const { previewRpc } = loadTsTree("src/lib/preview/rpc.ts", { "@/lib/customer/email": customerEmail, "@/lib/preview/fixtures": { PREVIEW_TABLES: { stores: [{ id: "a", name: "Same", active: true, slug: "a" }, { id: "b", name: "Same", active: true, slug: "b" }] } } });
   assert.deepEqual(previewRpc("operator_reconciliation_page", { p_page: 4 }, null).data, { count: 0, page: 1, page_size: 100, items: [] });
   assert.equal(previewRpc("operator_reconciliation_page", {}, "a"), null);
   assert.deepEqual(previewRpc("store_agenda_page", {}, "a").data.items, []);

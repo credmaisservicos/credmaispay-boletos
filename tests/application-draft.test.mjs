@@ -10,6 +10,7 @@ import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { UFS } from "../src/lib/ui/cep.ts";
 import { monthBefore } from "../src/lib/ui/dates.ts";
 import { calculateCommissionChoice } from "../src/app/loja/simulador/sale-comparison.mjs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const LEGACY = "credmaispay-ficha-rascunho";
@@ -326,9 +327,8 @@ test("a server draft never restores a browser draft over its saved values", () =
   assert.deepEqual(app.reads, []);
 });
 test("the device draft keeps only sale fields, never customer data", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../src/components/application-form.tsx", import.meta.url), "utf8");
-  const fields = JSON.parse(source.match(/const DRAFT_FIELDS = new Set\((\[[^\]]*\])\)/)[1]);
+  const source = readSource("src/components/application-form.tsx");
+  const fields = [...source.match(/const DRAFT_FIELDS = new Set\((\[[^\]]*\])\)/)[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   for (const personal of ["full_name", "cpf", "birth_date", "phone", "email", "postal_code", "address_line", "address_number", "neighborhood", "city", "state", "monthly_income", "other_income", "occupation", "buyer_type", "buyer_cnpj", "buyer_legal_name", "buyer_address"]) assert.ok(!fields.includes(personal), personal);
   assert.ok(fields.includes("proposed_sale_amount"));
 });

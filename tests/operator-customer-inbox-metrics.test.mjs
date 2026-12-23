@@ -3,7 +3,7 @@ import test from "node:test";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
-import { loadTs } from "./_ts-module.mjs";
+import { loadTs, loadTsTree } from "./_ts-module.mjs";
 import { documentTerm } from "../src/lib/security/document-term.mjs";
 
 const fixtureMetrics = {
@@ -111,7 +111,7 @@ test("the legacy inbox masks CPF for finance and keeps its contact and customer 
 test("preview uses the same rolling metrics without exposing request data", () => {
   const now = Date.now(), day = 86_400_000;
   const at = offset => new Date(now + offset).toISOString();
-  const { previewRpc } = loadTs("src/lib/preview/rpc.ts", {
+  const { previewRpc } = loadTsTree("src/lib/preview/rpc.ts", {
     "@/lib/preview/fixtures": { PREVIEW_TABLES: { customer_requests: [
       { id: "a", kind: "segunda_via", created_at: at(-60_000), responded_at: at(0), feedback: 5, message: "synthetic request" },
       { id: "b", kind: "renegociacao", created_at: at(-30 * day + 5000), responded_at: at(-31 * day), feedback: 3 },

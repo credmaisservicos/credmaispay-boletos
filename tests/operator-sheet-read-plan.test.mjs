@@ -5,7 +5,7 @@ import { createElement } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as serviceRules from "../src/lib/operator/service-rules.mjs";
-import { loadTs } from "./_ts-module.mjs";
+import { loadTs, loadTsTree } from "./_ts-module.mjs";
 
 const applicationId = "61000000-0000-4000-8000-000000000001";
 const queueReturn = "/operador/solicitacoes?status=sale_completed&page=2";
@@ -63,7 +63,7 @@ function sheet({ role = "finance", status = "sale_completed", currentSale = sale
     "@/lib/ui/labels": labels,
     "@/lib/ui/masks": loadTs("src/lib/ui/masks.ts"),
   });
-  const { default: Page } = loadTs("src/app/operador/solicitacoes/[id]/page.tsx", {
+  const { default: Page } = loadTsTree("src/app/operador/solicitacoes/[id]/page.tsx", {
     "react/jsx-runtime": jsxRuntime,
     "next/link": { default: props => createElement("a", props) },
     "next/navigation": { notFound: () => { throw new Error("not found"); } },
