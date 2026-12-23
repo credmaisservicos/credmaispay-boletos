@@ -16,6 +16,7 @@ No PowerShell use `pnpm.cmd` (o shim `pnpm` pode rodar o lint na raiz e dar fals
 - Tipos: `pnpm.cmd typecheck`
 - Testes: `pnpm.cmd test` (`tests/*.test.mjs`)
 - Testes SQL: `scripts/run-sql-tests.sh` (CI, banco Supabase local isolado; cada `tests/db/*.sql` roda em transação revertida, `-- requires:` lista fixtures reutilizadas). Nunca contra produção.
+- Definição vigente do banco: `supabase/baseline/schema.sql` (gerada; veja o README da pasta). Bancos descartáveis partem dela; produção segue aplicando `supabase/migrations/`.
 - Build: `pnpm.cmd build`
 - Tudo: `pnpm.cmd check` (lint, tipos e build)
 
