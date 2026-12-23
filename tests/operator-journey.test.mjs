@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { queueReturnHref } from "../src/app/operador/queue-context.ts";
 import { isReconciliationKind } from "../src/lib/operator/reconciliation.ts";
+import { routeSource } from "./_source.mjs";
 
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
@@ -22,8 +23,8 @@ test("reconciliation accepts only actual operation kinds", () => {
 });
 
 test("company analysis uses CNPJ context and leaves personal credit tools for individuals", () => {
-  const sequence = read("app/operador/analise/page.tsx");
-  const detail = read("app/operador/solicitacoes/[id]/page.tsx");
+  const sequence = routeSource("src/app/operador/analise/page.tsx");
+  const detail = routeSource("src/app/operador/solicitacoes/[id]/page.tsx");
   assert.match(sequence, /!company && customer && personalRef[\s\S]{0,300}Consultar CPF/);
   assert.match(sequence, /!company && customer && personalRef/);
   assert.match(sequence, /Crédito da empresa/);
@@ -32,5 +33,5 @@ test("company analysis uses CNPJ context and leaves personal credit tools for in
 });
 
 test("the sequence keeps legacy prescriptions outside the optical credit workspace", () => {
-  assert.ok(read("app/operador/analise/page.tsx").includes('.neq("document_type", "prescription")'));
+  assert.ok(routeSource("src/app/operador/analise/page.tsx").includes('.neq("document_type", "prescription")'));
 });

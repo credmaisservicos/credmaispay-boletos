@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { routeSource } from "./_source.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
@@ -121,7 +122,7 @@ test("registration fields in one row share the label height without a fixed heig
 
 test("operator application details expose one honest next action", () => {
   const card = read("src/components/store/next-step-card.tsx");
-  const page = read("src/app/operador/solicitacoes/[id]/page.tsx");
+  const page = routeSource("src/app/operador/solicitacoes/[id]/page.tsx");
   const workflow = read("src/lib/workflow/operator-application.ts");
   assert.match(card, /from "next\/link"/);
   assert.match(card, /aria-current=\{step === next \? "step"/);
@@ -135,7 +136,7 @@ test("operator application details expose one honest next action", () => {
 
 test("remembered CPF removal focuses the new field and financial errors are announced", () => {
   const login = read("src/app/cliente/login-flow.tsx");
-  const detail = read("src/app/operador/solicitacoes/[id]/page.tsx");
+  const detail = routeSource("src/app/operador/solicitacoes/[id]/page.tsx");
   assert.match(login, /previousSaved\.current && !saved\) cpfInputRef\.current\?\.focus/);
   for (const code of ["cancelamento", "baixa", "boleto", "analise"]) {
     assert.match(detail, new RegExp(`erro === "${code}" && \\(?\\s*<div className="form-error[^>]*role="alert"`));

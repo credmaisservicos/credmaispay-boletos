@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { createRequire } from "node:module";
 import { createElement } from "react";
 import ts from "typescript";
@@ -36,11 +37,29 @@ const adminModule = new Proxy({}, { get: (_target, key) => typeof key === "strin
 
 /** Loads a TypeScript source of src/ as CommonJS, resolving only the names in `overrides` (everything else is the real node module). */
 export function loadTs(relativePath, overrides = {}, env = {}) {
+  return run(relativePath, overrides, env, null);
+}
+
+/** Like loadTs, but relative `./` and `../` TypeScript imports load the real file (with the same overrides), so split modules keep working. */
+export function loadTsTree(relativePath, overrides = {}, env = {}) {
+  return run(relativePath, overrides, env, new Map());
+}
+
+function localFile(from, name) {
+  const base = posix.join(posix.dirname(from), name);
+  return [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].find((candidate) => /\.tsx?$/.test(candidate) && existsSync(new URL(`../${candidate}`, import.meta.url)));
+}
+
+function run(relativePath, overrides, env, tree) {
+  if (tree?.has(relativePath)) return tree.get(relativePath).exports;
   const source = readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
+  tree?.set(relativePath, module);
   const resolve = (name) => {
     if (name in overrides) return overrides[name];
+    const local = tree && name.startsWith(".") && localFile(relativePath, name);
+    if (local) return run(local, overrides, env, tree);
     if (name === "@/components/operator/admin-ui") return adminUi;
     if (name.startsWith("@/components/operator/admin-")) return adminModule;
     if (name === "@/lib/provider-observability") return { fetchProvider: (_provider, ...args) => (overrides.fetch ?? globalThis.fetch)(...args) };

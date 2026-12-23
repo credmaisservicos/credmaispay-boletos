@@ -4,6 +4,7 @@ import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
 import * as customerEmail from "../src/lib/customer/email.ts";
+import { routeSource } from "./_source.mjs";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
 
@@ -134,7 +135,7 @@ test("configured bureau cron records its first queue-query failure and is requir
   assert.match(cron, /if \(error\)[\s\S]*?admin\.rpc\("record_heartbeat",\s*\{\s*p_job:\s*"bureau",\s*p_ok:\s*false,\s*p_error:\s*"consultation_queue_unavailable"/);
   assert.ok(cron.indexOf('p_job: "bureau", p_ok: false') < cron.indexOf('error: heartbeatError ? "heartbeat_failed" : "query_failed"'));
   assert.match(healthRoute, /requiredHeartbeatJobs\(\{[\s\S]*?bureau: bureauConfigured\(\)/);
-  const inbox = readFileSync(new URL("../src/app/operador/caixa/page.tsx", import.meta.url), "utf8");
+  const inbox = routeSource("src/app/operador/caixa/page.tsx");
   assert.match(inbox, /const requiredJobs = requiredHeartbeatJobs\(\{[\s\S]*?asaasConfigured: Boolean\(getBankConfig\(\)\)[\s\S]*?bureau: bureauConfigured\(\)/);
   assert.match(inbox, /heartbeatProblems\([^;]+, now, requiredJobs\)/);
 });
