@@ -82,44 +82,41 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <AdminHeading
-        eyebrow="Financeiro"
-        title="Tesouraria"
-        description="Entradas, saídas e compromissos atuais da CredCompras."
-        actions={
-          <>
-            <Link className="btn" href="/operador/financeiro">
-              Financeiro
-            </Link>
-            <Link className="btn btn-primary" href="/operador/repasses">
-              Antecipações
-            </Link>
-          </>
-        }
-      />
       <div className="otreas-page">
         <AdminHeading
           eyebrow="Financeiro"
           title="Tesouraria"
           description="O caixa da CredCompras no mês: o que entrou dos clientes, o que saiu para as lojas e em tarifas, e o que ainda vai entrar ou sair."
           actions={
-            <nav className="otreas-month-nav" aria-label="Navegar por mês">
-              <Link className="a2-button is-secondary" href={`/operador/tesouraria?mes=${shiftMonth(month, -1)}`} aria-label="Mês anterior">
-                <ChevronLeft size={16} />
+            <>
+              <Link className="btn" href="/operador/financeiro">
+                Financeiro
               </Link>
-              <form method="get">
-                <label className="screen-reader-only" htmlFor="treasury-month">
-                  Mês
-                </label>
-                <input id="treasury-month" type="month" name="mes" defaultValue={month} required />
-                <button className="a2-button is-primary" type="submit">
-                  Ver mês
-                </button>
-              </form>
-              <Link className="a2-button is-secondary" href={`/operador/tesouraria?mes=${shiftMonth(month, 1)}`} aria-label="Próximo mês">
-                <ChevronRight size={16} />
+              <Link className="btn btn-primary" href="/operador/repasses">
+                Antecipações
               </Link>
-            </nav>
+              <nav className="otreas-month-nav" aria-label="Navegar por mês">
+                <Link
+                  className="a2-button is-secondary"
+                  href={`/operador/tesouraria?mes=${shiftMonth(month, -1)}`}
+                  aria-label="Mês anterior"
+                >
+                  <ChevronLeft size={16} />
+                </Link>
+                <form method="get">
+                  <label className="screen-reader-only" htmlFor="treasury-month">
+                    Mês
+                  </label>
+                  <input id="treasury-month" type="month" name="mes" defaultValue={month} required />
+                  <button className="a2-button is-primary" type="submit">
+                    Ver mês
+                  </button>
+                </form>
+                <Link className="a2-button is-secondary" href={`/operador/tesouraria?mes=${shiftMonth(month, 1)}`} aria-label="Próximo mês">
+                  <ChevronRight size={16} />
+                </Link>
+              </nav>
+            </>
           }
         />
         <p className="otreas-period-note">
