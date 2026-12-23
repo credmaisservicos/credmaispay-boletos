@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
@@ -7,6 +6,7 @@ import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as items from '../src/lib/bureau/items.ts';
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const STORE = '11111111-1111-4111-8111-111111111111';
@@ -29,7 +29,7 @@ function harness(customers = [], error = null) {
     '@/lib/preview/client': { isPreviewMode: async () => false },
     '@/lib/store/context': { requireStore: async () => ({ storeId: STORE, client: { from(table) { calls.push(['from', table]); return builder; } } }) },
   };
-  const output = ts.transpileModule(readFileSync(new URL('../src/components/bureau/history.tsx', import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const output = ts.transpileModule(readSource(new URL('../src/components/bureau/history.tsx', import.meta.url)), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   vm.runInNewContext(output, { module, exports: module.exports, require: name => imports[name] ?? require(name) });
   return { calls, render: async rows => renderToStaticMarkup(await module.exports.BureauHistory({ rows })) };

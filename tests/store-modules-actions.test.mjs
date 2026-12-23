@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import test from 'node:test';
@@ -7,12 +6,13 @@ import ts from 'typescript';
 import * as rules from '../src/lib/store-modules.ts';
 import { parseMoneyCents } from '../src/lib/ui/money.ts';
 import * as commercial from '../src/lib/commercial-reporting.ts';
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const ID = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const stateModule = { exports: {} };
-new Function('require','module','exports',ts.transpileModule(readFileSync(new URL('../src/lib/store/form-state.ts', import.meta.url),'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(() => commercial,stateModule,stateModule.exports);
+new Function('require','module','exports',ts.transpileModule(readSource(new URL('../src/lib/store/form-state.ts', import.meta.url)), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(() => commercial,stateModule,stateModule.exports);
 function harness({ token = 'native-cookie-token', result = ID, denied = false, error = null, network = false } = {}) {
   const calls = [], auth = [], customer = [], invalidated = [];
   const rpc = async (name, args) => { calls.push({ name, args }); if (network) throw Error('offline'); return { data: result, error }; };
@@ -25,7 +25,7 @@ function harness({ token = 'native-cookie-token', result = ID, denied = false, e
     '@/lib/store/form-state': stateModule.exports,
     '@/lib/ui/money': { parseMoneyCents }, '@/lib/ui/labels': { todayInBrazil: () => '2026-11-09' },
   };
-  const source = readFileSync(new URL('../src/app/actions/store-modules.ts', import.meta.url), 'utf8');
+  const source = readSource(new URL('../src/app/actions/store-modules.ts', import.meta.url));
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   vm.runInNewContext(output, { module, exports: module.exports, require: name => imports[name] ?? require(name) });

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { routeSource } from "./_source.mjs";
+import { routeSource, readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 
 test("analysis documents use a tab strip with precheck status and session checks", () => {
   const viewer = read("src/app/operador/analise/operator-document-viewer.tsx");

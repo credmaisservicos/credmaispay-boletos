@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 const require = createRequire(import.meta.url);
-const source = readFileSync(new URL("../src/lib/security/auth-hook.ts", import.meta.url), "utf8");
+const source = readSource(new URL("../src/lib/security/auth-hook.ts", import.meta.url));
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const module = { exports: {} };
 new Function("require", "module", "exports", js)((name) => name === "server-only" ? {} : require(name), module, module.exports);

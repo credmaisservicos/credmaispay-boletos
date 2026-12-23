@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { loadAccessReview } from "../src/lib/access-review.ts";
+import { readSource } from "./_source.mjs";
 
-const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+const source = (path) => readSource(new URL(`../src/${path}`, import.meta.url));
 
 test("the review reminder uses the scoped server result and handles outages", async () => {
   const state = { reviewed_at: null, due_at: null, due: true };

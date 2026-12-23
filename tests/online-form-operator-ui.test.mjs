@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { readSource } from "./_source.mjs";
 
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = path => readSource(new URL(`../${path}`, import.meta.url));
 
 test("online form conversion is complete, triggered by upload and backfilled", () => {
   const migration = read("supabase/migrations/202612220558_online_form_application_conversion.sql");

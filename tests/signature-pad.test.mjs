@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const ink = (() => {
   try { return loadTs("src/lib/signature/ink.ts"); } catch { return {}; }
@@ -16,7 +16,7 @@ test("a touch without movement or visible pixels cannot be saved as a counter si
 });
 
 test("keyboard users can skip the optional handwritten signature and get an announcement", () => {
-  const source = readFileSync(new URL("../src/components/store/signature-pad.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/components/store/signature-pad.tsx", import.meta.url));
   assert.match(source, /Pular assinatura manuscrita/);
   assert.match(source, /role="status"/);
   assert.match(source, /aceite digital do contrato/);

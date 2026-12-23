@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import * as summary from "../src/lib/store/units-summary.mjs";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const formatter = loadTs("src/lib/store/network-export.ts", { zod: { z } });
 const csv = loadTs("src/lib/csv.ts");
@@ -86,7 +86,7 @@ test("access denial, too many credits, failed audit and malformed data never pro
 });
 
 test("the comparison shows all four requested metrics, uses matching filters and supports keyboard scrolling", () => {
-  const source = readFileSync(new URL("../src/app/unidades/network-overview.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/unidades/network-overview.tsx", import.meta.url));
   assert.match(source, /client\.rpc\("store_network_overview", args\), client\.rpc\("store_network_comparison", args\)/);
   assert.match(source, /<TableScroll [^>]*label="Comparativo por unidade">[\s\S]*?<table/);
   for (const text of ["Vendas no crediário", "Aprovação", "Antecipações creditadas", "Atraso informativo"]) {

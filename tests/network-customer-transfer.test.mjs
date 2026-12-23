@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const customer = "12345678-0000-4000-8000-000000000001";
 const transfer = "12345678-0000-4000-8000-000000000002";
@@ -81,7 +81,7 @@ test("only a versioned checkbox in an authenticated client session authorizes on
 });
 
 test("the customer consent explains the shared fields and original contract scope", () => {
-  const source = readFileSync(new URL("../src/app/cliente/(app)/seguranca/transfer-consents.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/cliente/(app)/seguranca/transfer-consents.tsx", import.meta.url));
   assert.match(source, /Autorizo \{transfer\.source_name\} a compartilhar meu nome, CPF, telefone e e-mail com \{transfer\.destination_name\}/);
   assert.match(source, /Compras, contratos e cobranças continuam na unidade onde foram feitos/);
   assert.match(source, /Retirar autorização/);

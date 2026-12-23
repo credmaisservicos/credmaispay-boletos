@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const registration = loadTs("src/lib/store/registration.ts", {
   "@/lib/validation/cpf": loadTs("src/lib/validation/cpf.ts"),
@@ -75,7 +75,7 @@ test("both review screens consume a masked projection of the active Pix account"
   assert.deepEqual(readMatrixBranchPayout({ matrix_name: "Matriz QA", pix_mask: null, pix_type: null }),
     { name: "Matriz QA", pixLabel: null });
   assert.equal(readMatrixBranchPayout({ matrix_name: "Matriz QA", pix_mask: "qa-matriz@example.test", pix_type: "EMAIL" }), null);
-  const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const read = file => readSource(new URL(`../${file}`, import.meta.url));
   assert.match(read("src/app/unidades/nova/page.tsx"), /branch \? client\.rpc\("matrix_branch_payout_preview"\) : null/);
   assert.match(read("src/app/operador/lojas/cadastros/[id]/page.tsx"), /request\.matrix_parent_store_id \? client\.rpc\("matrix_branch_payout_preview", \{ p_request_id: request\.id \}\)/);
   assert.match(read("src/components/store-registration-form.tsx"), /matrixBranch\.name\} · \$\{matrixBranch\.pix/);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadTs } from "./_ts-module.mjs";
 import * as attachmentFile from "../src/lib/attachment-file.mjs";
+import { readSource } from "./_source.mjs";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
 const MAGIC = { "image/jpeg": [0xff, 0xd8, 0xff, 0xe0], "image/png": [0x89, 0x50, 0x4e, 0x47], "application/pdf": [0x25, 0x50, 0x44, 0x46] };
@@ -192,7 +193,7 @@ test("the AI budget uses the downloaded size, not the size declared by the uploa
 });
 
 test("the host cron schedules the selected OpenAI or Anthropic provider", () => {
-  const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
+  const cron = readSource(new URL("../deploy/cron.sh", import.meta.url));
   assert.match(cron, /gpt-\*\)[\s\S]*OPENAI_API_KEY/);
   assert.match(cron, /claude-\*\)[\s\S]*ANTHROPIC_API_KEY/);
 });

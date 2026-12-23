@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
-const source = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const source = path => readSource(new URL(`../${path}`, import.meta.url));
 
 test("operator health keeps failed queries distinct from empty histories and reports failed alert delivery", () => {
   const page = source("src/app/operador/saude/page.tsx");
