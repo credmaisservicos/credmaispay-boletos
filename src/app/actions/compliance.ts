@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan, type OperatorPermission } from "@/lib/operator/permissions";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
+import { percentToBps } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -28,12 +29,6 @@ const backTo = (formData: FormData, fallback: string) => {
 };
 const withParam = (path: string, param: string) => `${path}${path.includes("?") ? "&" : "?"}${param}`;
 
-const percentToBps = (value: string) => {
-  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value);
-  if (!match) return Number.NaN;
-  const bps = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return bps <= 10000 ? bps : Number.NaN;
-};
 const moneyToCents = (value: string) => {
   const match = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(value.replace(/\.(?=\d{3}(\D|$))/g, ""));
   return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;

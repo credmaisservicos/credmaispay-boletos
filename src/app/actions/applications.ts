@@ -11,7 +11,7 @@ import { calculateInstallmentTerms, PAYMENT_FREQUENCIES } from "@/lib/billing/pa
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { addDays } from "@/lib/ui/dates";
 import { todayInBrazil } from "@/lib/ui/labels";
-import { parseMoneyCents as moneyToCents } from "@/lib/ui/money";
+import { parseMoneyCents as moneyToCents, percentToBps } from "@/lib/ui/money";
 import { operatorReturnTo } from "@/lib/ui/return-path";
 import { queueReturnHref } from "@/app/operador/queue-context";
 import { applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
@@ -20,14 +20,6 @@ import { customerBirthDate } from "@/lib/validation/customer-birth-date";
 import { parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { calculateCommissionChoice } from "@/app/loja/simulador/sale-comparison.mjs";
 import { shareSaleLinks } from "./ux-wave";
-
-const percentToBps = (value: string) => {
-  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value.trim());
-  if (!match) return Number.NaN;
-  const whole = Number(match[1]);
-  const fraction = Number((match[2] ?? "").padEnd(2, "0"));
-  return whole < 100 || (whole === 100 && fraction === 0) ? whole * 100 + fraction : Number.NaN;
-};
 
 const draftSchema = z.object({
   request_key: z.uuid(),
@@ -388,7 +380,7 @@ export async function reviewApplication(_previous: DecisionResult, formData: For
     const saleParsed = z.string().transform(moneyToCents).refine((amount) => Number.isFinite(amount) && amount > 0).safeParse(value(formData, "approved_sale_amount"));
     const entryParsed = z.string().transform((amount) => amount ? moneyToCents(amount) : 0).refine((amount) => Number.isFinite(amount) && amount >= 0).safeParse(value(formData, "approved_entry"));
     const countParsed = z.string().transform(Number).refine((count) => Number.isInteger(count) && count >= 1 && count <= 48).safeParse(value(formData, "approved_installment_count"));
-    const rateParsed = z.string().transform(percentToBps).refine((rate) => Number.isInteger(rate) && rate >= 0 && rate <= 10000).safeParse(value(formData, "approved_addon_percent"));
+    const rateParsed = z.string().transform((value) => percentToBps(value)).refine((rate) => Number.isInteger(rate) && rate >= 0 && rate <= 10000).safeParse(value(formData, "approved_addon_percent"));
     const expiryParsed = z.iso.date().safeParse(value(formData, "valid_until"));
     if (!saleParsed.success || !entryParsed.success || !countParsed.success || !rateParsed.success || !expiryParsed.success) {
       return { message: "Informe condições aprovadas válidas e a data de validade." };

@@ -9,14 +9,7 @@ import { requireFreshMfa } from "@/lib/auth/step-up";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { deleteStoreSignupDocument } from "@/lib/store/signup-document";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-
-const percentToBps = (value: string) => {
-  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value.trim());
-  if (!match) return Number.NaN;
-  const whole = Number(match[1]);
-  const fraction = Number((match[2] ?? "").padEnd(2, "0"));
-  return whole < 100 || (whole === 100 && fraction === 0) ? whole * 100 + fraction : Number.NaN;
-};
+import { percentToBps } from "@/lib/ui/money";
 
 function value(formData: FormData, key: string) {
   const item = formData.get(key);
@@ -64,7 +57,7 @@ export async function saveDefaultAddonRate(formData: FormData) {
   if (!operatorCan(context.membership!.operator_role, "admin")) redirect("/acesso-negado");
   const rateSchema = z
     .string()
-    .transform(percentToBps)
+    .transform((value) => percentToBps(value))
     .refine((input) => Number.isInteger(input) && input >= 0 && input <= 10000);
   const monthly = rateSchema.safeParse(value(formData, "monthly_percent"));
   const weekly = rateSchema.safeParse(value(formData, "weekly_percent"));

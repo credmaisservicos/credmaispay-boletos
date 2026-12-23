@@ -6,16 +6,9 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { customerRpc, customerToken } from "@/lib/customer/session";
-import { parseMoneyCents } from "@/lib/ui/money";
+import { parseMoneyCents, percentToBps } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
-const percentToBps = (value: string) => {
-  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value);
-  if (!match) return Number.NaN;
-  const bps = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return bps <= 10000 ? bps : Number.NaN;
-};
-
 /** Operator administrator only; the database checks the same rule again. */
 async function operatorAdmin() {
   const context = await getAccessContext();
