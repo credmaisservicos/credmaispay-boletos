@@ -19,7 +19,7 @@ test('focused old request joins the visible page without exceeding history RPC b
   '@/components/list-pagination':{positivePage:v=>Number(v)||1,ListPagination:()=>null},
  };
  const module={exports:{}};const fallback=new Proxy({},{get:()=>()=>null});
- vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/app/operador/atendimentos/page.tsx',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{module,exports:module.exports,URLSearchParams,require:name=>imports[name]??fallback});
- await module.exports.default({searchParams:Promise.resolve({pedido:selected.id,eventos:'2'})});
+ vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/app/operador/atendimentos/requests-view.tsx',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{module,exports:module.exports,URLSearchParams,require:name=>imports[name]??fallback});
+ await module.exports.loadRequestsView({searchParams:Promise.resolve({pedido:selected.id,eventos:'2'})});
  assert.equal(batches.flatMap(b=>b.p_request_ids).length,51);assert.ok(batches.some(b=>b.p_request_ids.includes(selected.id)&&b.p_focus===selected.id&&b.p_page===2));
 });

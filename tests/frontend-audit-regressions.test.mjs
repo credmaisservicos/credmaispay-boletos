@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
-import { readSource } from "./_source.mjs";
+import { readSource, routeSource } from "./_source.mjs";
 
 // Real modules (TypeScript/TSX transpiled on the fly), with React hooks, router, network and server calls faked.
 const require = createRequire(import.meta.url);
@@ -726,7 +726,7 @@ test("street form: valid and empty money still go through", async () => {
 
 // 17 — confirmed in Next 16 (preview, Edge): the uncontrolled reply box and selects of request A followed the click to B
 test("each request detail is its own instance and a typed reply asks before being dropped", () => {
-  const page = readFileSync(src("app/operador/atendimentos/page.tsx"), "utf8");
+  const page = routeSource("src/app/operador/atendimentos/page.tsx");
   assert.match(page, /const detail = \(row: CustomerRequestRow\) => \{[\s\S]*?return <AdminPanel key=\{row\.id\}/);
   assert.match(page, /<AdminReplyDraftGuard \/>/);
   const guard = readFileSync(src("components/operator/reply-draft-guard.tsx"), "utf8");
