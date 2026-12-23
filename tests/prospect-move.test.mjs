@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as modules from "../src/lib/operator-modules.ts";
 import * as commercial from "../src/lib/commercial-reporting.ts";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const id = "00000000-0000-4000-8000-000000000001";
@@ -22,7 +22,7 @@ function load({ allowed = true, preview = false, found = true, rpcError = null }
     "@/lib/preview/client": { isPreviewMode: async () => preview }, "@/lib/ui/money": {}, "@/lib/ui/labels": { todayInBrazil: () => "2026-11-12" },
     "@/lib/operator-modules": modules, "@/lib/commercial-reporting": commercial,
   };
-  const js = ts.transpileModule(readFileSync(new URL("../src/app/actions/operator-modules.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const js = ts.transpileModule(readSource(new URL("../src/app/actions/operator-modules.ts", import.meta.url)), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => imports[name] ?? require(name), module, module.exports);
   return { calls, move: module.exports.moveOperatorProspect };

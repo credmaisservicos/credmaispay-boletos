@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const { renderStoreTerms, STORE_TERMS_VARIABLES } = loadTs("src/lib/contracts/store-terms.ts");
 const directory = new URL("../docs/contratos/lojas/", import.meta.url);
@@ -27,7 +28,7 @@ test("the 13 store documents use registered variables and no fixed commercial va
   assert.equal(files.length, 13);
   const values = Object.fromEntries(STORE_TERMS_VARIABLES.map(name => [name, "Valor QA"]));
   for (const file of files.filter(file => file !== "00-README.md")) {
-    const template = readFileSync(new URL(file, directory), "utf8");
+    const template = readSource(new URL(file, directory));
     assert.match(template, /Versão 1\.0/);
     assert.match(template, /\{\{documento.vigencia\}\}/);
     assert.doesNotThrow(() => renderStoreTerms(template, values), file);

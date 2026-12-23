@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const adjustment = loadTs("src/lib/store/product-price-adjustment.ts");
 const product = "12345678-0000-4000-8000-000000000002";
@@ -62,7 +62,7 @@ test("static invalid input and preview are blocked, and stale, locked and invali
 });
 
 test("the current unit catalog disables inherited locked rows and shows the exact old and proposed values", () => {
-  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const read = path => readSource(new URL(`../${path}`, import.meta.url));
   assert.match(read("src/app/loja/produtos/precos/page.tsx"), /\.eq\("store_id", storeId\)/);
   assert.match(read("src/app/loja/produtos/precos/price-adjustment-form.tsx"), /disabled=\{product\.locked\}[\s\S]*?formatCents\(product\.price_cents\)[\s\S]*?formatCents\(next\)/);
 });

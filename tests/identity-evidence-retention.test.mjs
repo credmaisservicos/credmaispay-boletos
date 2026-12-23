@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
-const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+const read = (file) => readSource(new URL(`../${file}`, import.meta.url));
 
 test("evidência da identidade da proposta fica privada, vinculada à tentativa e com RLS de crédito", () => {
   const migration = read("supabase/migrations/202612090543_identity_evidence_retention.sql");

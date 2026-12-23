@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 
-const js = ts.transpileModule(readFileSync(new URL("../src/lib/operator/system-module.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const js = ts.transpileModule(readSource(new URL("../src/lib/operator/system-module.ts", import.meta.url)), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const module = { exports: {} };
 new Function("module", "exports", js)(module, module.exports);
 const lib = module.exports;

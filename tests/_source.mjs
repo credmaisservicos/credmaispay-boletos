@@ -4,7 +4,7 @@ const root = new URL("../", import.meta.url);
 
 /** Source text with whitespace runs collapsed to one space, so formatting changes do not break text assertions. */
 export function readSource(path) {
-  return readFileSync(new URL(path, root), "utf8").replace(/\s+/g, " ");
+  return readFileSync(path instanceof URL ? path : new URL(path, root), "utf8").replace(/\s+/g, " ");
 }
 
 /**

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const { PixAutomaticStatus } = loadTs("src/app/cliente/(app)/compras/[saleId]/pix-automatic-status.tsx", {
   "react/jsx-runtime": jsxRuntime,
@@ -30,7 +30,7 @@ test("no panel is displayed when the status is absent or invalid", () => {
 });
 
 test("the purchase route binds the read to the customer token, accepted purchase and configured Asaas environment", () => {
-  const page = readFileSync(new URL("../src/app/cliente/(app)/compras/[saleId]/page.tsx", import.meta.url), "utf8");
+  const page = readSource(new URL("../src/app/cliente/(app)/compras/[saleId]/page.tsx", import.meta.url));
   assert.match(page, /process\.env\.ASAAS_ENV/);
   assert.match(page, /token && purchase.status === "active" && purchase.contract\?\.status === "accepted"[\s\S]{0,180}customer_pix_automatic_status", \{ p_token: token, p_sale_id: saleId, p_environment: pixAutomaticEnvironment \}/);
   assert.match(page, /<PixAutomaticStatus status=\{pixAutomaticStatus\} \/>/);

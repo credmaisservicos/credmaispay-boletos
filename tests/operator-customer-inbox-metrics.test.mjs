@@ -44,8 +44,9 @@ function inbox(metrics = { data: fixtureMetrics }, { role = "admin", items = [],
   const hidden = () => null;
   const jsx = (type, props, key) => jsxRuntime.jsx(type ?? hidden, props, key);
   const jsxs = (type, props, key) => jsxRuntime.jsxs(type ?? hidden, props, key);
-  const { default: Page } = loadTs("src/app/operador/atendimentos/page.tsx", {
+  const { default: Page } = loadTsTree("src/app/operador/atendimentos/page.tsx", {
     zod: { z }, "react/jsx-runtime": { ...jsxRuntime, jsx, jsxs },
+    "./operator-service-controls": {},
     "next/link": { default: "a" }, "lucide-react": { ArrowUpRight: hidden, Headset: hidden },
     "@/components/search-form": { SearchForm: ({ children }) => jsx("form", { children }) },
     "@/components/ui": { ErrorNote: ({ children, retry }) => jsx("p", { role: "alert", "data-retry": retry, children }) },

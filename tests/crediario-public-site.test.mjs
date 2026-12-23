@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
-const read = path => readFileSync(new URL(path, root), "utf8");
+const read = path => readSource(new URL(path, root));
 
 test("public crediário is a native page with local registration and customer access", () => {
   const page = read("src/app/crediario-digital/page.tsx");

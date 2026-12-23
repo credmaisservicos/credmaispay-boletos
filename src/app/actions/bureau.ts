@@ -10,7 +10,7 @@ import { MAX_BUREAU_REUSE_DAYS } from "@/lib/bureau/items";
 import { refreshOwnConsultation, submitConsultation, syncBureauCatalog } from "@/lib/bureau/run";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
-import { parseMoneyCents } from "@/lib/ui/money";
+import { parseMoneyCents, percentToBps } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => { const value = formData.get(key); return typeof value === "string" ? value.trim() : ""; };
 const items = (formData: FormData) => formData.getAll("items").filter((value): value is string => typeof value === "string" && /^[a-z0-9_]{2,60}$/.test(value)).slice(0, 15);
@@ -102,15 +102,10 @@ export async function runOperatorFreeConsultation(formData: FormData) {
   redirect(`/operador/consultas/${id}${sent.ok ? "" : `?erro=${sent.code === "submission_uncertain" ? "incerto" : sent.code === "limite_taxa" || sent.code === "limite_concorrencia" ? "limite" : "provedor"}`}`);
 }
 
-const percentToBps = (value: string) => {
-  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value);
-  return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : Number.NaN;
-};
-
 /** Admin: markup per item, default items for the analysis and the store switch. */
 export async function saveBureauSettings(formData: FormData) {
   const context = await operatorContext("admin");
-  const markup = percentToBps(field(formData, "markup_percent"));
+  const markup = percentToBps(field(formData, "markup_percent"), Number.POSITIVE_INFINITY);
   if (!Number.isInteger(markup) || markup < 0 || markup > 50000) redirect("/operador/configuracoes/consultas?erro=bureau");
   const days = Number(field(formData, "reuse_days"));
   const defaultItems = z.array(z.string().regex(/^[a-z0-9_]{2,60}$/)).max(15).safeParse(formData.getAll("items"));

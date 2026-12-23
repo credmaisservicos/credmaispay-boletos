@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = (path) => readSource(new URL("../" + path, import.meta.url));
 const store = (path) => read("src/app/loja/" + path);
 
 test("o Balcão informa quem age e envia o operador da loja ao passo correto", () => {

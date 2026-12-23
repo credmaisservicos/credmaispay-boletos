@@ -9,7 +9,7 @@ import { isValidCnpj, normalizeCnpj } from "@/lib/validation/cnpj";
 import { issueStoreFeeCharge } from "@/lib/bank/store-fee-charge";
 import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
-import { parseMoneyCents } from "@/lib/ui/money";
+import { parseMoneyCents, percentToBps } from "@/lib/ui/money";
 
 const field = (formData: FormData, key: string) => {
   const item = formData.get(key);
@@ -85,12 +85,6 @@ export async function cancelStoreFee(formData: FormData) {
   redirect("/operador/mensalidades?cancelado=1");
 }
 
-const percentToBps = (value: string) => {
-  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(value);
-  if (!match) return Number.NaN;
-  const bps = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return bps <= 10000 ? bps : Number.NaN;
-};
 /** Operator sets the CredCompras commission and the store monthly fee. */
 export async function savePlatformFees(formData: FormData) {
   const context = await requireOperatorAction("admin");

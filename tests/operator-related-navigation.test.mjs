@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { jsx, jsxs, Fragment } from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadTs } from "./_ts-module.mjs";
-import { routeSource } from "./_source.mjs";
+import { routeSource, readSource } from "./_source.mjs";
 
 const { OperatorRelatedNav } = loadTs("src/components/operator/related-nav.tsx", {
   "react/jsx-runtime": { jsx, jsxs, Fragment },
@@ -50,7 +49,7 @@ test("as notas internas da loja têm um único local de edição e leitura", () 
 });
 
 test("a visão do CPF consulta exposição e histórico apenas com a capacidade de análise", () => {
-  const source = readFileSync(new URL("../src/app/operador/cpf/r/[ref]/page.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/operador/cpf/r/[ref]/page.tsx", import.meta.url));
   assert.match(source, /if \(!canCredit\) redirect\("\/operador\/clientes"\);[\s\S]*client\.rpc\("operator_cpf_principal"/);
   assert.match(source, /client\.from\("bureau_consultations"\)\.select\("id, created_at, status"\)\.eq\("document", cpf\)/);
   assert.match(source, /principal\?\.error \|\| principal\?\.data == null/);

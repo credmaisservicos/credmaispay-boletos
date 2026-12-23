@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as rules from '../src/lib/case-followup.mjs';
+import { readSource } from "./_source.mjs";
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const KEY = '22222222-2222-4222-8222-222222222222';
@@ -19,7 +19,7 @@ function harness({ denied = false, result = 'ok', error = null } = {}) {
       async requireOperator() { permissions.push('operator'); if (denied) throw new Error('access denied'); return context; },
     },
   };
-  const source = readFileSync(new URL('../src/app/actions/case-followup.ts', import.meta.url), 'utf8');
+  const source = readSource(new URL('../src/app/actions/case-followup.ts', import.meta.url));
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   vm.runInNewContext(output, { module, exports: module.exports, require: name => { if (!(name in imports)) throw new Error(`Unexpected dependency ${name}`); return imports[name]; } });

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {jsx,jsxs} from 'react/jsx-runtime';
 import {z} from 'zod';
 import {caseFocusedItems} from '../src/lib/case-followup.mjs';
+import { readSource } from "./_source.mjs";
 test('focused old request joins the visible page without exceeding history RPC batch limit',async()=>{
  const selected={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',cpf:'00000000191',kind:'duvida',customer_name:'QA',status:'closed',created_at:'2026-01-01T12:00:00Z'};
  const rows=Array.from({length:50},(_,i)=>({...selected,id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`}));const batches=[];
@@ -19,7 +19,7 @@ test('focused old request joins the visible page without exceeding history RPC b
   '@/components/list-pagination':{positivePage:v=>Number(v)||1,ListPagination:()=>null},
  };
  const module={exports:{}};const fallback=new Proxy({},{get:()=>()=>null});
- vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/app/operador/atendimentos/page.tsx',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{module,exports:module.exports,URLSearchParams,require:name=>imports[name]??fallback});
- await module.exports.default({searchParams:Promise.resolve({pedido:selected.id,eventos:'2'})});
+ vm.runInNewContext(ts.transpileModule(readSource(new URL('../src/app/operador/atendimentos/requests-view.tsx',import.meta.url)),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{module,exports:module.exports,URLSearchParams,require:name=>imports[name]??fallback});
+ await module.exports.loadRequestsView({searchParams:Promise.resolve({pedido:selected.id,eventos:'2'})});
  assert.equal(batches.flatMap(b=>b.p_request_ids).length,51);assert.ok(batches.some(b=>b.p_request_ids.includes(selected.id)&&b.p_focus===selected.id&&b.p_page===2));
 });

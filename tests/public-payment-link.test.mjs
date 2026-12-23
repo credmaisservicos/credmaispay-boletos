@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as jsx from "react/jsx-runtime";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 
 const installment = { number: 1, due_on: "2026-11-26", amount_cents: 3000, updated_cents: 3000, boleto_url: null, digitable_line: null, is_entry: false };
 
 async function renderLink(item, overrides = {}) {
-  const source = readFileSync(new URL("../src/app/pagar/[token]/page.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/pagar/[token]/page.tsx", import.meta.url));
   const output = ts.transpileModule(source, {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;

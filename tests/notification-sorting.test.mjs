@@ -13,6 +13,8 @@ function load(path, overrides = {}) {
   new Function("require", "module", "exports", js)(name => {
     if (Object.hasOwn(overrides, name)) return overrides[name];
     if (name.endsWith(".css")) return {};
+    // Sections split next to a page load for real, with the same overrides.
+    if (name.startsWith("./")) return load(new URL(`${name}.tsx`, new URL(path, import.meta.url)), overrides);
     if (name === "react/jsx-runtime" || name === "zod") return require(name);
     if (name === "next/link") return { __esModule: true, default: "Link" };
     if (name === "@/lib/operator/system-module") return load("../src/lib/operator/system-module.ts");
@@ -24,9 +26,11 @@ function load(path, overrides = {}) {
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap(item => nodes(item, predicate));
   if (!tree || typeof tree !== "object") return [];
+  // Sections split into local components render inline, as React would.
+  if (typeof tree.type === "function") return [...(predicate(tree) ? [tree] : []), ...nodes(tree.type(tree.props), predicate)];
   return [...(predicate(tree) ? [tree] : []), ...Object.values(tree.props ?? {}).flatMap(value => nodes(value, predicate))];
 }
-const text = tree => Array.isArray(tree) ? tree.map(text).join(" ") : tree && typeof tree === "object" ? text(tree.props?.children) : String(tree ?? "");
+const text = tree => Array.isArray(tree) ? tree.map(text).join(" ") : tree && typeof tree === "object" ? text(typeof tree.type === "function" ? tree.type(tree.props) : tree.props?.children) : String(tree ?? "");
 const notifications = load("../src/lib/ui/notifications.ts");
 test("notification groups only contain distinct event types already understood by the product", () => {
   const source = readFileSync(new URL("../src/lib/ui/notifications.ts", import.meta.url), "utf8");

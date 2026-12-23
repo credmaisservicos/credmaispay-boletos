@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const root = new URL("../src/app/cliente/(app)/", import.meta.url);
@@ -29,7 +29,7 @@ function historyHarness(query = "status=pagos") {
     "../format": { dayLong: (day) => day, money: (cents) => `${cents}` },
   };
   function load(file) {
-    const source = readFileSync(new URL(file, root), "utf8");
+    const source = readSource(new URL(file, root));
     const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     const module = { exports: {} };
     vm.runInNewContext(output, { module, exports: module.exports, URLSearchParams, window, require: (name) => name in overrides ? overrides[name] : name === "../payment-period" ? load("payment-period.ts") : require(name) });

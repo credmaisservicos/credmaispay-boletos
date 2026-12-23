@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { queueReturnHref } from "../src/app/operador/queue-context.ts";
 import { isReconciliationKind } from "../src/lib/operator/reconciliation.ts";
-import { routeSource } from "./_source.mjs";
+import { routeSource, readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../src/${path}`, import.meta.url));
 
 test("the credit desk keeps both authenticated list recuts, with exact boundaries", () => {
   const list = "/operador/solicitacoes?filtro=abertas&loja=2196db26-3497-4cb4-9e3d-057ee28aeffe&pagina=4&ref=referencia_selada";

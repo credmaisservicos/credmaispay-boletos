@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const publication = "00000000-0000-4000-8000-000000000001";
 const store = "00000000-0000-4000-8000-000000000002";
@@ -36,7 +36,7 @@ function previewPage(result, { preview = false, stepUp = false } = {}) {
 }
 
 test("the reviewed closure list links to an explicit operator preview", () => {
-  const listing = readFileSync(new URL("../src/app/operador/configuracoes/contratos-loja/page.tsx", import.meta.url), "utf8");
+  const listing = readSource(new URL("../src/app/operador/configuracoes/contratos-loja/page.tsx", import.meta.url));
   assert.match(listing, /item\.reviewed_at && <Link[^>]+encerramento[^>]+>[^<]*encerramento<\/Link>/);
 });
 

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from "node:fs";
 import test from 'node:test';
 import ts from 'typescript';
+import { readSource } from "./_source.mjs";
 const path = new URL('../src/lib/operator-modules.ts', import.meta.url);
 function load() {
   assert.ok(existsSync(path), 'operator module validation exists');
-  const js = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const js = ts.transpileModule(readSource(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} }; new Function('module', 'exports', js)(module, module.exports); return module.exports;
 }
 test('monthly bounds reject impossible months and preserve leap days', () => {
