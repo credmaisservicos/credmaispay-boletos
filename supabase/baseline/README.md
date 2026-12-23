@@ -9,6 +9,7 @@
 ```bash
 PG_BIN=/usr/lib/postgresql/16/bin PG_MODULES=/opt/credmais-sandbox/tools/node_modules node scripts/migration-baseline.mjs generate
 PG_BIN=/usr/lib/postgresql/16/bin PG_MODULES=/opt/credmais-sandbox/tools/node_modules node scripts/migration-baseline.mjs check
+node scripts/sql-function-index.mjs   # atualiza docs/arquitetura/funcoes-sql.md
 ```
 
 `check` monta um banco pelo histórico e outro pela base e compara o esquema inteiro e a contagem de linhas de cada tabela. Os valores gerados nas migrations (chaves aleatórias, horários) ficam fixos na base: ela é de teste, nunca de produção.
