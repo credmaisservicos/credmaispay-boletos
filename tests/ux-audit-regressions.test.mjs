@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { routeSource } from "./_source.mjs";
+import { readSource, routeSource } from "./_source.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
@@ -62,7 +62,7 @@ test("team of an extra unit lists linked people read only and the SQL is guarded
 
 test("switching unit asks before leaving a filled request and only then writes the tab unit", () => {
   assert.match(read("src/components/store/unit-select-button.tsx"), /data-unit-switch/);
-  const form = read("src/components/application-form.tsx");
+  const form = readSource("src/components/application-form.tsx");
   assert.match(form, /form\.matches\("\[data-unit-switch\]"\)/);
   assert.match(form, /document\.addEventListener\("submit", onSubmit, true\)/);
   assert.match(form, /event\.stopPropagation\(\)/);

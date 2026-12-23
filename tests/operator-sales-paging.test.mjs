@@ -3,7 +3,7 @@ import test from "node:test";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
-import { loadTs } from "./_ts-module.mjs";
+import { loadTs, loadTsTree } from "./_ts-module.mjs";
 
 const today = "2026-11-27";
 const store = "2329227f-3ae5-49db-9e0b-e19416fc9897";
@@ -35,7 +35,7 @@ test("sales page passes a sealed search and filters to the database and reports 
 
 test("preview uses fictitious rows for the operator and keeps the document out of its projection", () => {
   const source = sale(123);
-  const { previewRpc } = loadTs("src/lib/preview/rpc.ts", {
+  const { previewRpc } = loadTsTree("src/lib/preview/rpc.ts", {
     "@/lib/preview/fixtures": { PREVIEW_TABLES: {
       sales: [source],
       applications: [{ id: source.application_id, customer_id: "customer", protocol: "QA-123" }],

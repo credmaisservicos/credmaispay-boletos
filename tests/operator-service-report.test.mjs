@@ -4,7 +4,7 @@ import { createElement } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
-import { loadTs } from "./_ts-module.mjs";
+import { loadTs, loadTsTree } from "./_ts-module.mjs";
 
 function mockReport(response) {
   const calls = [];
@@ -58,7 +58,7 @@ test("an unavailable or invalid aggregate offers a retry without presenting zero
 test("the preview uses the same aggregate shape and only attributes the first operator response", () => {
   const now = Date.now();
   const iso = (offset) => new Date(now + offset).toISOString();
-  const { previewRpc } = loadTs("src/lib/preview/rpc.ts", {
+  const { previewRpc } = loadTsTree("src/lib/preview/rpc.ts", {
     "@/lib/preview/fixtures": { PREVIEW_OPERATOR_ID: "admin", PREVIEW_TABLES: {
       customer_requests: [{ status: "answered", created_at: iso(-120000), responded_at: iso(-60000), responded_by: "admin" }],
       support_tickets: [{ id: "ticket-a", store_id: "qa", category: "vendas", status: "answered", created_at: iso(-120000) },

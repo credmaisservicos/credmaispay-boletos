@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 
 // Real modules (TypeScript/TSX transpiled on the fly), with React hooks, router, network and server calls faked.
 const require = createRequire(import.meta.url);
@@ -682,14 +683,14 @@ test("bulk reply: saved answers and external notices are counted apart", async (
 
 // 15 — honest message
 test("proposal form does not promise that a reload recovers typed data", () => {
-  const source = readFileSync(src("components/application-form.tsx"), "utf8");
+  const source = readSource("src/components/application-form.tsx");
   assert.doesNotMatch(source, /recarregue a página \(os dados digitados ficam salvos\)/);
   assert.match(source, /os dados e os arquivos continuam na tela/);
 });
 
 // 2 — variation price
 test("changing the variation applies its price or the product price to editable offers", () => {
-  const source = readFileSync(src("components/application-form.tsx"), "utf8");
+  const source = readSource("src/components/application-form.tsx");
   assert.match(source, /if \(product && !priceLocked\) setSaleAmount\(\(\(variant\?\.price_cents \?\? product\.price_cents\) \/ 100\)\.toFixed\(2\)\);/);
 });
 
