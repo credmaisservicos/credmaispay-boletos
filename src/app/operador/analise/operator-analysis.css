@@ -263,3 +263,4 @@
 .credit-analysis-page .seq-col .a2-panel-actions { flex-shrink: 0; }
 .credit-analysis-page .seq-col .a2-panel-actions .a2-button { white-space: nowrap; }
 .credit-analysis-page .credit-analysis-data dd { overflow-wrap: anywhere; }
+.a2-ai-request-text { margin: 8px 0; padding: 10px 12px; border-left: 3px solid var(--admin-accent, #1f5fd6); background: var(--admin-surface-muted, #f3f6fb); white-space: pre-line; }
