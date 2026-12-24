@@ -1,6 +1,5 @@
-CREATE OR REPLACE FUNCTION public.operator_receivable_calendar(p_from date, p_to date)
-RETURNS TABLE(due_on date, installment_count bigint, amount_cents bigint)
-    LANGUAGE plpgsql STABLE SECURITY INVOKER
+CREATE OR REPLACE FUNCTION public.operator_receivable_calendar(p_from date, p_to date) RETURNS TABLE(due_on date, installment_count bigint, amount_cents bigint)
+    LANGUAGE plpgsql STABLE
     SET search_path TO ''
     AS $$
 declare

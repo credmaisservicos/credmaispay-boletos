@@ -1,7 +1,5 @@
-CREATE OR REPLACE FUNCTION private.operator_receivable_rows(p_today date, p_store_id uuid, p_from date, p_to date, p_query text)
-RETURNS TABLE(id uuid, store_id uuid, sale_id uuid, installment_number integer, due_on date, amount_cents bigint,
-  status text, paid_method text, kind text, view text, period_day date)
-    LANGUAGE sql STABLE SECURITY INVOKER
+CREATE OR REPLACE FUNCTION private.operator_receivable_rows(p_today date, p_store_id uuid, p_from date, p_to date, p_query text) RETURNS TABLE(id uuid, store_id uuid, sale_id uuid, installment_number integer, due_on date, amount_cents bigint, status text, paid_method text, kind text, view text, period_day date)
+    LANGUAGE sql STABLE
     SET search_path TO ''
     AS $$
   -- Sale entries have their own ledger. A renegotiation replaces the original rows, never adds to them.
