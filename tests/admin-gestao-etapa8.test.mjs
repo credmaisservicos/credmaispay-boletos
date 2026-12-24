@@ -35,7 +35,7 @@ test("relatório e exportação compartilham os filtros de loja e segmento", () 
   assert.match(page, /p_from: previousFrom,[\s\S]*p_store_id: filters\.valid \? filters\.store : null,[\s\S]*p_segment: filters\.valid \? filters\.segment : null/);
   assert.match(page, /loja: filters\.store/);
   assert.match(page, /segmento: filters\.segment/);
-  assert.match(exporter, /readPortfolioFilter\(\{ loja: params\.get\("loja"\), segmento: params\.get\("segmento"\) \}\)/);
+  assert.match(exporter, /readPortfolioFilter\(\{ loja: params\.get\("loja"\)(?: \?\? undefined)?, segmento: params\.get\("segmento"\)(?: \?\? undefined)? \}\)/);
   assert.match(exporter, /p_store_id: filters\.store, p_segment: filters\.segment/);
   assert.match(exporter, /operatorCan\(context\.membership\.operator_role, "finance"\)/);
 });
