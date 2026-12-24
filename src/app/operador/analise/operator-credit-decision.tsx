@@ -139,7 +139,8 @@ export function OperatorCreditDecision(props: Props) {
     start();
   };
 
-  return <div className="a2-decision-wrap" id="analysis-decision">
+  // data-no-pop: form hints and live limits are inline guidance, not action results for the global pop.
+  return <div className="a2-decision-wrap" id="analysis-decision" data-no-pop>
     <form ref={form} action={formAction} className="a2-decision-form" onSubmitCapture={onSubmitCapture} inert={waiting}>
       <input type="hidden" name="mode" value="analise" /><input type="hidden" name="application_id" value={applicationId} /><input type="hidden" name="queue_return" value={queueReturn} />
       <fieldset className="a2-decision-options"><legend className="screen-reader-only">Decisão</legend>{OPTIONS.map((option) => <label key={option.value} className={action === option.value ? "is-selected" : ""}><input type="radio" name="action" value={option.value} checked={action === option.value} onChange={() => setAction(option.value)} />{option.label}</label>)}</fieldset>
@@ -159,7 +160,7 @@ export function OperatorCreditDecision(props: Props) {
         {saleTooHigh && <p className="a2-alert is-danger" role="alert">O valor aprovado não pode ultrapassar o valor solicitado.</p>}
         <section className="a2-offer-preview" aria-live="polite"><span>Resumo da oferta</span><strong>{validQuote ? offerHeadline(Number(count), validQuote.totalCents).title : "Confira os valores"}</strong>{validQuote && offerHeadline(Number(count), validQuote.totalCents).detail && <small>Exato: {offerHeadline(Number(count), validQuote.totalCents).detail}</small>}
           {validQuote && <dl className="a2-price-composition">{paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents }).map(({ label, cents }) => <div key={label}><dt>{label}</dt><dd>{money(cents)}</dd></div>)}{commitment !== null && <div><dt>Comprometimento da renda</dt><dd>{commitment}%</dd></div>}</dl>}
-          <small>CET anual informado no contrato.</small><div className="a2-installment-presets" role="group" aria-label="Simular parcelas">{[3, 6, 9, 12, 18, 24].filter((value) => value <= maxInstallments).map((value) => <button key={value} type="button" aria-pressed={Number(count) === value} onClick={() => setCount(String(value))}>{value}×</button>)}</div>
+          <small className="a2-offer-cet">CET anual informado no contrato.</small><div className="a2-installment-presets" role="group" aria-label="Simular parcelas">{[3, 6, 9, 12, 18, 24].filter((value) => value <= maxInstallments).map((value) => <button key={value} type="button" aria-pressed={Number(count) === value} onClick={() => setCount(String(value))}>{value}×</button>)}</div>
         </section>
         <label className="a2-field">Aprovação válida até<input name="valid_until" type="date" min={today} defaultValue={addDays(today, validDays)} required /><small>A loja pode concluir a venda até essa data.</small></label>
       </>}

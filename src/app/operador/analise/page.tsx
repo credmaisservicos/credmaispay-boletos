@@ -10,7 +10,7 @@ import { loadAnalysisView } from "./analysis-view";
 import { AnalysisSummary } from "./analysis-summary";
 import { AnalysisLower } from "./analysis-lower";
 import { AnalysisTools } from "./analysis-tools";
-import { AnalysisDecision } from "./analysis-decision";
+import { AnalysisDecision, AnalysisDecisionExtras } from "./analysis-decision";
 
 export default async function AnalysisModePage({
   searchParams,
@@ -184,6 +184,8 @@ export default async function AnalysisModePage({
             <AnalysisLower view={view} />
 
             <AnalysisTools view={view} />
+
+            <AnalysisDecisionExtras view={view} />
           </main>
 
           <section className="seq-col doc" aria-label="Documento">
