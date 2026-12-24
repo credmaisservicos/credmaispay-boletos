@@ -18,7 +18,7 @@ begin
   begin
     perform public.retry_notification_job(v_missing_job);
     raise exception 'analyst was allowed to retry a notification';
-  exception when invalid_authorization_specification then null;
+  exception when insufficient_privilege then null;
   end;
 
   perform set_config('request.jwt.claims',jsonb_build_object(
