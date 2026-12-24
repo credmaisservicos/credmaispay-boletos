@@ -56,7 +56,7 @@ test("no matches keeps filters and navigation; read failure has its own message"
   const { html } = await queue({ count: 0 });
   assert.match(html, /Nenhuma ficha para analisar/);
   assert.match(html, /Limpar filtros/);
-  assert.match(html, /Buscar na fila/);
+  assert.match(html, /Filtrar nesta fila/);
   const failed = await queue(null);
   assert.match(failed.html, /Não foi possível carregar a fila/);
   assert.doesNotMatch(failed.html, /Nenhuma ficha para analisar/);
