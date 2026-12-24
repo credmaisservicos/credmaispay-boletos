@@ -50,18 +50,31 @@ export function filesOnDisk() {
   return out;
 }
 
+/** Keep only handwritten definitions that have not been superseded by a later generated block. */
+export function unresolvedHandwrittenDefinitions(events) {
+  const unresolved = new Map();
+  for (const event of events) {
+    if (event.type === "handwritten") unresolved.set(event.key, event.file);
+    else unresolved.delete(event.key);
+  }
+  return unresolved;
+}
+
 /** Problems between the files and the database definition (baseline, then the migrations newer than it). */
 export function check() {
   const baseline = readBaseline();
   const through = /^-- baseline-through: (\S+)$/m.exec(baseline)?.[1];
   const expected = baselineFunctions(baseline);
   const problems = [];
+  const handwrittenEvents = [];
   for (const file of migrations().filter((f) => f > through)) {
     const text = readFileSync(join(migrationsDir, file), "utf8").replace(/\r\n/g, "\n");
     const generated = new Set();
+    const events = [];
     for (const [, key, body] of text.matchAll(BLOCK)) {
       expected.set(key, body);
       generated.add(key);
+      events.push({ index: text.indexOf(`-- function: ${key}`), type: "generated", key, file });
     }
     for (const [, schema, name] of text.matchAll(/^\s*drop\s+function\s+(?:if\s+exists\s+)?([a-z_]+)\.([a-z0-9_]+)\b/gim)) {
       const key = `${schema.toLowerCase()}.${name.toLowerCase()}`;
@@ -69,8 +82,15 @@ export function check() {
     }
     const outside = text.replace(BLOCK, "");
     for (const [, schema, name] of outside.matchAll(/^\s*create\s+(?:or\s+replace\s+)?function\s+([a-z_]+)\.([a-z0-9_]+)\s*\(/gim)) {
-      problems.push(`${file}: ${schema}.${name} is defined by hand; edit ${rel(fileOf(`${schema}.${name}`))} and generate the migration with scripts/sql-function-files.mjs`);
+      const key = `${schema.toLowerCase()}.${name.toLowerCase()}`;
+      // Conservatively treat a handwritten definition as later than generated blocks in
+      // the same migration. A generated block in a subsequent migration can supersede it.
+      events.push({ index: Number.MAX_SAFE_INTEGER, type: "handwritten", key, file });
     }
+    handwrittenEvents.push(...events.sort((a, b) => a.index - b.index));
+  }
+  for (const [key, file] of unresolvedHandwrittenDefinitions(handwrittenEvents)) {
+    problems.push(`${file}: ${key} is defined by hand; edit ${rel(fileOf(key))} and generate the migration with scripts/sql-function-files.mjs`);
   }
   const files = filesOnDisk();
   const norm = (s) => s.replace(/\r\n/g, "\n");
