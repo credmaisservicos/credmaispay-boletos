@@ -110,7 +110,8 @@ export default async function OperatorReportsPage({
     loadOperatorStoreOptions(client),
   ]);
   const months = numericRows<MonthRow>(monthData);
-  const reportUnavailable = Boolean(monthError || cohortError || storesError || (filters.valid && !portfolioReport));
+  const reportUnavailable = Boolean(monthError || cohortError || storesError);
+  const portfolioUnavailable = filters.valid && !portfolioReport;
   const aging = portfolioReport?.aging ?? [];
   const sum = (key: keyof MonthRow) => months.reduce((total, row) => total + Number(row[key]), 0);
   const agingSum = (key: keyof AgingRow) => aging.reduce((total, row) => total + Number(row[key]), 0);
@@ -180,7 +181,7 @@ export default async function OperatorReportsPage({
           </>
         }
       />
-      {reportUnavailable && <AdminAlert tone="danger">NÃ£o foi possÃ­vel carregar todos os dados do relatÃ³rio. Atualize a pÃ¡gina para tentar novamente.</AdminAlert>}
+      {(reportUnavailable || portfolioUnavailable) && <AdminAlert tone="danger">NÃ£o foi possÃ­vel carregar todos os dados do relatÃ³rio. Atualize a pÃ¡gina para tentar novamente.</AdminAlert>}
       <AdminPanel title="Período e filtros">
         <form className="inline-actions" action="/operador/relatorios">
           <label>
@@ -229,8 +230,8 @@ export default async function OperatorReportsPage({
         <AdminMetric label="Recebido de clientes" value={formatCents(received)} hint="Entradas, parcelas e acordos" />
         <AdminMetric
           label="Carteira em aberto"
-          value={formatCents(portfolio)}
-          hint={`${pct(overdueTotal, portfolio)} vencida`}
+          value={portfolioUnavailable ? "IndisponÃ­vel" : formatCents(portfolio)}
+          hint={portfolioUnavailable ? "Risco da carteira indisponÃ­vel" : `${pct(overdueTotal, portfolio)} vencida`}
           tone="attn"
         />
         <AdminMetric label="Mensalidades e adesões" value={formatCents(fees)} hint="Pagas pelas lojas no período" />
