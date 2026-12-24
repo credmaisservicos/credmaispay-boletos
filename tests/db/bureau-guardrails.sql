@@ -100,8 +100,6 @@ end $$;
 select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',current_setting('qa.case.analyst'),'aal','aal2')::text, true);
 set local role authenticated;
 do $$ declare consultation_id uuid := current_setting('qa.bg.consultation')::uuid; begin
-  perform public.audit_bureau_consultation_access(consultation_id);
-  if not exists (select 1 from public.audit_events where actor_id = auth.uid() and event_type = 'bureau.result_accessed' and details->>'consultation_id' = consultation_id::text) then raise exception 'bureau result access was not audited'; end if;
   perform public.audit_bureau_consultation_access_v2(consultation_id, 'view');
   perform public.audit_bureau_consultation_access_v2(consultation_id, 'pdf_download');
   perform public.get_bureau_consultation_result(consultation_id);
@@ -119,7 +117,7 @@ select set_config('request.jwt.claims', jsonb_build_object('role','authenticated
 select set_config('request.headers', jsonb_build_object('x-active-store',current_setting('qa.bg.foreign_store'))::text, true);
 set local role authenticated;
 do $$ declare denied boolean := false; begin
-  begin perform public.audit_bureau_consultation_access(current_setting('qa.bg.consultation')::uuid); exception when insufficient_privilege then denied := true; end;
+  begin perform public.audit_bureau_consultation_access_v2(current_setting('qa.bg.consultation')::uuid, 'view'); exception when insufficient_privilege then denied := true; end;
   if not denied then raise exception 'foreign store audited/read another store bureau result'; end if;
 end $$;
 reset role;
