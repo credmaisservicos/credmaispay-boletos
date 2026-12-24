@@ -11,14 +11,12 @@ import { type AnalysisView } from "./analysis-view";
 export function AnalysisDecision({ view }: { view: AnalysisView }) {
   const {
     queueReturn,
-    canCredit,
     nextHref,
     application,
     company,
     customer,
     store,
     settings,
-    creditLimit,
     creditExposure,
     takenByOther,
     assignee,
@@ -26,9 +24,6 @@ export function AnalysisDecision({ view }: { view: AnalysisView }) {
     storeExposure,
     aiRequest,
     rate,
-    checked,
-    checklistItems,
-    checkedCount,
     today,
   } = view;
   return (
@@ -74,6 +69,17 @@ export function AnalysisDecision({ view }: { view: AnalysisView }) {
         {canDecide && application.status === "submitted" && !assignee.has(application.id) && (
           <p className="credit-analysis-hint">Ao decidir, esta ficha ficará atribuída a você.</p>
         )}
+      </AdminPanel>
+    </>
+  );
+}
+
+/** Checklist and CPF shortcuts: they live in the facts column, next to what they check (decision is the bottom bar). */
+export function AnalysisDecisionExtras({ view }: { view: AnalysisView }) {
+  const { canCredit, application, company, customer, creditLimit, canDecide, checked, checklistItems, checkedCount } = view;
+  if (!canDecide && !(canCredit && customer && !company)) return null;
+  return (
+    <AdminPanel className="is-pad credit-analysis-extras">
         {canDecide && (
           <details className="credit-analysis-checklist-fold">
             <summary>
@@ -102,7 +108,6 @@ export function AnalysisDecision({ view }: { view: AnalysisView }) {
             {creditLimit && <span>Limite manual · {formatCents(Number(creditLimit.limit_cents))}</span>}
           </div>
         )}
-      </AdminPanel>
-    </>
+    </AdminPanel>
   );
 }
