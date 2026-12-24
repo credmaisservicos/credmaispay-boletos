@@ -102,7 +102,7 @@ export function CollectionDrawer({ row, props }: { row: CollectionProtoRow; prop
                 items.map((item) => (
                   <div className="mini-row" key={item.id}>
                     <span>
-                      Parcela {item.installment_number} · {formatDay(item.due_on)}
+                      Parcela {item.installment_number} · Vencimento contratado: {formatDay(item.contractual_due_on ?? item.due_on)} · Vencimento efetivo: {formatDay(item.due_on)}
                     </span>
                     <strong>{formatCents(Number(item.amount_cents))}</strong>
                   </div>

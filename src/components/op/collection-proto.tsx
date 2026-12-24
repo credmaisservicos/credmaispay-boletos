@@ -24,6 +24,8 @@ export type CollectionProtoInstallment = {
   sale_id: string;
   installment_number: number;
   due_on: string;
+  /** Original contractual date; due_on is the effective business-day date used by collection. */
+  contractual_due_on?: string;
   amount_cents: number;
   boleto_url: string | null;
   digitable_line: string | null;
@@ -132,6 +134,12 @@ export function CollectionProtoTable(props: Props) {
                     <td>
                       {first ? `Parcela ${first.installment_number}` : `${row.overdue_count} parcela(s)`}
                       <div className="cell-sub">
+                        {first && (
+                          <>
+                            Vencimento contratado: {formatDay(first.contractual_due_on ?? first.due_on)} · Vencimento efetivo: {formatDay(first.due_on)}
+                            <br />
+                          </>
+                        )}
                         {row.promised_on
                           ? `promessa para ${formatDay(row.promised_on)}`
                           : first && first.due_on > props.today

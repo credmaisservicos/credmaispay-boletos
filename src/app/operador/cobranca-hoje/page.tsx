@@ -153,7 +153,7 @@ export default async function CollectionTodayPage({
   const calendar = readCollectionPolicy(policyRow);
   for (const item of (installmentResult.data ?? []) as Installment[]) {
     const due = effectiveDueOn(item.due_on, calendar);
-    if (due < today) bySale.set(item.sale_id, [...(bySale.get(item.sale_id) ?? []), { ...item, due_on: due }]);
+    if (due < today) bySale.set(item.sale_id, [...(bySale.get(item.sale_id) ?? []), { ...item, contractual_due_on: item.due_on, due_on: due }]);
   }
   const installmentsComplete =
     Boolean(policyRow) && !installmentResult.error &&
