@@ -60,6 +60,11 @@ export function unresolvedHandwrittenDefinitions(events) {
   return unresolved;
 }
 
+export function blockDefinesFunction(body, key) {
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^\\s*create\\s+(?:or\\s+replace\\s+)?function\\s+${escapedKey}\\s*\\(`, "im").test(body);
+}
+
 /** Problems between the files and the database definition (baseline, then the migrations newer than it). */
 export function check() {
   const baseline = readBaseline();
@@ -72,6 +77,10 @@ export function check() {
     const generated = new Set();
     const events = [];
     for (const [, key, body] of text.matchAll(BLOCK)) {
+      if (!blockDefinesFunction(body, key)) {
+        problems.push(`${file}: generated block for ${key} does not define that function`);
+        continue;
+      }
       expected.set(key, body);
       generated.add(key);
       events.push({ index: text.indexOf(`-- function: ${key}`), type: "generated", key, file });
