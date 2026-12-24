@@ -401,4 +401,6 @@ Pendências e decisões de produto:
 - Decisão temporária: exibir aviso de recesso nos hosts web institucionais e nos painéis de operador, loja e cliente até 27/12/2026. A liberação automática ocorre em 28/12/2026 às 00:00 no horário de Brasília.
 - Durante a janela, escritas iniciadas pelas telas recebem indisponibilidade temporária. API de parceiros, endpoints de webhook, rotinas cron, banco e serviços de integração permanecem ativos.
 - O aviso inclui Feliz Natal e animação decorativa do Papai Noel, desativada para quem prefere movimento reduzido.
-- Publicação e validação operacional devem ser registradas junto ao release; esta nota documenta o comportamento solicitado e não atesta deploy.
+- Publicado em 24/12/2026 no release `release-7fca7d62c0ca`, commit `7fca7d62c0caebe2b4d8b81432d23855aa03fa68`. Imagem ativa saudável; a liberação automática ocorre em 28/12/2026 às 00:00 (Brasília).
+- Verificação pública: site, operador, loja, cliente e aliases responderam HTTP 200 com o aviso. API OpenAPI respondeu 200, PostgREST anônimo 401 e chamada de cron sem autenticação 401. Registro completo: [`release-7fca7d62c0ca.md`](release/registro/release-7fca7d62c0ca.md).
+- Lint e tipos passaram; lint manteve um aviso preexistente de `<img>` no WhatsApp do operador. Build gerou 334 rotas. Testes focados do proxy passaram 9/9; a suíte Node completa teve uma falha preexistente no teste de sincronização de funções SQL para a migration `202612240572_finance_notification_retry_guard.sql`.
