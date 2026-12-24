@@ -85,8 +85,8 @@ test("the queue shortcut needs Alt+Shift and ignores dialogs and fields", () => 
   assert.doesNotMatch(tools, /event\.key === "f"/);
   assert.match(tools, /event\.altKey && event\.shiftKey[^\n]*KeyF/);
   assert.match(tools, /dialog\[open\], \[role=dialog\], \[aria-modal=true\]/);
-  assert.match(read("src/app/operador/fila/page.tsx"), /Alt\\+Shift\\+J/);
-  assert.match(read("src/app/operador/fila/page.tsx"), /Alt\\+Shift\\+K/);
+  assert.match(read("src/app/operador/fila/page.tsx"), /Alt\+Shift\+J/);
+  assert.match(read("src/app/operador/fila/page.tsx"), /Alt\+Shift\+K/);
   assert.match(read("src/app/operador/ajuda/page.tsx"), /Alt\+Shift\+F — abrir a fila/);
 });
 

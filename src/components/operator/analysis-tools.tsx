@@ -59,6 +59,7 @@ export function AssignmentCard({ applicationId, assignedToMe, assignedToOther, a
     <p>{assignedToMe ? "Com você" : assignedToOther ? "Com outro operador" : "Ninguém atribuído"}{assignedAt ? ` desde ${formatDateTime(assignedAt)}` : ""}.</p>
     {canEdit && <form action={assignApplication} className="inline-actions">
       <input type="hidden" name="application_id" value={applicationId} />
+      <input type="hidden" name="assignment_action" value="remove" />
       {!assignedToMe && <button className="button-secondary" type="submit" name="user_id" value={userId}>Atribuir a mim</button>}
       {(assignedToMe || assignedToOther) && <button className="button-secondary" type="submit" name="user_id" value="">Remover atribuição</button>}
     </form>}

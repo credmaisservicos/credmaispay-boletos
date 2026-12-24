@@ -117,6 +117,12 @@ export async function assignApplication(formData: FormData) {
   const id = uuid(field(formData, "application_id"));
   if (!id.success) redirect("/operador/fila");
   const userRaw = field(formData, "user_id");
+  if (!userRaw && field(formData, "assignment_action") === "remove") {
+    const { error } = await context.client.rpc("remove_application_assignment", { p_application_id: id.data });
+    if (error) redirect(`${applicationPath(id.data)}?erro=atribuir`);
+    revalidatePath(applicationPath(id.data));
+    redirect(`${applicationPath(id.data)}?atribuida=1`);
+  }
   const user = uuid(userRaw);
   if (!userRaw || !user.success) redirect(`${applicationPath(id.data)}?erro=atribuir`);
   const { error } = await context.client.rpc("assign_application", { p_application_id: id.data, p_user_id: user.data });
