@@ -27,7 +27,8 @@ test("the queue loader scopes detail reads to the visible page and gates sensiti
     const result = await loadOperatorQueue({ client, user: { id: "operator-qa" }, membership: { operator_role: role } },
       { requestedPage: 2, filter: "na-loja", rawQuery: "QA", storeFilter: "unit-qa", minCents: 100, maxCents: 900, mine: true, order: "maior" });
     assert.equal(result.result.page, 2);
-    assert.deepEqual(calls[0], ["operator_analysis_queue", { p_page: 2, p_filter: "na-loja", p_query: "QA", p_store: "unit-qa",
+    const queueCall = calls.find(([name]) => name === "operator_analysis_queue");
+    assert.deepEqual(queueCall, ["operator_analysis_queue", { p_page: 2, p_filter: "na-loja", p_query: "QA", p_store: "unit-qa",
       p_min: 100, p_max: 900, p_mine: true, p_order: "maior" }]);
     assert.ok(calls.some(([name, ids]) => name === "customers" && ids.join() === "buyer-qa"));
     assert.equal(calls.some(([name, args]) => name === "operator_customer_similarity_badges" && args.p_application_ids.join() === "app-qa"), role === "analyst");
