@@ -11,7 +11,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { selectAllPages } from "@/lib/queries/batch";
 import { FEE_STATUS, feeTitle, formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
-import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type OperatorFee = {
   id: string;
@@ -126,8 +126,8 @@ export default async function OperatorFeesPage({
           hint="neste mês"
         />
       </AdminMetrics>
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs" aria-label="Filtrar mensalidades">
             {[
               ["abertas", "A vencer"],
@@ -155,15 +155,15 @@ export default async function OperatorFeesPage({
               Filtrar
             </button>
           </form>
-        </div>
+        </AdminBar>
         {error ? (
           <div className="empty">
             <h3>Mensalidades indisponíveis</h3>
             <p>Não foi possível carregar os registros.</p>
           </div>
         ) : fees?.length ? (
-          <div className="table-wrap">
-            <table className="tbl">
+          <>
+            <AdminTable label="Mensalidades" scroll>
               <thead>
                 <tr>
                   <th>Loja</th>
@@ -208,18 +208,18 @@ export default async function OperatorFeesPage({
                   );
                 })}
               </tbody>
-            </table>
+            </AdminTable>
             <div className="table-foot">
               Mostrando {fees.length} mensalidades · {count ?? "—"} registros encontrados.
             </div>
-          </div>
+          </>
         ) : (
           <div className="empty">
             <h3>Nenhuma mensalidade neste filtro</h3>
             <p>As cobranças são criadas automaticamente na data de vencimento.</p>
           </div>
         )}
-      </div>
+      </AdminPanel>
     </>
   );
 }

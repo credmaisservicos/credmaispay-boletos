@@ -5,7 +5,7 @@ import { telHref, whatsappHref } from "@/lib/operator/sales-customers-view";
 import { maskPhone } from "@/lib/ui/masks";
 import { cpfHref } from "@/lib/security/document-ref.mjs";
 import { Icon } from "@/components/op/icon";
-import { AdminHeading } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type Row = {
   customer_id: string;
@@ -47,8 +47,8 @@ export default async function InvalidContactsPage({ searchParams }: { searchPara
           </>
         }
       />
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <form className="search-box" method="get">
             <Icon name="search" size={15} />
             <input
@@ -71,7 +71,7 @@ export default async function InvalidContactsPage({ searchParams }: { searchPara
               Buscar
             </button>
           </form>
-        </div>
+        </AdminBar>
         {error ? (
           <div className="empty">
             <div className="e-icon">
@@ -93,74 +93,71 @@ export default async function InvalidContactsPage({ searchParams }: { searchPara
             </p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Contatos para corrigir</caption>
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Contato atual</th>
-                  <th>Problema</th>
-                  <th>Desde</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row) => {
-                  const noEmail = !row.email || isLegacyImportedCustomerEmail(row.cpf, row.email);
-                  const call = !row.problems.includes("telefone") ? telHref(row.phone) : null;
-                  const whatsapp = !row.problems.includes("telefone") && !row.problems.includes("celular") ? whatsappHref(row.phone) : null;
-                  return (
-                    <tr key={row.customer_id}>
-                      <td>
-                        <Link className="cell-main" href={cpfHref(row.cpf)}>
-                          {row.full_name}
+          <AdminTable label="Contatos para corrigir" scroll>
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Contato atual</th>
+                <th>Problema</th>
+                <th>Desde</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row) => {
+                const noEmail = !row.email || isLegacyImportedCustomerEmail(row.cpf, row.email);
+                const call = !row.problems.includes("telefone") ? telHref(row.phone) : null;
+                const whatsapp = !row.problems.includes("telefone") && !row.problems.includes("celular") ? whatsappHref(row.phone) : null;
+                return (
+                  <tr key={row.customer_id}>
+                    <td>
+                      <Link className="cell-main" href={cpfHref(row.cpf)}>
+                        {row.full_name}
+                      </Link>
+                      <div className="cell-sub">{row.store_name}</div>
+                    </td>
+                    <td>{row.phone ? maskPhone(row.phone) : (row.email ?? "—")}</td>
+                    <td>
+                      {row.problems.map((key) => (
+                        <span className="badge b-red" key={key}>
+                          {PROBLEMS[key] ?? key}
+                        </span>
+                      ))}
+                    </td>
+                    <td>—</td>
+                    <td className="r">
+                      <div className="row-actions">
+                        <Link className="btn btn-sm btn-primary" href={`/operador/clientes/${row.customer_id}/editar`}>
+                          Corrigir contato
                         </Link>
-                        <div className="cell-sub">{row.store_name}</div>
-                      </td>
-                      <td>{row.phone ? maskPhone(row.phone) : (row.email ?? "—")}</td>
-                      <td>
-                        {row.problems.map((key) => (
-                          <span className="badge b-red" key={key}>
-                            {PROBLEMS[key] ?? key}
-                          </span>
-                        ))}
-                      </td>
-                      <td>—</td>
-                      <td className="r">
-                        <div className="row-actions">
-                          <Link className="btn btn-sm btn-primary" href={`/operador/clientes/${row.customer_id}/editar`}>
-                            Corrigir contato
-                          </Link>
-                          {call && (
-                            <a className="btn btn-sm" href={call}>
-                              Ligar
-                            </a>
-                          )}
-                          {whatsapp && (
-                            <a className="btn btn-sm" href={whatsapp} target="_blank" rel="noreferrer">
-                              WhatsApp
-                            </a>
-                          )}
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">
-                              Mais <Icon name="chevD" size={13} />
-                            </summary>
-                            <div className="menu">
-                              <Link href={`/operador/clientes/${row.customer_id}/editar`}>Editar cadastro</Link>
-                              {noEmail && <span className="small muted">Sem e-mail válido</span>}
-                            </div>
-                          </details>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {call && (
+                          <a className="btn btn-sm" href={call}>
+                            Ligar
+                          </a>
+                        )}
+                        {whatsapp && (
+                          <a className="btn btn-sm" href={whatsapp} target="_blank" rel="noreferrer">
+                            WhatsApp
+                          </a>
+                        )}
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">
+                            Mais <Icon name="chevD" size={13} />
+                          </summary>
+                          <div className="menu">
+                            <Link href={`/operador/clientes/${row.customer_id}/editar`}>Editar cadastro</Link>
+                            {noEmail && <span className="small muted">Sem e-mail válido</span>}
+                          </div>
+                        </details>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
         )}
-      </div>
+      </AdminPanel>
     </>
   );
 }

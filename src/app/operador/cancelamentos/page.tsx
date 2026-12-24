@@ -6,7 +6,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
-import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type Request = {
   id: string;
@@ -115,8 +115,8 @@ export default async function OperatorCancellationRequestsPage({
         <AdminMetric label="Aprovados" value={approved.count ?? "—"} />
         <AdminMetric label="Recusados" value={rejected.count ?? "—"} />
       </AdminMetrics>
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs" aria-label="Filtrar pedidos">
             <Link className={`tab${filter === "pendentes" ? " active" : ""}`} href={href()}>
               Pendentes<span className="t-count">{pending.count ?? 0}</span>
@@ -125,7 +125,7 @@ export default async function OperatorCancellationRequestsPage({
               Todos
             </Link>
           </nav>
-        </div>
+        </AdminBar>
         {error ? (
           <div className="empty">
             <div className="e-icon">
@@ -143,82 +143,79 @@ export default async function OperatorCancellationRequestsPage({
             <p>Pedidos de cancelamento das lojas aparecem aqui.</p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Pedidos de cancelamento</caption>
-              <thead>
-                <tr>
-                  <th>
-                    <span className="screen-reader-only">Selecionar</span>
-                  </th>
-                  <th>Loja</th>
-                  <th className="r">Valor</th>
-                  <th>Motivo</th>
-                  <th>Pedido</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const sale = saleById.get(row.sale_id);
-                  const store = storeName.get(row.store_id) ?? "Loja";
-                  return (
-                    <tr key={row.id}>
-                      <td>
-                        <input type="checkbox" name="ids" value={row.id} aria-label={`Selecionar ${KIND[row.kind] ?? row.kind}`} />
-                      </td>
-                      <td>
-                        <Link className="cell-main" href={href({ abrir: row.id })}>
-                          {store}
+          <AdminTable label="Pedidos de cancelamento" scroll>
+            <thead>
+              <tr>
+                <th>
+                  <span className="screen-reader-only">Selecionar</span>
+                </th>
+                <th>Loja</th>
+                <th className="r">Valor</th>
+                <th>Motivo</th>
+                <th>Pedido</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const sale = saleById.get(row.sale_id);
+                const store = storeName.get(row.store_id) ?? "Loja";
+                return (
+                  <tr key={row.id}>
+                    <td>
+                      <input type="checkbox" name="ids" value={row.id} aria-label={`Selecionar ${KIND[row.kind] ?? row.kind}`} />
+                    </td>
+                    <td>
+                      <Link className="cell-main" href={href({ abrir: row.id })}>
+                        {store}
+                      </Link>
+                      <div className="cell-sub">
+                        {KIND[row.kind] ?? row.kind} · {formatDateTime(row.created_at)}
+                      </div>
+                    </td>
+                    <td className="r strong">{sale ? formatCents(Number(sale.sale_amount_cents)) : "—"}</td>
+                    <td>{row.reason}</td>
+                    <td>{row.decided_at ? formatDateTime(row.decided_at) : "Aguardando decisão"}</td>
+                    <td className="r">
+                      <div className="row-actions">
+                        {row.status === "pending" && canFinance && (
+                          <AdminConfirmAction
+                            action={decideSaleCancellation}
+                            hidden={{ id: row.id, approve: "true" }}
+                            label="Aprovar e cancelar"
+                            warning="Cancela a venda e as parcelas em aberto."
+                            confirmLabel="Confirmo o cancelamento desta venda"
+                          />
+                        )}
+                        <Link className="btn btn-sm btn-primary" href={href({ abrir: row.id })}>
+                          Abrir
                         </Link>
-                        <div className="cell-sub">
-                          {KIND[row.kind] ?? row.kind} · {formatDateTime(row.created_at)}
-                        </div>
-                      </td>
-                      <td className="r strong">{sale ? formatCents(Number(sale.sale_amount_cents)) : "—"}</td>
-                      <td>{row.reason}</td>
-                      <td>{row.decided_at ? formatDateTime(row.decided_at) : "Aguardando decisão"}</td>
-                      <td className="r">
-                        <div className="row-actions">
-                          {row.status === "pending" && canFinance && (
-                            <AdminConfirmAction
-                              action={decideSaleCancellation}
-                              hidden={{ id: row.id, approve: "true" }}
-                              label="Aprovar e cancelar"
-                              warning="Cancela a venda e as parcelas em aberto."
-                              confirmLabel="Confirmo o cancelamento desta venda"
-                            />
-                          )}
-                          <Link className="btn btn-sm btn-primary" href={href({ abrir: row.id })}>
-                            Abrir
-                          </Link>
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">
-                              Mais <Icon name="chevD" size={13} />
-                            </summary>
-                            <div className="menu">
-                              {row.status === "pending" && canFinance && (
-                                <AdminConfirmAction
-                                  action={decideSaleCancellation}
-                                  hidden={{ id: row.id, approve: "false" }}
-                                  label="Recusar pedido"
-                                  warning="A venda continua ativa."
-                                  confirmLabel="Confirmo a recusa do pedido"
-                                />
-                              )}
-                              <Link href={`/operador/solicitacoes/${sale?.application_id ?? row.sale_id}`}>Abrir venda</Link>
-                            </div>
-                          </details>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">
+                            Mais <Icon name="chevD" size={13} />
+                          </summary>
+                          <div className="menu">
+                            {row.status === "pending" && canFinance && (
+                              <AdminConfirmAction
+                                action={decideSaleCancellation}
+                                hidden={{ id: row.id, approve: "false" }}
+                                label="Recusar pedido"
+                                warning="A venda continua ativa."
+                                confirmLabel="Confirmo a recusa do pedido"
+                              />
+                            )}
+                            <Link href={`/operador/solicitacoes/${sale?.application_id ?? row.sale_id}`}>Abrir venda</Link>
+                          </div>
+                        </details>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
         )}
-      </div>
+      </AdminPanel>
       {selected && (
         <>
           <Link className="overlay open" href={closeHref} aria-label="Fechar pedido" />

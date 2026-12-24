@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { z } from "zod";
-import { AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBar, AdminHeading, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
 import { Icon } from "@/components/op/icon";
 import { selectAllPages } from "@/lib/queries/batch";
@@ -290,18 +290,14 @@ export default async function OperatorStoresPage({
           )
         }
       />
-      {params.erro && (
-        <div className="card card-pad" role="alert">
-          Não foi possível concluir a ação.
-        </div>
-      )}
+      {params.erro && <AdminAlert tone="danger">Não foi possível concluir a ação.</AdminAlert>}
       {performanceUnavailable && (
         <ErrorNote retry>
           Não foi possível carregar todos os indicadores da rede. Atualize a página para recuperar os dados financeiros.
         </ErrorNote>
       )}
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs" aria-label="Visões da rede">
             <Link className={`tab${tab === "lojas" ? " active" : ""}`} href={baseQuery({ aba: undefined })}>
               Lojas <span className="t-count">{stores.length}</span>
@@ -318,8 +314,8 @@ export default async function OperatorStoresPage({
               <input className="input" name="q" defaultValue={search} placeholder="Loja ou cidade" />
             </label>
           </form>
-        </div>
-        <div className="toolbar" aria-label="Filtros da rede">
+        </AdminBar>
+        <div className="a2-bar" role="group" aria-label="Filtros da rede">
           <form action="/operador/lojas" method="get" className="inline-actions">
             <input type="hidden" name="q" value={search} />
             <input type="hidden" name="aba" value={tab === "vendas" ? "vendas" : ""} />
@@ -362,36 +358,34 @@ export default async function OperatorStoresPage({
           feedback={typeof params.filtro_salvo === "string" ? params.filtro_salvo : undefined}
         />
         {ordered.length > 0 ? (
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  {tab === "vendas" ? (
-                    <>
-                      <th>Loja</th>
-                      <th>Participação</th>
-                      <th className="r">Vendido nos {monthLabel}</th>
-                      <th className="r">Vendas</th>
-                      <th className="r">Ticket médio</th>
-                      <th className="r">Ação</th>
-                    </>
-                  ) : (
-                    <>
-                      <th>Loja</th>
-                      <th className="r">Vendas nos {monthLabel}</th>
-                      <th className="r">Inadimplência</th>
-                      <th>Saúde</th>
-                      <th>Situação</th>
-                      <th className="r">Ação</th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody>{ordered.map(row)}</tbody>
-            </table>
-          </div>
+          <AdminTable label="Lojas" scroll>
+            <thead>
+              <tr>
+                {tab === "vendas" ? (
+                  <>
+                    <th>Loja</th>
+                    <th>Participação</th>
+                    <th className="r">Vendido nos {monthLabel}</th>
+                    <th className="r">Vendas</th>
+                    <th className="r">Ticket médio</th>
+                    <th className="r">Ação</th>
+                  </>
+                ) : (
+                  <>
+                    <th>Loja</th>
+                    <th className="r">Vendas nos {monthLabel}</th>
+                    <th className="r">Inadimplência</th>
+                    <th>Saúde</th>
+                    <th>Situação</th>
+                    <th className="r">Ação</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>{ordered.map(row)}</tbody>
+          </AdminTable>
         ) : (
-          <div className="card-pad">
+          <div className="a2-pad">
             <div className="empty">
               <h3>Nenhuma loja com essa busca</h3>
               <p>Confira o nome ou a cidade e tente de novo.</p>
@@ -417,7 +411,7 @@ export default async function OperatorStoresPage({
             </span>
           </div>
         )}
-      </div>
+      </AdminPanel>
       {selected &&
         (() => {
           const metric = metrics.get(selected.id);

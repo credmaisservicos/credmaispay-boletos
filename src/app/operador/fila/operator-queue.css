@@ -1,1 +1,4 @@
-.op-proto-credit .toolbar .search-box { flex: 0 1 340px; min-width: 240px; }
+.op-proto-credit .a2-bar .search-box {
+  flex: 0 1 340px;
+  min-width: 240px;
+}

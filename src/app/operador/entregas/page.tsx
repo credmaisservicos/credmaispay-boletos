@@ -7,7 +7,7 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
-import { AdminHeading } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type Delivery = {
   id: string;
@@ -96,8 +96,8 @@ export default async function OperatorDeliveriesPage({
           </>
         }
       />
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs" aria-label="Filtrar entregas">
             {Object.entries(FILTERS).map(([key, item]) => (
               <Link className={`tab${filter === key ? " active" : ""}`} key={key} href={`/operador/entregas?filtro=${key}`}>
@@ -106,7 +106,7 @@ export default async function OperatorDeliveriesPage({
               </Link>
             ))}
           </nav>
-        </div>
+        </AdminBar>
         {error ? (
           <div className="empty">
             <div className="e-icon">
@@ -124,80 +124,75 @@ export default async function OperatorDeliveriesPage({
             <p>Mensagens enviadas a clientes e lojas aparecem neste registro.</p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Envios</caption>
-              <thead>
-                <tr>
-                  <th>Mensagem</th>
-                  <th>Quando</th>
-                  <th>Situação</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const saleId =
-                    row.kind === "contract" || row.kind === "welcome" ? row.reference_id : promiseSales.get(row.reference_id ?? "");
-                  const sale = saleId ? sales.get(saleId) : undefined;
-                  const bad = row.status === "failed" || row.status === "unknown";
-                  return (
-                    <tr key={row.id}>
-                      <td>
-                        <div className="cell-main">{KINDS[row.kind] ?? row.kind}</div>
-                        <div className="cell-sub">
-                          {sale?.customerName ?? (row.store_id ? storeNames.get(row.store_id) : "Loja") ?? "—"}
-                        </div>
-                      </td>
-                      <td>{formatDateTime(row.created_at)}</td>
-                      <td>
-                        <span className={`badge ${bad ? "b-red" : row.status === "sent" ? "b-green" : "b-blue"}`}>
-                          {STATES[row.status] ?? row.status}
-                        </span>
-                        {row.error_code && <div className="cell-sub">{row.error_code}</div>}
-                      </td>
-                      <td className="r">
-                        <div className="row-actions">
-                          {bad && canRecover && (
-                            <AdminConfirmAction
-                              action={recoverOperationalDelivery}
-                              hidden={{ id: row.id, updated_at: row.updated_at, filtro: filter, pagina: String(page) }}
-                              label="Conferir e liberar"
-                              warning="Confira a evidência do provedor antes de liberar outra tentativa."
-                              confirmationName="confirmed"
-                              confirmationValue="yes"
-                              confirmLabel="Confirmo esta operação"
-                            >
-                              <label>
-                                Motivo
-                                <textarea name="note" minLength={10} maxLength={1000} required />
-                              </label>
-                              <select name="outcome" required defaultValue="">
-                                <option value="" disabled>
-                                  Resultado
-                                </option>
-                                <option value="retry">Liberar tentativa</option>
-                                <option value="sent">Registrar como entregue</option>
-                                <option value="cancel">Encerrar</option>
-                              </select>
-                            </AdminConfirmAction>
-                          )}
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">
-                              Mais <Icon name="chevD" size={13} />
-                            </summary>
-                            <div className="menu">{bad && <Link href="/operador/contatos-invalidos">Corrigir contato</Link>}</div>
-                          </details>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <AdminTable label="Envios" scroll>
+            <thead>
+              <tr>
+                <th>Mensagem</th>
+                <th>Quando</th>
+                <th>Situação</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const saleId =
+                  row.kind === "contract" || row.kind === "welcome" ? row.reference_id : promiseSales.get(row.reference_id ?? "");
+                const sale = saleId ? sales.get(saleId) : undefined;
+                const bad = row.status === "failed" || row.status === "unknown";
+                return (
+                  <tr key={row.id}>
+                    <td>
+                      <div className="cell-main">{KINDS[row.kind] ?? row.kind}</div>
+                      <div className="cell-sub">{sale?.customerName ?? (row.store_id ? storeNames.get(row.store_id) : "Loja") ?? "—"}</div>
+                    </td>
+                    <td>{formatDateTime(row.created_at)}</td>
+                    <td>
+                      <span className={`badge ${bad ? "b-red" : row.status === "sent" ? "b-green" : "b-blue"}`}>
+                        {STATES[row.status] ?? row.status}
+                      </span>
+                      {row.error_code && <div className="cell-sub">{row.error_code}</div>}
+                    </td>
+                    <td className="r">
+                      <div className="row-actions">
+                        {bad && canRecover && (
+                          <AdminConfirmAction
+                            action={recoverOperationalDelivery}
+                            hidden={{ id: row.id, updated_at: row.updated_at, filtro: filter, pagina: String(page) }}
+                            label="Conferir e liberar"
+                            warning="Confira a evidência do provedor antes de liberar outra tentativa."
+                            confirmationName="confirmed"
+                            confirmationValue="yes"
+                            confirmLabel="Confirmo esta operação"
+                          >
+                            <label>
+                              Motivo
+                              <textarea name="note" minLength={10} maxLength={1000} required />
+                            </label>
+                            <select name="outcome" required defaultValue="">
+                              <option value="" disabled>
+                                Resultado
+                              </option>
+                              <option value="retry">Liberar tentativa</option>
+                              <option value="sent">Registrar como entregue</option>
+                              <option value="cancel">Encerrar</option>
+                            </select>
+                          </AdminConfirmAction>
+                        )}
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">
+                            Mais <Icon name="chevD" size={13} />
+                          </summary>
+                          <div className="menu">{bad && <Link href="/operador/contatos-invalidos">Corrigir contato</Link>}</div>
+                        </details>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
         )}
-      </div>
+      </AdminPanel>
     </>
   );
 }

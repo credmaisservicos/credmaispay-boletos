@@ -91,7 +91,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
           </div>
         </div>
         <div className="grid-main-side">
-          <div className="card">
+          <AdminPanel className="is-flush">
             <div className="task-list">
               {onReminders ? (
                 reminders.length ? (
@@ -142,9 +142,9 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
                 </div>
               )}
             </div>
-          </div>
+          </AdminPanel>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div className="card card-pad">
+            <AdminPanel className="is-pad">
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <h2 className="section-title" style={{ flex: 1 }}>
                   Avisos
@@ -178,8 +178,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
                 <Icon name="bell" size={14} />
                 Abrir central de avisos
               </Link>
-            </div>
-            <div className="card card-pad">
+            </AdminPanel>
+            <AdminPanel className="is-pad">
               <h2 className="section-title">Hoje na operação</h2>
               <div className="section-sub">Atualizado a cada minuto</div>
               <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 9, fontSize: 13.5 }}>
@@ -209,8 +209,8 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
                   </b>
                 </Link>
               </div>
-            </div>
-            <div className="card card-pad">
+            </AdminPanel>
+            <AdminPanel className="is-pad">
               <h2 className="section-title">Atalhos</h2>
               <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: 13, color: "var(--muted)" }}>
                 <div>
@@ -227,7 +227,7 @@ export default async function OperatorInboxPage({ searchParams }: { searchParams
                   <span className="kbd">Esc</span>&nbsp; fechar painel
                 </div>
               </div>
-            </div>
+            </AdminPanel>
           </div>
         </div>
       </>

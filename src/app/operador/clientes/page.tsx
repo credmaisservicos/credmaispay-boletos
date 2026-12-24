@@ -6,7 +6,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { CUSTOMER_FILTERS, loadOperatorCustomers, type OperatorCustomer } from "@/lib/operator/customers";
 import { formatCents } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
-import { AdminHeading, AdminPagination } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 const PAGE = 50;
 const maskedCpf = (value: string) => {
@@ -244,8 +244,8 @@ export default async function OperatorCustomersPage({
           )
         }
       />
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <form className="search-box" method="get">
             <Icon name="search" size={15} />
             <input
@@ -289,7 +289,7 @@ export default async function OperatorCustomersPage({
             </button>
           </form>
           <span style={{ flex: 1 }} />
-        </div>
+        </AdminBar>
         {error ? (
           <div className="empty">
             <div className="e-icon">
@@ -307,9 +307,8 @@ export default async function OperatorCustomersPage({
             <p>{raw || filter ? "Confira a busca ou retire o filtro." : "Os clientes aparecem quando as lojas enviam a primeira ficha."}</p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Clientes encontrados</caption>
+          <>
+            <AdminTable label="Clientes encontrados" scroll>
               <thead>
                 <tr>
                   <th>Cliente</th>
@@ -347,7 +346,7 @@ export default async function OperatorCustomersPage({
                   );
                 })}
               </tbody>
-            </table>
+            </AdminTable>
             <div className="table-foot">
               <span>Base completa tem {total.toLocaleString("pt-BR")} clientes — a busca encontra qualquer um por nome ou CPF.</span>
             </div>
@@ -358,9 +357,9 @@ export default async function OperatorCustomersPage({
               href={(next) => href({ pagina: next === 1 ? "" : String(next) })}
               label="Páginas de clientes"
             />
-          </div>
+          </>
         )}
-      </div>
+      </AdminPanel>
       {chosen && (
         <>
           <span className="screen-reader-only">Resumo do cliente</span>

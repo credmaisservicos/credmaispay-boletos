@@ -17,7 +17,13 @@ test("finance browser list and preview use masked CPF and an opaque customer ref
     "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" },
     "lucide-react": { Download: silent, MessageCircle: silent, Phone: silent },
     "@/components/op/icon": { Icon: silent },
-    "@/components/operator/admin-ui": { AdminPagination: silent, AdminHeading: ({ actions }) => actions ?? null },
+    "@/components/operator/admin-ui": {
+      AdminPagination: silent,
+      AdminHeading: ({ actions }) => actions ?? null,
+      AdminPanel: ({ children }) => children,
+      AdminBar: ({ children }) => children,
+      AdminTable: ({ children }) => jsxRuntime.jsx("table", { children }),
+    },
     "@/lib/auth/step-up-target": { fullCpfExportHref: path => `${path}?cpf_completo=1` },
     "@/lib/security/document-ref.mjs": {
       cpfHref: () => { assert.equal(role, "analyst"); return "/operador/cpf/r/opaque"; },

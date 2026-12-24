@@ -4,7 +4,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { formatCents } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
 import { OperatorBatchImport } from "./operator-batch-import";
-import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel } from "@/components/operator/admin-ui";
 
 type Kind = "boletos" | "baixas";
 const KINDS: Record<Kind, { title: string; when: string; columns: string; template: string }> = {
@@ -69,8 +69,8 @@ export default async function OperatorBatchPage({ searchParams }: { searchParams
           hint={error ? "indisponível" : formatCents(summary.get("overdue")?.cents ?? 0)}
         />
       </AdminMetrics>
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs" aria-label="Tipo de atualização">
             {(Object.keys(KINDS) as Kind[]).map((key) => (
               <Link className={`tab${key === kind ? " active" : ""}`} key={key} href={`/operador/cobrancas/lote?tipo=${key}`}>
@@ -78,7 +78,7 @@ export default async function OperatorBatchPage({ searchParams }: { searchParams
               </Link>
             ))}
           </nav>
-        </div>
+        </AdminBar>
         <div className="d-section">
           <h3>1. Baixe e preencha o modelo</h3>
           <p>
@@ -97,7 +97,7 @@ export default async function OperatorBatchPage({ searchParams }: { searchParams
             <p className="notice warning">Seu perfil pode baixar o modelo, mas não aplicar a planilha.</p>
           )}
         </div>
-      </div>
+      </AdminPanel>
     </>
   );
 }
