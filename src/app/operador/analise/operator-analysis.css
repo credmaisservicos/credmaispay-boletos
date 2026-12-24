@@ -238,7 +238,7 @@
   .credit-analysis-page .seq-col.decide .a2-offer-preview > :is(span:first-child, .a2-offer-cet) { display: none; }
   .credit-analysis-page .seq-col.decide .a2-price-composition { gap: 1px; }
   .credit-analysis-page .seq-col.decide .a2-decision-submit { grid-column: 4; grid-row: 1; }
-  .credit-analysis-page .seq-col.decide .a2-decision-form > .a2-decision-hint:last-child { grid-column: 4; grid-row: 2; margin: 0; padding-bottom: 38px; font-size: 11.5px; }
+  .credit-analysis-page .seq-col.decide .a2-decision-form > .a2-decision-hint:last-child { grid-column: 4; grid-row: 2 / span 3; margin: 0; padding-bottom: 38px; font-size: 11.5px; }
   .credit-analysis-page .seq-col.decide .a2-decision-form > label:has(input[name="valid_until"]) { grid-column: 1; grid-row: 2; }
   .credit-analysis-page .seq-col.decide .a2-decision-form > label:has(input[name="valid_until"]) small { display: none; }
   .credit-analysis-page .seq-col.decide .a2-decision-form > label:has(textarea) { grid-column: 2; grid-row: 2; }
