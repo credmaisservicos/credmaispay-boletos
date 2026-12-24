@@ -8,7 +8,7 @@ import { registrationMissing, type StoreRegistrationRow } from "@/lib/store/regi
 import { storeAlerts, storeHealthLevel } from "@/lib/store/health";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
-import { operatorStoreHref, operatorStoreRegistrationHref } from "@/lib/operator/store-directory.mjs";
+import { normalizeStoreDocumentSearch, operatorStoreHref, operatorStoreRegistrationHref } from "@/lib/operator/store-directory.mjs";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { queryText } from "@/lib/ui/search-params.mjs";
@@ -108,6 +108,7 @@ export default async function OperatorStoresPage({
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR");
+  const documentSearch = normalizeStoreDocumentSearch(search);
   const searched = stores.filter(
     (store) =>
       !normalized ||
@@ -115,7 +116,8 @@ export default async function OperatorStoresPage({
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toLocaleLowerCase("pt-BR")
-        .includes(normalized),
+        .includes(normalized) ||
+      (documentSearch.length >= 8 && normalizeStoreDocumentSearch(store.cnpj).includes(documentSearch)),
   );
   const tab = params.aba === "vendas" ? "vendas" : "lojas";
   const health = (store: DirectoryStore) => {
