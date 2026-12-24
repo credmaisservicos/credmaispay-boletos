@@ -2,6 +2,7 @@ do $$
 declare
   v_analyst uuid:=gen_random_uuid();
   v_admin uuid:=gen_random_uuid();
+  v_admin_two uuid:=gen_random_uuid();
   v_finance uuid:=gen_random_uuid();
   v_store_a uuid:=gen_random_uuid();
   v_store_b uuid:=gen_random_uuid();
@@ -16,8 +17,8 @@ declare
   v_result text;
   v_claims jsonb;
 begin
-  insert into auth.users(id,email) values(v_analyst,v_analyst||'@example.invalid'),(v_admin,v_admin||'@example.invalid'),(v_finance,v_finance||'@example.invalid');
-  insert into public.user_memberships(user_id,role,operator_role) values(v_analyst,'operator','analyst'),(v_admin,'operator','admin'),(v_finance,'operator','finance');
+  insert into auth.users(id,email) values(v_analyst,v_analyst||'@example.invalid'),(v_admin,v_admin||'@example.invalid'),(v_admin_two,v_admin_two||'@example.invalid'),(v_finance,v_finance||'@example.invalid');
+  insert into public.user_memberships(user_id,role,operator_role) values(v_analyst,'operator','analyst'),(v_admin,'operator','admin'),(v_admin_two,'operator','admin'),(v_finance,'operator','finance');
   insert into auth.mfa_factors(id,user_id,status,factor_type,created_at,updated_at) values(gen_random_uuid(),v_admin,'verified','totp',now(),now());
   insert into public.stores(id,slug,name) values
     (v_store_a,'credito-qa-'||v_store_a,'Loja A QA'),(v_store_b,'credito-qa-'||v_store_b,'Loja B QA');
