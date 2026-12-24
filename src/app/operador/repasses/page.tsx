@@ -297,12 +297,10 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const [summaryResult, advanceQueue, completedMonth] = await Promise.all([
     client.rpc("payout_status_summary"),
     loadAdvanceQueue(client, Math.max(1, Number(params.aprovar) || 1)),
-    client
-      .from("store_payouts")
-      .select("amount_cents, commission_cents")
-      .eq("status", "completed")
-      .gte("completed_at", monthStart.toISOString())
-      .lt("completed_at", nextMonthStart.toISOString()),
+    client.rpc("operator_completed_payout_totals", {
+      p_from: monthStart.toISOString(),
+      p_to: nextMonthStart.toISOString(),
+    }),
   ]);
   const summary = new Map(
     ((summaryResult.error ? [] : (summaryResult.data ?? [])) as { status: string; item_count: number; amount_cents: number }[]).map(
@@ -310,10 +308,9 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
     ),
   );
   const stat = (key: string) => summary.get(key) ?? { count: 0, amount: 0 };
-  const monthPaid = completedMonth.error ? null : (completedMonth.data ?? []).reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const monthCommission = completedMonth.error
-    ? null
-    : (completedMonth.data ?? []).reduce((sum, row) => sum + Number(row.commission_cents), 0);
+  const monthTotals = Array.isArray(completedMonth.data) ? completedMonth.data[0] : null;
+  const monthPaid = completedMonth.error || !monthTotals ? null : Number(monthTotals.amount_cents);
+  const monthCommission = completedMonth.error || !monthTotals ? null : Number(monthTotals.commission_cents);
   const filters = readOperatorPayoutFilters(params, OPERATOR_PAYOUT_FILTERS[0]);
   const history = await loadOperatorPayoutPage(client, filters, Math.max(1, Number(params.pagina) || 1));
   const applicationIds = advanceQueue.rows.map((row) => row.application_id).filter((id): id is string => Boolean(id));

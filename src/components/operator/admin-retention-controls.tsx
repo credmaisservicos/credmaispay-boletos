@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { manageDocumentRetention } from "@/app/actions/document-retention";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 import type { RetentionSnapshot } from "@/lib/retention/types";
 import { formatDateTime } from "@/lib/ui/labels";
 import { AdminAlert, AdminEmpty, AdminPanel, AdminTable } from "@/components/operator/admin-ui";

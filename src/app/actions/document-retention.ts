@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { isPreviewMode } from "@/lib/preview/client";

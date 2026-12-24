@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { emitAsaasBoleto } from "@/app/actions/asaas";
 import { correctBoleto } from "@/app/actions/financial-management";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 import { registerInstallmentBoleto } from "@/app/actions/applications";
 import { markInstallmentPaid } from "@/app/actions/payments";
 import { reverseManualPayment } from "@/app/actions/payment-reversal";

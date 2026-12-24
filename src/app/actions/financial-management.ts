@@ -7,8 +7,8 @@ import { requireFreshMfa } from "@/lib/auth/step-up";
 import { operatorCan } from "@/lib/operator/permissions";
 import { isPreviewMode } from "@/lib/preview/client";
 import { parseMoneyCents } from "@/lib/ui/money";
+import type { FinancialState } from "@/lib/actions/action-state";
 
-export type FinancialState = { error?: string; success?: string };
 const field = (data: FormData, key: string) => { const value = data.get(key); return typeof value === "string" ? value.trim() : ""; };
 const uuid = z.uuid();
 const reasonSchema = z.string().min(3).max(300);
@@ -68,8 +68,4 @@ export async function correctOpenFee(_previous: FinancialState, data: FormData):
 
 export async function reverseCommissionMark(_previous: FinancialState, data: FormData): Promise<FinancialState> {
   return run(data, "finance", "reverse_manual_commission_mark", { p_id: field(data, "id"), p_paid_at: field(data, "paid_at") }, uuid.safeParse(field(data, "id")).success && z.iso.datetime({ offset: true }).safeParse(field(data, "paid_at")).success);
-}
-
-export async function reassignFieldSeller(_previous: FinancialState, data: FormData): Promise<FinancialState> {
-  return run(data, "admin", "reassign_field_seller", { p_id: field(data, "id"), p_coordinator_id: field(data, "coordinator_id"), p_previous_coordinator: field(data, "previous_coordinator") }, ["id", "coordinator_id", "previous_coordinator"].every((key) => uuid.safeParse(field(data, key)).success));
 }

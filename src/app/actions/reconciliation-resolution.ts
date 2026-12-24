@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 import { getAccessContext } from "@/lib/auth/access";
 import { requireFreshMfa } from "@/lib/auth/step-up";
 import { amountToCents, confirmedTransferEndToEnd, findTransfer, getBankConfig, getPixCharge, remoteChargeId } from "@/lib/bank/asaas";

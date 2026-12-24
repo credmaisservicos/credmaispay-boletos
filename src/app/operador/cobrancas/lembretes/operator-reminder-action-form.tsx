@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useId, type ReactNode } from "react";
-import { manageScheduledNotification, type FinancialState } from "@/app/actions/financial-management";
+import { manageScheduledNotification } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 
 export function OperatorReminderActionForm({ hidden, label, warning, confirmLabel, children }: {

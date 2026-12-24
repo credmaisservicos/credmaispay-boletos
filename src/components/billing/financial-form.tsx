@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 
 /** Keeps typed values on a rejected correction and prevents repeated submits while pending. */
 export function FinancialForm({ action, hidden, label, warning, confirmLabel, children }: {

@@ -163,6 +163,14 @@ export function operatorData(name: string, args: Record<string, unknown>): unkno
         return { month: `${month}-01`, completed_cents: cents(items), payouts: items.length };
       });
     }
+    case "operator_completed_payout_totals": {
+      const from = String(args.p_from ?? "");
+      const to = String(args.p_to ?? "");
+      const items = table("store_payouts").filter(
+        (row) => row.status === "completed" && Boolean(row.completed_at) && String(row.completed_at) >= from && String(row.completed_at) < to,
+      );
+      return [{ amount_cents: cents(items), commission_cents: sum(items.map((row) => Number(row.commission_cents ?? 0))) }];
+    }
     case "bureau_period_summary": {
       const items = table("bureau_consultations").filter(
         (row) =>
