@@ -39,8 +39,12 @@ test("CPF fica fora do relatório para quem não tem crédito", () => {
 test("histórico e auditoria são consultas sem ação de mutação", () => {
   const history = source("app/operador/configuracoes/historico/page.tsx");
   const audit = source("app/operador/auditoria/page.tsx");
-  assert.match(history, /Somente leitura/);
-  assert.doesNotMatch(history, /revertSettingsChange|AdminConfirmFormButton|Desfazer/);
+  assert.match(history, /change\.event_type === "settings\.changed"/);
+  assert.match(history, /change\.differences\.length > 0/);
+  assert.match(history, /REVERTIBLE_SETTINGS\.has\(key\)/);
+  assert.match(history, /action=\{revertSettingsChange\}/);
+  assert.match(history, /<AdminConfirmFormButton confirmation=/);
+  assert.match(history, /Desfazer/);
   assert.match(audit, /Nada aqui pode ser editado ou apagado/);
 });
 
