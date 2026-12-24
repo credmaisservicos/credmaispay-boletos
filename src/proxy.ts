@@ -13,17 +13,18 @@ const CSP_REPORT_ONLY = "Content-Security-Policy-Report-Only";
 const RECESS_ENDS_AT = Date.parse("2026-12-28T03:00:00Z");
 
 export async function proxy(request: NextRequest) {
+  if (!allowsBrowserWrite(request)) return new NextResponse("Origem da solicitação inválida.", { status: 403 });
   if (isHolidayRecessActive(request)) {
     if (isSafeMethod(request.method)) {
       if (request.nextUrl.pathname === "/recesso") return NextResponse.next({ request });
-      return NextResponse.rewrite(new URL("/recesso", request.url), { headers: { "Cache-Control": "no-store" } });
+      const response = NextResponse.rewrite(new URL("/recesso", request.url), { headers: { "Cache-Control": "no-store" } });
+      return privateLinkHeaders(request, response);
     }
     return new NextResponse("Atendimento web em recesso até 27 de dezembro de 2026.", {
       status: 503,
       headers: { "Cache-Control": "no-store", "Retry-After": String(Math.ceil((RECESS_ENDS_AT - Date.now()) / 1000)) },
     });
   }
-  if (!allowsBrowserWrite(request)) return new NextResponse("Origem da solicitação inválida.", { status: 403 });
   const policy = documentPolicy(request);
   const next = (headers?: Headers | null) => {
     if (!policy) return privateLinkHeaders(request, headers ? NextResponse.next({ request: { headers } }) : NextResponse.next({ request }));
