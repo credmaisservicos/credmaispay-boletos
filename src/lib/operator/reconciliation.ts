@@ -16,6 +16,13 @@ export type ReconciliationKind = keyof typeof RECONCILIATION_KINDS;
 export const RECONCILIATION_KIND_KEYS = Object.keys(RECONCILIATION_KINDS) as ReconciliationKind[];
 export const isReconciliationKind = (value: unknown): value is ReconciliationKind => typeof value === "string" && Object.hasOwn(RECONCILIATION_KINDS, value);
 
+export type ReconciliationComparison = "matched" | "pending" | "divergent";
+/** Compare the provider amount with the recorded event without treating a missing read as zero. */
+export function reconciliationComparison(providerCents: number | null | undefined, eventCents: number | null | undefined): ReconciliationComparison {
+  if (providerCents == null || eventCents == null) return "pending";
+  return Number(providerCents) === Number(eventCents) ? "matched" : "divergent";
+}
+
 export type ReconciliationRow = {
   kind: ReconciliationKind; ref: string; happened_at: string | null; charge_id: string | null;
   amount_cents: number | null; outcome: string | null; store_id: string | null; store_name: string | null;

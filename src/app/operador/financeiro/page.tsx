@@ -188,7 +188,7 @@ export default async function OperatorFinancePage(
                 {forecast.daily.map(({ key, count: items, cents }) => (
                   <div key={key} role="listitem" className="finance-day">
                     <Link className="finance-day-link"
-                      href={`/operador/financeiro/recebimentos?de=${key}&ate=${key}`}
+                      href={`/operador/financeiro/recebimentos?ver=proximos&de=${key}&ate=${key}`}
                       aria-label={`${formatDay(key)} · ${count(items, "parcela", "parcelas")} · ${formatCents(cents)}`}
                       title={`${formatDay(key)} · ${formatCents(cents)}`}>
                       <span className="finance-amount">{days === 7 && cents > 0 ? formatCents(cents) : null}</span>
@@ -270,6 +270,9 @@ export default async function OperatorFinancePage(
                 <b>Resultado dos itens acima</b>
                 <b>{balance == null ? "—" : formatCents(balance)}</b>
               </div>
+              <p className="section-sub" style={{ marginTop: 14 }}>
+                Composição: parcelas + acordos + entradas. Exemplo: R$ 100,00 + R$ 50,00 + R$ 20,00 = R$ 170,00; uma visão que exclui entradas mostra R$ 150,00 e informa a exclusão.
+              </p>
             </div>
           </AdminPanel>
           <AdminPanel className="is-pad">

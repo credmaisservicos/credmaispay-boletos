@@ -7,6 +7,7 @@ import {
   RECONCILIATION_KIND_KEYS,
   isReconciliationKind,
   outcomeLabel,
+  reconciliationComparison,
   type ReconciliationRow,
 } from "@/lib/operator/reconciliation";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
@@ -31,6 +32,7 @@ type Params = {
 };
 const keyOf = (row: ReconciliationRow) => `${row.kind}:${row.ref}`;
 const money = (value: number | null | undefined) => (value == null ? "Valor a confirmar" : formatCents(Number(value)));
+const comparisonLabel = { matched: "Valores iguais", pending: "Pendente", divergent: "Divergente" } as const;
 
 export default async function OperatorReconciliationPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { client, membership } = await requireOperator();
@@ -134,6 +136,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
     selected?.charge_id && canFinance
       ? await client.from("bank_charge_history").select("amount_cents").eq("charge_id", selected.charge_id).maybeSingle()
       : null;
+  const comparison = selected ? reconciliationComparison(charge?.data?.amount_cents, selected.amount_cents) : null;
   const totalAmount = RECONCILIATION_KIND_KEYS.reduce((sum, key) => sum + (totals.get(key)?.amount ?? 0), 0);
   const searchRows =
     alertText && !selected
@@ -316,6 +319,10 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
                   <div>
                     <dt>Valor recebido no evento</dt>
                     <dd>{money(selected.amount_cents)}</dd>
+                  </div>
+                  <div>
+                    <dt>Situação da comparação</dt>
+                    <dd>{comparison ? comparisonLabel[comparison] : "Pendente"}</dd>
                   </div>
                   <div>
                     <dt>Retorno</dt>

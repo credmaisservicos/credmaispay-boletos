@@ -45,6 +45,13 @@ function parse(text: string): BatchRow[] {
   }).filter((row) => row !== null);
 }
 
+function previewError(row: BatchRow, kind: "boletos" | "baixas") {
+  if (!row.installment_id && (!row.protocol || !Number.isInteger(row.number))) return "informe o ID da parcela ou protocolo e número";
+  if (kind === "boletos" && (!row.boleto_url || !/^https:\/\/\S+$/.test(row.boleto_url))) return "link do boleto deve começar com https://";
+  if (kind === "baixas" && (!row.paid_on || !/^\d{4}-\d{2}-\d{2}$|^\d{2}\/\d{2}\/\d{4}$/.test(row.paid_on))) return "data de pagamento inválida";
+  return null;
+}
+
 export function OperatorBatchImport({ kind }: { kind: "boletos" | "baixas" }) {
   const [rows, setRows] = useState<BatchRow[]>([]);
   const [results, setResults] = useState<BatchResult[] | null>(null);
@@ -72,16 +79,21 @@ export function OperatorBatchImport({ kind }: { kind: "boletos" | "baixas" }) {
     finally { if (current === readSequence.current) setReading(false); }
   }
 
+  const preview = rows.map((row) => ({ row, error: previewError(row, kind) }));
+  const eligibleRows = preview.filter((item) => !item.error).map((item) => item.row);
+  const excludedRows = preview.filter((item) => item.error);
+  const previewErrorOf = new Map(excludedRows.map((item) => [item.row.line, item.error!]))
   const successful = (results ?? []).filter((result) => result.ok).length;
   const failedRows = rows.filter((row) => resultOf.get(row.line)?.ok === false);
   const retryCsv = [["id_parcela", "protocolo", "parcela", ...(kind === "boletos" ? ["link_boleto", "linha_digitavel"] : ["data_pagamento", "valor_recebido"]), "erro"], ...failedRows.map((row) => [row.installment_id ?? "", row.protocol ?? "", row.number?.toString() ?? "", ...(kind === "boletos" ? [row.boleto_url ?? "", row.digitable_line ?? ""] : [row.paid_on ?? "", row.received ?? ""]), resultOf.get(row.line)?.message ?? ""])];
   return <div className="a2-batch-import">
     <label className="a2-batch-drop"><FileUp size={19} aria-hidden="true" /><span>{rows.length ? `${rows.length} linha(s) lidas · escolha outro arquivo para trocar` : "Selecionar planilha CSV"}<small>Até 2 MB · máximo de 500 linhas</small></span><input type="file" accept=".csv,text/csv,text/plain" disabled={pending} onChange={(event) => void readFile(event.target.files?.[0])} /></label>
     {error && <AdminAlert tone="danger">{error}</AdminAlert>}{reading && <AdminAlert>Lendo planilha…</AdminAlert>}
-    {rows.length > 0 && <><AdminTable label="Prévia da planilha"><thead><tr><th>Linha</th><th>Parcela</th>{kind === "boletos" ? <><th>Link do boleto</th><th>Linha digitável</th></> : <><th>Pago em</th><th>Valor recebido</th></>}<th>Resultado</th></tr></thead><tbody>{rows.map((row) => {
+    {rows.length > 0 && <><AdminAlert tone={excludedRows.length ? "warning" : "info"}>Prévia: {eligibleRows.length} elegível(is) para conferência e {excludedRows.length} excluída(s) antes da ação.{excludedRows.length ? " Corrija as linhas excluídas no arquivo." : ""}</AdminAlert><AdminTable label="Prévia da planilha"><thead><tr><th>Linha</th><th>Parcela</th>{kind === "boletos" ? <><th>Link do boleto</th><th>Linha digitável</th></> : <><th>Pago em</th><th>Valor recebido</th></>}<th>Resultado</th></tr></thead><tbody>{rows.map((row) => {
       const result = resultOf.get(row.line);
-      return <tr key={row.line}><td>{row.line}</td><td>{row.installment_id ? <code>{row.installment_id.slice(0, 8)}…</code> : row.protocol ? `${row.protocol} · ${row.number ?? "?"}` : "Identificador ausente"}</td>{kind === "boletos" ? <><td className="a2-batch-url">{row.boleto_url ?? "—"}</td><td>{row.digitable_line ?? "—"}</td></> : <><td>{row.paid_on ?? "—"}</td><td>{row.received ?? "valor da parcela"}</td></>}<td>{result ? <span className={result.ok ? "is-success" : "is-error"}>{result.ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />}{result.message}</span> : <small>Aguardando aplicação</small>}</td></tr>;
+      const localError = previewErrorOf.get(row.line);
+      return <tr key={row.line}><td>{row.line}</td><td>{row.installment_id ? <code>{row.installment_id.slice(0, 8)}…</code> : row.protocol ? `${row.protocol} · ${row.number ?? "?"}` : "Identificador ausente"}</td>{kind === "boletos" ? <><td className="a2-batch-url">{row.boleto_url ?? "—"}</td><td>{row.digitable_line ?? "—"}</td></> : <><td>{row.paid_on ?? "—"}</td><td>{row.received ?? "valor da parcela"}</td></>}<td>{result ? <span className={result.ok ? "is-success" : "is-error"}>{result.ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />}{result.message}</span> : localError ? <span className="is-error"><XCircle size={14} aria-hidden="true" />Excluída: {localError}</span> : <small>Aguardando aplicação</small>}</td></tr>;
     })}</tbody></AdminTable>
-    {results ? <><AdminAlert tone="success">{successful} de {rows.length} linha(s) aplicada(s).{failedRows.length > 0 ? " Confira as falhas antes de reenviar." : ""}</AdminAlert>{failedRows.length > 0 && <AdminCsvButton filename="linhas-rejeitadas.csv" label="Baixar linhas rejeitadas" rows={retryCsv} />}</> : !unconfirmedResult && <><label className="a2-batch-confirm"><input type="checkbox" checked={confirmed} disabled={pending} onChange={(event) => setConfirmed(event.target.checked)} /> Conferi as parcelas e os dados da planilha.</label><button className="a2-button is-primary" type="button" disabled={pending || !confirmed} aria-busy={pending} onClick={() => start(async () => { try { setResults(await (kind === "boletos" ? importBoletos(rows) : importPayments(rows))); } catch { setUnconfirmedResult(true); setError("Não foi possível confirmar o resultado completo. Confira as parcelas antes de preparar outra planilha."); } })}>{pending ? "Aplicando…" : kind === "boletos" ? `Registrar ${rows.length} boleto(s)` : `Dar baixa em ${rows.length} parcela(s)`}</button></>}</>}
+    {results ? <><AdminAlert tone="success">{successful} de {eligibleRows.length} linha(s) elegível(is) aplicada(s).{excludedRows.length ? ` ${excludedRows.length} excluída(s) na prévia.` : ""}{failedRows.length > 0 ? " Confira as falhas antes de reenviar." : ""}</AdminAlert>{failedRows.length > 0 && <AdminCsvButton filename="linhas-rejeitadas.csv" label="Baixar linhas rejeitadas" rows={retryCsv} />}</> : !unconfirmedResult && <><label className="a2-batch-confirm"><input type="checkbox" checked={confirmed} disabled={pending} onChange={(event) => setConfirmed(event.target.checked)} /> Conferi as parcelas e os dados da planilha.</label><button className="a2-button is-primary" type="button" disabled={pending || !confirmed || !eligibleRows.length} aria-busy={pending} onClick={() => start(async () => { try { setResults(await (kind === "boletos" ? importBoletos(eligibleRows) : importPayments(eligibleRows))); } catch { setUnconfirmedResult(true); setError("Não foi possível confirmar o resultado completo. Confira as parcelas antes de preparar outra planilha."); } })}>{pending ? "Aplicando…" : kind === "boletos" ? `Registrar ${eligibleRows.length} boleto(s)` : `Dar baixa em ${eligibleRows.length} parcela(s)`}</button></>}</>}
   </div>;
 }

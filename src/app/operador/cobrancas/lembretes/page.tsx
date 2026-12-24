@@ -9,7 +9,7 @@ import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { formatDay, formatCents } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
-import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type Reminder = {
   id: string;
@@ -49,6 +49,8 @@ export default async function OperatorBillingRemindersPage({
     p_page: page,
   });
   const rows = (result?.rows ?? []) as Reminder[];
+  const retryableCount = rows.filter((row) => row.status === "failed" && row.last_error_code !== "delivery_result_unknown").length;
+  const excludedCount = rows.length - retryableCount;
   const installmentIds = rows.flatMap((row) => (row.installment_id ? [row.installment_id] : []));
   const [{ data: installments }, { data: stores }] = await Promise.all([
     selectByIds<{ id: string; sale_id: string; installment_number: number; amount_cents: number; due_on: string }>(
@@ -139,6 +141,10 @@ export default async function OperatorBillingRemindersPage({
             <p>Os avisos entram na fila quando a parcela tem boleto e a régua marca a data.</p>
           </div>
         ) : (
+          <>
+          <AdminAlert tone="info">
+            Prévia do reagendamento: {retryableCount} elegível(is) e {excludedCount} excluído(s) nesta lista. Entregas incertas permanecem excluídas até a conciliação.
+          </AdminAlert>
           <AdminTable label="Avisos automáticos" scroll>
             <thead>
               <tr>
@@ -200,6 +206,7 @@ export default async function OperatorBillingRemindersPage({
               })}
             </tbody>
           </AdminTable>
+          </>
         )}
       </AdminPanel>
     </>
