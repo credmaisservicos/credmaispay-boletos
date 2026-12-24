@@ -13,10 +13,18 @@ declare
   v_approved uuid := gen_random_uuid();
   v_decision uuid := gen_random_uuid();
   v_new_decision uuid := gen_random_uuid();
+  v_team_admin_a uuid := gen_random_uuid();
+  v_team_admin_b uuid := gen_random_uuid();
   v_claims jsonb := jsonb_build_object('role', 'authenticated', 'aal', 'aal2');
   v_admin_claims jsonb;
 begin
   update public.platform_settings set auto_assign_enabled = false where singleton;
+  -- Keep this concurrency fixture in team mode; the single-admin behavior has its own fixture.
+  insert into auth.users(id, email) values
+    (v_team_admin_a, 'qa-team-admin-a-' || v_team_admin_a || '@example.invalid'),
+    (v_team_admin_b, 'qa-team-admin-b-' || v_team_admin_b || '@example.invalid');
+  insert into public.user_memberships(user_id, role, operator_role, active) values
+    (v_team_admin_a, 'operator', 'admin', true), (v_team_admin_b, 'operator', 'admin', true);
   insert into public.applications(id,store_id,customer_id,request_key,status,proposed_sale_amount_cents,
     proposed_installment_count,proposed_installment_cents,proposed_first_due_on,created_by,submitted_at,consent_at,
     operator_priority,customer_waiting)
