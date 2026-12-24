@@ -10,7 +10,8 @@ test("analysis documents use a tab strip with precheck status and session checks
   assert.match(viewer, /precheck ok/);
   assert.match(viewer, /sem leitura/);
   assert.match(viewer, /aria-label="Conferido"/);
-  assert.match(viewer, /<iframe src=\{documentSrc\(/);
+  assert.match(viewer, /<iframe key=\{.+?\} src=\{fileSrc\(/);
+  assert.match(viewer, /documentSrc\(document\.id, document\.mime, preview\)\}#toolbar=0/);
   assert.doesNotMatch(viewer, /className="a2-doc-select"/);
 });
 

@@ -77,7 +77,7 @@ export function AnalysisDecision({ view }: { view: AnalysisView }) {
         {canDecide && (
           <details className="credit-analysis-checklist-fold">
             <summary>
-              Checklist {checkedCount} de {checklistItems.length}
+              Checklist da análise: {checkedCount} de {checklistItems.length}
             </summary>
             <form action={saveChecklistInSequence}>
               <input type="hidden" name="application_id" value={application.id} />
