@@ -2,7 +2,7 @@ import { Icon } from "@/components/op/icon";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { formatCents, waitLabel } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
-import { AdminHeading } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 const STATUS_LABELS: Record<string, string> = { new: "Nova", opened: "Em atendimento" };
 
@@ -37,23 +37,23 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
         description="Fichas que aguardam a loja ou o envio dos documentos. Quando a documentação fica completa, a ficha é enviada automaticamente para análise se houver valor informado. Sem valor, a loja precisa definir as condições e enviar a proposta."
       />
       {error ? (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="empty">
             <h3>Não foi possível carregar as fichas</h3>
             <p>Atualize a página para tentar novamente.</p>
           </div>
-        </div>
+        </AdminPanel>
       ) : visible.length === 0 ? (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="empty">
             <Icon name="checkCircle" size={26} />
             <h3>Nenhuma ficha pendente</h3>
             <p>As propostas enviadas ficam na fila de análise.</p>
           </div>
-        </div>
+        </AdminPanel>
       ) : (
-        <div className="card">
-          <div className="toolbar">
+        <AdminPanel className="is-flush">
+          <AdminBar>
             <form className="search-box" method="get">
               <Icon name="search" size={15} />
               <input
@@ -67,10 +67,8 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
             </form>
             <span style={{ flex: 1 }} />
             <span className="muted small">{visible.length} pendente(s)</span>
-          </div>
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Fichas online pendentes</caption>
+          </AdminBar>
+          <AdminTable label="Fichas online pendentes" scroll>
               <thead>
                 <tr>
                   <th>Cliente</th>
@@ -107,12 +105,11 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </AdminTable>
           <div className="table-foot">
             <span>Documentos incompletos ficam pendente(s); a loja não precisa enviar a proposta.</span>
           </div>
-        </div>
+        </AdminPanel>
       )}
     </>
   );

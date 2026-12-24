@@ -192,7 +192,7 @@ export default async function OperatorWhatsAppPage({
               {(sender.state === "open" || sender.state === "connecting") && (
                 <details>
                   <summary className="btn btn-sm">Desconectar</summary>
-                  <form action={disconnectWhatsAppSender} className="card-pad">
+                  <form action={disconnectWhatsAppSender} className="a2-pad">
                     <input type="hidden" name="instance" value={sender.instance} />
                     <p>O login usa este WhatsApp para a verificação em duas etapas.</p>
                     <label>

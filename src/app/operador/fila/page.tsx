@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/op/icon";
-import { AdminAlert, AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBar, AdminHeading, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { deleteQueueFilter, saveQueueFilter } from "@/app/actions/operator-saved-filters";
@@ -195,8 +195,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         {params.removido && <AdminAlert tone="success">Filtro removido.</AdminAlert>}
         {params.atribuida && <AdminAlert tone="success">Atribuição registrada.</AdminAlert>}
         {params.vazia && <AdminAlert tone="info">Nenhuma ficha livre para pegar agora.</AdminAlert>}
-          <div className="card a2-queue-results">
-            <div className="toolbar">
+          <div className="a2-panel is-flush a2-queue-results">
+            <AdminBar>
               <nav className="tabs" aria-label="Etapa da fila">
                 {FILTERS.map(([key, label]) => (
                   <Link
@@ -235,7 +235,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 <Icon name="search" size={15} />
                 <input className="input" name="q" aria-label="Buscar na fila" defaultValue={rawQuery} placeholder="Cliente, CPF, loja ou protocolo" />
               </form>
-            </div>
+            </AdminBar>
             {!result ? (
               <AdminAlert tone="danger">Não foi possível carregar a fila. <Link href={returnTo}>Tentar novamente</Link></AdminAlert>
             ) : result.count === 0 ? (
@@ -258,8 +258,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             <form id="queue-bulk" action={assignFromQueue} hidden>
               {queueForm}
             </form>
-            <div className="table-wrap">
-              <table className="tbl">
+            <AdminTable label="Fichas na fila" scroll>
                 <thead>
                   <tr>
                     <th className="check-cell">
@@ -388,8 +387,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+            </AdminTable>
             {pages > 1 && (
               <nav className="toolbar" aria-label="Páginas da fila">
                 {page > 1 && <Link className="btn btn-sm" href={hrefFor(filter, page - 1)}>Anterior</Link>}

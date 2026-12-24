@@ -122,7 +122,7 @@ export async function loadAnalysisView({
             title="Analisar em modo sequência"
             description="Uma ficha por vez: fatos à esquerda, documento no meio, decisão à direita. Depois de decidir, a próxima abre sozinha."
           />
-          <div className="card card-pad" style={{ maxWidth: 640 }}>
+          <div className="a2-panel is-pad" style={{ maxWidth: 640 }}>
             <h2 className="section-title">{ordered.length} fichas esperando</h2>
             <p className="muted" style={{ margin: "6px 0 16px" }}>
               A sequência começa por quem está esperando na loja. As teclas <span className="kbd">A</span>, <span className="kbd">I</span> e{" "}

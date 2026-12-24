@@ -7,7 +7,7 @@ export function BureauCosts({ view }: { view: BureauView }) {
   const { month, sampleError, totals, totalsError, salesError, completeCost, charged, storeCost, operatorCost, points, costRows } = view;
   return (
     <>
-      <details id="cs-custos" className="card card-pad">
+      <details id="cs-custos" className="a2-panel is-pad">
         <summary className="section-title">Custos e vendas</summary>
         <div className="a2-consult-insight-grid">
           <AdminPanel title="Custo no mês" description={`${month} · todas as lojas e consultas de análise`}>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { deleteMaterial, deleteMaterialsBatch, retryMaterialCleanup } from "@/app/actions/admin-management";
 import { setMaterialActive } from "@/app/actions/materials";
 import { MaterialUpload } from "@/components/operator/material-upload";
-import { AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
 import { downloadName, MATERIAL_KINDS } from "@/components/material-card";
 import { requireOperator } from "@/lib/operator/context";
@@ -101,7 +101,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
   const kindLabel = (kind: string) => MATERIAL_KINDS[kind as keyof typeof MATERIAL_KINDS] ?? kind;
   return (
     <AdminScreen>
-      <div className="card card-pad">
+      <AdminPanel className="is-pad">
         <form action="/operador/materiais" method="get" className="inline-actions" role="search">
           <label>
             Buscar
@@ -145,7 +145,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
             </Link>
           ))}
         </nav>
-      </div>
+      </AdminPanel>
       <AdminHeading
         title="Materiais"
         description="Peças prontas para as lojas divulgarem o crediário. Publicar libera o download no painel da loja."
@@ -166,7 +166,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
             const download = bucket.getPublicUrl(material.object_path, { download: downloadName(material) }).data.publicUrl;
             const color = material.active ? "#12366d" : "#e7ebf1";
             return (
-              <article className="card" style={{ overflow: "hidden" }} key={material.id}>
+              <article className="a2-panel is-flush" key={material.id}>
                 <div className="material-art" style={{ background: color }}>
                   <strong>{material.title}</strong>
                   <div className="small" style={{ opacity: 0.85, fontWeight: 500 }}>
@@ -232,7 +232,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
           })}
         </div>
       ) : (
-        <div className="card card-pad">
+        <AdminPanel className="is-pad">
           <div className="empty">
             <h3>{page > 1 ? "Nenhum material nesta página" : "Nenhum material publicado"}</h3>
             <p>Publique o primeiro material para disponibilizá-lo às lojas.</p>
@@ -246,7 +246,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
               </Link>
             )}
           </div>
-        </div>
+        </AdminPanel>
       )}
       {pages > 1 && (
         <div className="table-foot">
@@ -280,7 +280,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
         </>
       )}
       {cleanupIds.size > 0 && (
-        <section className="card card-pad">
+        <section className="a2-panel is-pad">
           <h2 className="section-title">Limpeza de arquivos pendente</h2>
           {[...cleanupIds].map((id) => (
             <form action={retryMaterialCleanup} key={id}>
@@ -293,7 +293,7 @@ export default async function OperatorMaterialsPage({ searchParams }: { searchPa
         </section>
       )}
       {oldMaterialIds.length > 0 && (
-        <section className="card card-pad">
+        <section className="a2-panel is-pad">
           <h2 className="section-title">Remover materiais antigos</h2>
           <form action={deleteMaterialsBatch}>
             <div className="task-list">

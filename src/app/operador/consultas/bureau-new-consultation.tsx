@@ -9,7 +9,7 @@ export function BureauNewConsultation({ view }: { view: BureauView }) {
   return (
     <>
       {canConsult && catalog && (
-        <details id="nova-consulta" className="card card-pad" open={Boolean(initialDocument || params.erro)}>
+        <details id="nova-consulta" className="a2-panel is-pad" open={Boolean(initialDocument || params.erro)}>
           <summary className="section-title">Nova consulta</summary>
           <div className="card-body">
             {checkable &&

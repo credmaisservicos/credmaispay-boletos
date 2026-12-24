@@ -8,7 +8,7 @@ import { formatDateTime, waitLabel } from "@/lib/ui/labels";
 import { hideCpf } from "@/lib/ui/masks";
 import { reviewContractIdentity } from "./actions";
 import { DocumentOcrForm } from "./document-ocr-form";
-import { AdminHeading } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminHeading, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 const ARTIFACTS = {
   document: "Frente do documento",
@@ -79,20 +79,16 @@ export default async function ContractIdentityReviewsPage({ searchParams }: { se
         title="Identidade"
         description="Documentos e selfies que a conferência automática não conseguiu validar. Você decide: confirmar ou pedir fotos novas."
       />
-      {notice && (
-        <div className="card card-pad" role="status">
-          {notice}
-        </div>
-      )}
+      {notice && <AdminAlert tone="success">{notice}</AdminAlert>}
       {error ? (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="empty">
             <h3>Não foi possível carregar a fila</h3>
             <p>Atualize a página para tentar novamente.</p>
           </div>
-        </div>
+        </AdminPanel>
       ) : reviews.length === 0 ? (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="empty">
             <div className="e-icon">
               <Icon name="checkCircle" size={26} />
@@ -100,92 +96,89 @@ export default async function ContractIdentityReviewsPage({ searchParams }: { se
             <h3>Nenhuma identidade para conferir</h3>
             <p>Quando a conferência automática não validar um documento, ele aparece aqui para você decidir.</p>
           </div>
-        </div>
+        </AdminPanel>
       ) : (
-        <div className="card">
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Identidades aguardando conferência</caption>
-              <thead>
-                <tr>
-                  <th className="check-cell">
-                    <span className="screen-reader-only">Selecionar</span>
-                  </th>
-                  <th>Cliente</th>
-                  <th>Documento</th>
-                  <th>Por que caiu aqui</th>
-                  <th>Prazo</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reviews.map((review) => {
-                  const validUntil = review.valid_until && Number.isFinite(Date.parse(review.valid_until)) ? review.valid_until : null;
-                  return (
-                    <tr key={review.id}>
-                      <td className="check-cell">
-                        <input type="checkbox" name="ids" value={review.id} aria-label={`Selecionar ${review.signer_name}`} />
-                      </td>
-                      <td>
-                        <div className="cell-main">{review.signer_name}</div>
-                        <div className="cell-sub">
-                          CPF {hideCpf(review.signer_cpf)} · {review.store_name} · {waitLabel(review.consented_at)}
-                        </div>
-                      </td>
-                      <td>{review.document_type.toUpperCase()}</td>
-                      <td>
-                        <span className="badge b-orange">Conferência automática</span>
-                        <div style={{ marginTop: 4 }}>
-                          <span className="sla sla-warn">
-                            <Icon name="clock" size={12} />
-                            esperando {waitLabel(review.consented_at)}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        {validUntil ? (
-                          <time dateTime={validUntil}>{formatDateTime(validUntil)}</time>
-                        ) : (
-                          <span className="muted">Prazo indisponível</span>
-                        )}
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          <details className="op-menu">
-                            <summary className="btn btn-sm btn-green">Confirmar identidade</summary>
-                            <div className="menu">{decisionForm(review, "approved")}</div>
-                          </details>
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">Solicitar novas fotos</summary>
-                            <div className="menu">{decisionForm(review, "retry")}</div>
-                          </details>
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">
-                              Mais <Icon name="chevD" size={13} />
-                            </summary>
-                            <div className="menu">
-                              {Object.entries(ARTIFACTS)
-                                .filter(([key]) => key !== "document-back" || review.has_back)
-                                .map(([file, label]) => (
-                                  <a key={file} href={`/api/operador/identidade/${review.id}/${file}`} target="_blank" rel="noreferrer">
-                                    Abrir {label}
-                                  </a>
-                                ))}
-                              {showOcr && review.document_ocr_available === true && <DocumentOcrForm id={review.id} />}
-                            </div>
-                          </details>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        <AdminPanel className="is-flush">
+          <AdminTable label="Identidades aguardando conferência" scroll>
+            <thead>
+              <tr>
+                <th className="check-cell">
+                  <span className="screen-reader-only">Selecionar</span>
+                </th>
+                <th>Cliente</th>
+                <th>Documento</th>
+                <th>Por que caiu aqui</th>
+                <th>Prazo</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reviews.map((review) => {
+                const validUntil = review.valid_until && Number.isFinite(Date.parse(review.valid_until)) ? review.valid_until : null;
+                return (
+                  <tr key={review.id}>
+                    <td className="check-cell">
+                      <input type="checkbox" name="ids" value={review.id} aria-label={`Selecionar ${review.signer_name}`} />
+                    </td>
+                    <td>
+                      <div className="cell-main">{review.signer_name}</div>
+                      <div className="cell-sub">
+                        CPF {hideCpf(review.signer_cpf)} · {review.store_name} · {waitLabel(review.consented_at)}
+                      </div>
+                    </td>
+                    <td>{review.document_type.toUpperCase()}</td>
+                    <td>
+                      <span className="badge b-orange">Conferência automática</span>
+                      <div style={{ marginTop: 4 }}>
+                        <span className="sla sla-warn">
+                          <Icon name="clock" size={12} />
+                          esperando {waitLabel(review.consented_at)}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      {validUntil ? (
+                        <time dateTime={validUntil}>{formatDateTime(validUntil)}</time>
+                      ) : (
+                        <span className="muted">Prazo indisponível</span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <details className="op-menu">
+                          <summary className="btn btn-sm btn-green">Confirmar identidade</summary>
+                          <div className="menu">{decisionForm(review, "approved")}</div>
+                        </details>
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">Solicitar novas fotos</summary>
+                          <div className="menu">{decisionForm(review, "retry")}</div>
+                        </details>
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">
+                            Mais <Icon name="chevD" size={13} />
+                          </summary>
+                          <div className="menu">
+                            {Object.entries(ARTIFACTS)
+                              .filter(([key]) => key !== "document-back" || review.has_back)
+                              .map(([file, label]) => (
+                                <a key={file} href={`/api/operador/identidade/${review.id}/${file}`} target="_blank" rel="noreferrer">
+                                  Abrir {label}
+                                </a>
+                              ))}
+                            {showOcr && review.document_ocr_available === true && <DocumentOcrForm id={review.id} />}
+                          </div>
+                        </details>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
           <div className="table-foot">
             <span>Use o menu Mais para abrir o documento e as capturas faciais em novas abas; cada abertura é auditada.</span>
           </div>
-        </div>
+        </AdminPanel>
       )}
     </>
   );

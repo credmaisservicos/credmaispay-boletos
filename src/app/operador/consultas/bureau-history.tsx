@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminCsvButton } from "@/components/operator/admin-csv-button";
-import { AdminAlert, AdminBadge, AdminEmpty, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminBar, AdminEmpty, AdminPagination, AdminTable } from "@/components/operator/admin-ui";
 import { BUREAU_STATUS, maskDocument } from "@/lib/bureau/items";
 import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { type BureauView, one, badgeTone } from "./bureau-view";
@@ -24,10 +24,10 @@ export function BureauHistory({ view }: { view: BureauView }) {
   } = view;
   return (
     <>
-      <details id="cs-historico" className="card card-pad">
+      <details id="cs-historico" className="a2-panel is-pad">
         <summary className="section-title">Histórico de consultas</summary>
         <div className="card-body">
-          <div className="toolbar">
+          <AdminBar>
             <form method="get" action="/operador/consultas" className="a2-consult-filters">
               <label className="a2-field">
                 Mês
@@ -51,7 +51,7 @@ export function BureauHistory({ view }: { view: BureauView }) {
             </form>
             <span style={{ flex: 1 }} />
             {!sampleError && <AdminCsvButton filename={`consultas-${month}.csv`} label="Exportar CSV" rows={csvRows} />}
-          </div>
+          </AdminBar>
           <nav className="a2-consult-tabs" aria-label="Filtrar por origem">
             {[
               ["", "Todas as origens"],

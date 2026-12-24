@@ -6,7 +6,7 @@ import { Icon } from "@/components/op/icon";
 import { supportId, supportListQuery, supportProtocol } from "@/lib/support-form-state";
 import { SUPPORT_CATEGORIES } from "@/lib/support-form-state";
 import { waitLabel } from "@/lib/ui/labels";
-import { AdminHeading } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type TicketRow = {
   id: string;
@@ -155,8 +155,8 @@ export async function OperatorSupportInbox({
           </>
         }
       />
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <span style={{ flex: 1 }} />
           <form className="search-box" method="get">
             <Icon name="search" size={15} />
@@ -165,7 +165,7 @@ export async function OperatorSupportInbox({
               Buscar
             </button>
           </form>
-        </div>
+        </AdminBar>
         <nav className="tabs" aria-label="Situação dos chamados">
           {TABS.map(([key, label]) => (
             <Link className={`tab${key === active ? " active" : ""}`} key={key} href={tabHref(key)}>
@@ -191,59 +191,56 @@ export async function OperatorSupportInbox({
             <p>Quando uma loja abrir um chamado, a conversa aparece aqui.</p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Chamados de suporte</caption>
-              <thead>
-                <tr>
-                  <th>Loja</th>
-                  <th>Esperando</th>
-                  <th>Situação</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((ticket) => (
-                  <tr key={ticket.id}>
-                    <td>
-                      <Link className="cell-main" href={`${closeHref}${closeHref.includes("?") ? "&" : "?"}abrir=${ticket.id}`}>
-                        {ticket.parent_name ? `${ticket.parent_name} · ${ticket.store_name ?? "Loja"}` : (ticket.store_name ?? "Loja")}
+          <AdminTable label="Chamados de suporte" scroll>
+            <thead>
+              <tr>
+                <th>Loja</th>
+                <th>Esperando</th>
+                <th>Situação</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((ticket) => (
+                <tr key={ticket.id}>
+                  <td>
+                    <Link className="cell-main" href={`${closeHref}${closeHref.includes("?") ? "&" : "?"}abrir=${ticket.id}`}>
+                      {ticket.parent_name ? `${ticket.parent_name} · ${ticket.store_name ?? "Loja"}` : (ticket.store_name ?? "Loja")}
+                    </Link>
+                    <div className="cell-sub">“{ticket.subject}”</div>
+                  </td>
+                  <td>
+                    <Sla at={ticket.last_message_at} />
+                  </td>
+                  <td>
+                    <Status ticket={ticket} />
+                    {ticket.unread && <div className="cell-sub">Nova mensagem</div>}
+                  </td>
+                  <td className="r">
+                    <div className="row-actions">
+                      <form action={manageSupportCase}>
+                        <input type="hidden" name="ticket_id" value={ticket.id} />
+                        <input type="hidden" name="return_query" value={returnQuery} />
+                        <button className="btn btn-sm" type="submit" name="operation" value="escalonar">
+                          <Icon name="star" size={13} />
+                          {ticket.priority === "critica" ? "Priorizada" : "Priorizar"}
+                        </button>
+                      </form>
+                      <Link
+                        className="btn btn-sm btn-primary"
+                        href={`${closeHref}${closeHref.includes("?") ? "&" : "?"}abrir=${ticket.id}`}
+                      >
+                        Responder
                       </Link>
-                      <div className="cell-sub">“{ticket.subject}”</div>
-                    </td>
-                    <td>
-                      <Sla at={ticket.last_message_at} />
-                    </td>
-                    <td>
-                      <Status ticket={ticket} />
-                      {ticket.unread && <div className="cell-sub">Nova mensagem</div>}
-                    </td>
-                    <td className="r">
-                      <div className="row-actions">
-                        <form action={manageSupportCase}>
-                          <input type="hidden" name="ticket_id" value={ticket.id} />
-                          <input type="hidden" name="return_query" value={returnQuery} />
-                          <button className="btn btn-sm" type="submit" name="operation" value="escalonar">
-                            <Icon name="star" size={13} />
-                            {ticket.priority === "critica" ? "Priorizada" : "Priorizar"}
-                          </button>
-                        </form>
-                        <Link
-                          className="btn btn-sm btn-primary"
-                          href={`${closeHref}${closeHref.includes("?") ? "&" : "?"}abrir=${ticket.id}`}
-                        >
-                          Responder
-                        </Link>
-                        <MoreMenu ticket={ticket} returnQuery={returnQuery} priority={ticket.priority} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      <MoreMenu ticket={ticket} returnQuery={returnQuery} priority={ticket.priority} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
         )}
-      </div>
+      </AdminPanel>
       {selected && (
         <>
           <Link className="overlay open" href={closeHref} aria-label="Fechar chamado" />

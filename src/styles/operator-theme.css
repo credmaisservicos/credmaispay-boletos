@@ -108,7 +108,7 @@
   background: var(--admin-surface);
   box-shadow: none;
 }
-.admin-console.op-shell #conteudo .a2-panel > * {
+.admin-console.op-shell #conteudo .a2-panel:not(.is-flush, .is-pad) > * {
   margin: 12px 16px;
 }
 .admin-console.op-shell #conteudo .a2-panel > .a2-panel-heading {
@@ -226,6 +226,45 @@
 }
 .admin-console.op-shell #conteudo :is(.a2-table, .data-table) td :is(strong, b) {
   font-weight: 600;
+}
+.admin-console.op-shell #conteudo .a2-table :is(th, td).r {
+  text-align: right;
+}
+.admin-console.op-shell #conteudo .a2-table td.r {
+  white-space: nowrap;
+}
+.admin-console.op-shell #conteudo .a2-table tbody tr[data-open] {
+  cursor: pointer;
+}
+.admin-console.op-shell #conteudo .a2-table-frame.is-scroll {
+  overflow: auto;
+  max-height: max(300px, calc(100vh - 321px));
+}
+.admin-console.op-shell #conteudo .a2-table-frame.is-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Filter and action strip at the top of a panel. */
+.admin-console.op-shell #conteudo .a2-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--admin-line-soft);
+  background: var(--admin-surface);
+}
+.admin-console.op-shell #conteudo .a2-panel > .a2-bar {
+  margin: 0;
+}
+/* Panels whose content sets its own spacing: flush (bar, table, footer edge to edge) or one padding around everything. */
+.admin-console.op-shell #conteudo .a2-panel:is(.is-flush, .is-pad) {
+  display: block;
+}
+.admin-console.op-shell #conteudo :is(.a2-panel.is-pad, .a2-pad) {
+  padding: 16px;
 }
 
 /* Buttons: rectangles, radius 6. Intent colors keep coming from button-colors.css. */

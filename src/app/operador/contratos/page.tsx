@@ -9,7 +9,7 @@ import { loadSaleContexts } from "@/lib/queries/billing";
 import { selectByIds } from "@/lib/queries/batch";
 import { formatDateTime } from "@/lib/ui/labels";
 import { positivePage } from "@/components/list-pagination";
-import { AdminHeading, AdminPagination } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBar, AdminHeading, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 const clock = () => Date.now();
 const DELIVERY_STATUS: Record<string, string> = {
@@ -89,140 +89,133 @@ export default async function PendingContractsPage({
         description="Contratos aprovados que o cliente ainda não assinou. Passou de 2 dias, vale um lembrete — a venda só vale depois do aceite."
       />
       {params.enviado && (
-        <div className="card card-pad" role="status">
+        <AdminAlert tone="success">
           Pedido de envio aceito por pelo menos um provedor. Isso não confirma recebimento ou leitura pelo cliente.
-        </div>
+        </AdminAlert>
       )}
-      {params.erro && (
-        <div className="card card-pad" role="alert">
-          {errorMessage}
-        </div>
-      )}
+      {params.erro && <AdminAlert tone="danger">{errorMessage}</AdminAlert>}
       {error ? (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="empty">
             <h3>Não foi possível carregar os contratos</h3>
             <p>Atualize a página para tentar novamente.</p>
           </div>
-        </div>
+        </AdminPanel>
       ) : rows.length === 0 ? (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="empty">
             <Icon name="checkCircle" size={26} />
             <h3>Nenhum aceite parado</h3>
             <p>Contratos aprovados aguardando a assinatura do cliente aparecem aqui.</p>
           </div>
-        </div>
+        </AdminPanel>
       ) : (
-        <div className="card">
-          <div className="toolbar">
+        <AdminPanel className="is-flush">
+          <AdminBar>
             <span style={{ flex: 1 }} />
             <Link className="btn btn-sm" href="/operador/contratos">
               <Icon name="clock" size={13} />
               Maior tempo parado
             </Link>
-          </div>
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Contratos aguardando aceite</caption>
-              <thead>
-                <tr>
-                  <th className="check-cell">
-                    <span className="screen-reader-only">Selecionar</span>
-                  </th>
-                  <th>Cliente</th>
-                  <th className="r">Contrato</th>
-                  <th>Tempo parado</th>
-                  <th>Último canal</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const sale = sales.get(row.sale_id);
-                  const customer = sale?.customerId ? customerById.get(sale.customerId) : undefined;
-                  const delivery = latestDelivery.get(row.sale_id);
-                  const channels = [
-                    delivery?.channel_outcomes?.email && "E-mail",
-                    delivery?.channel_outcomes?.whatsapp && "WhatsApp",
-                    delivery?.channel_outcomes?.sms && "SMS",
-                  ]
-                    .filter(Boolean)
-                    .join(" e ");
-                  const ageHours = Math.max(0, Math.floor((now - Date.parse(row.created_at)) / 3_600_000));
-                  const slaClass = ageHours > 48 ? "sla-bad" : ageHours >= 33.6 ? "sla-warn" : "sla-ok";
-                  const elapsed = waitText(row.created_at, now).replace("dia(s)", "dias");
-                  return (
-                    <tr key={row.sale_id} data-open="aceite">
-                      <td className="check-cell">
-                        <input
-                          className="row-check"
-                          type="checkbox"
-                          name="sale_id"
-                          value={row.sale_id}
-                          aria-label={`Selecionar ${sale?.customerName ?? "Cliente"}`}
-                        />
-                      </td>
-                      <td>
-                        <div className="cell-main">
-                          {sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : "Cliente"}
-                        </div>
-                        <div className="cell-sub">
-                          {storeName.get(row.store_id) ?? "Loja"} · {sale?.protocol ?? "Protocolo indisponível"}
-                        </div>
-                      </td>
-                      <td className="r">
-                        <div className="strong">—</div>
-                        <div className="cell-sub">{sale?.installmentCount ?? "—"} parcelas</div>
-                      </td>
-                      <td>
-                        <span className={`sla ${slaClass}`}>
-                          <Icon name="clock" size={12} />
-                          parado {elapsed}
-                          {ageHours > 48 ? " · SLA estourado" : ""}
-                        </span>
-                      </td>
-                      <td>
-                        {delivery ? (
-                          <>
-                            <div>{channels || "—"}</div>
-                            <div className="cell-sub">
-                              {DELIVERY_STATUS[delivery.status] ?? "Em conferência"} · {formatDateTime(delivery.updated_at)}
-                            </div>
-                          </>
-                        ) : (
-                          <span className="muted small">{deliveryError ? "Histórico indisponível" : "Nenhum lembrete registrado"}</span>
-                        )}
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          <form action={remindContract}>
-                            <input type="hidden" name="sale_id" value={row.sale_id} />
-                            <button className="btn btn-sm btn-primary" type="submit">
-                              <Icon name="send" size={14} />
-                              Lembrar cliente
-                            </button>
-                          </form>
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">
-                              Mais <Icon name="chevD" size={13} />
-                            </summary>
-                            <div className="menu">
-                              {customer && telHref(customer.phone) && <a href={telHref(customer.phone)!}>Ligar</a>}
-                              {customer && (
-                                <Link href={canCredit ? cpfHref(customer.cpf) : `/operador/cpf/r/${customer.id}`}>Ficha do cliente</Link>
-                              )}
-                              <Link href={`/operador/solicitacoes/${sale?.applicationId ?? row.sale_id}`}>Abrir contrato</Link>
-                            </div>
-                          </details>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          </AdminBar>
+          <AdminTable label="Contratos aguardando aceite" scroll>
+            <thead>
+              <tr>
+                <th className="check-cell">
+                  <span className="screen-reader-only">Selecionar</span>
+                </th>
+                <th>Cliente</th>
+                <th className="r">Contrato</th>
+                <th>Tempo parado</th>
+                <th>Último canal</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const sale = sales.get(row.sale_id);
+                const customer = sale?.customerId ? customerById.get(sale.customerId) : undefined;
+                const delivery = latestDelivery.get(row.sale_id);
+                const channels = [
+                  delivery?.channel_outcomes?.email && "E-mail",
+                  delivery?.channel_outcomes?.whatsapp && "WhatsApp",
+                  delivery?.channel_outcomes?.sms && "SMS",
+                ]
+                  .filter(Boolean)
+                  .join(" e ");
+                const ageHours = Math.max(0, Math.floor((now - Date.parse(row.created_at)) / 3_600_000));
+                const slaClass = ageHours > 48 ? "sla-bad" : ageHours >= 33.6 ? "sla-warn" : "sla-ok";
+                const elapsed = waitText(row.created_at, now).replace("dia(s)", "dias");
+                return (
+                  <tr key={row.sale_id} data-open="aceite">
+                    <td className="check-cell">
+                      <input
+                        className="row-check"
+                        type="checkbox"
+                        name="sale_id"
+                        value={row.sale_id}
+                        aria-label={`Selecionar ${sale?.customerName ?? "Cliente"}`}
+                      />
+                    </td>
+                    <td>
+                      <div className="cell-main">
+                        {sale ? <Link href={`/operador/solicitacoes/${sale.applicationId}`}>{sale.customerName}</Link> : "Cliente"}
+                      </div>
+                      <div className="cell-sub">
+                        {storeName.get(row.store_id) ?? "Loja"} · {sale?.protocol ?? "Protocolo indisponível"}
+                      </div>
+                    </td>
+                    <td className="r">
+                      <div className="strong">—</div>
+                      <div className="cell-sub">{sale?.installmentCount ?? "—"} parcelas</div>
+                    </td>
+                    <td>
+                      <span className={`sla ${slaClass}`}>
+                        <Icon name="clock" size={12} />
+                        parado {elapsed}
+                        {ageHours > 48 ? " · SLA estourado" : ""}
+                      </span>
+                    </td>
+                    <td>
+                      {delivery ? (
+                        <>
+                          <div>{channels || "—"}</div>
+                          <div className="cell-sub">
+                            {DELIVERY_STATUS[delivery.status] ?? "Em conferência"} · {formatDateTime(delivery.updated_at)}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="muted small">{deliveryError ? "Histórico indisponível" : "Nenhum lembrete registrado"}</span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <form action={remindContract}>
+                          <input type="hidden" name="sale_id" value={row.sale_id} />
+                          <button className="btn btn-sm btn-primary" type="submit">
+                            <Icon name="send" size={14} />
+                            Lembrar cliente
+                          </button>
+                        </form>
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">
+                            Mais <Icon name="chevD" size={13} />
+                          </summary>
+                          <div className="menu">
+                            {customer && telHref(customer.phone) && <a href={telHref(customer.phone)!}>Ligar</a>}
+                            {customer && (
+                              <Link href={canCredit ? cpfHref(customer.cpf) : `/operador/cpf/r/${customer.id}`}>Ficha do cliente</Link>
+                            )}
+                            <Link href={`/operador/solicitacoes/${sale?.applicationId ?? row.sale_id}`}>Abrir contrato</Link>
+                          </div>
+                        </details>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
           {count != null && (
             <AdminPagination
               page={page}
@@ -232,7 +225,7 @@ export default async function PendingContractsPage({
               label="Páginas de contratos aguardando aceite"
             />
           )}
-        </div>
+        </AdminPanel>
       )}
     </>
   );

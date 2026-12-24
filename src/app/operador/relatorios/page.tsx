@@ -1,6 +1,15 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { AdminBadge, AdminEmpty, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import {
+  AdminBadge,
+  AdminEmpty,
+  AdminHeading,
+  AdminMetric,
+  AdminMetrics,
+  AdminPanel,
+  AdminScreen,
+  AdminTable,
+} from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { loadPortfolioReport, readPortfolioFilter } from "@/lib/operator/portfolio-report";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
@@ -226,28 +235,26 @@ export default async function OperatorReportsPage({
         <ReportLineChart title="Resultado bruto" points={cashSeries} compareOn={compareOn} />
       </AdminPanel>
       <AdminPanel title="Safras de venda" description="Inadimplência da safra por mês">
-        <div className="table-wrap">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Mês da venda</th>
-                <th>Vendas</th>
-                <th>Vendido</th>
-                <th>Mais de 30 dias</th>
+        <AdminTable label="Safras de venda" scroll>
+          <thead>
+            <tr>
+              <th>Mês da venda</th>
+              <th>Vendas</th>
+              <th>Vendido</th>
+              <th>Mais de 30 dias</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cohorts.map((row) => (
+              <tr key={row.month}>
+                <td className="cell-main">{formatMonth(`${row.month}-01`)}</td>
+                <td>{row.sales}</td>
+                <td>{formatCents(row.sold)}</td>
+                <td>{formatCents(row.late30)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {cohorts.map((row) => (
-                <tr key={row.month}>
-                  <td className="cell-main">{formatMonth(`${row.month}-01`)}</td>
-                  <td>{row.sales}</td>
-                  <td>{formatCents(row.sold)}</td>
-                  <td>{formatCents(row.late30)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </AdminTable>
       </AdminPanel>
     </AdminScreen>
   );

@@ -44,7 +44,7 @@ export default async function OperatorDashboardPage({
         {error && <AdminAlert tone="danger">Indicadores e carteira indisponíveis. Atualize a página para tentar novamente.</AdminAlert>}
 
         <AdminPanel title="Atenção agora" description="Itens que podem exigir ação da equipe.">
-          <div className="card">
+          <AdminPanel className="is-flush">
             <div className="task-list">
               {priorities.map(({ href, label, result }) => {
                 const count = result ? (result as { count?: number | null }).count : (support.count ?? 0) + (customerSupport.count ?? 0);
@@ -57,7 +57,7 @@ export default async function OperatorDashboardPage({
                 );
               })}
             </div>
-          </div>
+          </AdminPanel>
         </AdminPanel>
 
         <DashboardQueueAndResults view={view} />

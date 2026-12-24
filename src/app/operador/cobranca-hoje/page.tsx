@@ -14,7 +14,7 @@ import { Icon } from "@/components/op/icon";
 import { ConfirmAction } from "@/components/confirm-action";
 import { OperatorCollectionFeedback } from "./operator-collection-interactions";
 import { CollectionProtoTable, type CollectionProtoInstallment, type CollectionProtoRow } from "@/components/op/collection-proto";
-import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminMetric, AdminMetrics, AdminPanel } from "@/components/operator/admin-ui";
 
 type Row = CollectionProtoRow & { priority?: number };
 type Installment = CollectionProtoInstallment;
@@ -242,15 +242,15 @@ export default async function CollectionTodayPage({
         </p>
       )}
       {error && (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="empty">
             <h3>Não foi possível montar a fila de cobrança</h3>
             <p>Atualize a página para tentar novamente.</p>
           </div>
-        </div>
+        </AdminPanel>
       )}
       {offers.length > 0 && (
-        <section className="card card-pad" aria-labelledby="agreement-offers">
+        <section className="a2-panel is-pad" aria-labelledby="agreement-offers">
           <h2 id="agreement-offers" className="section-title">
             Pedidos de acordo
           </h2>

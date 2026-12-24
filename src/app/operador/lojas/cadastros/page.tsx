@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Link2 } from "lucide-react";
 import { revokeStoreSignupInvite } from "@/app/actions/store-signup";
 import { ErrorNote } from "@/components/ui";
-import { AdminHeading, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminPagination, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { positivePage } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { STORE_SEGMENTS } from "@/lib/store/registration";
@@ -129,25 +129,23 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
         }
       />
       {params.erro && <ErrorNote>Não foi possível concluir. Confira os dados e tente de novo.</ErrorNote>}
-      <div className="card">
+      <AdminPanel className="is-flush">
         <span className="sr-only">Links enviados ({inviteCount ?? "—"})</span>
         {view === "pendentes" &&
           (error ? (
             <ErrorNote retry>Não foi possível carregar os cadastros.</ErrorNote>
           ) : pending.length ? (
-            <div className="table-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Loja</th>
-                    <th>Pedido</th>
-                    <th>Documentos</th>
-                    <th className="r">Ação</th>
-                  </tr>
-                </thead>
-                <tbody>{signupRows}</tbody>
-              </table>
-            </div>
+            <AdminTable label="Cadastros de loja pendentes" scroll>
+              <thead>
+                <tr>
+                  <th>Loja</th>
+                  <th>Pedido</th>
+                  <th>Documentos</th>
+                  <th className="r">Ação</th>
+                </tr>
+              </thead>
+              <tbody>{signupRows}</tbody>
+            </AdminTable>
           ) : (
             <div className="empty">
               <h3>Nenhum cadastro esperando</h3>
@@ -160,13 +158,13 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
           </div>
         )}
         {view === "pendentes" && (
-          <section className="card" style={{ marginTop: 14 }}>
-            <div className="toolbar">
+          <section className="a2-panel is-flush" style={{ marginTop: 14 }}>
+            <AdminBar>
               <h2 className="section-title" style={{ flex: 1 }}>
                 Links de cadastro ativos
               </h2>
               <span className="small muted">valem por 7 dias</span>
-            </div>
+            </AdminBar>
             <div className="empty">
               <p>Gere um link de cadastro para enviar a uma loja nova.</p>
               <Link className="btn btn-primary" href="/operador/lojas/cadastros?ver=links#novo-link">
@@ -177,12 +175,12 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
         )}
         {view === "links" && (
           <>
-            <div id="novo-link" className="card card-pad">
+            <AdminPanel className="is-pad" id="novo-link">
               <h2 className="section-title">Novo link de cadastro</h2>
               <p className="section-sub">Cada link serve para um cadastro e expira na data escolhida.</p>
               <OperatorSignupInvite stores={stores ?? []} />
-            </div>
-            <div id="convites-abertos" className="card card-pad">
+            </AdminPanel>
+            <AdminPanel className="is-pad" id="convites-abertos">
               <h2 className="section-title">
                 {params.matriz ? (
                   <>
@@ -223,20 +221,20 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
               {inviteCount != null && (
                 <AdminPagination page={page} count={inviteCount} pageSize={size} href={linkHref} label="Páginas de convites abertos" />
               )}
-            </div>
+            </AdminPanel>
           </>
         )}
         {view === "filiais" && (
-          <div className="card card-pad">
+          <AdminPanel className="is-pad">
             <h2 className="section-title">Grupos e filiais</h2>
             <p>Contas, clientes, propostas e financeiro continuam separados por loja.</p>
             <div className="empty">
               <h3>Abra a ficha de uma loja para ver suas filiais</h3>
             </div>
-          </div>
+          </AdminPanel>
         )}
         {view === "decididos" && (
-          <div className="card card-pad">
+          <AdminPanel className="is-pad">
             <h2 className="section-title">Decididos recentemente</h2>
             {decided.length ? (
               <ul className="mini-list">
@@ -257,9 +255,9 @@ export default async function StoreSignupsPage({ searchParams }: { searchParams:
                 <h3>Nenhuma decisão ainda</h3>
               </div>
             )}
-          </div>
+          </AdminPanel>
         )}
-      </div>
+      </AdminPanel>
     </AdminScreen>
   );
 }

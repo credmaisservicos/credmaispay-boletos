@@ -6,7 +6,7 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { operatorMonthRange } from "@/lib/operator-modules";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { ClosingReconciliation } from "./closing-reconciliation";
-import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type Closing = {
   installments_cents: number;
@@ -106,9 +106,9 @@ export default async function MonthlyClosingPage({
         />
         <AdminMetric label="Lojas no fechamento" value={stores ? `${stores.length}` : "Indisponível"} hint="competência registrada" />
       </AdminMetrics>
-      <div className="card">
-        <div className="table-wrap">
-          <table className="tbl">
+      <AdminPanel className="is-flush">
+        <>
+          <AdminTable label="Fechamento por loja" scroll>
             <thead>
               <tr>
                 <th>Loja</th>
@@ -148,10 +148,10 @@ export default async function MonthlyClosingPage({
                 </tr>
               )}
             </tbody>
-          </table>
+          </AdminTable>
           <div className="table-foot">Este fechamento é o de {label}.</div>
-        </div>
-      </div>
+        </>
+      </AdminPanel>
       {operatorCan(membership.operator_role, "finance") && (
         <ClosingReconciliation month={month} category={params.conferencia} showAll={params.registros} page={params.pagina_conferencia} />
       )}

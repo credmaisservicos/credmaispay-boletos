@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/op/icon";
 import { formatCents, formatDay } from "@/lib/ui/labels";
 import { firstOpen, Sla, CollectionDrawer, Actions } from "./collection-proto-row";
+import { AdminBar, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 export type CollectionProtoRow = {
   sale_id: string;
@@ -67,8 +68,8 @@ export function CollectionProtoTable(props: Props) {
         : "As parcelas futuras sem boleto aparecem aqui para emissão antes do vencimento.";
   return (
     <>
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs" aria-label="Abas de cobrança">
             {props.tabs.map((tab) => (
               <Link className={`tab${tab.active ? " active" : ""}`} href={tab.href} key={tab.href}>
@@ -92,7 +93,7 @@ export function CollectionProtoTable(props: Props) {
               Buscar
             </button>
           </form>
-        </div>
+        </AdminBar>
         {props.rows.length === 0 ? (
           <div className="empty">
             <div className="e-icon">
@@ -102,65 +103,62 @@ export function CollectionProtoTable(props: Props) {
             <p>{emptyDescription}</p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Fila de cobrança</caption>
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Parcela</th>
-                  <th className="r">Valor</th>
-                  <th>Situação</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {props.rows.map((row) => {
-                  const items = props.bySale.get(row.sale_id) ?? [];
-                  const first = firstOpen(row, props);
-                  const late =
-                    first && first.due_on < props.today
-                      ? Math.round((Date.parse(`${props.today}T12:00:00Z`) - Date.parse(`${first.due_on}T12:00:00Z`)) / 86_400_000)
-                      : Number(row.max_days_late);
-                  return (
-                    <tr key={row.sale_id}>
-                      <td>
-                        <div className="cell-main">{row.customer_name}</div>
-                        <div className="cell-sub">
-                          {row.store_name} · {row.phone || "sem telefone"}
-                        </div>
-                      </td>
-                      <td>
-                        {first ? `Parcela ${first.installment_number}` : `${row.overdue_count} parcela(s)`}
-                        <div className="cell-sub">
-                          {row.promised_on
-                            ? `promessa para ${formatDay(row.promised_on)}`
-                            : first && first.due_on > props.today
-                              ? `vence ${formatDay(first.due_on)}`
-                              : first?.due_on === props.today
-                                ? "vence hoje"
-                                : `venceu há ${late} ${late === 1 ? "dia" : "dias"}`}
-                        </div>
-                      </td>
-                      <td className="r">
-                        <span className="strong">{formatCents(Number(row.overdue_cents))}</span>
-                        <div className="cell-sub">total aberto {formatCents(Number(row.overdue_cents))}</div>
-                      </td>
-                      <td>
-                        <Sla days={late} due={first?.due_on} today={props.today} />
-                        {row.broken_promise && <div className="cell-sub">Promessa não cumprida</div>}
-                      </td>
-                      <td className="r">
-                        <Actions row={row} props={props} items={items} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <AdminTable label="Fila de cobrança" scroll>
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Parcela</th>
+                <th className="r">Valor</th>
+                <th>Situação</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {props.rows.map((row) => {
+                const items = props.bySale.get(row.sale_id) ?? [];
+                const first = firstOpen(row, props);
+                const late =
+                  first && first.due_on < props.today
+                    ? Math.round((Date.parse(`${props.today}T12:00:00Z`) - Date.parse(`${first.due_on}T12:00:00Z`)) / 86_400_000)
+                    : Number(row.max_days_late);
+                return (
+                  <tr key={row.sale_id}>
+                    <td>
+                      <div className="cell-main">{row.customer_name}</div>
+                      <div className="cell-sub">
+                        {row.store_name} · {row.phone || "sem telefone"}
+                      </div>
+                    </td>
+                    <td>
+                      {first ? `Parcela ${first.installment_number}` : `${row.overdue_count} parcela(s)`}
+                      <div className="cell-sub">
+                        {row.promised_on
+                          ? `promessa para ${formatDay(row.promised_on)}`
+                          : first && first.due_on > props.today
+                            ? `vence ${formatDay(first.due_on)}`
+                            : first?.due_on === props.today
+                              ? "vence hoje"
+                              : `venceu há ${late} ${late === 1 ? "dia" : "dias"}`}
+                      </div>
+                    </td>
+                    <td className="r">
+                      <span className="strong">{formatCents(Number(row.overdue_cents))}</span>
+                      <div className="cell-sub">total aberto {formatCents(Number(row.overdue_cents))}</div>
+                    </td>
+                    <td>
+                      <Sla days={late} due={first?.due_on} today={props.today} />
+                      {row.broken_promise && <div className="cell-sub">Promessa não cumprida</div>}
+                    </td>
+                    <td className="r">
+                      <Actions row={row} props={props} items={items} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
         )}
-      </div>
+      </AdminPanel>
       {opened && <CollectionDrawer row={opened} props={props} />}
     </>
   );
