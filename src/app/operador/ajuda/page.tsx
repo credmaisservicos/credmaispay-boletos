@@ -3,9 +3,14 @@ import { operatorCan } from "@/lib/operator/permissions";
 import Link from "next/link";
 import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export default async function OperatorHelpPage() {
-  const { membership } = await requireOperator();
+  const { membership, client } = await requireOperator();
+  const mode = operatorCan(membership.operator_role, "credit")
+    ? await (client as unknown as SupabaseClient).rpc("operator_credit_mode")
+    : { data: null };
+  const singleMode = Boolean((mode.data as { single?: boolean } | null)?.single);
   const shortcuts = [
     "/ — abrir a busca global",
     "Ctrl+K — abrir a busca no sistema",
@@ -162,6 +167,7 @@ export default async function OperatorHelpPage() {
     },
   ];
   const guides = sections.flatMap((section) => section.items);
+  if (singleMode) guides[0].items[0].a = "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro e a ficha já fica com o administrador responsável.";
   return (
     <AdminScreen>
       <AdminHeading title="Ajuda" description="Guias curtos das tarefas do dia a dia e os atalhos de teclado do painel." />
