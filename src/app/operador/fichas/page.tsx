@@ -62,49 +62,49 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
                 name="q"
                 defaultValue={params.q ?? ""}
                 placeholder="Cliente ou origem"
-                aria-label="Buscar cliente ou origem"
+                aria-label="Filtrar nesta lista"
               />
             </form>
             <span style={{ flex: 1 }} />
             <span className="muted small">{visible.length} pendente(s)</span>
           </AdminBar>
           <AdminTable label="Fichas online pendentes" scroll>
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Origem</th>
-                  <th className="r">Valor pretendido</th>
-                  <th>Etapa</th>
-                  <th>Contato</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((form) => (
-                  <tr key={form.id}>
-                    <td>
-                      <div className="cell-main">{form.full_name}</div>
-                      <div className="cell-sub">CPF {form.cpf ? hideCpf(form.cpf) : "—"}</div>
-                    </td>
-                    <td>
-                      <div>{storeNames.get(form.store_id) ?? "Loja"}</div>
-                      <div className="cell-sub">{form.product || "Produto não informado"}</div>
-                    </td>
-                    <td className="r money">{form.amount_cents != null ? formatCents(Number(form.amount_cents)) : "—"}</td>
-                    <td>
-                      <span className={`badge ${form.status === "opened" ? "b-orange" : "b-blue"}`}>
-                        {form.amount_cents == null ? "Aguardando valor da loja" : STATUS_LABELS[form.status] ?? form.status}
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Origem</th>
+                <th className="r">Valor pretendido</th>
+                <th>Etapa</th>
+                <th>Contato</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((form) => (
+                <tr key={form.id}>
+                  <td>
+                    <div className="cell-main">{form.full_name}</div>
+                    <div className="cell-sub">CPF {form.cpf ? hideCpf(form.cpf) : "—"}</div>
+                  </td>
+                  <td>
+                    <div>{storeNames.get(form.store_id) ?? "Loja"}</div>
+                    <div className="cell-sub">{form.product || "Produto não informado"}</div>
+                  </td>
+                  <td className="r money">{form.amount_cents != null ? formatCents(Number(form.amount_cents)) : "—"}</td>
+                  <td>
+                    <span className={`badge ${form.status === "opened" ? "b-orange" : "b-blue"}`}>
+                      {form.amount_cents == null ? "Aguardando valor da loja" : (STATUS_LABELS[form.status] ?? form.status)}
+                    </span>
+                    <div style={{ marginTop: 4 }}>
+                      <span className="sla sla-ok">
+                        <Icon name="clock" size={12} />
+                        começou {waitLabel(form.created_at)}
                       </span>
-                      <div style={{ marginTop: 4 }}>
-                        <span className="sla sla-ok">
-                          <Icon name="clock" size={12} />
-                          começou {waitLabel(form.created_at)}
-                        </span>
-                      </div>
-                    </td>
-                    <td>{form.phone || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
+                    </div>
+                  </td>
+                  <td>{form.phone || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
           </AdminTable>
           <div className="table-foot">
             <span>Documentos incompletos ficam pendente(s); a loja não precisa enviar a proposta.</span>

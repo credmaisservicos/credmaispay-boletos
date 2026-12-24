@@ -110,7 +110,13 @@ export default async function OperatorBillingRemindersPage({
           <span style={{ flex: 1 }} />
           <form className="search-box" method="get">
             <Icon name="search" size={15} />
-            <input className="input" name="q" defaultValue={rawQuery} placeholder="Cliente, protocolo ou loja" />
+            <input
+              className="input"
+              name="q"
+              aria-label="Filtrar nesta lista"
+              defaultValue={rawQuery}
+              placeholder="Cliente, protocolo ou loja"
+            />
             <button className="btn btn-sm" type="submit">
               Buscar
             </button>

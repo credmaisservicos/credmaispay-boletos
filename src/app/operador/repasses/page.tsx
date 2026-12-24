@@ -436,7 +436,7 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           </nav>
           <span style={{ flex: 1 }} />
           <form action="/operador/repasses" method="get" className="search-box">
-            <input className="input" name="q" defaultValue={filters.q} placeholder="Loja ou contrato" />
+            <input className="input" name="q" aria-label="Filtrar nesta lista" defaultValue={filters.q} placeholder="Loja ou contrato" />
             <input type="hidden" name="filtro" value={tab} />
             <button className="btn btn-sm" type="submit">
               Buscar

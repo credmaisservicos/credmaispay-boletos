@@ -87,7 +87,7 @@ export function CollectionProtoTable(props: Props) {
               name="q"
               defaultValue={props.searchValue}
               placeholder={props.searchPlaceholder ?? "Cliente, CPF ou loja"}
-              aria-label="Buscar cobrança"
+              aria-label="Filtrar nesta lista"
             />
             <button className="btn btn-sm" type="submit">
               Buscar

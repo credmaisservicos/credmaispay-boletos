@@ -254,7 +254,7 @@ export default async function OperatorCustomersPage({
               name="q"
               defaultValue={searchRaw}
               placeholder="Nome, CPF ou loja"
-              aria-label="Buscar clientes"
+              aria-label="Filtrar nesta lista"
             />
             <button className="btn btn-sm" type="submit">
               Buscar

@@ -207,7 +207,13 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
           </nav>
           <span style={{ flex: 1 }} />
           <form action="/operador/conciliacao" method="get" className="search-box">
-            <input className="input" name="alerta" defaultValue={alertText} placeholder="Buscar movimentação, cliente ou valor" />
+            <input
+              className="input"
+              name="alerta"
+              aria-label="Filtrar nesta lista"
+              defaultValue={alertText}
+              placeholder="Buscar movimentação, cliente ou valor"
+            />
             <button className="btn btn-sm" type="submit">
               Buscar
             </button>

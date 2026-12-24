@@ -43,7 +43,11 @@ export default async function OperatorReceivablesPage({
   const view = receivableView(params.ver);
   const store = parseUnitId(params.loja) ?? "";
   if (invalidReceivableFilter(params, store)) {
-    return <div className="card card-pad" role="alert">Filtros inválidos. <Link href="/operador/financeiro/recebimentos">Limpar filtros</Link></div>;
+    return (
+      <div className="card card-pad" role="alert">
+        Filtros inválidos. <Link href="/operador/financeiro/recebimentos">Limpar filtros</Link>
+      </div>
+    );
   }
   const period = receivablePeriod(params.de, params.ate);
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
@@ -93,7 +97,11 @@ export default async function OperatorReceivablesPage({
         title="Recebimentos"
         description="Parcelas comuns e de acordos. As pagas usam a data e o valor recebidos. As demais usam o vencimento em dia útil. Entradas de vendas ficam fora deste relatório."
         actions={
-          canExport && !listError && summary && !saleError && !storeError && (
+          canExport &&
+          !listError &&
+          summary &&
+          !saleError &&
+          !storeError && (
             <details className="op-menu">
               <summary className="btn">
                 <Icon name="download" size={15} /> Exportar <Icon name="chevD" size={13} />
@@ -143,7 +151,7 @@ export default async function OperatorReceivablesPage({
                 <input type="hidden" name="loja" value={store} />
                 <input type="hidden" name="de" value={period.from} />
                 <input type="hidden" name="ate" value={period.to} />
-                <input className="input" name="q" defaultValue={search} placeholder="Cliente ou loja" />
+                <input className="input" name="q" aria-label="Filtrar nesta lista" defaultValue={search} placeholder="Cliente ou loja" />
                 <input type="hidden" name="ver" value={view.key} />
                 <button className="btn btn-sm" type="submit">
                   Buscar
@@ -176,7 +184,8 @@ export default async function OperatorReceivablesPage({
             )}
             {(saleError || storeError) && <p role="alert">Dados da venda ou da loja indisponíveis. Tente novamente.</p>}
             {!summary || listError ? null : rows.length ? (
-              <AdminTable label="Parcelas recebidas" scroll>
+              <>
+                <AdminTable label="Parcelas recebidas" scroll>
                   <thead>
                     <tr>
                       <th>Cliente</th>
@@ -201,7 +210,13 @@ export default async function OperatorReceivablesPage({
                             <div className="cell-main">{sale?.customerName ?? "Cliente"}</div>
                             <div className="cell-sub">{names.get(row.store_id) ?? "Loja"}</div>
                           </td>
-                          <td>{row.kind === "agreement_entry" ? "Entrada do acordo" : row.kind === "agreement" ? `Acordo · ${row.installment_number}` : `Parcela ${row.installment_number}`}</td>
+                          <td>
+                            {row.kind === "agreement_entry"
+                              ? "Entrada do acordo"
+                              : row.kind === "agreement"
+                                ? `Acordo · ${row.installment_number}`
+                                : `Parcela ${row.installment_number}`}
+                          </td>
                           <td>{method}</td>
                           <td>{formatDay(row.period_day)}</td>
                           <td className="r strong">{formatCents(row.amount_cents)}</td>
@@ -226,10 +241,10 @@ export default async function OperatorReceivablesPage({
                       );
                     })}
                   </tbody>
-              </AdminTable>
+                </AdminTable>
                 <AdminPagination page={actualPage} count={total} pageSize={50} href={pageHref} label="Páginas de recebimentos" />
                 <div className="table-foot">Mostrando {rows.length} parcelas com os filtros atuais.</div>
-              </div>
+              </>
             ) : (
               <div className="empty">
                 <h3>{view.empty}</h3>
@@ -267,7 +282,8 @@ export default async function OperatorReceivablesPage({
               <div>
                 <h2>{sales.get(selected.sale_id)?.customerName ?? "Cliente"}</h2>
                 <p>
-                  {selected.kind === "installment" ? "Parcela" : "Acordo"} {selected.installment_number} · Vencimento original {formatDay(selected.due_on)}
+                  {selected.kind === "installment" ? "Parcela" : "Acordo"} {selected.installment_number} · Vencimento original{" "}
+                  {formatDay(selected.due_on)}
                 </p>
               </div>
               <Link href={pageHref(actualPage)} aria-label="Fechar">

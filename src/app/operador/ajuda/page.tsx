@@ -7,11 +7,11 @@ import { Icon } from "@/components/op/icon";
 export default async function OperatorHelpPage() {
   const { membership } = await requireOperator();
   const shortcuts = [
-    "/ — ir para a busca",
-    "Ctrl+K — abrir a busca rápida",
+    "/ — abrir a busca global",
+    "Ctrl+K — abrir a busca no sistema",
     "Alt+Shift+F — abrir a fila",
-    "Analisar em sequência: A aprovar, I pedir informação, R recusar, D documentos, N próxima (nenhum atalho envia a decisão)",
-    "Esc — sair da análise",
+    "Analisar em sequência: A aprovar, I pedir ajuste, R recusar, D focar documentos, N próxima (nenhum atalho envia a decisão)",
+    "Esc — sair da análise e voltar à fila",
   ];
   const sections = [
     {

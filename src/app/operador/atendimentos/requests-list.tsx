@@ -32,7 +32,7 @@ export function RequestsList({ view }: { view: RequestsView }) {
               name="q"
               defaultValue={requestQuery}
               placeholder="Nome ou assunto"
-              aria-label="Buscar por nome ou assunto"
+              aria-label="Filtrar nesta lista"
             />
             <button className="btn btn-sm" type="submit">
               Buscar

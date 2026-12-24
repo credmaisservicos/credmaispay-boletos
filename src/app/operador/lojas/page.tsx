@@ -310,7 +310,7 @@ export default async function OperatorStoresPage({
           <form action="/operador/lojas" method="get" role="search">
             <label className="search-box">
               <Icon name="search" size={15} />
-              <span className="sr-only">Buscar lojas</span>
+              <span className="sr-only">Filtrar nesta lista</span>
               <input className="input" name="q" defaultValue={search} placeholder="Loja ou cidade" />
             </label>
           </form>

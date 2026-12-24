@@ -27,7 +27,7 @@ export function BureauWallets({ view }: { view: BureauView }) {
         <AdminBar>
           <form className="search-box" method="get" action="/operador/consultas">
             <OpIcon name="search" size={15} />
-            <input className="input" name="q" defaultValue={query} placeholder="Buscar loja" />
+            <input className="input" name="q" aria-label="Filtrar nesta lista" defaultValue={query} placeholder="Buscar loja" />
             {month && <input type="hidden" name="mes" value={month} />}
           </form>
           <span style={{ flex: 1 }} />
