@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
+import { operatorCan } from "@/lib/operator/permissions";
 import { storeCan } from "@/lib/store/permissions";
 import { getAccessContext } from "@/lib/auth/access";
 import { pushDecision, pushNewApplication } from "@/lib/push/send";
@@ -489,7 +490,8 @@ export async function completeSale(formData: FormData) {
 
 export async function retryNotification(formData: FormData) {
   const context = await getAccessContext();
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   const id = z.uuid().safeParse(value(formData, "job_id"));
   if (!id.success) redirect("/operador/cobrancas/lembretes?erro=notificacao");
   const { error } = await context.client.rpc("retry_notification_job", { p_job_id: id.data });
@@ -501,7 +503,8 @@ export async function retryNotification(formData: FormData) {
 export async function registerInstallmentBoleto(formData: FormData) {
   const context = await getAccessContext();
   // Billing is done only by CredCompras (the operator); stores do not register boletos.
-  if (!context?.membership?.active || context.membership.role !== "operator") redirect("/acesso-negado");
+  if (!context?.membership?.active || context.membership.role !== "operator"
+    || !operatorCan(context.membership.operator_role, "finance")) redirect("/acesso-negado");
   // Return only to a known operator page; never trust an arbitrary URL.
   const requested = value(formData, "return_to");
   const back = (flag: string) => operatorReturnTo(requested, "/operador/cobrancas", flag);

@@ -106,23 +106,25 @@ export function SaleTab({ view }: { view: DetailView }) {
                                 ) : item.status === "scheduled" ? (
                                   <>
                                     {canFinance && <AsaasBoletoForm kind="installment" id={item.id} />}
-                                    <ModalAction label="Registrar boleto" title="Registrar boleto">
-                                      <form action={registerInstallmentBoleto} className="boleto-form">
-                                        <input type="hidden" name="installment_id" value={item.id} />
-                                        <input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} />
-                                        <label>
-                                          Link HTTPS do boleto
-                                          <input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required />
-                                        </label>
-                                        <label>
-                                          Linha digitável (opcional)
-                                          <input name="digitable_line" maxLength={120} inputMode="numeric" />
-                                        </label>
-                                        <button className="a2-button is-primary !min-h-9" type="submit">
-                                          Salvar boleto
-                                        </button>
-                                      </form>
-                                    </ModalAction>
+                                    {canFinance && (
+                                      <ModalAction label="Registrar boleto" title="Registrar boleto">
+                                        <form action={registerInstallmentBoleto} className="boleto-form">
+                                          <input type="hidden" name="installment_id" value={item.id} />
+                                          <input type="hidden" name="return_to" value={`/operador/solicitacoes/${application.id}`} />
+                                          <label>
+                                            Link HTTPS do boleto
+                                            <input name="boleto_url" type="url" pattern="https://.*" placeholder="https://..." required />
+                                          </label>
+                                          <label>
+                                            Linha digitável (opcional)
+                                            <input name="digitable_line" maxLength={120} inputMode="numeric" />
+                                          </label>
+                                          <button className="a2-button is-primary !min-h-9" type="submit">
+                                            Salvar boleto
+                                          </button>
+                                        </form>
+                                      </ModalAction>
+                                    )}
                                   </>
                                 ) : (
                                   <span className="text-muted">—</span>
