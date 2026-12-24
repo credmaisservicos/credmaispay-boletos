@@ -61,7 +61,7 @@ const order = [...DOMAINS.map(([d]) => d), "Outros"].filter((d) => groups.has(d)
 const short = (file) => file.replace(/^src\//, "");
 let md = `# Funções SQL por domínio\n\n`;
 md += `Gerado por \`node scripts/sql-function-index.mjs\` a partir de \`supabase/baseline/schema.sql\` (até \`${through}\`). Não edite à mão.\n\n`;
-md += `- **Definição vigente:** procure \`CREATE FUNCTION schema.nome\` na base consolidada.\n`;
+md += `- **Definição vigente:** o link de cada função abre \`supabase/sql-functions/<schema>/<nome>.sql\`. Para alterar, edite o arquivo e gere a migration com \`node scripts/sql-function-files.mjs migration <nome> <schema.função>\`.\n`;
 md += `- **Chamada pelo app:** arquivos de \`src/\` que usam \`.rpc("nome")\`. Vazio = chamada só pelo banco (gatilho, outra função, cron SQL) ou por \`/api/v1\` via outra função.\n`;
 md += `- **Última migration:** a mais recente que contém \`create or replace function\` dela; **versões** = quantas migrations a definiram.\n`;
 md += `- O domínio vem do nome da função (heurística); confira o corpo antes de concluir.\n\n`;
@@ -74,7 +74,7 @@ for (const d of order) {
     const key = `${f.schema}.${f.name}`;
     const used = [...(callers.get(f.name) ?? [])].sort();
     const shown = used.slice(0, 3).map((u) => `\`${short(u)}\``).join(", ") + (used.length > 3 ? ` +${used.length - 3}` : "");
-    md += `| \`${key}\` | ${definitions.get(key) ?? "—"} | ${lastDefined.get(key) ? `\`${lastDefined.get(key).replace(/\.sql$/, "")}\`` : "—"} | ${shown || "—"} |\n`;
+    md += `| [\`${key}\`](../../supabase/sql-functions/${f.schema}/${f.name}.sql) | ${definitions.get(key) ?? "—"} | ${lastDefined.get(key) ? `\`${lastDefined.get(key).replace(/\.sql$/, "")}\`` : "—"} | ${shown || "—"} |\n`;
   }
 }
 writeFileSync(join(root, "docs/arquitetura/funcoes-sql.md"), md);

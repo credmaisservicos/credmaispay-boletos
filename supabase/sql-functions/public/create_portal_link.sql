@@ -1,0 +1,33 @@
+CREATE OR REPLACE FUNCTION public.create_portal_link(p_sale_id uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_sale public.sales; v_token text; v_last_due date;
+begin
+  if not (select private.is_operator()) and not coalesce((select private.store_can('propostas_aceite')), false) then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+  select * into v_sale from public.sales where id = p_sale_id for update;
+  if not found then raise exception 'sale not found' using errcode = 'P0002'; end if;
+  if not coalesce((select private.can_see_sale(p_sale_id)), false) then
+    raise exception 'access denied' using errcode = '42501';
+  end if;
+  if not (select private.is_operator()) and private.store_is_blocked(v_sale.store_id) then
+    raise exception 'store blocked' using errcode = '42501';
+  end if;
+  if v_sale.status = 'cancelled' then raise exception 'sale cancelled' using errcode = '22023'; end if;
+  if exists(select 1 from public.customer_portal_links l where l.sale_id = v_sale.id and l.revoked_at is null
+    and l.expires_at > now() and l.created_at > now() - interval '1 minute') then
+    raise exception 'portal_link_recently_created' using errcode = '55P03';
+  end if;
+
+  v_token := translate(rtrim(encode(extensions.gen_random_bytes(32), 'base64'), '='), '+/', '-_');
+  select max(due_on) into v_last_due from public.installments where sale_id = v_sale.id;
+  update public.customer_portal_links set revoked_at = now() where sale_id = v_sale.id and revoked_at is null;
+  insert into public.customer_portal_links (store_id, sale_id, token_hash, created_by, expires_at)
+  values (v_sale.store_id, v_sale.id, encode(extensions.digest(v_token, 'sha256'), 'hex'), (select auth.uid()),
+    greatest(coalesce(v_last_due, current_date)::timestamptz + interval '120 days', now() + interval '30 days'));
+  insert into public.audit_events (store_id, application_id, actor_id, event_type, details)
+  values (v_sale.store_id, v_sale.application_id, (select auth.uid()), 'portal.link_created', jsonb_build_object('sale_id', v_sale.id));
+  return v_token;
+end; $$;
