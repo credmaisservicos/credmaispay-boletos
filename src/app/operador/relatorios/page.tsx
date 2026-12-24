@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
 import {
+  AdminAlert,
   AdminBadge,
   AdminEmpty,
   AdminHeading,
@@ -102,13 +103,14 @@ export default async function OperatorReportsPage({
   const params = await searchParams;
   const { period, from, to } = reportPeriod(params.periodo);
   const filters = readPortfolioFilter(params);
-  const [{ data: monthData }, portfolioReport, { data: cohortData }, { data: stores }] = await Promise.all([
+  const [{ data: monthData, error: monthError }, portfolioReport, { data: cohortData, error: cohortError }, { data: stores, error: storesError }] = await Promise.all([
     client.rpc("financial_report", { p_from: from, p_to: to }),
     loadPortfolioReport(client, filters),
     client.rpc("sales_cohort_report", { p_from: from }),
     loadOperatorStoreOptions(client),
   ]);
   const months = numericRows<MonthRow>(monthData);
+  const reportUnavailable = Boolean(monthError || cohortError || storesError || (filters.valid && !portfolioReport));
   const aging = portfolioReport?.aging ?? [];
   const sum = (key: keyof MonthRow) => months.reduce((total, row) => total + Number(row[key]), 0);
   const agingSum = (key: keyof AgingRow) => aging.reduce((total, row) => total + Number(row[key]), 0);
@@ -178,6 +180,7 @@ export default async function OperatorReportsPage({
           </>
         }
       />
+      {reportUnavailable && <AdminAlert tone="danger">NÃ£o foi possÃ­vel carregar todos os dados do relatÃ³rio. Atualize a pÃ¡gina para tentar novamente.</AdminAlert>}
       <AdminPanel title="Período e filtros">
         <form className="inline-actions" action="/operador/relatorios">
           <label>
@@ -220,6 +223,7 @@ export default async function OperatorReportsPage({
           </button>
         </form>
       </AdminPanel>
+      {!reportUnavailable && <>
       <AdminMetrics>
         <AdminMetric label="Receita no período" value={formatCents(revenue)} hint="Comissões, mensalidades e taxas" />
         <AdminMetric label="Recebido de clientes" value={formatCents(received)} hint="Entradas, parcelas e acordos" />
@@ -256,6 +260,7 @@ export default async function OperatorReportsPage({
           </tbody>
         </AdminTable>
       </AdminPanel>
+      </>}
     </AdminScreen>
   );
 }
