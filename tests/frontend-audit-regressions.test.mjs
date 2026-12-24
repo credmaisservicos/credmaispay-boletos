@@ -232,6 +232,17 @@ test("analysis queue goes A-B-C and never loops back early", async () => {
   assert.deepEqual(parseSeen(`${A},not-an-id,${B}`), [A, B]);
 });
 
+test("analysis sequence retains queues of 51 and 301 applications", async () => {
+  const { nextAnalysis, parseSeen } = await import("../src/lib/operator/analysis-next.ts");
+  const id = (index) => `${String(index).padStart(8, "0")}-0000-4000-8000-000000000000`;
+  for (const size of [51, 301]) {
+    const rows = Array.from({ length: size }, (_, index) => ({ id: id(index) }));
+    const seen = parseSeen(rows.map((row) => row.id).join(","));
+    assert.equal(seen.length, size);
+    assert.equal(nextAnalysis(rows, rows.at(-1).id, undefined, seen).id, null);
+  }
+});
+
 // 4 — every advance is reachable by pages
 test("advance cards paginate so the seventh stays reachable", async () => {
   const { pageSlice } = await import("../src/lib/operator/page-slice.ts");

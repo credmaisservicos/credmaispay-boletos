@@ -78,13 +78,14 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const requestedPage = Number(params.pagina ?? "1");
   const minValue = parseMoneyCents(params.min ?? "");
   const maxValue = parseMoneyCents(params.max ?? "");
+  const rangeInvalid = Number.isFinite(minValue) && Number.isFinite(maxValue) && minValue > maxValue;
   const loaded = await loadOperatorQueue(context, {
     requestedPage,
     filter,
     rawQuery,
     storeFilter,
-    minCents: Number.isFinite(minValue) ? minValue : null,
-    maxCents: Number.isFinite(maxValue) ? maxValue : null,
+    minCents: rangeInvalid ? null : Number.isFinite(minValue) ? minValue : null,
+    maxCents: rangeInvalid ? null : Number.isFinite(maxValue) ? maxValue : null,
     mine: params.minhas === "1",
     order,
   });
@@ -102,6 +103,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     savedFilters,
     savedFiltersError,
     viewerOf,
+    singleMode,
   } = loaded;
   const currentSearch = new URLSearchParams();
   if (filter !== "todos") currentSearch.set("filtro", filter);
@@ -109,7 +111,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   if (storeFilter) currentSearch.set("loja", storeFilter);
   if (params.min) currentSearch.set("min", params.min);
   if (params.max) currentSearch.set("max", params.max);
-  if (params.minhas === "1") currentSearch.set("minhas", "1");
+  if (params.minhas === "1" && !singleMode) currentSearch.set("minhas", "1");
   if (order !== "espera") currentSearch.set("ordem", order);
   const currentQuery = normalizeQueueFilter(currentSearch.toString()) ?? "";
   const normalizeSavedQueueFilter = (raw: string) => normalizeQueueFilter(raw || currentQuery);
@@ -128,7 +130,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     search.delete("minhas");
     if (nextFilter !== "todos") search.set("filtro", nextFilter);
     if (nextOrder !== "espera") search.set("ordem", nextOrder);
-    if (mine) search.set("minhas", "1");
+    if (mine && !singleMode) search.set("minhas", "1");
     if (nextPage > 1) search.set("pagina", String(nextPage));
     const query = search.toString();
     return "/operador/fila" + (query ? "?" + query : "");
@@ -140,7 +142,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     (!row.assigned_to || row.assigned_to === user.id || isAdmin);
   const nextStep = (row: QueueRow) => {
     if (row.status === "needs_information") return "Loja precisa responder à pendência";
-    if (!row.assigned_to) return "Aguardando atribuição";
+    if (!row.assigned_to) return singleMode ? "Pronta para análise" : "Aguardando atribuição";
     if (row.assigned_to === user.id) return "Sua análise";
     return "Responsável pela análise — " + (operatorName.get(row.assigned_to) ?? "outro operador");
   };
@@ -190,6 +192,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
           }
         />
         {params.erro && <AdminAlert tone="danger">Não foi possível concluir a ação. Atualize a fila e tente novamente.</AdminAlert>}
+        {rangeInvalid && <AdminAlert tone="danger">O valor mínimo não pode ser maior que o valor máximo.</AdminAlert>}
         {params.meta && <AdminAlert tone="success">Meta de resposta salva.</AdminAlert>}
         {params.salvo && <AdminAlert tone="success">Filtro salvo.</AdminAlert>}
         {params.removido && <AdminAlert tone="success">Filtro removido.</AdminAlert>}
@@ -224,7 +227,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                   ))}
                 </div>
               </details>
-              {canCredit && <Link className="btn btn-sm" href={hrefFor(filter, 1, order, params.minhas !== "1")}>
+              {canCredit && !singleMode && <Link className="btn btn-sm" href={hrefFor(filter, 1, order, params.minhas !== "1")}>
                 {params.minhas === "1" ? "Todas as atribuições" : "Só as minhas"}
               </Link>}
               {currentSearch.size > 0 && <Link className="btn btn-sm" href="/operador/fila">Limpar filtros</Link>}
@@ -255,15 +258,13 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             </div>
             ) : (
               <>
-            <form id="queue-bulk" action={assignFromQueue} hidden>
-              {queueForm}
-            </form>
+            {!singleMode && <form id="queue-bulk" action={assignFromQueue} hidden>{queueForm}</form>}
             <AdminTable label="Fichas na fila" scroll>
                 <thead>
                   <tr>
-                    <th className="check-cell">
+                    {!singleMode && <th className="check-cell">
                       <span className="screen-reader-only">Selecionar</span>
-                    </th>
+                    </th>}
                     <th>Cliente</th>
                     <th>Compra</th>
                     <th className="r">Valor</th>
@@ -283,7 +284,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     const canDecide = mayAnalyze(row);
                     return (
                       <tr key={row.id} data-open="ficha">
-                        <td className="check-cell">
+                        {!singleMode && <td className="check-cell">
                           <input
                             disabled={!canCredit}
                             className="row-check"
@@ -293,7 +294,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                             value={row.id}
                             aria-label={`Selecionar ${title}`}
                           />
-                        </td>
+                        </td>}
                         <td>
                           <Link href={drawerHref(row.id)}>
                             <div className="cell-main">{title}</div>
@@ -369,10 +370,11 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                                 Mais <Icon name="chevD" size={13} />
                               </summary>
                               <div className="menu">
-                                {canCredit && (
+                                {canCredit && !singleMode && (
                                   <form action={assignFromQueue}>
                                     {queueForm}
                                     <input type="hidden" name="application_id" value={row.id} />
+                                    <input type="hidden" name="assignment_action" value="me" />
                                     <button type="submit">Atribuir a mim</button>
                                   </form>
                                 )}
@@ -397,20 +399,21 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             )}
             <div className="table-foot">
               <span>
-                {result?.count ?? pageRows.length} fichas {"\u00b7"} use <span className="kbd">J</span>/<span className="kbd">K</span> para
+                {result?.count ?? pageRows.length} fichas {"\u00b7"} use <span className="kbd">Alt+Shift+J</span>/<span className="kbd">Alt+Shift+K</span> para
                 navegar e <span className="kbd">Enter</span> para abrir
               </span>
               <span style={{ flex: 1 }} />
-              {canCredit && (
+              {canCredit && !singleMode && (
                 <>
-                  <select form="queue-bulk" name="user_id" defaultValue="me" aria-label="Responsável">
-                    <option value="me">A mim</option>
+                  <select form="queue-bulk" name="user_id" defaultValue="" aria-label="Responsável">
                     {assignOptions}
-                    <option value="">Remover atribuição</option>
+                    <option value="">Selecione um operador</option>
                   </select>
-                  <button className="btn btn-sm btn-primary" type="submit" form="queue-bulk">
+                  <button className="btn btn-sm btn-primary" type="submit" name="assignment_action" value="other" form="queue-bulk">
                     Atribuir selecionadas
                   </button>
+                  <button className="btn btn-sm" type="submit" name="assignment_action" value="me" form="queue-bulk">Atribuir a mim</button>
+                  <button className="btn btn-sm" type="submit" name="assignment_action" value="remove" form="queue-bulk">Remover atribuição</button>
                 </>
               )}
             </div>

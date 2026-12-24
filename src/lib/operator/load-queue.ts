@@ -28,10 +28,12 @@ export async function loadOperatorQueue({ client, user, membership }: Awaited<Re
   { requestedPage, filter, rawQuery, storeFilter, minCents, maxCents, mine, order }: QueueFilters) {
   const raw = client as unknown as SupabaseClient;
   const canCredit = operatorCan(membership.operator_role, "credit");
+  const modeResult = canCredit ? await raw.rpc("operator_credit_mode") : { data: null, error: null };
+  const singleMode = Boolean((modeResult?.data as { single?: boolean } | null)?.single);
   const [queueResult, { data: settings }, { data: savedFilters, error: savedFiltersError }, { data: team }] = await Promise.all([
     client.rpc("operator_analysis_queue", {
       p_page: Number.isInteger(requestedPage) ? Math.max(1, Math.min(1_000_000, requestedPage)) : 1,
-      p_filter: filter, p_query: rawQuery, p_store: storeFilter || null, p_min: minCents, p_max: maxCents, p_mine: mine, p_order: order,
+      p_filter: filter, p_query: rawQuery, p_store: storeFilter || null, p_min: minCents, p_max: maxCents, p_mine: singleMode ? false : mine, p_order: order,
     }),
     raw.from("platform_settings").select("response_target_minutes,auto_assign_enabled").eq("singleton",true)
       .maybeSingle<{ response_target_minutes: number; auto_assign_enabled: boolean }>(),
@@ -71,6 +73,6 @@ export async function loadOperatorQueue({ client, user, membership }: Awaited<Re
   for (const view of (viewerRows ?? []) as { application_id: string; user_id: string }[]) {
     if (!viewerOf.has(view.application_id)) viewerOf.set(view.application_id, operatorName.get(view.user_id) ?? "Alguém da equipe");
   }
-  return { settings, savedFilters, savedFiltersError, result, pageRows, page, counts, openCounts, autoAssign,
+  return { settings, savedFilters, savedFiltersError, result, pageRows, page, counts, openCounts, autoAssign, singleMode,
     operatorName, creditTeam, groupOf, similarityError: similarity?.error, portfolioOf, storeById, customerOf, contextOf, viewerOf };
 }

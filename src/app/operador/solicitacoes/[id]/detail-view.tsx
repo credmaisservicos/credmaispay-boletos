@@ -14,6 +14,7 @@ import { type DocumentPrecheck } from "@/components/document-precheck-note";
 import { aiRequestDraft } from "@/lib/ai/findings";
 import { operatorApplicationWorkflow } from "@/lib/workflow/operator-application";
 import { DOCUMENT_LABELS, formatCents, formatStatementMonths } from "@/lib/ui/labels";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const DECISION_LABELS: Record<string, string> = {
   approved: "Aprovada",
@@ -105,6 +106,8 @@ export async function loadDetailView({
     secondReview,
     secondReviewError,
   } = data;
+  const modeResult = canCredit ? await (client as unknown as SupabaseClient).rpc("operator_credit_mode") : { data: null };
+  const singleMode = Boolean((modeResult.data as { single?: boolean } | null)?.single);
   const decision = decisions?.[0];
   const { erro, boleto, baixa, cancelado, entrada } = query;
   const queueReturn = queueReturnHref(query.queue_return);
@@ -203,6 +206,7 @@ export async function loadDetailView({
     openInstallments: liveInstallments.filter((item) => item.status !== "paid").length,
     assignedTo: assignment ? (assignment.user_id === user.id ? "me" : "other") : "none",
     canCredit,
+    singleMode,
     canDecide,
   });
   const pendingRequest = waitingStore ? (decisions ?? []).find((item) => item.action === "needs_information") : undefined;

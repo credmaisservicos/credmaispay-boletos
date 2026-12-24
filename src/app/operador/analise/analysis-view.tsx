@@ -71,7 +71,7 @@ export async function loadAnalysisView({
     .order("customer_waiting", { ascending: false })
     .order("submitted_at")
     .order("id")
-    .limit(300);
+    .limit(10_000);
   const queue = (queueRows ?? []) as {
     id: string;
     status: string;

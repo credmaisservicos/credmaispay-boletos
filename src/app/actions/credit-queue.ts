@@ -30,11 +30,16 @@ export async function assignFromQueue(formData: FormData) {
   const ids = [...new Set(formData.getAll("application_id").filter((item): item is string => typeof item === "string" && z.uuid().safeParse(item).success))].slice(0, 40);
   if (!ids.length) redirect(withParam(back, "erro=selecao"));
   const target = field(formData, "user_id");
-  const userId = target === "me" ? context.user.id : target ? z.uuid().safeParse(target).data : null;
-  if (userId === undefined) redirect(withParam(back, "erro=atribuir"));
+  const action = field(formData, "assignment_action");
+  if (!['me', 'other', 'remove'].includes(action)) redirect(withParam(back, "erro=atribuir"));
+  if (action === "remove" && target) redirect(withParam(back, "erro=atribuir"));
+  const userId = action === "me" ? context.user.id : action === "other" ? z.uuid().safeParse(target).data : undefined;
+  if (action !== "remove" && userId === undefined) redirect(withParam(back, "erro=atribuir"));
   let done = 0;
   for (const id of ids) {
-    const { error } = await context.client.rpc("assign_application", { p_application_id: id, p_user_id: userId });
+    const { error } = action === "remove"
+      ? await context.raw.rpc("remove_application_assignment", { p_application_id: id })
+      : await context.client.rpc("assign_application", { p_application_id: id, p_user_id: userId });
     if (!error) done += 1;
   }
   revalidatePath("/operador/fila");
