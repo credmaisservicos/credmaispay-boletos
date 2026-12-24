@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION public.financial_report(p_from date, p_to date, p_store_id uuid DEFAULT NULL, p_segment text DEFAULT NULL) RETURNS TABLE(month date, installments_received_cents bigint, late_charges_cents bigint, entries_received_cents bigint, payouts_generated_cents bigint, commission_cents bigint, fees_received_cents bigint, credmais_revenue_cents bigint)
+CREATE OR REPLACE FUNCTION public.financial_report(p_from date, p_to date, p_store_id uuid DEFAULT NULL::uuid, p_segment text DEFAULT NULL::text) RETURNS TABLE(month date, installments_received_cents bigint, late_charges_cents bigint, entries_received_cents bigint, payouts_generated_cents bigint, commission_cents bigint, fees_received_cents bigint, credmais_revenue_cents bigint)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$

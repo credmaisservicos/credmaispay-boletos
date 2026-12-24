@@ -47,7 +47,7 @@ Esta matriz registra as 115 rotas da tabela de `inventario.md`, com os caminhos 
 | `/operador/tesouraria` | Financeiro, caixa e repasses | 6 | preservada e testada | sem evidência específica | — |
 | `/operador/movimentacoes` | Financeiro, caixa e repasses | 6 | preservada e testada | sem evidência específica | — |
 | `/operador/custos` | Financeiro, caixa e repasses | 6 | preservada e testada | sem evidência específica | — |
-| `/operador/fechamento` | Financeiro, caixa e repasses | 6 | pendente | sem evidência específica | Em andamento por outro trabalhador; precisa de action server e RPC idempotente. |
+| `/operador/fechamento` | Financeiro, caixa e repasses | 6 | alterada | `202612240569`, `tests/db/monthly-closing-confirmation.sql`, `tests/operator-monthly-closing.test.mjs` | Fechamento confirmado; gravação idempotente. |
 | `/operador/mensalidades` | Financeiro, caixa e repasses | 6 | preservada e testada | sem evidência específica | — |
 | `/operador/mensalidades/revisao` | Financeiro, caixa e repasses | 6 | preservada e testada | sem evidência específica | — |
 | `/operador/lojas` | Lojas, vendas e operações comerciais | 7 | alterada | `tests/admin-rede-etapa7.test.mjs` | Busca CNPJ e vínculo existente antes de iniciar cadastro. |
@@ -122,6 +122,5 @@ Esta matriz registra as 115 rotas da tabela de `inventario.md`, com os caminhos 
 
 ## Pendências
 
-- `financial_report` e `/operador/relatorios/exportar` aceitam somente `p_from` e `p_to`; os filtros de loja e segmento precisam de contrato de servidor que aplique o mesmo recorte à tela e à exportação.
-- `/operador/fechamento` está em andamento; falta a action server e a RPC idempotente.
+- Filtros de loja e segmento em relatórios resolvidos pela migration `202612240571_financial_report_store_segment.sql`, compartilhados entre tela e exportação.
 - Os cenários de navegador A01–A22 ainda precisam ser executados na Etapa 9.

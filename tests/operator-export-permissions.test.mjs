@@ -33,6 +33,7 @@ for (const [path, capability] of Object.entries(routes)) {
         return new Response("export");
       } },
       "@/lib/queries/reports": { reportPeriod: () => ({}) },
+      "@/lib/operator/portfolio-report": { readPortfolioFilter: () => ({ valid: true, store: null, segment: null }) },
       "@/lib/queries/batch": { selectAllPages: touched },
       "@/lib/operator/payouts": { readOperatorPayoutFilters: () => ({}), loadOperatorPayoutPage: touched },
       "@/lib/operator/reconciliation": { isReconciliationKind: () => false },
