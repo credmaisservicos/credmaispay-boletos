@@ -1,22 +1,22 @@
 import Link from "next/link";
 import { setOperationGoal } from "@/app/actions/wave3";
+import { closeMonthlyPeriod, reopenMonthlyPeriod } from "./actions";
 import { Icon } from "@/components/op/icon";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { operatorMonthRange } from "@/lib/operator-modules";
+import { closingLines, type Closing } from "@/lib/operator/closing";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { ClosingReconciliation } from "./closing-reconciliation";
-import { AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
-type Closing = {
-  installments_cents: number;
-  entries_cents: number;
-  agreements_cents: number;
-  payouts_generated_cents: number;
-  payouts_completed_cents: number;
-  fees_cents: number;
-  late_charges_cents: number;
-  installments_count: number;
+type ClosingState = {
+  period: string;
+  status: "open" | "closed";
+  snapshot: Record<string, unknown>;
+  closed_at: string;
+  reopen_reason: string | null;
 };
 type StoreResult = {
   store_id: string;
@@ -31,22 +31,42 @@ type StoreResult = {
 export default async function MonthlyClosingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mes?: string; erro?: string; conferencia?: string; registros?: string; pagina_conferencia?: string }>;
+  searchParams: Promise<{
+    mes?: string;
+    erro?: string;
+    fechado?: string;
+    reaberto?: string;
+    conferencia?: string;
+    registros?: string;
+    pagina_conferencia?: string;
+  }>;
 }) {
   const { client, membership } = await requireOperator();
   const isAdmin = operatorCan(membership.operator_role, "admin");
+  const canFinance = operatorCan(membership.operator_role, "finance");
+  const raw = client as unknown as SupabaseClient;
   const params = await searchParams;
   const current = todayInBrazil().slice(0, 7);
   const month = params.mes && operatorMonthRange(params.mes) && params.mes <= current ? params.mes : current;
-  const [{ data, error }, { data: byStore, error: storesError }, { data: goalRow }] = await Promise.all([
-    client.rpc("monthly_closing", { p_month: `${month}-01` }),
-    client.rpc("monthly_closing_by_store", { p_month: `${month}-01` }),
-    isAdmin
-      ? client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle()
-      : Promise.resolve({ data: null }),
-  ]);
+  const [{ data, error }, { data: byStore, error: storesError }, { data: goalRow }, { data: state, error: stateError }] = await Promise.all(
+    [
+      client.rpc("monthly_closing", { p_month: `${month}-01` }),
+      client.rpc("monthly_closing_by_store", { p_month: `${month}-01` }),
+      isAdmin
+        ? client.from("platform_settings").select("operation_goal_cents").eq("singleton", true).maybeSingle()
+        : Promise.resolve({ data: null }),
+      canFinance
+        ? raw
+            .from("operator_monthly_closings")
+            .select("period,status,snapshot,closed_at,reopen_reason")
+            .eq("period", `${month}-01`)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ],
+  );
   const closing = error ? null : (data as Closing | null);
   const stores = storesError || !Array.isArray(byStore) ? null : (byStore as StoreResult[]);
+  const closingState = stateError ? null : (state as ClosingState | null);
   const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(`${month}-15T12:00:00Z`),
   );
@@ -95,9 +115,38 @@ export default async function MonthlyClosingPage({
             <a className="btn" href={`/operador/fechamento/exportar?mes=${month}`}>
               ↓ Baixar demonstrativo geral
             </a>
+            {canFinance && !stateError && closingState?.status === "closed" && (
+              <details className="op-menu">
+                <summary className="btn">Reabrir competência</summary>
+                <div className="menu" style={{ minWidth: 300, padding: 14 }}>
+                  <form action={reopenMonthlyPeriod} className="decision-form">
+                    <input type="hidden" name="mes" value={month} />
+                    <label htmlFor="closing-reopen-reason">Motivo obrigatório</label>
+                    <textarea id="closing-reopen-reason" name="reason" required minLength={3} maxLength={300} rows={3} />
+                    <button className="btn btn-primary" type="submit">
+                      Confirmar reabertura
+                    </button>
+                  </form>
+                </div>
+              </details>
+            )}
+            {canFinance && !stateError && closingState?.status !== "closed" && (
+              <form action={closeMonthlyPeriod} className="decision-form">
+                <input type="hidden" name="mes" value={month} />
+                <label>
+                  <input type="checkbox" name="confirm" value="sim" required /> Confirmo o fechamento desta competência
+                </label>
+                <button className="btn btn-primary" type="submit">
+                  Fechar competência
+                </button>
+              </form>
+            )}
           </>
         }
       />
+      {canFinance && stateError && (
+        <AdminAlert tone="danger">Não foi possível carregar o estado do fechamento. Tente novamente antes de confirmar.</AdminAlert>
+      )}
       <AdminMetrics>
         <AdminMetric
           label={<>Recebido em {label} (sistema)</>}
@@ -105,7 +154,39 @@ export default async function MonthlyClosingPage({
           hint="parcelas com baixa no sistema"
         />
         <AdminMetric label="Lojas no fechamento" value={stores ? `${stores.length}` : "Indisponível"} hint="competência registrada" />
+        <AdminMetric
+          label="Estado da competência"
+          value={stateError ? "Indisponível" : closingState?.status === "closed" ? "Fechada" : "Aberta"}
+          hint="confirmação financeira"
+        />
       </AdminMetrics>
+      <AdminPanel
+        title="Pendências e totais do período"
+        description="Valores e quantidades vêm das mesmas fontes do demonstrativo; falhas permanecem visíveis."
+      >
+        {closing ? (
+          <AdminTable label="Itens do fechamento">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Quantidade ou nota</th>
+                <th className="r">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {closingLines(closing).map(([name, cents, note]) => (
+                <tr key={name}>
+                  <td>{name}</td>
+                  <td>{note ?? "—"}</td>
+                  <td className="r strong">{formatCents(cents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+        ) : (
+          <AdminAlert tone="danger">Não foi possível carregar os totais do período. Tente novamente.</AdminAlert>
+        )}
+      </AdminPanel>
       <AdminPanel className="is-flush">
         <>
           <AdminTable label="Fechamento por loja" scroll>
