@@ -122,8 +122,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         {!contractText?.body && <><p className="capp-muted" role="status">Não foi possível carregar o contrato.</p><ReloadButton /></>}
         {contractText?.body && <>
         <ContractBrief facts={facts} accepted={purchase.contract.status === "accepted"} />
-        <ContractDocument body={contractText.body} pdfHref={`/api/cliente/contrato/${purchase.sale_id}`} accepted={purchase.contract.status === "accepted"} />
-        <ListenContract text={contractText.body} />
+        <ContractDocument body={contractText.body} pdfHref={`/api/cliente/contrato/${purchase.sale_id}`} accepted={purchase.contract.status === "accepted"} listen={<ListenContract text={contractText.body} />} />
         {contractPending && <AppContractAccept key={purchase.sale_id + purchase.contract.sha256} saleId={purchase.sale_id} sha256={purchase.contract.sha256} defaultName={overview.name ?? ""} listQuery={listQuery} />}
         </>}
       </div></details>;

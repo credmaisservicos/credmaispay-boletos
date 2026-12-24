@@ -7,6 +7,7 @@ import { FileSignature, Loader2 } from "lucide-react";
 import { entryIssueMessage } from "@/lib/billing/entry-payment";
 import { CaptureForm } from "@/app/identidade/[token]/capture-form";
 import { watchContractIdentity, type IdentityStatus } from "./contract-identity-watch";
+import { HoldToAccept } from "@/components/contracts/hold-to-accept";
 
 const MESSAGES: Record<string, string> = {
   identity_required: "Conclua a confirmação facial para liberar o aceite do contrato.",
@@ -97,7 +98,7 @@ export function AppContractAccept({ saleId, sha256, defaultName = "", listQuery 
     {requiresCode ? <div className="capp-form">
       <p className="acc-error" role="alert">Para assinar, confirme seu acesso com um novo código.</p>
       <Link className="capp-button" href={loginHref}>Confirmar com código</Link>
-    </div> : <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>}
+    </div> : <HoldToAccept busy={busy} label={busy ? "Registrando…" : "Aceitar contrato"} icon={busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} />}
     {message && <p className="acc-error" role="alert">{message}</p>}
     <p className="acc-note">Ao confirmar, registramos seu nome, data, hora, IP e a versão exata do termo. Aceitar não realiza um pagamento.</p>
   </form>;

@@ -200,7 +200,7 @@ test("public acceptance reports a network failure rather than claiming success",
   const oldFetch = globalThis.fetch, oldFormData = globalThis.FormData;
   globalThis.fetch = async () => { throw Error("offline"); };
   globalThis.FormData = class { get() { return "Cliente QA"; } };
-  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
+  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "@/components/contracts/hold-to-accept": { HoldToAccept: "HoldToAccept" }, react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
   const tree = ContractAcceptForm({ token: "a".repeat(43), sha256: "b".repeat(64) });
   try { await tree.props.onSubmit({ preventDefault() {}, currentTarget: null }); }
   finally { globalThis.fetch = oldFetch; globalThis.FormData = oldFormData; }
@@ -211,7 +211,7 @@ test("public acceptance recovers from a rejected server response without recordi
   const oldFetch = globalThis.fetch, oldFormData = globalThis.FormData;
   globalThis.fetch = async () => Response.json({ result: "unavailable" }, { status: 503 });
   globalThis.FormData = class { get() { return "Cliente QA"; } };
-  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
+  const { ContractAcceptForm } = load("../src/app/c/[token]/contract-form.tsx", { "@/lib/billing/entry-payment": load("../src/lib/billing/entry-payment.ts"), "@/components/contracts/hold-to-accept": { HoldToAccept: "HoldToAccept" }, react: { useState: value => [value, n => states.push(n)] }, "next/navigation": { useRouter: () => ({ replace() { throw Error("Unexpected navigation"); } }) } });
   try { await ContractAcceptForm({ token: "a".repeat(43), sha256: "b".repeat(64) }).props.onSubmit({ preventDefault() {}, currentTarget: null }); }
   finally { globalThis.fetch = oldFetch; globalThis.FormData = oldFormData; }
   assert.ok(states.includes(false));
@@ -296,4 +296,16 @@ test("stored contract lookup ties the private object to the authorized sale", as
   found = false;
   assert.equal(await loadAcceptedContractPdfBySale("missing-sale"), null);
   assert.deepEqual(calls, ["sale_contracts", "accepted_pdf_path", ["sale_id", "missing-sale"]]);
+});
+
+test("hold-to-accept submits directly only for keyboard or assistive clicks", () => {
+  const submits = [];
+  const ref = { current: { form: { requestSubmit: () => submits.push(1) } } };
+  const { HoldToAccept } = load("../src/components/contracts/hold-to-accept.tsx", { react: { useRef: (value) => value === 0 ? { current: 0 } : ref, useState: (value) => [value, () => {}], useEffect() {} } });
+  const button = nodes(HoldToAccept({ busy: false, label: "Aceitar contrato", icon: null }), n => n.type === "button")[0];
+  button.props.onClick({ detail: 1 });
+  assert.equal(submits.length, 0, "a pointer tap must not sign");
+  button.props.onClick({ detail: 0 });
+  assert.equal(submits.length, 1);
+  assert.equal(button.props.type, "button");
 });

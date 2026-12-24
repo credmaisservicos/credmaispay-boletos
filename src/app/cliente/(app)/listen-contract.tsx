@@ -15,5 +15,5 @@ export function ListenContract({ text }: { text: string }) {
     window.speechSynthesis.speak(utterance);
     setSpeaking(true);
   };
-  return <button type="button" className="capp-button is-secondary" onClick={toggle}>{speaking ? <><Square size={16} /> Parar leitura</> : <><Volume2 size={16} /> Ouvir o contrato</>}</button>;
+  return <button type="button" className="acc-download" onClick={toggle}>{speaking ? <><Square size={18} aria-hidden /> Parar leitura</> : <><Volume2 size={18} aria-hidden /> Ouvir o contrato</>}</button>;
 }

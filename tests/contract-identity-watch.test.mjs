@@ -48,6 +48,7 @@ test("a captura reinicia a consulta e o aceite só aparece depois da confirmaç�
     "next/link": { default: "a" }, "lucide-react": { FileSignature: () => null },
     "@/app/identidade/[token]/capture-form": { CaptureForm(props) { notify = props.onSessionStatus; return null; } },
     "./contract-identity-watch": watch,
+    "@/components/contracts/hold-to-accept": { HoldToAccept: ({ label }) => label },
   });
   const render = () => {
     index = 0;

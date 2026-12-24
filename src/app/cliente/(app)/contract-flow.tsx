@@ -1,6 +1,6 @@
 import "./aceite.css";
 import type { ReactNode } from "react";
-import { CalendarPlus, CheckCircle2, Clock3, ReceiptText } from "lucide-react";
+import { AlarmClock, CalendarDays, CalendarPlus, Clock3, Layers, ReceiptText } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { PixQr } from "@/components/billing/pix-qr";
 import { PixCode } from "./pix-code";
@@ -22,16 +22,23 @@ export function ContractBrief({ facts, accepted = false }: { facts: ContractFact
   const standardSchedule = !facts.installmentCents || facts.installmentCents === Math.ceil(facts.totalInstallmentsCents / facts.count);
   const extra = Math.max(0, facts.totalInstallmentsCents - (facts.saleCents - facts.entryCents));
   return <section className="acc-brief" aria-labelledby="acc-brief-title">
-    <h3 id="acc-brief-title">{accepted ? "Resumo do contrato" : "O que você está aceitando"}</h3>
-    <p className="acc-headline">
-      <strong className="sensitive-value">{standardSchedule ? formatInstallmentBreakdown(facts.count, facts.totalInstallmentsCents, money) : `${facts.count} parcelas`}</strong>
-      <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>
-    </p>
+    {/* Dark card: what is being accepted at a glance (installments, entry, total); the details follow as icon rows. */}
+    <div className="acc-hero">
+      {!accepted && <span className="acc-status"><i aria-hidden />Aguardando seu aceite</span>}
+      <h3 id="acc-brief-title">{accepted ? "Resumo do contrato" : "O que você está aceitando"}</h3>
+      <p className="acc-headline">
+        <strong className="sensitive-value">{standardSchedule ? formatInstallmentBreakdown(facts.count, facts.totalInstallmentsCents, money) : `${facts.count} parcelas`}</strong>
+        <span>{facts.entryCents > 0 ? <>mais entrada de <span className="sensitive-value">{money(facts.entryCents)}</span>.</> : "Sem entrada."}</span>
+      </p>
+      <dl className="acc-kpis">
+        <div><dt>Entrada</dt><dd className="sensitive-value">{facts.entryCents > 0 ? money(facts.entryCents) : "Sem entrada"}</dd></div>
+        <div><dt>Total a pagar</dt><dd className="sensitive-value">{money(facts.entryCents + facts.totalInstallmentsCents)}</dd></div>
+      </dl>
+    </div>
     <dl className="acc-facts">
-      <div><dt>Parcelas{facts.frequency ? ` (${facts.frequency.toLocaleLowerCase("pt-BR")})` : ""}</dt><dd><span className="sensitive-value">{money(facts.totalInstallmentsCents)}</span> em {facts.count}</dd></div>
-      {facts.firstDue && <div><dt>Vencimentos</dt><dd>{dayLong(facts.firstDue)}{facts.lastDue && facts.count > 1 ? ` até ${dayLong(facts.lastDue)}` : ""}</dd></div>}
-      <div><dt>Total a pagar</dt><dd className="sensitive-value">{money(facts.entryCents + facts.totalInstallmentsCents)}</dd></div>
-      {facts.feeBps !== undefined && <div><dt>Se atrasar</dt><dd>multa de {percent(facts.feeBps)} + juros de {percent(facts.interestBps ?? 0)} ao mês</dd></div>}
+      <div><span className="acc-icon is-blue" aria-hidden><Layers size={18} /></span><dt>Parcelas{facts.frequency ? ` (${facts.frequency.toLocaleLowerCase("pt-BR")})` : ""}</dt><dd><span className="sensitive-value">{money(facts.totalInstallmentsCents)}</span> em {facts.count}</dd></div>
+      {facts.firstDue && <div><span className="acc-icon is-violet" aria-hidden><CalendarDays size={18} /></span><dt>Vencimentos</dt><dd>{dayLong(facts.firstDue)}{facts.lastDue && facts.count > 1 ? ` até ${dayLong(facts.lastDue)}` : ""}</dd></div>}
+      {facts.feeBps !== undefined && <div><span className="acc-icon is-orange" aria-hidden><AlarmClock size={18} /></span><dt>Se atrasar</dt><dd>multa de {percent(facts.feeBps)} + juros de {percent(facts.interestBps ?? 0)} ao mês</dd></div>}
     </dl>
     {/* Price composition stays one tap away: visible before the acceptance, out of the main reading path. */}
     <details className="acc-more">
@@ -63,7 +70,7 @@ export type AcceptNext = {
 export function AcceptSuccess({ entry, firstDue, carneHref, calendarHref, reminders, poll }: AcceptNext) {
   const cardLink = entryCardLink(entry?.pix);
   return <section className="acc-done" aria-labelledby="acc-done-title" role="status">
-    <span className="acc-badge"><CheckCircle2 size={30} aria-hidden /></span>
+    <span className="acc-badge" aria-hidden><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" /><path d="M15 27l7 7 15-16" /></svg><span className="acc-confetti">{Array.from({ length: 14 }, (_, index) => <i key={index} />)}</span></span>
     <div><h2 id="acc-done-title">Contrato aceito</h2><p>Sua compra está formalizada. {entry ? "Falta só a entrada." : "Veja abaixo o que vem agora."}</p></div>
     {entry && <div className="acc-step is-now">
       <h3><span className="acc-num">1</span><span>Pague a entrada de <span className="sensitive-value">{money(entry.cents)}</span>{cardLink ? " com cartão" : ""}</span></h3>

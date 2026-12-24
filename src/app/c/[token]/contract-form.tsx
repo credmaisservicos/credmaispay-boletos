@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FileSignature, Loader2 } from "lucide-react";
 import { entryIssueMessage } from "@/lib/billing/entry-payment";
+import { HoldToAccept } from "@/components/contracts/hold-to-accept";
 
 const MESSAGES: Record<string, string> = {
   identity_required: "A assinatura aguarda a conferência da sua identidade. Fale com a loja onde fez a compra para saber como prosseguir.",
@@ -52,7 +53,7 @@ export function ContractAcceptForm({ token, sha256 }: { token: string; sha256: s
     <div className="acc-form-heading"><h3>Confirme seu aceite</h3></div>
     <label className="acc-check"><input type="checkbox" name="accepted" required disabled={busy} /> <span>Li o termo completo e concordo com as condições da compra e do crédito.</span></label>
     <div className="acc-field"><label htmlFor="contract-name">Seu nome completo, como no documento</label><input id="contract-name" name="full_name" required minLength={5} maxLength={180} autoComplete="name" /></div>
-    <button className="acc-submit" type="submit" disabled={busy}>{busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} {busy ? "Registrando…" : "Aceitar contrato"}</button>
+    <HoldToAccept busy={busy} label={busy ? "Registrando…" : "Aceitar contrato"} icon={busy ? <Loader2 size={20} className="acc-spin" aria-hidden /> : <FileSignature size={20} aria-hidden />} />
     {message && <p className="acc-error" role="alert">{message}</p>}
     <p className="acc-note">Ao confirmar, registramos seu nome, data, hora, IP e a versão exata do termo. Aceitar não realiza um pagamento.</p>
   </form>;
