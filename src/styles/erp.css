@@ -43,6 +43,8 @@
 
 /* Boxes with a grey title bar */
 .erp-shell .a2-panel { gap: 0; padding: 0; overflow: hidden; border-radius: 4px; }
+/* An open row "Mais" menu must not be cut by the panel or the table frame. */
+.erp-shell .a2-panel:has(details.op-menu[open]), .erp-shell .a2-panel:has(details.op-menu[open]) .a2-table-frame { overflow: visible; }
 .erp-shell .a2-panel:not(.is-flush, .is-pad) > * { margin: 10px; }
 .erp-shell .a2-panel > .a2-panel-heading { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--admin-line); background: var(--admin-head); }
 .erp-shell .a2-panel > .a2-table-frame { margin: 0; }

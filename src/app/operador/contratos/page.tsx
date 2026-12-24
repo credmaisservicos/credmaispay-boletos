@@ -7,11 +7,14 @@ import { operatorCan } from "@/lib/operator/permissions";
 import { telHref, waitText } from "@/lib/operator/sales-customers-view";
 import { loadSaleContexts } from "@/lib/queries/billing";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatDateTime } from "@/lib/ui/labels";
+import { formatCents, formatDateTime } from "@/lib/ui/labels";
 import { positivePage } from "@/components/list-pagination";
 import { AdminAlert, AdminBar, AdminHeading, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 const clock = () => Date.now();
+// Mirrors claim_manual_contract_delivery: 3 reminders, 1 hour between them, no send in flight. The RPC still decides.
+const REMINDER_LIMIT = 3;
+const IN_FLIGHT = new Set(["reserved", "sending", "unknown"]);
 const DELIVERY_STATUS: Record<string, string> = {
   pending: "Nova tentativa liberada",
   reserved: "Aguardando envio",
@@ -69,6 +72,8 @@ export default async function PendingContractsPage({
   const latestDelivery = new Map(
     [...deliveries].sort((a, b) => a.updated_at.localeCompare(b.updated_at)).map((delivery) => [delivery.reference_id, delivery]),
   );
+  const sentCount = new Map<string, number>();
+  for (const delivery of deliveries) if (delivery.status === "sent") sentCount.set(delivery.reference_id, (sentCount.get(delivery.reference_id) ?? 0) + 1);
   const customerById = new Map(customers.map((row) => [row.id, row]));
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const now = clock();
@@ -78,7 +83,7 @@ export default async function PendingContractsPage({
       : params.erro === "incerto"
         ? "O envio pode ter ocorrido. Confira Entregas antes de liberar outra tentativa."
         : params.erro === "pendente"
-          ? "Já existe uma entrega pendente, incerta ou recente, ou o limite de três lembretes foi atingido. Confira Entregas."
+          ? "Lembrete não enviado: o cliente já recebeu os 3 lembretes, recebeu um há menos de 1 hora ou há um envio em andamento. Confira Entregas."
           : "Não foi possível solicitar o envio.";
   const canCredit = operatorCan(membership.operator_role, "credit");
 
@@ -146,6 +151,15 @@ export default async function PendingContractsPage({
                 const ageHours = Math.max(0, Math.floor((now - Date.parse(row.created_at)) / 3_600_000));
                 const slaClass = ageHours > 48 ? "sla-bad" : ageHours >= 33.6 ? "sla-warn" : "sla-ok";
                 const elapsed = waitText(row.created_at, now).replace("dia(s)", "dias");
+                const sent = sentCount.get(row.sale_id) ?? 0;
+                const blocked =
+                  sent >= REMINDER_LIMIT
+                    ? "Limite de 3 lembretes atingido. Fale com o cliente por telefone."
+                    : delivery && IN_FLIGHT.has(delivery.status)
+                      ? "Envio em andamento. Confira Entregas."
+                      : delivery?.status === "sent" && now - Date.parse(delivery.updated_at) < 3_600_000
+                        ? "Lembrete enviado há menos de 1 hora. Tente mais tarde."
+                        : null;
                 return (
                   <tr key={row.sale_id} data-open="aceite">
                     <td className="check-cell">
@@ -166,7 +180,7 @@ export default async function PendingContractsPage({
                       </div>
                     </td>
                     <td className="r">
-                      <div className="strong">—</div>
+                      <div className="strong">{sale ? formatCents(sale.saleAmountCents) : "—"}</div>
                       <div className="cell-sub">{sale?.installmentCount ?? "—"} parcelas</div>
                     </td>
                     <td>
@@ -183,6 +197,7 @@ export default async function PendingContractsPage({
                           <div className="cell-sub">
                             {DELIVERY_STATUS[delivery.status] ?? "Em conferência"} · {formatDateTime(delivery.updated_at)}
                           </div>
+                          <div className="cell-sub">Lembretes enviados: {sent} de {REMINDER_LIMIT}</div>
                         </>
                       ) : (
                         <span className="muted small">{deliveryError ? "Histórico indisponível" : "Nenhum lembrete registrado"}</span>
@@ -190,13 +205,17 @@ export default async function PendingContractsPage({
                     </td>
                     <td>
                       <div className="row-actions">
-                        <form action={remindContract}>
-                          <input type="hidden" name="sale_id" value={row.sale_id} />
-                          <button className="btn btn-sm btn-primary" type="submit">
-                            <Icon name="send" size={14} />
-                            Lembrar cliente
-                          </button>
-                        </form>
+                        {blocked ? (
+                          <span className="muted small" role="note">{blocked}</span>
+                        ) : (
+                          <form action={remindContract}>
+                            <input type="hidden" name="sale_id" value={row.sale_id} />
+                            <button className="btn btn-sm btn-primary" type="submit">
+                              <Icon name="send" size={14} />
+                              Lembrar cliente
+                            </button>
+                          </form>
+                        )}
                         <details className="op-menu">
                           <summary className="btn btn-sm">
                             Mais <Icon name="chevD" size={13} />
