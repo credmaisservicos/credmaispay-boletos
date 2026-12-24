@@ -1,0 +1,8 @@
+# Release 941927cf28a4
+
+- **Commit e conteúdo:** SHA `941927cf28a4`, PR #199 (painel administrativo para PC com operador único, guia "Admin PC" etapas 1–8, incluindo a base `melhoria/fluxo-credito-2412`). Matriz das 115 rotas em `docs/admin-pc/matriz-rotas.md`.
+- **Migrations (9):** `202612240561` a `202612240567`, `202612240569` e `202612240571`. Aditivas: criam `operator_monthly_closings` (com RLS) e substituem funções; nenhum DROP TABLE, TRUNCATE ou UPDATE em massa. `financial_report(date,date)` foi substituída pela versão com `p_store_id`/`p_segment` opcionais. Backup `pre-941927cf28a4-20261224T150024Z.sql.gz` em `/opt/crediario/backups`.
+- **Imagem:** `sha256:4cd1bf8cb5aa2f02379f45e4388b14441061397f3e820b22e790482aa806e2d3`, incremental sobre `release-bbd8a4f95335`, pacote montado na VPS de testes com `build-release.sh`.
+- **Validação:** na VPS de testes, lint sem erros, tipos, 1935/1935 testes, SQL 299/299, `sql-function-files.mjs check` sem diferenças e build. 64 telas do operador capturadas em 1280 e 1366 px sem rolagem horizontal; 1440 px parcial (38/64) e 1920 px pendente. `verify-candidate.sh` aprovado. Cenários A01–A22 em navegador ainda não executados.
+- **Publicação:** produção em 24/12/2026 às 15:01 UTC, pelo agente, a pedido do administrador. Admin, loja e site respondem HTTP 200; portal do cliente redireciona para `/cliente` (200); contêiner saudável; modo de operador único ativo (um administrador global).
+- **Rollback:** `crediario-boletos:rollback-pre-941927cf28a4`. As migrations podem ficar: a imagem anterior abre os dados. Exceção conhecida: no app anterior, "remover atribuição" passa a falhar com erro (o banco agora exige a ação explícita `remove_application_assignment`); nenhum dado é perdido.
