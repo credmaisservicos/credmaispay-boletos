@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState, type FormEvent } from "rea
 import { reviewApplication } from "@/app/actions/applications";
 import { calculateInstallmentTerms, formatInstallmentBreakdown, paymentComposition, PAYMENT_FREQUENCY_LABELS, type PaymentFrequency } from "@/lib/billing/payment-terms";
 import { addDays } from "@/lib/ui/dates";
-import { parseMoneyCents } from "@/lib/ui/money";
+import { parseMoneyCents, percentToBps } from "@/lib/ui/money";
 import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, type ApprovalCompany } from "@/lib/operator/company-approval";
 import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "./operator-document-viewer";
 import { formatCents } from "@/lib/ui/labels";
@@ -50,16 +50,24 @@ const TEMPLATES: Record<"needs_information" | "rejected", { label: string; text:
   ],
 };
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+/** Editable Brazilian amount ("4.000,00"); parseMoneyCents on the client and on the server reads it back. */
+const moneyInput = (cents: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
+/** Headline uses the larger installment; the one-cent remainder split goes to a second line. */
+const offerHeadline = (count: number, totalCents: number) => {
+  const base = Math.floor(totalCents / count);
+  const extra = totalCents % count;
+  return { title: `${count}x de ${money(extra ? base + 1 : base)}`, detail: extra ? formatInstallmentBreakdown(count, totalCents, money) : null };
+};
 const UNDO_MS = 3_000;
 
 export function OperatorCreditDecision(props: Props) {
   const { applicationId, company, exposure, storeExposure, customerName, proposedAmount, cashPrice, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, nextHref, aiRequest } = props;
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [action, setAction] = useState<Decision>("approved");
-  const [saleAmount, setSaleAmount] = useState((proposedAmount / 100).toFixed(2));
-  const [entry, setEntry] = useState((proposedEntry / 100).toFixed(2));
+  const [saleAmount, setSaleAmount] = useState(moneyInput(proposedAmount));
+  const [entry, setEntry] = useState(moneyInput(proposedEntry));
   const [count, setCount] = useState(String(proposedInstallmentCount));
-  const [rate, setRate] = useState((defaultAddonRateBps / 100).toFixed(2));
+  const [rate, setRate] = useState((defaultAddonRateBps / 100).toFixed(2).replace(".", ","));
   const [reason, setReason] = useState("");
   const [docs, setDocs] = useState<string[]>([]);
   const [waiting, setWaiting] = useState(false);
@@ -70,7 +78,7 @@ export function OperatorCreditDecision(props: Props) {
 
   const saleCents = parseMoneyCents(saleAmount);
   const entryCents = parseMoneyCents(entry);
-  const rateBps = rate === "" ? NaN : Math.round(Number(rate) * 100);
+  const rateBps = percentToBps(rate);
   let quote: ReturnType<typeof calculateInstallmentTerms> | null = null;
   try { quote = calculateInstallmentTerms({ saleAmountCents: saleCents, entryCents, count: Number(count), rateBps }); } catch { /* Terms are incomplete while the analyst edits. */ }
   const entryTooHigh = saleCents > 0 && entryCents >= (cashPrice ?? saleCents);
@@ -145,11 +153,11 @@ export function OperatorCreditDecision(props: Props) {
           <label className="a2-field">Valor aprovado (R$)<input name="approved_sale_amount" inputMode="decimal" value={saleAmount} onChange={(event) => setSaleAmount(event.target.value)} readOnly={cashPrice != null} required aria-invalid={saleTooHigh || undefined} /></label>
           <label className="a2-field">Entrada (R$)<input name="approved_entry" inputMode="decimal" value={entry} onChange={(event) => setEntry(event.target.value)} required aria-invalid={entryTooHigh || undefined} /></label>
           <label className="a2-field">Parcelas · {PAYMENT_FREQUENCY_LABELS[paymentFrequency]}<input name="approved_installment_count" type="number" min="1" max={maxInstallments} value={count} onChange={(event) => setCount(event.target.value)} required /><small>Até {maxInstallments} parcelas</small></label>
-          <label className="a2-field">Acréscimo (%)<input name="approved_addon_percent" type="number" min="0" max="100" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} required /></label>
+          <label className="a2-field">Acréscimo (%)<input name="approved_addon_percent" inputMode="decimal" value={rate} onChange={(event) => setRate(event.target.value)} required /></label>
         </div>
         {entryTooHigh && <p className="a2-alert is-danger" role="alert">A entrada precisa ser menor que {cashPrice != null ? `o preço à vista de ${money(cashPrice)}` : "o valor aprovado"}.</p>}
         {saleTooHigh && <p className="a2-alert is-danger" role="alert">O valor aprovado não pode ultrapassar o valor solicitado.</p>}
-        <section className="a2-offer-preview" aria-live="polite"><span>Resumo da oferta</span><strong>{validQuote ? formatInstallmentBreakdown(Number(count), validQuote.totalCents, money) : "Confira os valores"}</strong>
+        <section className="a2-offer-preview" aria-live="polite"><span>Resumo da oferta</span><strong>{validQuote ? offerHeadline(Number(count), validQuote.totalCents).title : "Confira os valores"}</strong>{validQuote && offerHeadline(Number(count), validQuote.totalCents).detail && <small>Exato: {offerHeadline(Number(count), validQuote.totalCents).detail}</small>}
           {validQuote && <dl className="a2-price-composition">{paymentComposition({ saleAmountCents: saleCents, entryCents, cashPriceCents: cashPrice, totalInstallmentsCents: validQuote.totalCents }).map(({ label, cents }) => <div key={label}><dt>{label}</dt><dd>{money(cents)}</dd></div>)}{commitment !== null && <div><dt>Comprometimento da renda</dt><dd>{commitment}%</dd></div>}</dl>}
           <small>CET anual informado no contrato.</small><div className="a2-installment-presets" role="group" aria-label="Simular parcelas">{[3, 6, 9, 12, 18, 24].filter((value) => value <= maxInstallments).map((value) => <button key={value} type="button" aria-pressed={Number(count) === value} onClick={() => setCount(String(value))}>{value}×</button>)}</div>
         </section>
@@ -162,7 +170,7 @@ export function OperatorCreditDecision(props: Props) {
       {action !== "approved" && <div className="a2-decision-templates" aria-label="Mensagens prontas">{(company ? COMPANY_DOCUMENT_REQUESTS : TEMPLATES[action]).map((template) => <button key={template.label} type="button" onClick={() => { setReason(template.text); if (template.docs) setDocs(template.docs); }}>{template.label}</button>)}</div>}
       {action === "needs_information" && <fieldset className="a2-requested-docs"><legend>Documentos que a loja deve reenviar</legend>{DOC_GROUPS.map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={docs.includes(value)} onChange={(event) => setDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} />{company && value === "income" ? COMPANY_REPRESENTATION_LABEL : label}</label>)}</fieldset>}
       {action === "needs_information" && docs.length === 0 && <p className="a2-decision-hint" role="status">Marque ao menos um documento.</p>}
-      {aiRequest && <button className="a2-button is-secondary" type="button" onClick={() => { setAction("needs_information"); setReason(aiRequest.text); setDocs(aiRequest.documents); }}>Usar apontamentos da IA</button>}
+      {aiRequest && <button className="a2-button is-secondary" type="button" onClick={() => { setAction("needs_information"); setReason(aiRequest.text); setDocs(aiRequest.documents); }}>Pedir o que a IA sugeriu</button>}
       {state.message && <p className="a2-alert is-danger" role="alert">{state.message}</p>}
       <button className="a2-button is-primary a2-decision-submit" type="submit" disabled={invalid || waiting || pending}>{pending ? "Salvando…" : waiting ? "Registrando em instantes…" : "Registrar decisão e abrir próxima"}</button>
       <p className="a2-decision-hint">Após confirmar, há {UNDO_MS / 1000} segundos para desfazer. Os atalhos apenas escolhem a opção.</p>

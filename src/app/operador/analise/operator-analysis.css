@@ -16,11 +16,12 @@
 .credit-analysis-page .a2-doc-viewer { display: grid; gap: 10px; min-width: 0; }
 .credit-analysis-page .a2-doc-tools { display: flex; align-items: center; gap: 6px; }
 .credit-analysis-page .a2-doc-tools button:not(.a2-button) { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); cursor: pointer; }
-.credit-analysis-page .a2-doc-stage { display: grid; min-height: 380px; max-height: min(68vh, 720px); grid-template-columns: minmax(0, 1fr); gap: 8px; overflow: auto; padding: 12px; border: 1px solid var(--admin-line); border-radius: 10px; background: color-mix(in srgb, var(--admin-ink) 5%, var(--admin-surface)); }
+.credit-analysis-page .a2-doc-stage { display: grid; min-height: 380px; height: max(380px, calc(100vh - 300px)); grid-template-columns: minmax(0, 1fr); gap: 8px; overflow: auto; padding: 12px; border: 1px solid var(--admin-line); border-radius: 10px; background: color-mix(in srgb, var(--admin-ink) 5%, var(--admin-surface)); }
 .credit-analysis-page .a2-doc-stage.is-comparing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .credit-analysis-page .a2-doc-canvas { display: grid; min-width: 0; min-height: 350px; place-items: center; overflow: auto; border-radius: 6px; background: color-mix(in srgb, var(--admin-ink) 9%, var(--admin-surface)); }
-.credit-analysis-page .a2-doc-canvas img { max-width: 100%; max-height: 65vh; object-fit: contain; }
-.credit-analysis-page .a2-doc-canvas iframe { width: 100%; min-height: 520px; border: 0; background: var(--admin-surface); }
+.credit-analysis-page .a2-doc-canvas:has(iframe) { place-items: stretch; }
+.credit-analysis-page .a2-doc-canvas img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.credit-analysis-page .a2-doc-canvas iframe { width: 100%; height: 100%; min-height: 360px; border: 0; background: var(--admin-surface); }
 .credit-analysis-page .a2-doc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .credit-analysis-page .a2-doc-hint { line-height: 1.4; }
 .credit-analysis-page .a2-decision-form { display: grid; gap: 11px; }
@@ -193,9 +194,14 @@
 .credit-analysis-page .a2-price-composition { gap: 3px; }
 .credit-analysis-page .a2-field textarea { min-height: 52px; }
 .credit-analysis-page .a2-decision-hint { font-size: 11.5px; }
-.credit-analysis-page .a2-doc-toolbar { flex-wrap: nowrap; min-width: 0; }
+.credit-analysis-page .a2-doc-toolbar { flex-wrap: nowrap; align-items: flex-start; min-width: 0; }
+.credit-analysis-page .a2-doc-tools { flex-wrap: nowrap; flex-shrink: 0; }
+.credit-analysis-page .a2-doc-tools .a2-button { white-space: nowrap; }
+.credit-analysis-page .a2-doc-progress { white-space: nowrap; }
+.credit-analysis-page .a2-doc-zoom { min-width: 42px; color: var(--admin-muted); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.credit-analysis-page .a2-doc-title { margin: 0; color: var(--admin-ink); font-size: 13px; font-weight: 600; }
 .credit-analysis-page .a2-doc-picker { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 6px; }
-.credit-analysis-page .a2-doc-tablist { display: flex; min-width: 0; flex: 1 1 auto; flex-wrap: nowrap; gap: 5px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+.credit-analysis-page .a2-doc-tablist { display: flex; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; gap: 5px; padding: 2px; }
 .credit-analysis-page .a2-doc-tab { display: inline-flex; min-width: max-content; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--admin-line); border-radius: 7px; color: var(--admin-ink); background: var(--admin-surface); cursor: pointer; text-align: left; white-space: nowrap; }
 .credit-analysis-page .a2-doc-tab > span { overflow: hidden; max-width: 170px; font-size: 12px; font-weight: 650; text-overflow: ellipsis; }
 .credit-analysis-page .a2-doc-status { min-width: 8px; min-height: 8px; padding: 0; border-radius: 50%; }
