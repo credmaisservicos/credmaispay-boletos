@@ -103,7 +103,12 @@ export default async function OperatorReportsPage({
   const { period, from, to } = reportPeriod(params.periodo);
   const filters = readPortfolioFilter(params);
   const [{ data: monthData }, portfolioReport, { data: cohortData }, { data: stores }] = await Promise.all([
-    client.rpc("financial_report", { p_from: from, p_to: to }),
+    client.rpc("financial_report", {
+      p_from: from,
+      p_to: to,
+      p_store_id: filters.valid ? filters.store : null,
+      p_segment: filters.valid ? filters.segment : null,
+    }),
     loadPortfolioReport(client, filters),
     client.rpc("sales_cohort_report", { p_from: from }),
     loadOperatorStoreOptions(client),
@@ -145,7 +150,12 @@ export default async function OperatorReportsPage({
     .slice(0, 10);
   const previousTo = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const { data: previousData, error: previousError } = compare
-    ? await client.rpc("financial_report", { p_from: previousFrom, p_to: previousTo })
+    ? await client.rpc("financial_report", {
+        p_from: previousFrom,
+        p_to: previousTo,
+        p_store_id: filters.valid ? filters.store : null,
+        p_segment: filters.valid ? filters.segment : null,
+      })
     : { data: null, error: null };
   const previousMonths = numericRows<MonthRow>(previousData);
   const compareOn = compare && !previousError;
