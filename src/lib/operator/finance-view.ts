@@ -21,6 +21,21 @@ export const closingReceivedCents = (closing: ClosingReceipts) =>
 export const closingResultCents = (closing: ClosingReceipts & { payouts_generated_cents: number; fees_cents: number }) =>
   closingReceivedCents(closing) - Number(closing.payouts_generated_cents) + Number(closing.fees_cents);
 
+export type FinanceCompositionInput = {
+  installmentsCents: number | null;
+  agreementsCents: number | null;
+  entriesCents: number | null;
+};
+
+export function financeComposition(input: FinanceCompositionInput) {
+  const items = [
+    { label: "Parcelas", cents: input.installmentsCents == null ? null : Number(input.installmentsCents) },
+    { label: "Acordos", cents: input.agreementsCents == null ? null : Number(input.agreementsCents) },
+    { label: "Entradas", cents: input.entriesCents == null ? null : Number(input.entriesCents) },
+  ];
+  return { items, total: items.every((item) => item.cents != null) ? items.reduce((sum, item) => sum + item.cents!, 0) : null };
+}
+
 export type CollectionReason = "quebrada" | "hoje" | "nunca" | "antes";
 export const COLLECTION_REASONS: Record<CollectionReason, string> = { quebrada: "Promessa não cumprida", hoje: "Promessa para hoje", nunca: "Nunca contatado", antes: "Já contatado antes" };
 

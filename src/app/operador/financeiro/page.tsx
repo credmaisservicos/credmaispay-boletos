@@ -1,4 +1,4 @@
-import { forecastSeries, forecastWindow } from "@/lib/operator/finance-view";
+import { financeComposition, forecastSeries, forecastWindow } from "@/lib/operator/finance-view";
 import "./operator-finance.css";
 import Link from "next/link";
 import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel } from "@/components/operator/admin-ui";
@@ -10,6 +10,8 @@ import { receivableTotals, type ReceivableSummaryRow } from "@/lib/operator/rece
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
+type PaidInstallment = { amount_cents: number; paid_amount_cents: number | null };
+type PaidEntry = { entry_cents: number };
 async function readAllRows<Row>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>) {
   const rows: Row[] = [];
   try {
@@ -23,6 +25,55 @@ async function readAllRows<Row>(page: (from: number, to: number) => PromiseLike<
   } catch (error) {
     return { data: rows, error, truncated: false };
   }
+}
+
+type OperatorClient = Awaited<ReturnType<typeof requireOperator>>["client"];
+async function readFinanceComposition(client: OperatorClient, from: string, to: string) {
+  const start = `${from}T00:00:00-03:00`;
+  const end = `${to}T23:59:59.999-03:00`;
+  const [installments, agreements, entries] = await Promise.all([
+    readAllRows<PaidInstallment>((pageFrom, pageTo) =>
+      client
+        .from("installments")
+        .select("amount_cents,paid_amount_cents")
+        .eq("status", "paid")
+        .is("agreement_id", null)
+        .gte("paid_at", start)
+        .lte("paid_at", end)
+        .order("id")
+        .range(pageFrom, pageTo),
+    ),
+    readAllRows<PaidInstallment>((pageFrom, pageTo) =>
+      client
+        .from("agreement_installments")
+        .select("amount_cents,paid_amount_cents")
+        .eq("status", "paid")
+        .eq("is_entry", false)
+        .gte("paid_at", start)
+        .lte("paid_at", end)
+        .order("id")
+        .range(pageFrom, pageTo),
+    ),
+    readAllRows<PaidEntry>((pageFrom, pageTo) =>
+      client
+        .from("sales")
+        .select("entry_cents")
+        .eq("entry_status", "paid")
+        .gte("entry_paid_at", start)
+        .lte("entry_paid_at", end)
+        .order("id")
+        .range(pageFrom, pageTo),
+    ),
+  ]);
+  const sumPaid = (result: Awaited<ReturnType<typeof readAllRows<PaidInstallment>>>) =>
+    result.error || result.truncated
+      ? null
+      : result.data.reduce((total, row) => total + Number(row.paid_amount_cents ?? row.amount_cents), 0);
+  return financeComposition({
+    installmentsCents: sumPaid(installments),
+    agreementsCents: sumPaid(agreements),
+    entriesCents: entries.error || entries.truncated ? null : entries.data.reduce((total, row) => total + Number(row.entry_cents), 0),
+  });
 }
 
 export default async function OperatorFinancePage(
@@ -49,6 +100,7 @@ export default async function OperatorFinancePage(
     monthlyFeesResult,
     completedTransfers,
     advanceQueue,
+    composition,
   ] = await Promise.all([
     client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }),
     client.rpc("operator_receivables_summary", { p_to: today }),
@@ -84,6 +136,7 @@ export default async function OperatorFinancePage(
         .range(from, to),
     ),
     loadAdvanceQueue(client, 1),
+    readFinanceComposition(client, monthStart, today),
   ]);
   const summary = (result: { data: unknown; error: unknown }) =>
     result.error || !Array.isArray(result.data) ? null : receivableTotals(result.data as ReceivableSummaryRow[]).network;
@@ -291,8 +344,12 @@ export default async function OperatorFinancePage(
                 <b>{balance == null ? "—" : formatCents(balance)}</b>
               </div>
               <p className="section-sub" style={{ marginTop: 14 }}>
-                Composição: parcelas + acordos + entradas. Exemplo: R$ 100,00 + R$ 50,00 + R$ 20,00 = R$ 170,00; uma visão que exclui
-                entradas mostra R$ 150,00 e informa a exclusão.
+                Composição dos recebimentos pagos nesta visão:{" "}
+                {composition.items
+                  .map((item) => `${item.label}: ${item.cents == null ? "Indisponível" : formatCents(item.cents)}`)
+                  .join(" + ")}{" "}
+                = {composition.total == null ? "Indisponível" : formatCents(composition.total)}. Mensalidades, antecipações, taxas e
+                despesas ficam fora desta composição.
               </p>
             </div>
           </AdminPanel>

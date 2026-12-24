@@ -31,6 +31,18 @@ test("finance calendar creates exactly the requested inclusive number of dates",
   }
 });
 
+test("finance composition sums loaded components without product examples", () => {
+  const { financeComposition } = loadTs("src/lib/operator/finance-view.ts");
+  const composition = financeComposition({ installmentsCents: 10_000, agreementsCents: 5_000, entriesCents: 2_000 });
+  assert.deepEqual(
+    composition.items.map((item) => item.cents),
+    [10_000, 5_000, 2_000],
+  );
+  assert.equal(composition.total, 17_000);
+  assert.equal(financeComposition({ installmentsCents: 10_000, agreementsCents: null, entriesCents: 2_000 }).total, null);
+  assert.doesNotMatch(source("src/app/operador/financeiro/page.tsx"), /R\$ 100,00|R\$ 50,00|R\$ 20,00/);
+});
+
 test("reconciliation does not turn a failed provider read into a zero", () => {
   const { reconciliationComparison } = loadTs("src/lib/operator/reconciliation.ts");
   assert.equal(reconciliationComparison(null, 0), "pending");
