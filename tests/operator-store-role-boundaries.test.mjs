@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 const migration = readFileSync(new URL("../supabase/migrations/202611220233_operator_store_role_boundaries.sql", import.meta.url), "utf8");
 
@@ -26,9 +27,9 @@ test("only operator admins can publish store announcements", () => {
     assert.match(functionBody(name), /if not \(select private\.operator_can\('admin'\)\)/i);
     assert.doesNotMatch(functionBody(name), /p_audience\s*=\s*'all'/i);
   }
-  const actions = readFileSync(new URL("../src/app/actions/operator-tools.ts", import.meta.url), "utf8");
+  const actions = readSource(new URL("../src/app/actions/operator-tools.ts", import.meta.url));
   const announcementAction = actions.slice(actions.indexOf("export async function createAnnouncement"), actions.indexOf("export async function createAnnouncement") + 600);
   assert.match(announcementAction, /operatorCan\(context\.membership\?\.operator_role, "admin"\)/);
-  const page = readFileSync(new URL("../src/app/operador/comunicados/page.tsx", import.meta.url), "utf8");
+  const page = readSource(new URL("../src/app/operador/comunicados/page.tsx", import.meta.url));
   assert.match(page, /operatorCan\(membership\.operator_role, "admin"\)/);
 });

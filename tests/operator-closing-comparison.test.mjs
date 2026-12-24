@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
 import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const path = "src/lib/operator/closing-reconciliation.ts";
 const comparisons = () => loadTs(path, {
@@ -126,7 +126,7 @@ test("the comparison export denies a read-only operator before loading evidence"
 
 
 test("the closing view shows matched totals and gives each missing record a scoped link", async () => {
-  const source = readFileSync(new URL("../src/app/operador/fechamento/closing-reconciliation.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/operador/fechamento/closing-reconciliation.tsx", import.meta.url));
   const output = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;

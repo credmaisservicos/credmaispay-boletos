@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 function load(path, imports) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => name === "server-only" ? {} : Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports);
@@ -154,7 +155,7 @@ test("the new RPC contract uses the existing per-sale claim and ties manual sett
     "invalidating manual payment links must also invalidate the active early payoff");
   assert.doesNotMatch(migration, /where i\.id=p_id and i\.pix_copy_paste is not null/i);
   assert.doesNotMatch(migration, /b\.status='open' and b\.pix_copy_paste is not null/i);
-  const payments = readFileSync(new URL("../src/app/actions/payments.ts", import.meta.url), "utf8");
+  const payments = readSource(new URL("../src/app/actions/payments.ts", import.meta.url));
   assert.match(payments, /prepareManualWriteoff\("installment"/);
   assert.match(payments, /prepareManualWriteoff\("entry"/);
   assert.match(payments, /p_reservation_id: reservationId/);
@@ -173,8 +174,8 @@ test("the latest write-off migration caps manual receipts at the scheduled late 
 });
 
 test("agreement write-off cancels known Asaas charges before settlement and blocks untracked external boleto", () => {
-  const helper = readFileSync(new URL("../src/lib/bank/manual-writeoff.ts", import.meta.url), "utf8");
-  const action = readFileSync(new URL("../src/app/actions/agreements.ts", import.meta.url), "utf8");
+  const helper = readSource(new URL("../src/lib/bank/manual-writeoff.ts", import.meta.url));
+  const action = readSource(new URL("../src/app/actions/agreements.ts", import.meta.url));
   const migration = readFileSync(new URL("../supabase/migrations/202611210227_manual_writeoff_hardening.sql", import.meta.url), "utf8");
   assert.match(helper, /"installment" \| "entry" \| "agreement_installment"/);
   assert.match(action, /prepareManualWriteoff\("agreement_installment"/);

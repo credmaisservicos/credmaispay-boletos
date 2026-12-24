@@ -9,6 +9,7 @@ import * as fieldRules from '../src/lib/customer-field-modules.mjs';
 import * as filters from '../src/lib/commercial-alerts.mjs';
 import * as fieldReceipt from '../src/lib/security/field-receipt.mjs';
 import { loadTs } from './_ts-module.mjs';
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -32,7 +33,7 @@ function harness({ denied = false, rpcError = null, rpcThrows = false } = {}) {
     '@/lib/customer-field-modules.mjs': fieldRules,
     '@/lib/commercial-alerts.mjs': filters,
   };
-  const source = readFileSync(new URL('../src/app/actions/customer-field-modules.ts', import.meta.url), 'utf8');
+  const source = readSource(new URL('../src/app/actions/customer-field-modules.ts', import.meta.url));
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   vm.runInNewContext(output, { URL, URLSearchParams, module, exports: module.exports, require: name => imports[name] ?? require(name) });

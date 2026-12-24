@@ -1,3 +1,4 @@
+import { readSource } from "./_source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -10,7 +11,7 @@ function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", p
   const logs = [];
   const rows = { asaas_webhook_log: { event_id: "evt_1", event_type: event, remote_id: "pay_1", processed_at: null } };
   const client = { from(table) { calls.push(table); const q = { upsert: data => { writes.push({ table, data }); return q; }, insert: data => { writes.push({ table, data }); return q; }, update: data => { if (data.pix_end_to_end_id) writes.push({ table, data }); return q; }, select: () => q, eq: () => q, neq: () => q, maybeSingle: () => q, then: (resolve, reject) => Promise.resolve({ data: rows[table] ?? null, error: null }).then(resolve, reject) }; return q; }, rpc: async (name, args) => { calls.push(name, { rpc: name, args }); if (name === "flag_payment_review" && flagReviewErrors > 0) { flagReviewErrors--; return { data: null, error: { code: "XX000" } }; } return { data: name === "record_provider_payment" ? settlementOutcome : "installment_paid", error: null }; } };
-  const source = readFileSync(new URL("../src/app/api/webhooks/asaas/route.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/app/api/webhooks/asaas/route.ts", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const overrides = { "next/server": { NextResponse: { json: Response.json } }, "@/lib/bank/asaas": { getBankConfig: () => configured ? { environment: "production", apiKey: "api" } : null, verifyAsaasWebhook: () => valid, internalChargeId: (id, environment) => `asaas:${environment}:${id}`, amountToCents: value => Math.round(Number(value) * 100) }, "@/lib/bank/asaas-api": { getPayment: async () => { if (!payment) throw Error("Unexpected provider call"); return payment; }, getTransfer: () => { throw transferError ?? new Error("Unexpected provider call"); } }, "@/lib/supabase/admin": { createSupabaseAdminClient: () => { calls.push("admin"); return client; } }, "@/lib/http/bounded-body": { readBoundedJson: request => request.json(), BodyTooLargeError: class extends Error {} }, "@/lib/logger": { logger: { error: (fields, message) => logs.push({ fields, message }), warn: (fields, message) => logs.push({ fields, message }) } } };
@@ -28,7 +29,7 @@ function setup({ configured = true, valid = true, event = "PAYMENT_CONFIRMED", p
 }
 test("chargeback requests are mandatory in the Asaas webhook and monitored by health", () => {
   assert.ok(bankApi.REQUIRED_WEBHOOK_EVENTS.includes("PAYMENT_CHARGEBACK_REQUESTED"));
-  const health = readFileSync(new URL("../src/app/api/cron/saude/route.ts", import.meta.url), "utf8");
+  const health = readSource(new URL("../src/app/api/cron/saude/route.ts", import.meta.url));
   assert.match(health, /missingRequiredWebhookEvents\(mine\)/);
   const docs = readFileSync(new URL("../docs/integrations/asaas.md", import.meta.url), "utf8");
   assert.match(docs, /Eventos requeridos[^\n]*PAYMENT_CHARGEBACK_REQUESTED/);
@@ -53,7 +54,7 @@ test("terminal transfer evidence is persisted from the provider lookup, never th
 test("settled events for one Asaas payment are serialized and do not become duplicate-payment reviews", () => {
   const directory = new URL("../supabase/migrations/", import.meta.url);
   const migrations = readdirSync(directory).filter(name => name.endsWith(".sql")).sort().reverse();
-  const migration = migrations.map(name => readFileSync(new URL(name, directory), "utf8"))
+  const migration = migrations.map(name => readSource(new URL(name, directory)))
     .find(source => source.includes("create or replace function public.record_provider_payment"));
   assert.ok(migration, "record_provider_payment migration exists");
   assert.match(migration, /(?:pg_catalog\.)?pg_advisory_xact_lock\((?:pg_catalog\.)?hashtextextended\(p_provider\s*\|\|\s*':'\s*\|\|\s*p_charge_id,\s*0\)\)/i);

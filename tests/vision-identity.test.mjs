@@ -7,6 +7,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
 import { storeCan } from "../src/lib/store/permissions.ts";
+import { readSource } from "./_source.mjs";
 
 const capture = loadTs("src/lib/identity/capture.ts");
 const token = capture.newCaptureToken().token;
@@ -62,7 +63,7 @@ const good = [["consent", "yes"], frame(), frame(), frame()];
 const names = (calls) => calls.map((c) => c.rpc ?? (c.insert && `insert:${c.insert}`) ?? (c.upload && "upload") ?? (c.download && "download") ?? (c.compare && "compare") ?? (c.origin && `origin:${c.origin}`) ?? (c.bodyRead && "body"));
 
 async function renderCapturePage(info) {
-  const source = readFileSync(new URL("../src/app/identidade/[token]/page.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/identidade/[token]/page.tsx", import.meta.url));
   const { outputText } = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   const module = { exports: {} };
   const overrides = {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { settleWithin } from "../src/lib/http/settle-within.mjs";
+import { readSource } from "./_source.mjs";
 
 test("a delivery that finishes in time returns its own result, including a failure", async () => {
   assert.equal(await settleWithin(Promise.resolve(false), 1_000), false);
@@ -17,7 +17,7 @@ test("a slow delivery is reported as pending and still finishes", async () => {
 });
 
 test("the two-step hook answers before the 5 s limit of Supabase Auth and only uses WhatsApp", () => {
-  const route = readFileSync(new URL("../src/app/api/webhooks/auth-sms/route.ts", import.meta.url), "utf8");
+  const route = readSource(new URL("../src/app/api/webhooks/auth-sms/route.ts", import.meta.url));
   const limit = Number(route.match(/HOOK_ANSWER_MS = ([\d_]+)/)?.[1].replaceAll("_", ""));
   assert.ok(limit > 0 && limit <= 3_000);
   assert.match(route, /after\(\(\) => delivery\)/);

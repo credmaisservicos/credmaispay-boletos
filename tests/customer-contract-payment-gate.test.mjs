@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -34,7 +35,7 @@ test('pagamentos de parcelas e acordo só aparecem no app após o contrato ser a
 });
 
 test('página da compra não solicita nem oferece quitação, acordo ou Pix em lote antes do aceite', () => {
-  const page = readFileSync(new URL('../src/app/cliente/(app)/compras/[saleId]/page.tsx', import.meta.url), 'utf8');
+  const page = readSource(new URL('../src/app/cliente/(app)/compras/[saleId]/page.tsx', import.meta.url));
   assert.match(page, /token && purchase\.status === "active" && contractAllowsPayments \? loadSalePayoff/);
   assert.match(page, /contractAllowsPayments && <AgreementOffers/);
   assert.match(page, /contractAllowsPayments && token && overdue\.length >= 2/);
@@ -44,14 +45,14 @@ test('página da compra não solicita nem oferece quitação, acordo ou Pix em l
 });
 
 test('lista de pagamentos aponta compras com saldo cujo contrato ainda bloqueia o pagamento', () => {
-  const page = readFileSync(new URL('../src/app/cliente/(app)/pagamentos/page.tsx', import.meta.url), 'utf8');
+  const page = readSource(new URL('../src/app/cliente/(app)/pagamentos/page.tsx', import.meta.url));
   assert.match(page, /purchaseOutstandingCents\(purchase\) > 0/);
   assert.match(page, /Compras aguardando contrato/);
   assert.match(page, /#contrato/);
 });
 
 test('portal bloqueia Pix, boleto e linha digitável até o aceite confirmado', () => {
-  const page = readFileSync(new URL('../src/app/c/[token]/page.tsx', import.meta.url), 'utf8');
+  const page = readSource(new URL('../src/app/c/[token]/page.tsx', import.meta.url));
   assert.match(page, /const contractAllowsPayments = data\.contract_payment_allowed === true/);
   assert.match(page, /const pix = Boolean\(getBankConfig\(\)\) && canPay/);
   assert.match(page, /payable && canPay && !paymentsPaused/);

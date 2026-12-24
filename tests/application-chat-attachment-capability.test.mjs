@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
 const migration = readFileSync(new URL("../supabase/migrations/202611220253_store_selling_data_capability.sql", import.meta.url), "utf8");
-const route = readFileSync(new URL("../src/app/api/solicitacoes/anexo/[id]/route.ts", import.meta.url), "utf8");
+const route = readSource(new URL("../src/app/api/solicitacoes/anexo/[id]/route.ts", import.meta.url));
 const fixture = readFileSync(new URL("../tests/db/store-selling-read-permission.sql", import.meta.url), "utf8");
 
 test("application decisions, conversations and attachments require selling capability for store staff", () => {

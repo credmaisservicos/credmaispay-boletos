@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { noteUndoRemaining } from "../src/lib/store/note-undo.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 test("customer notes cannot change tenant ownership or author and only reference local customers", () => {
   const migration = readFileSync(new URL("../supabase/migrations/202611220232_store_customer_note_integrity.sql", import.meta.url), "utf8");
@@ -26,7 +27,7 @@ test("the migration chain validates legacy customer-note links before accepting 
 });
 
 test("the store dashboard embeds reminder customers through the tenant-scoped relationship", () => {
-  const home = readFileSync(new URL("../src/lib/store/load-home.ts", import.meta.url), "utf8");
+  const home = readSource(new URL("../src/lib/store/load-home.ts", import.meta.url));
   assert.match(home, /from\("store_customer_notes"\)\.select\("[^"]*customers!store_customer_notes_customer_same_store!inner\(full_name\)"\)\.eq\("store_id", storeId\)/);
 });
 

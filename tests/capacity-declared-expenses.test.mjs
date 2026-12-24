@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
@@ -9,6 +8,8 @@ import * as cnpj from "../src/lib/validation/cnpj.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
 import { loadTs } from "./_ts-module.mjs";
+import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const storeId = "22222222-2222-4222-8222-222222222222";
@@ -34,7 +35,7 @@ function setup({ segment = "pneus", permissions = {} } = {}) {
     "@/lib/billing/buyer-company": buyerCompany,
     "@/lib/ui/money": { parseMoneyCents },
   };
-  const source = readFileSync(new URL("../src/app/actions/applications.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/app/actions/applications.ts", import.meta.url), "utf8"); // raw: compiled
   const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", output)(name => overrides[name] ?? {}, module, module.exports);

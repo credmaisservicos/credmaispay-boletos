@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as retailSales from "../src/lib/store/retail-sales.mjs";
+import { readSource } from "./_source.mjs";
 const { parseRetailSaleItems } = retailSales;
 
 assert.deepEqual(parseRetailSaleItems(JSON.stringify([
@@ -26,8 +27,8 @@ if (typeof retailSales.mergeRetailSaleRows === "function") {
   ], "same product and variant merge while distinct variants stay separate");
 }
 
-const saleFormSource = readFileSync(new URL("../src/components/store/retail-sale-form.tsx", import.meta.url), "utf8");
-const aftersaleFormSource = readFileSync(new URL("../src/components/store/retail-aftersale-forms.tsx", import.meta.url), "utf8");
+const saleFormSource = readSource(new URL("../src/components/store/retail-sale-form.tsx", import.meta.url));
+const aftersaleFormSource = readSource(new URL("../src/components/store/retail-aftersale-forms.tsx", import.meta.url));
 assert.match(saleFormSource, /mergeRetailSaleRows\(rows\)/, "the hidden sale payload must use merged manual rows");
 assert.match(saleFormSource, /ref=\{catalogSearchRef\}/, "catalog search should keep a ref for keyboard focus recovery");
 assert.match(saleFormSource, /catalogSearchRef\.current\?\.focus\(\)/, "selecting a catalog result must return focus to search");

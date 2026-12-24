@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 test("cron defers bearer expansion to the shell inside the app container", () => {
   const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
@@ -20,7 +21,7 @@ test("a slow monthly report cannot serialize critical jobs", () => {
   const cron = readFileSync(new URL("../deploy/cron.sh", import.meta.url), "utf8");
   for (const job of ["resumos", "notificacoes", "boletos", "repasses"]) assert.match(cron, new RegExp(`call /api/cron/${job} &`));
   assert.doesNotMatch(cron, /\/tmp\/crediario-boletos-cron\.lock/);
-  const reminders = readFileSync(new URL("../src/app/api/cron/notificacoes/route.ts", import.meta.url), "utf8");
+  const reminders = readSource(new URL("../src/app/api/cron/notificacoes/route.ts", import.meta.url));
   assert.doesNotMatch(reminders, /sendMonthlyReports|claim_monthly_report_batch/);
 });
 
@@ -45,9 +46,9 @@ test("failed production cron pause removes only the marker it created", () => {
 });
 
 test("local logs and tooling artifacts are excluded from the Docker build context", () => {
-  const dockerIgnore = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8");
-  assert.match(dockerIgnore, /^debug\.log$/m);
-  for (const path of [".cache", ".deploy", ".superpowers", "graphify-out", "services/vision"]) assert.match(dockerIgnore, new RegExp(`^${path.replaceAll(".", "\\.")}$`, "m"));
+  const dockerIgnore = readSource(new URL("../.dockerignore", import.meta.url));
+  assert.match(dockerIgnore, /(?:^|\s)debug\.log(?:\s|$)/);
+  for (const path of [".cache", ".deploy", ".superpowers", "graphify-out", "services/vision"]) assert.match(dockerIgnore, new RegExp(`(?:^|\\s)${path.replaceAll(".", "\\.")}(?:\\s|$)`));
 });
 
 test("full QA smoke cannot report success when QA cleanup fails", () => {
@@ -140,7 +141,7 @@ test("candidate verification allows public host overrides while keeping secrets 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /SUPABASE_SECRET_KEY=secret-from-active/);
     assert.doesNotMatch(result.stdout, /must-not-override/);
-    assert.deepEqual(readFileSync(hostFile, "utf8").trim().split("\n").map(host => host.trim()), [
+    assert.deepEqual(readSource(hostFile).trim().split(/\s+/), [
       "credcompras.com", "cliente.credcompras.com", "admin.credcompras.com", "loja.credcompras.com",
       "adminboletos.sejacredmais.com", "crediario.sejacredmais.com", "adminboletos.sejacredmais.com", "crediario.sejacredmais.com",
     ]);

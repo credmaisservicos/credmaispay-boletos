@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
 function load(path, overrides = {}) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => {
@@ -33,7 +34,7 @@ function nodes(tree, predicate) {
 const text = tree => Array.isArray(tree) ? tree.map(text).join(" ") : tree && typeof tree === "object" ? text(typeof tree.type === "function" ? tree.type(tree.props) : tree.props?.children) : String(tree ?? "");
 const notifications = load("../src/lib/ui/notifications.ts");
 test("notification groups only contain distinct event types already understood by the product", () => {
-  const source = readFileSync(new URL("../src/lib/ui/notifications.ts", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/lib/ui/notifications.ts", import.meta.url));
   const known = new Set([...source.matchAll(/case "([^"]+)":/g)].map(match => match[1]));
   const events = notifications.NOTIFICATION_TYPES.flatMap(type => type.events);
   assert.equal(new Set(events).size, events.length);

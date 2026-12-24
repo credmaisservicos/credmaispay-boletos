@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as documentRef from '../src/lib/security/document-ref.mjs';
 import * as activeUnit from '../src/lib/store/active-unit.mjs';
+import { readSource } from "./_source.mjs";
 
 function load(file, imports = {}) {
   const module = { exports: {} };
-  const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+  const source = readFileSync(new URL(file, import.meta.url), "utf8"); // raw: compiled
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText,
     { module, exports: module.exports, URL, URLSearchParams, Response, Request, require: name => {
       if (name in imports) return imports[name];

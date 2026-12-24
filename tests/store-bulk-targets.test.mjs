@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 test("bulk select-all and row checkboxes keep native behavior inside clickable 44px labels", () => {
   const jsx = (type, props) => ({ type, props });
@@ -25,12 +25,12 @@ test("bulk select-all and row checkboxes keep native behavior inside clickable 4
   header.props.children[0].props.ref(headerInput);
   assert.equal(headerInput.indeterminate, true);
 
-  const css = readFileSync(new URL("../src/app/loja/vendas.css", import.meta.url), "utf8");
+  const css = readSource(new URL("../src/app/loja/vendas.css", import.meta.url));
   assert.match(css, /\.lv-check-target\s*\{[^}]*inline-size:\s*44px;[^}]*block-size:\s*44px;/);
 });
 
 test("the two mobile card tables keep column semantics and one accessible set of controls", () => {
-  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const read = path => readSource(new URL(`../${path}`, import.meta.url));
   const fichas = read("src/app/loja/fichas/page.tsx");
   const applications = read("src/app/loja/solicitacoes/page.tsx");
   for (const page of [fichas, applications]) {

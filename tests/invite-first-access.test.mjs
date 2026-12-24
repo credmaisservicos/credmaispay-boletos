@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as zod from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 
 test("setting the password shows the account e-mail as the username and opens the panel with a full navigation", () => {
   const form = read("src/components/set-password-form.tsx");

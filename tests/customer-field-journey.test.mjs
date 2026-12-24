@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import React from "react";
@@ -7,6 +6,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const { homePaymentFocus } = loadTs("src/app/cliente/(app)/payment-state.ts");
 const payment = (saleId, { late = false, ...options } = {}) => ({
@@ -88,7 +88,7 @@ test("home opens Pix in one tap and only offers an existing boleto Pix when the 
 
 test("Rua has three tabs and marks related pages in their home section", () => {
   const require = createRequire(import.meta.url);
-  const source = readFileSync(new URL("../src/app/rua/field-nav.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/rua/field-nav.tsx", import.meta.url));
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   });

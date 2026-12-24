@@ -4,11 +4,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const reservePdf = async () => ({ status: "ready", release: async () => {} });
 function load(path, overrides) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => overrides[name] ?? require(name), module, module.exports);
@@ -312,8 +313,8 @@ test("database migration versions are unique", () => {
 });
 
 test("acceptance routes reject null, array and non-string bodies before reading them", () => {
-  const customer = readFileSync(new URL("../src/app/api/cliente/aceite/route.ts", import.meta.url), "utf8");
-  const portal = readFileSync(new URL("../src/app/api/contratos/aceite/route.ts", import.meta.url), "utf8");
+  const customer = readSource(new URL("../src/app/api/cliente/aceite/route.ts", import.meta.url));
+  const portal = readSource(new URL("../src/app/api/contratos/aceite/route.ts", import.meta.url));
   for (const source of [customer, portal]) assert.ok(source.indexOf("Array.isArray(body)") < source.indexOf("body.accepted !== true"));
   assert.match(customer, /typeof body\.sale_id !== "string"/);
   assert.match(portal, /typeof body\.token !== "string" \|\| typeof body\.sha256 !== "string" \|\| typeof body\.full_name !== "string"/);

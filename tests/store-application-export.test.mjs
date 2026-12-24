@@ -1,16 +1,17 @@
 import * as format from "../src/lib/format.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
 import * as activeUnit from "../src/lib/store/active-unit.mjs";
 import * as storeListFilters from "../src/lib/store/list-filters.ts";
+import { readSource } from "./_source.mjs";
 
 function load(file, imports = {}) {
   const module = { exports: {} };
-  const source = readFileSync(new URL(file, import.meta.url), "utf8");
+  const source = readFileSync(new URL(file, import.meta.url), "utf8"); // raw: compiled
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(output, {
     module, exports: module.exports, Request, Response, URL, URLSearchParams, Intl, Date,

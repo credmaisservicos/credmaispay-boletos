@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 
 test("street team account page is limited to field agents and signs out only the other devices", () => {
   assert.match(read("src/app/rua/conta/page.tsx"), /requireRole\(\["field_agent"\]\)/);

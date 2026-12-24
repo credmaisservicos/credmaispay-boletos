@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { loadTs } from './_ts-module.mjs';
+import { readSource } from "./_source.mjs";
 
 const migration = readFileSync(new URL('../supabase/migrations/202611210225_customer_payment_proof_cancellation.sql', import.meta.url), 'utf8');
-const route = readFileSync(new URL('../src/app/api/cliente/pedido/route.ts', import.meta.url), 'utf8');
-const helper = readFileSync(new URL('../src/lib/bank/payment-proof.ts', import.meta.url), 'utf8');
-const asaas = readFileSync(new URL('../src/lib/bank/asaas.ts', import.meta.url), 'utf8');
-const databaseTypes = readFileSync(new URL('../src/lib/supabase/database.types.ts', import.meta.url), 'utf8');
+const route = readSource(new URL('../src/app/api/cliente/pedido/route.ts', import.meta.url));
+const helper = readSource(new URL('../src/lib/bank/payment-proof.ts', import.meta.url));
+const asaas = readSource(new URL('../src/lib/bank/asaas.ts', import.meta.url));
+const databaseTypes = readSource(new URL('../src/lib/supabase/database.types.ts', import.meta.url));
 const fixture = readFileSync(new URL('../tests/db/payment-method-exclusivity.sql', import.meta.url), 'utf8');
 const reconciliation = readFileSync(new URL('../supabase/migrations/202611220238_customer_payment_proof_partial_reconciliation.sql', import.meta.url), 'utf8');
 
@@ -76,7 +77,7 @@ test('partial cancellation SQL fixture covers local reconciliation and fail-clos
 });
 
 test('customer sees actionable explanations when charges cannot be cancelled safely', () => {
-  const errors = readFileSync(new URL('../src/app/cliente/(app)/atendimento/request-errors.ts', import.meta.url), 'utf8');
+  const errors = readSource(new URL('../src/app/cliente/(app)/atendimento/request-errors.ts', import.meta.url));
   assert.match(errors, /payment_busy:/);
   assert.match(errors, /unsupported_charge:/);
 });

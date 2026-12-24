@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { readFileSync } from "node:fs";
 import { loadTs } from "./_ts-module.mjs";
 import * as activeUnit from "../src/lib/store/active-unit.mjs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const moved = (destination) => new Error(destination);
 const redirect = (destination) => { throw moved(destination); };
 
 function page(path, imports, globals = {}, exportName = "default") {
-  const source = readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+  const source = readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8"); // raw: compiled
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   });

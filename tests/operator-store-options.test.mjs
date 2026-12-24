@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 
 function loadStoreOptions() {
-  const source = readFileSync(new URL("../src/lib/queries/operator-stores.ts", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/lib/queries/operator-stores.ts", import.meta.url));
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(() => ({}), module, module.exports);

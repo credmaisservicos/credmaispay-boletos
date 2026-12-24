@@ -209,11 +209,11 @@ test("company phone checklist and requested slots use representation proof", asy
 
 // 11 — the file inputs are real focusable controls (no `hidden` attribute)
 test("phone upload pickers keep a focusable file input", () => {
-  const source = readFileSync(src("app/enviar/[token]/phone-uploader.tsx"), "utf8");
+  const source = readSource(src("app/enviar/[token]/phone-uploader.tsx"));
   const input = source.match(/<input type="file"[^>]*>/)?.[0] ?? "";
   assert.ok(input && !/\bhidden\b/.test(input), "file input must not be hidden");
   assert.match(source, /className="button-secondary file-pick"/);
-  assert.match(readFileSync(src("app/globals.css"), "utf8"), /\.file-pick:focus-within \{ outline/);
+  assert.match(readSource(src("app/globals.css")), /\.file-pick:focus-within \{ outline/);
 });
 
 // 3 — next file walks A, B, C even when opening a file reorders the queue
@@ -374,7 +374,7 @@ test("customer registration returns the typed values on error", async () => {
   assert.equal(calls.at(-1).fields.p_data.keep_existing_email, true);
   assert.equal(calls.at(-1).fields.p_data.email, "x");
   assert.equal(calls.at(-1).fields.p_data.address_line, "Rua B");
-  const registrationFormSource = readFileSync(src("components/customer-registration-form.tsx"), "utf8");
+  const registrationFormSource = readSource(src("components/customer-registration-form.tsx"));
   assert.match(registrationFormSource, /const saved = name === "email" \? existingEmail : customer\?\.\[name\]/);
   assert.match(registrationFormSource, /const value = String\(state\.values\?\.\[name\] \?\? saved/);
   assert.match(registrationFormSource, /defaultValue=\{mask \? mask\(value\) : value\}/);
@@ -603,11 +603,11 @@ test("customer request route returns the target as JSON for the background post"
   assert.match((await (await post(route(async () => "00000000-0000-4000-8000-000000000009"), { accept: "application/json" })).json()).location, /enviado=1/);
 });
 test("new request form checks the file size and keeps the form after an error", () => {
-  const source = readFileSync(src("app/cliente/(app)/atendimento/new-request-form.tsx"), "utf8");
+  const source = readSource(src("app/cliente/(app)/atendimento/new-request-form.tsx"));
   assert.match(source, /file\.size > MAX_REQUEST_FILE_BYTES/);
   assert.match(source, /setBusy\(false\); return; \}/, "an error returns without resetting the form");
   assert.doesNotMatch(source, /form\.reset|\.reset\(\)/);
-  assert.match(readFileSync(src("app/cliente/(app)/atendimento/page.tsx"), "utf8"), /<NewRequestForm/);
+  assert.match(readSource(src("app/cliente/(app)/atendimento/page.tsx")), /<NewRequestForm/);
 });
 
 // 10 — installation prompt
@@ -729,7 +729,7 @@ test("each request detail is its own instance and a typed reply asks before bein
   const page = routeSource("src/app/operador/atendimentos/page.tsx");
   assert.match(page, /const detail = \(row: CustomerRequestRow\) => \{[\s\S]*?return <AdminPanel key=\{row\.id\}/);
   assert.match(page, /<AdminReplyDraftGuard \/>/);
-  const guard = readFileSync(src("components/operator/reply-draft-guard.tsx"), "utf8");
+  const guard = readSource(src("components/operator/reply-draft-guard.tsx"));
   assert.match(guard, /textarea\[name=response\]/);
   assert.match(guard, /window\.confirm\(/);
 });

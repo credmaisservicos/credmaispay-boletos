@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const { auditedCsvResponse } = loadTs("src/lib/csv.ts");
 const url = new URL("https://test.invalid/loja/clientes/exportar");
@@ -150,7 +151,7 @@ test("every panel export route registers the download or calls the audited LGPD 
   const app = new URL("../src/app/", import.meta.url);
   const files = readdirSync(app, { recursive: true }).map(name =>name.replaceAll("\\", "/"));
   for (const route of files.filter(name => /\/(exportar|exportar-modulos)\/route\.ts$/.test(name))) {
-    const source = readFileSync(new URL(route, app), "utf8");
+    const source = readSource(new URL(route, app));
     if (route === "operador/configuracoes/contratos-loja/exportar/route.ts") {
       assert.match(source, /rpc\("export_store_terms_acceptances", \{ p_publication_id: publication\.data \}\)/);
       assert.match(source, /if \(error \|\| !parsed\.success\)[\s\S]*?status: 503[\s\S]*?return csvResponse/);
