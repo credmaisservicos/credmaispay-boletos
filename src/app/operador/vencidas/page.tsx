@@ -123,6 +123,7 @@ export default async function OperatorOverduePage({
       id: item.id,
       sale_id: item.sale_id,
       installment_number: item.installment_number,
+      contractual_due_on: item.due_on,
       due_on: effectiveDueOn(item.due_on, readCollectionPolicy(settings)),
       amount_cents: Number(item.amount_cents),
       boleto_url: item.boleto_url,

@@ -61,6 +61,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
   const salesPct = funnel && Number(funnel.approved) ? Math.round(Number(funnel.sales) / Number(funnel.approved) * 100) : 0;
   const failed = [[statsError, "motivos de recusa"], [recoveryError, "recuperação da cobrança"], [concentrationError, "concentração de risco"], [goalError, "meta do mês"]].filter(([failure]) => failure).map(([, label]) => label);
   const storeCsv = [["Loja", "Fichas", "Enviadas", "Aprovadas", "Recusadas"], ...byStore.map((row) => [row.store, String(row.forms), String(row.submitted), String(row.approved), String(row.rejected)])];
+  const hasReadFailure = Boolean(error || monthError || failed.length);
 
   return <AdminScreen>
     <AdminHeading eyebrow="Operação · Desempenho" title="Indicadores da operação" description="Funil, atividade por loja e sinais para orientar o trabalho da equipe."
@@ -70,8 +71,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
       {order && <><input type="hidden" name="ordem" value={order} /><input type="hidden" name="direcao" value={direction} /></>}
       <button className="a2-button is-primary" type="submit">Aplicar</button>
     </form>
-    {failed.length > 0 && <AdminAlert tone="warning">Alguns dados não carregaram: {failed.join(", ")}.</AdminAlert>}
-
+    {hasReadFailure ? <AdminAlert tone="danger">Não foi possível carregar os indicadores completos. Atualize a página para tentar novamente.</AdminAlert> : <>
     <AdminMetrics>
       <AdminMetric label="Vendas no mês" value={monthError ? "Indisponível" : formatCents(monthCents)} hint={goal ? `${monthPct}% da meta · projeção ${formatCents(projected)} (${projectedPct}%)` : `Projeção para o mês: ${formatCents(projected)}`} />
       <AdminMetric label="Aprovação" value={funnel ? `${approvalPct}%` : "—"} hint={funnel ? `${count.format(Number(funnel.approved))} aprovadas de ${count.format(Number(funnel.submitted))} enviadas` : "Sem dados do período"} />
@@ -122,6 +122,7 @@ export default async function OperatorInsightsPage({ searchParams }: { searchPar
       <AdminPanel title="Primeira parcela não paga" description="Sinal antecipado de atraso para priorizar o contato de cobrança.">
         {insights.first_unpaid.length === 0 ? <AdminEmpty title="Nenhum cliente com a primeira parcela em atraso" /> : <AdminTable label="Primeiras parcelas vencidas"><thead><tr><th>Cliente</th><th>Loja</th><th>Vencimento</th><th>Valor</th><th>Ficha</th></tr></thead><tbody>{insights.first_unpaid.map((row) => <tr key={row.application_id}><td>{row.name}</td><td>{row.store}</td><td>{formatDay(row.due_on)}</td><td>{formatCents(Number(row.cents))}</td><td><Link className="a2-text-link" href={`/operador/solicitacoes/${row.application_id}`}>Abrir ficha</Link></td></tr>)}</tbody></AdminTable>}
       </AdminPanel>
+    </>}
     </>}
   </AdminScreen>;
 }

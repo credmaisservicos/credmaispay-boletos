@@ -45,7 +45,7 @@ export default async function PortfolioRiskPage() {
       <AdminTool icon={<Download />} label="Carteira vencida" href="/operador/vencidas/exportar" download />
       <AdminTool icon={<RefreshCw />} label="Atualizar" href="/operador/indicadores/risco" />
     </AdminToolbar>
-    {failed && <AdminAlert tone="warning">Parte dos dados não carregou. Os números abaixo podem estar incompletos.</AdminAlert>}
+    {failed ? <AdminAlert tone="danger">Não foi possível carregar o risco da carteira. Atualize a página para tentar novamente.</AdminAlert> : <>
     <AdminMetrics>
       <AdminMetric label="FPD 30 (geral)" value={overall ? percent(overall.rate) : "—"} hint={overall ? `${overall.defaults} de ${overall.total} primeiras parcelas vencidas há 30+ dias` : "Sem primeiras parcelas maduras"} />
       <AdminMetric label="Carteira vencida" value={formatCents(overdueCents)} hint={`${overdueCount} parcela(s) em aberto`} />
@@ -71,6 +71,6 @@ export default async function PortfolioRiskPage() {
             <tbody>{byStore.map((row) => <tr key={row.key}><td>{storeName.get(row.key) ?? "Loja"}</td><td>{row.total}</td><td>{row.defaults}</td><td>{percent(row.rate)}</td></tr>)}</tbody></AdminTable>}
       </AdminPanel>
     </div>
-    <p className="a2-helptext">FPD 30: a primeira parcela não foi paga em até 30 dias do vencimento. Faixas de atraso: {AGING_BUCKETS.map((bucket) => bucket.label).join(", ")}. Prazo do crédito: primeira decisão em até 2 horas após o envio, nos últimos 30 dias.</p>
+    <p className="a2-helptext">FPD 30: a primeira parcela não foi paga em até 30 dias do vencimento. Faixas de atraso: {AGING_BUCKETS.map((bucket) => bucket.label).join(", ")}. Prazo do crédito: primeira decisão em até 2 horas após o envio, nos últimos 30 dias.</p></>}
   </AdminScreen>;
 }

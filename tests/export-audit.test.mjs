@@ -97,7 +97,8 @@ test("report builder streams the chosen columns, audits the full result and mask
   const client = { from: () => query, rpc: async (name, args) => { assert.equal(name, "record_data_export"); audits.push(args); return { data: true }; } };
   const { GET } = loadTs("src/app/operador/relatorios/montar/csv/route.ts", {
     "next/navigation": { unstable_rethrow: () => undefined },
-    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { role: "operator", active: true }, client }) },
+    "@/lib/auth/access": { getAccessContext: async () => ({ membership: { role: "operator", operator_role: "credit", active: true }, client }) },
+    "@/lib/operator/permissions": { operatorCan: () => true },
     "@/lib/operator/report-builder": loadTs("src/lib/operator/report-builder.ts", { "@/lib/csv": csv }),
     "@/lib/csv-batches": loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv }),
   });

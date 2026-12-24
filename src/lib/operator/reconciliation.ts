@@ -1,29 +1,73 @@
 /** Money exceptions listed by public.operator_reconciliation (kinds defined in migration 202611040084). */
 export const RECONCILIATION_KINDS = {
-  unknown_charge: { label: "Cobrança desconhecida", help: "Dinheiro entrou, mas nenhuma parcela, entrada, mensalidade, recarga ou quitação usa esta cobrança. Identifique o pagador no extrato do banco." },
-  duplicate_payment: { label: "Pago em duplicidade", help: "O item já estava pago quando este pagamento chegou. Devolva ao cliente ou combine o crédito." },
-  payment_problem: { label: "Pagamento em revisão", help: "Pode ser um pagamento recebido antes do aceite do contrato, valor abaixo do devido, item cancelado/fechado, estorno ou contestação. Confira o contrato e o extrato antes de baixar manualmente; o tratamento depende do evento informado pelo banco." },
-  payout_event: { label: "Confirmação de antecipação sem par", help: "O banco confirmou uma transferência que não está nas antecipações há mais de 1 h." },
-  payout_stuck: { label: "Antecipação parada", help: "Em processamento há mais de 1 h. Confira o extrato e valide a transferência ou a ausência no Asaas." },
-  asaas_operation_uncertain: { label: "Emissão sem confirmação do Asaas", help: "Consulte a cobrança pelo Financeiro. O vínculo requer confirmação do Asaas e a ausência requer duas consultas vazias." },
+  unknown_charge: {
+    label: "Cobrança desconhecida",
+    help: "Dinheiro entrou, mas nenhuma parcela, entrada, mensalidade, recarga ou quitação usa esta cobrança. Identifique o pagador no extrato do banco.",
+  },
+  duplicate_payment: {
+    label: "Pago em duplicidade",
+    help: "O item já estava pago quando este pagamento chegou. Devolva ao cliente ou combine o crédito.",
+  },
+  payment_problem: {
+    label: "Pagamento em revisão",
+    help: "Pode ser um pagamento recebido antes do aceite do contrato, valor abaixo do devido, item cancelado/fechado, estorno ou contestação. Confira o contrato e o extrato antes de baixar manualmente; o tratamento depende do evento informado pelo banco.",
+  },
+  payout_event: {
+    label: "Confirmação de antecipação sem par",
+    help: "O banco confirmou uma transferência que não está nas antecipações há mais de 1 h.",
+  },
+  payout_stuck: {
+    label: "Antecipação parada",
+    help: "Em processamento há mais de 1 h. Confira o extrato e valide a transferência ou a ausência no Asaas.",
+  },
+  asaas_operation_uncertain: {
+    label: "Emissão sem confirmação do Asaas",
+    help: "Consulte a cobrança pelo Financeiro. O vínculo requer confirmação do Asaas e a ausência requer duas consultas vazias.",
+  },
 } as const;
 
 export const ASAAS_POSTED_OUTCOMES = [
-  "installment_paid", "entry_paid", "fee_paid", "topup_paid", "payoff_paid", "agreement_installment_paid", "bundle_paid",
+  "installment_paid",
+  "entry_paid",
+  "fee_paid",
+  "topup_paid",
+  "payoff_paid",
+  "agreement_installment_paid",
+  "bundle_paid",
 ];
 
 export type ReconciliationKind = keyof typeof RECONCILIATION_KINDS;
 export const RECONCILIATION_KIND_KEYS = Object.keys(RECONCILIATION_KINDS) as ReconciliationKind[];
-export const isReconciliationKind = (value: unknown): value is ReconciliationKind => typeof value === "string" && Object.hasOwn(RECONCILIATION_KINDS, value);
+export const isReconciliationKind = (value: unknown): value is ReconciliationKind =>
+  typeof value === "string" && Object.hasOwn(RECONCILIATION_KINDS, value);
+
+export type ReconciliationComparison = "matched" | "pending" | "divergent";
+/** Compare the provider amount with the recorded event without treating a missing read as zero. */
+export function reconciliationComparison(
+  providerCents: number | null | undefined,
+  eventCents: number | null | undefined,
+): ReconciliationComparison {
+  if (providerCents == null || eventCents == null) return "pending";
+  return Number(providerCents) === Number(eventCents) ? "matched" : "divergent";
+}
 
 export type ReconciliationRow = {
-  kind: ReconciliationKind; ref: string; happened_at: string | null; charge_id: string | null;
-  amount_cents: number | null; outcome: string | null; store_id: string | null; store_name: string | null;
+  kind: ReconciliationKind;
+  ref: string;
+  happened_at: string | null;
+  charge_id: string | null;
+  amount_cents: number | null;
+  outcome: string | null;
+  store_id: string | null;
+  store_name: string | null;
 };
 
-export const isAsaasRefund = (outcome: string | null) => outcome === "asaas:PAYMENT_REFUNDED" || outcome === "asaas:PAYMENT_PARTIALLY_REFUNDED";
-export const isAsaasDispute = (outcome: string | null) => outcome === "asaas:PAYMENT_CHARGEBACK_REQUESTED"
-  || outcome === "asaas:PAYMENT_CHARGEBACK_DISPUTE" || outcome === "asaas:PAYMENT_AWAITING_CHARGEBACK_REVERSAL";
+export const isAsaasRefund = (outcome: string | null) =>
+  outcome === "asaas:PAYMENT_REFUNDED" || outcome === "asaas:PAYMENT_PARTIALLY_REFUNDED";
+export const isAsaasDispute = (outcome: string | null) =>
+  outcome === "asaas:PAYMENT_CHARGEBACK_REQUESTED" ||
+  outcome === "asaas:PAYMENT_CHARGEBACK_DISPUTE" ||
+  outcome === "asaas:PAYMENT_AWAITING_CHARGEBACK_REVERSAL";
 
 const OUTCOME_LABELS: Record<string, string> = {
   unknown_charge: "Cobrança não encontrada",
@@ -55,4 +99,4 @@ const OUTCOME_LABELS: Record<string, string> = {
   asaas_creation_pending_reconciliation: "O Asaas ainda não confirmou a emissão",
 };
 
-export const outcomeLabel = (outcome: string | null) => outcome ? OUTCOME_LABELS[outcome] ?? outcome : "—";
+export const outcomeLabel = (outcome: string | null) => (outcome ? (OUTCOME_LABELS[outcome] ?? outcome) : "—");

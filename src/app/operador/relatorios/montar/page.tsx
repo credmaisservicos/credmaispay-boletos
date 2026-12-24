@@ -8,11 +8,13 @@ import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { DATASETS } from "@/lib/operator/report-builder";
 import { parseReportDefinition } from "@/lib/operator/report-presets";
 import { requireOperator } from "@/lib/operator/context";
+import { operatorCan } from "@/lib/operator/permissions";
 import "./operator-report-builder.css";
 
 /** Choose report data and save reusable personal filters. */
 export default async function ReportBuilderPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { client } = await requireOperator();
+  const { client, membership } = await requireOperator();
+  const canReadCpf = operatorCan(membership.operator_role, "credit");
   const params = await searchParams;
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
   const [{ data: stores, error: storesError }, { data: presets, error: presetError }] = await Promise.all([
@@ -21,8 +23,9 @@ export default async function ReportBuilderPage({ searchParams }: { searchParams
   ]);
   const selected = presets?.find((preset) => preset.id === one("modelo"));
   const parsed = parseReportDefinition(selected?.definition) ?? parseReportDefinition({ base: one("base") || "vendas", de: one("de"), ate: one("ate"), loja: one("loja"), status: one("status"), c: params.c ? Array.isArray(params.c) ? params.c : [params.c] : undefined });
-  const values = parsed ?? { base: "vendas", de: "", ate: "", loja: "", status: "", c: Object.keys(DATASETS.vendas.columns) };
+  const values = parsed ? { ...parsed, c: parsed.c.filter((key) => canReadCpf || key !== "cpf") } : { base: "vendas", de: "", ate: "", loja: "", status: "", c: Object.keys(DATASETS.vendas.columns).filter((key) => canReadCpf || key !== "cpf") };
   const dataset = DATASETS[values.base];
+  const columns = Object.entries(dataset.columns).filter(([key]) => canReadCpf || key !== "cpf");
   const storeLabel = values.loja ? (stores ?? []).find((store) => store.id === values.loja)?.name ?? "Loja indisponível" : "Todas as lojas";
   const periodLabel = values.de || values.ate ? `${values.de ? values.de.split("-").reverse().join("/") : "início"} a ${values.ate ? values.ate.split("-").reverse().join("/") : "hoje"}` : "Todo o histórico";
 
@@ -50,8 +53,8 @@ export default async function ReportBuilderPage({ searchParams }: { searchParams
           </div>
         </AdminPanel>
 
-        <AdminPanel title="3. Colunas" description={`${values.c.length} de ${Object.keys(dataset.columns).length} selecionadas`}>
-          <fieldset className="a2-report-columns"><legend className="screen-reader-only">Colunas da planilha</legend>{Object.entries(dataset.columns).map(([key, [label]]) => <label key={key}><input type="checkbox" name="c" value={key} defaultChecked={values.c.includes(key)} /><span>{label}</span></label>)}</fieldset>
+        <AdminPanel title="3. Colunas" description={`${values.c.length} de ${columns.length} selecionadas`}>
+          <fieldset className="a2-report-columns"><legend className="screen-reader-only">Colunas da planilha</legend>{columns.map(([key, [label]]) => <label key={key}><input type="checkbox" name="c" value={key} defaultChecked={values.c.includes(key)} /><span>{label}</span></label>)}</fieldset>
         </AdminPanel>
 
         <AdminPanel title="4. Baixar ou salvar" description="Salve os filtros para reutilizá-los na sua conta.">
@@ -60,7 +63,7 @@ export default async function ReportBuilderPage({ searchParams }: { searchParams
         </AdminPanel>
       </div>
 
-      <aside className="a2-panel a2-report-summary" aria-label="Resumo aplicado"><h2>Resumo</h2><dl><div><dt>Base</dt><dd>{dataset.label}</dd></div><div><dt>Período</dt><dd>{periodLabel}</dd></div><div><dt>Loja</dt><dd>{storeLabel}</dd></div><div><dt>Situação</dt><dd>{values.status ? dataset.statuses[values.status] ?? "—" : "Todas"}</dd></div><div><dt>Colunas</dt><dd>{values.c.length} de {Object.keys(dataset.columns).length}</dd></div></dl><p className="a2-report-help">O resumo reflete os filtros carregados. Envie o formulário para aplicar alterações.</p></aside>
+      <aside className="a2-panel a2-report-summary" aria-label="Resumo aplicado"><h2>Resumo</h2><dl><div><dt>Base</dt><dd>{dataset.label}</dd></div><div><dt>Período</dt><dd>{periodLabel}</dd></div><div><dt>Loja</dt><dd>{storeLabel}</dd></div><div><dt>Situação</dt><dd>{values.status ? dataset.statuses[values.status] ?? "—" : "Todas"}</dd></div><div><dt>Colunas</dt><dd>{values.c.length} de {columns.length}</dd></div></dl><p className="a2-report-help">O resumo reflete os filtros carregados. Envie o formulário para aplicar alterações.</p></aside>
     </form>
 
     <AdminPanel title="Meus modelos" description="Só você vê os filtros salvos. Até 100 modelos por conta." className="a2-report-presets">

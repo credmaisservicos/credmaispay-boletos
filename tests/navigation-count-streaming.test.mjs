@@ -22,6 +22,7 @@ test("the shared shell passes navigation across a server boundary", () => {
 function loadComponent(relative, pathname = "/loja") {
   const file = new URL(`../src/${relative}`, import.meta.url);
   const source = ts.transpileModule(readFileSync(file, "utf8"), {
+    // raw: compiled
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
   const output = { exports: {} };
@@ -321,7 +322,10 @@ test("a entrada do operador preserva os filtros e usa o destino da marca para ca
   assert.equal(operatorHomeHref("admin"), "/operador/caixa");
   assert.equal(operatorHomeHref(null), "/operador/fila");
   const read = (path) => readSource(new URL("../src/" + path, import.meta.url));
-  assert.match(read("app/operador/page.tsx"), /await requireOperator\(\)[\s\S]*operatorHomeHref\(membership\.operator_role, await searchParams\)/);
+  assert.match(
+    read("app/operador/page.tsx"),
+    /await requireOperator\(\)[\s\S]*operatorHomeHref\(membership\.operator_role, await searchParams\)/,
+  );
   assert.match(read("app/inicio/page.tsx"), /operatorHomeHref\(context\.membership\.operator_role, operatorParams\)/);
   assert.match(read("components/app-shell.tsx"), /operatorHomeHref\(operatorRole\)/);
   assert.match(read("proxy.ts"), /const adminHosts = configuredHosts\("ADMIN_HOST", "ADMIN_HOST_ALIASES"\)/);
@@ -482,7 +486,13 @@ test("a casca do operador é a do protótipo: barra lateral com Mais (n), Ajuste
   assert.match(source, /useSyncExternalStore\(subscribeCollapsed, readCollapsed/);
   // The prototype CSS is scoped to the operator root and never reaches the store panel.
   const css = readSource(new URL("../src/styles/op-proto.css", import.meta.url));
-  assert.ok(css.split("\n").filter((line) => /^[.#a-z:*[]/i.test(line)).every((line) => line.startsWith(".op-proto")), "unscoped prototype rule");
+  assert.ok(
+    css
+      .split("\n")
+      .filter((line) => /^[.#a-z:*[]/i.test(line))
+      .every((line) => line.startsWith(".op-proto")),
+    "unscoped prototype rule",
+  );
 });
 
 test("o menu do protótipo só lista telas que o papel já podia abrir", () => {

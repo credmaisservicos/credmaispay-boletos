@@ -153,10 +153,12 @@ export default async function CollectionTodayPage({
   const calendar = readCollectionPolicy(policyRow);
   for (const item of (installmentResult.data ?? []) as Installment[]) {
     const due = effectiveDueOn(item.due_on, calendar);
-    if (due < today) bySale.set(item.sale_id, [...(bySale.get(item.sale_id) ?? []), { ...item, due_on: due }]);
+    if (due < today)
+      bySale.set(item.sale_id, [...(bySale.get(item.sale_id) ?? []), { ...item, contractual_due_on: item.due_on, due_on: due }]);
   }
   const installmentsComplete =
-    Boolean(policyRow) && !installmentResult.error &&
+    Boolean(policyRow) &&
+    !installmentResult.error &&
     visible.every((row) => saleRates.has(row.sale_id) && (bySale.get(row.sale_id)?.length ?? 0) === Number(row.overdue_count));
   const whatsappState = await getAnyConnectionState();
   const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);

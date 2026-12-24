@@ -16,6 +16,11 @@ export function normalizeStoreDirectorySearch(value) {
   return (value ?? "").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{Diacritic}/gu, "");
 }
 
+/** @param {string | null | undefined} value */
+export function normalizeStoreDocumentSearch(value) {
+  return (value ?? "").replace(/\D/g, "");
+}
+
 /** @param {{active: boolean, parent_store_id?: string | null, segment?: string | null, payout_method?: string | null, payout_destination?: string | null, payout_pix_key_type?: string | null} | null | undefined} store */
 export function canInviteStoreBranch(store) {
   return Boolean(store?.active && !store.parent_store_id && store.segment === "otica"

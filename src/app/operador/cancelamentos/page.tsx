@@ -4,7 +4,7 @@ import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { CONTRACT_STATUS_LABELS, ENTRY_STATUS_LABELS, formatCents, formatDateTime, installmentDisplay, INSTALLMENT_LABELS, todayInBrazil } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
 import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
@@ -19,6 +19,27 @@ type Request = {
   decided_at: string | null;
   decision_note: string | null;
 };
+type SaleContext = {
+  id: string;
+  application_id: string;
+  sale_amount_cents: number;
+  entry_cents: number;
+  entry_status: string;
+  entry_paid_at: string | null;
+  installment_count: number;
+  total_installments_cents: number;
+  status: string;
+};
+type InstallmentContext = {
+  sale_id: string;
+  installment_number: number;
+  amount_cents: number;
+  paid_amount_cents: number | null;
+  paid_at: string | null;
+  due_on: string;
+  status: string;
+};
+type ContractContext = { sale_id: string; status: string; template_version: number; accepted_at: string | null };
 const KIND: Record<string, string> = { cancelamento: "Cancelamento", devolucao: "Devolução" };
 
 export default async function OperatorCancellationRequestsPage({
@@ -50,10 +71,10 @@ export default async function OperatorCancellationRequestsPage({
       "id, name",
       rows.map((row) => row.store_id),
     ),
-    selectByIds<{ id: string; application_id: string; sale_amount_cents: number }>(
+    selectByIds<SaleContext>(
       client,
       "sales",
-      "id, application_id, sale_amount_cents",
+      "id, application_id, sale_amount_cents, entry_cents, entry_status, entry_paid_at, installment_count, total_installments_cents, status",
       rows.map((row) => row.sale_id),
     ),
   ]);
@@ -84,6 +105,19 @@ export default async function OperatorCancellationRequestsPage({
     return `/operador/cancelamentos${search.toString() ? `?${search}` : ""}`;
   };
   const selected = params.abrir ? rows.find((row) => row.id === params.abrir) : undefined;
+  const selectedSale = selected ? saleById.get(selected.sale_id) : undefined;
+  const [{ data: selectedInstallments }, { data: selectedContracts }] = selected
+    ? await Promise.all([
+        client.from("installments").select("sale_id, installment_number, amount_cents, paid_amount_cents, paid_at, due_on, status").eq("sale_id", selected.sale_id).order("installment_number"),
+        client.from("sale_contracts").select("sale_id, status, template_version, accepted_at").eq("sale_id", selected.sale_id).order("created_at", { ascending: false }).limit(1),
+      ])
+    : [{ data: [] as InstallmentContext[] }, { data: [] as ContractContext[] }];
+  const selectedContract = (selectedContracts ?? [])[0] as ContractContext | undefined;
+  const selectedInstallmentRows = (selectedInstallments ?? []) as InstallmentContext[];
+  const today = todayInBrazil();
+  const statusLabel = (map: Record<string, string>, status: string) => map[status] ?? "Situação não reconhecida";
+  const unknownStatus = (map: Record<string, string>, status: string) => map[status] ? statusLabel(map, status) : <span title={status}>Situação não reconhecida</span>;
+  const paidInstallments = selectedInstallmentRows.reduce((sum, item) => sum + (item.status === "paid" ? Number(item.paid_amount_cents ?? item.amount_cents) : 0), 0);
   const closeHref = href();
   const errorText =
     params.erro === "nao-cancelavel"
@@ -248,10 +282,28 @@ export default async function OperatorCancellationRequestsPage({
                     <dt>Loja</dt>
                     <dd>{storeName.get(selected.store_id) ?? "Loja"}</dd>
                   </div>
+                  <div>
+                    <dt>Contrato</dt>
+                    <dd>{selectedContract ? <>{unknownStatus(CONTRACT_STATUS_LABELS, selectedContract.status)} · versão {selectedContract.template_version}{selectedContract.accepted_at ? ` · aceito em ${formatDateTime(selectedContract.accepted_at)}` : ""}</> : "Não encontrado"}</dd>
+                  </div>
+                  <div>
+                    <dt>Entrada</dt>
+                    <dd>{selectedSale ? <>{formatCents(Number(selectedSale.entry_cents))} · {unknownStatus(ENTRY_STATUS_LABELS, selectedSale.entry_status)}{selectedSale.entry_paid_at ? ` em ${formatDateTime(selectedSale.entry_paid_at)}` : ""}</> : "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Parcelas</dt>
+                    <dd>{selectedSale ? `${selectedSale.installment_count} · total contratado ${formatCents(Number(selectedSale.total_installments_cents))}` : "—"}</dd>
+                  </div>
                 </dl>
               </div>
               <div className="d-section">
-                <p className="small muted">Aprovar estorna parcelas e avisa a loja. Recusar mantém a venda e avisa o motivo.</p>
+                <h3>Pagamentos e impacto financeiro</h3>
+                {selectedInstallmentRows.length ? (
+                  <ul className="plain-list">
+                    {selectedInstallmentRows.map((item) => <li key={`${selected.sale_id}:${item.installment_number}`}><b>Parcela {item.installment_number}</b> · {formatCents(Number(item.amount_cents))} · {INSTALLMENT_LABELS[item.status] ? installmentDisplay(item.status, item.due_on, today).label : <span title={item.status}>Situação não reconhecida</span>}{item.status === "paid" ? ` · recebido ${formatCents(Number(item.paid_amount_cents ?? item.amount_cents))}` : ""}</li>)}
+                  </ul>
+                ) : <p className="small muted">Parcelas não disponíveis nesta consulta.</p>}
+                <p className="small muted">Recebido em parcelas: {formatCents(paidInstallments)}. Aprovar solicita o cancelamento da venda e o estorno das cobranças; o estorno permanece pendente até a confirmação do provedor e não é exibido como concluído. Recusar mantém a venda e avisa o motivo.</p>
               </div>
             </div>
             <div className="drawer-foot">
