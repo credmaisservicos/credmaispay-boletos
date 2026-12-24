@@ -292,9 +292,9 @@ test("o diretório e a ajuda contextual compartilham os destinos permitidos", ()
   const tabs = (member) => storeHelpNavigation(member).items[0].tabs.map((tab) => tab.href);
   assert.ok(tabs({ role: "store_admin" }).includes("/loja/suporte"));
   assert.ok(!tabs({ role: "store_staff", staff_profile: "vendedor", staff_permissions: { suporte_ler: false } }).includes("/loja/suporte"));
-  const page = readFileSync(new URL("../src/app/loja/modulos/page.tsx", import.meta.url), "utf8");
+  const page = readSource(new URL("../src/app/loja/modulos/page.tsx", import.meta.url));
   assert.match(page, /storeHelpNavigation\(membership\)/);
-  const readStorePage = (source) => readFileSync(new URL(`../src/app/loja/${source}/page.tsx`, import.meta.url), "utf8");
+  const readStorePage = (source) => readSource(new URL(`../src/app/loja/${source}/page.tsx`, import.meta.url));
   assert.match(readStorePage("cobrancas"), /<FinanceHeading\b[^>]*backHref="\/loja\/financeiro"/);
   for (const source of ["orcamentos", "pos-venda"]) {
     assert.ok(readStorePage(source).includes('parent="Mais ferramentas" href="/loja/modulos#mais-ferramentas"'));
@@ -320,7 +320,7 @@ test("a entrada do operador preserva os filtros e usa o destino da marca para ca
   assert.equal(operatorHomeHref("analyst"), "/operador/fila");
   assert.equal(operatorHomeHref("admin"), "/operador/caixa");
   assert.equal(operatorHomeHref(null), "/operador/fila");
-  const read = (path) => readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
+  const read = (path) => readSource(new URL("../src/" + path, import.meta.url));
   assert.match(
     read("app/operador/page.tsx"),
     /await requireOperator\(\)[\s\S]*operatorHomeHref\(membership\.operator_role, await searchParams\)/,
@@ -332,7 +332,7 @@ test("a entrada do operador preserva os filtros e usa o destino da marca para ca
 });
 
 test("solicitation rows open their own detail and keep accessible selection", () => {
-  const table = readFileSync(new URL("../src/app/operador/solicitacoes/operator-application-table.tsx", import.meta.url), "utf8");
+  const table = readSource(new URL("../src/app/operador/solicitacoes/operator-application-table.tsx", import.meta.url));
   assert.match(table, /queue_return=/);
   assert.match(table, /aria-label=\{`Selecionar \$\{row\.customer\}`\}/);
 });
@@ -476,7 +476,7 @@ test("o menu do operador segue o protótipo: uma entrada por trabalho, Mais por 
 });
 
 test("a casca do operador é a do protótipo: barra lateral com Mais (n), Ajustes no rodapé, Ctrl+K e recolher", () => {
-  const source = readFileSync(new URL("../src/components/op/op-shell.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/components/op/op-shell.tsx", import.meta.url));
   assert.match(source, /className="sidebar"/);
   assert.match(source, /nav-more-toggle[\s\S]*Mais \(\{folded\.length\}\)/);
   assert.match(source, /ajustes-pop/);
@@ -484,7 +484,7 @@ test("a casca do operador é a do protótipo: barra lateral com Mais (n), Ajuste
   assert.match(source, /event\.key\.toLowerCase\(\) === "k"/);
   assert.match(source, /useSyncExternalStore\(subscribeCollapsed, readCollapsed/);
   // The prototype CSS is scoped to the operator root and never reaches the store panel.
-  const css = readFileSync(new URL("../src/styles/op-proto.css", import.meta.url), "utf8");
+  const css = readSource(new URL("../src/styles/op-proto.css", import.meta.url));
   assert.ok(
     css
       .split("\n")
