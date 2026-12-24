@@ -17,7 +17,9 @@ function buildProxy(env = { NODE_ENV: "production", STORE_HOST: new URL(store).h
   }, env).proxy;
 }
 
-test("protected write routes accept only a trusted browser origin before opening a session", async () => {
+test("protected write routes accept only a trusted browser origin before opening a session", async (t) => {
+  // This contract test covers normal operation after the scheduled holiday page expires.
+  t.mock.method(Date, "now", () => Date.parse("2026-12-28T03:00:00Z"));
   const proxy = buildProxy();
   for (const path of ["/api/cliente/sair", "/api/suporte/anexo", "/c/public/pix", "/pagar/public/pix"]) {
     for (const origin of ["https://other.example.test", "null", undefined]) {
@@ -28,6 +30,20 @@ test("protected write routes accept only a trusted browser origin before opening
       const request = new NextRequest(`${store}${path}`, { method: "POST", headers: { Origin: origin } });
       assert.equal((await proxy(request)).status, 200, `${path}: ${origin}`);
     }
+  }
+});
+
+test("holiday page blocks web actions while preserving API, cron and webhook routes", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-12-24T12:00:00Z"));
+  const proxy = buildProxy();
+  const page = await proxy(new NextRequest(`${store}/loja`));
+  assert.equal(page.headers.get("x-middleware-rewrite"), `${store}/recesso`);
+  const action = await proxy(new NextRequest(`${store}/c/public/pix`, { method: "POST", headers: { Origin: store } }));
+  assert.equal(action.status, 503);
+  const invalidOrigin = await proxy(new NextRequest(`${store}/c/public/pix`, { method: "POST", headers: { Origin: "https://other.example.test" } }));
+  assert.equal(invalidOrigin.status, 403);
+  for (const path of ["/api/v1/produtos", "/api/webhooks/asaas", "/api/cron/notificacoes"]) {
+    assert.equal((await proxy(new NextRequest(`${store}${path}`, { method: "POST", headers: { Origin: store } }))).status, 200, path);
   }
 });
 
