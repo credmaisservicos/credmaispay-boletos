@@ -222,6 +222,8 @@
   /* One row the height of the screen: each column scrolls on its own instead of growing past the fixed overlay. */
   .credit-analysis-page .seq-grid { grid-template-columns: clamp(300px, 26vw, 440px) minmax(0, 1fr) clamp(320px, 27vw, 460px); grid-template-rows: minmax(0, 1fr); }
   .credit-analysis-page .seq-col:is(.facts, .decide) { padding-inline: 12px; }
+  /* The page wrapper sits between the fixed overlay and the grid: give it the remaining height so the grid cannot grow past it. */
+  .seq > .credit-analysis-page { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
 }
 .credit-analysis-page .seq-col .a2-panel-actions { flex-shrink: 0; }
 .credit-analysis-page .seq-col .a2-panel-actions .a2-button { white-space: nowrap; }
