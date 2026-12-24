@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   addWhatsAppSender,
   disconnectWhatsAppSender,
@@ -169,11 +170,12 @@ export default async function OperatorWhatsAppPage({
               <span className="task-sub">{sender.priority === 1 ? "Principal" : "Contingência"}</span>
               {sender.qr ? (
                 <span className="owa-qr">
-                  <img
+                  <Image
                     src={sender.qr}
                     alt={`QR code para conectar o WhatsApp ${sender.priority === 1 ? "principal" : "de contingência"}`}
                     width={220}
                     height={220}
+                    unoptimized
                   />
                   <small>Leia no celular em WhatsApp → Aparelhos conectados → Conectar aparelho.</small>
                 </span>
