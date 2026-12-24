@@ -172,6 +172,9 @@ read_live() {
 check_endpoints() {
   check_internal_login "$app" "${hosts[@]}"
   local host status response
+  is_recess_page() {
+    grep -Fq 'Um breve descanso' <<< "$1" && grep -Fq 'Feliz Natal' <<< "$1"
+  }
   for host in "${hosts[@]}"; do
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' "https://$host/entrar?release=$short")
     status=${response##*$'\n'}
@@ -180,7 +183,7 @@ check_endpoints() {
       grep -Fq 'Sistema em atualização' <<< "$response"
     else
       test "$status" = 200
-      grep -Fq 'class="auth-page"' <<< "$response"
+      if ! is_recess_page "$response"; then grep -Fq 'class="auth-page"' <<< "$response"; fi
     fi
     printf '%s public login HTTP %s\n' "$host" "$status"
   done
@@ -188,17 +191,17 @@ check_endpoints() {
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://cliente.credcompras.com/cliente')
     status=${response##*$'\n'}
     test "$status" = 200
-    grep -Fq 'class="auth-page capp-login"' <<< "$response"
+    if ! is_recess_page "$response"; then grep -Fq 'class="auth-page capp-login"' <<< "$response"; fi
     printf 'cliente.credcompras.com portal HTTP %s\n' "$status"
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://crediario.sejacredmais.com/cliente')
     status=${response##*$'\n'}
     test "$status" = 200
-    grep -Fq 'class="auth-page capp-login"' <<< "$response"
+    if ! is_recess_page "$response"; then grep -Fq 'class="auth-page capp-login"' <<< "$response"; fi
     printf 'crediario.sejacredmais.com customer alias HTTP %s\n' "$status"
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://credcompras.com/')
     status=${response##*$'\n'}
     test "$status" = 200
-    grep -Fq '<title>CredCompras | Crediário para sua loja</title>' <<< "$response"
+    if ! is_recess_page "$response"; then grep -Fq '<title>CredCompras | Crediário para sua loja</title>' <<< "$response"; fi
     printf 'credcompras.com public site HTTP %s\n' "$status"
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://api.credcompras.com/api/v1/openapi.json')
     status=${response##*$'\n'}
