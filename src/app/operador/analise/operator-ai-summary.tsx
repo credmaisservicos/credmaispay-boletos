@@ -21,7 +21,7 @@ export function OperatorAiSummary({ review, prechecks, embedded = false }: { rev
   const content = <>
     {review ? <><div className={`a2-ai-verdict is-${tone}`} role="status"><span className="a2-ai-verdict-label">Sugestão da IA</span><strong>{VERDICT[review.recommendation] ?? LABELS.unavailable}</strong><p>{firstSentence(review.summary)}</p><small>Sugestão. A decisão é sua.</small></div>{autoReason && <p className="a2-ai-note">Aprovação automática não aplicada: {autoReason}.</p>}</> : <p className="a2-ai-note">Confira os avisos junto aos documentos indicados.</p>}
     {attention.length > 0 && <p className="a2-ai-note"><a href="#analysis-documents">{attention.length} documento(s) precisam de atenção · ir aos arquivos</a></p>}
-    {review && <details className="a2-ai-details"><summary>Ver parecer completo{points.length + findings.length ? ` · ${points.length + findings.length} apontamentos` : ""}</summary><p>{review.summary}</p>
+    {review && <details className="a2-ai-details"><summary>Parecer completo{points.length + findings.length ? ` (${points.length + findings.length})` : ""}</summary><p>{review.summary}</p>
       {points.length > 0 && <ul>{points.map((point) => <li key={point}>{point}</li>)}</ul>}
       {findings.length > 0 && <><p><strong>Conferência documental: {review.documents_ok ? "sem divergências" : "requer atenção"}</strong></p><ul>{findings.map((item) => <li key={item}>{item}</li>)}</ul></>}
     </details>}

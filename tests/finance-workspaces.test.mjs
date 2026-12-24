@@ -69,7 +69,7 @@ test("the operator workspace keeps open exceptions, approvals and failed sends d
         : [{ status: "awaiting_approval", amount_cents: 6500, item_count: 4 }, { status: "pending", amount_cents: 1000, item_count: 1 }, { status: "processing", amount_cents: 3000, item_count: 3 }, { status: "failed", item_count: 2 }, { status: "completed", item_count: 12 }],
     }) },
   }));
-  const tree = await page();
+  const tree = await page({ searchParams: Promise.resolve({}) });
   const metrics = find(tree, "AdminMetric");
   // Money first: paid this month, due in 7 days, late today and still owed to stores (awaiting, approved and sending).
   assert.deepEqual(metrics.map((metric) => metric.value), ["BRL 900", "BRL 2000", "BRL 300", "BRL 10500"]);
@@ -99,7 +99,7 @@ test("an authorized operator can return to their most recent financial review", 
     membership: { operator_role: "finance" },
     client: { rpc: async () => ({ data: [], error: null }), from: (table) => table === "reconciliation_reviews" ? query : { select: () => ({ eq: () => ({ then: resolve => resolve({ data: [], error: null }) }) }) } },
   }));
-  const links = find(await page(), "Link").map(({ href }) => href);
+  const links = find(await page({ searchParams: Promise.resolve({}) }), "Link").map(({ href }) => href);
   assert.deepEqual(calls, [["reviewed_by", "operator-qa"]]);
   assert.ok(links.some(href => href.includes("/operador/conciliacao?historico=1")));
 });
