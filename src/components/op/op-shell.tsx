@@ -73,6 +73,7 @@ export function OpShell({ children, groups, ajustes, screens, siblings, counts, 
   const router = useRouter();
   const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
   const [ajustesOpen, setAjustesOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -153,12 +154,23 @@ export function OpShell({ children, groups, ajustes, screens, siblings, counts, 
             const visible: ProtoNavItem[] = [];
             const folded: ProtoNavItem[] = [];
             for (const item of group.items) (item.more && !expanded[item.more] && !isActive(pathname, item) ? folded : visible).push(item);
+            const activeGroup = group.items.some((item) => isActive(pathname, item));
+            const groupOpen = activeGroup || !closedGroups[group.group];
             return <div className="nav-group" key={group.group}>
-              <div className="nav-group-label">{group.group}</div>
-              {visible.map((item) => <NavItem key={item.id} item={item} pathname={pathname} counts={counts} onNavigate={closeNav} />)}
-              {folded.length > 0 && <button type="button" className="nav-item nav-more-toggle" onClick={() => setExpanded((state) => ({ ...state, [folded[0].more!]: true }))}>
-                <Icon name="chevD" size={15} /><span className="lbl">Mais ({folded.length})</span>
-              </button>}
+              <button
+                type="button"
+                className="nav-group-label nav-group-toggle"
+                aria-expanded={groupOpen}
+                onClick={() => !activeGroup && setClosedGroups((state) => ({ ...state, [group.group]: groupOpen }))}
+              >
+                {group.group}<Icon name={groupOpen ? "chevD" : "chevR"} size={12} />
+              </button>
+              {groupOpen && <>
+                {visible.map((item) => <NavItem key={item.id} item={item} pathname={pathname} counts={counts} onNavigate={closeNav} />)}
+                {folded.length > 0 && <button type="button" className="nav-item nav-more-toggle" onClick={() => setExpanded((state) => ({ ...state, [folded[0].more!]: true }))}>
+                  <Icon name="chevD" size={15} /><span className="lbl">Mais ({folded.length})</span>
+                </button>}
+              </>}
             </div>;
           })}
         </nav>
@@ -184,8 +196,8 @@ export function OpShell({ children, groups, ajustes, screens, siblings, counts, 
             <Icon name="chevR" size={14} />
             <span className="crumb-current">{crumbLabel}</span>
           </nav>
-          <button type="button" className="search-trigger topbar-search" onClick={openPalette} aria-label="Buscar cliente, CPF, loja, protocolo ou ação (Ctrl+K)">
-            <Icon name="search" size={16} />Buscar cliente, CPF, loja, protocolo ou ação…<span className="kbd">Ctrl</span><span className="kbd">K</span>
+          <button type="button" className="search-trigger topbar-search" onClick={openPalette} aria-label="Buscar no sistema (Ctrl+K)">
+            <Icon name="search" size={16} />Buscar no sistema<span className="kbd">Ctrl</span><span className="kbd">K</span>
           </button>
           <Link className="icon-btn topbar-icon bell-wrap" href="/operador/notificacoes" aria-label="Avisos para você" title="Avisos">
             <Icon name="bell" size={19} /><Suspense fallback={null}><BellCount unread={unread} /></Suspense>
@@ -198,7 +210,7 @@ export function OpShell({ children, groups, ajustes, screens, siblings, counts, 
           <b>CredCompras</b><span style={{ color: "#9db8dc", fontSize: 12.5 }}>Painel do Operador</span>
           <span style={{ flex: 1 }} />
           <Link className="icon-btn bell-wrap" href="/operador/notificacoes" aria-label="Avisos para você"><Icon name="bell" size={19} /><Suspense fallback={null}><BellCount unread={unread} /></Suspense></Link>
-          <button type="button" className="icon-btn" onClick={openPalette} aria-label="Buscar (Ctrl+K)"><Icon name="search" size={19} /></button>
+          <button type="button" className="icon-btn" onClick={openPalette} aria-label="Buscar no sistema (Ctrl+K)"><Icon name="search" size={19} /></button>
         </div>
         <main className="content" id="conteudo" tabIndex={-1}>
           {sibling && sibling.tabs.length > 1 && <nav className="tabs op-siblings" aria-label={sibling.label}>
