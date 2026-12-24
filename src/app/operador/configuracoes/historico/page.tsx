@@ -1,10 +1,14 @@
 import { z } from "zod";
+import { Undo2 } from "lucide-react";
+import { revertSettingsChange } from "@/app/actions/settings-revert";
+import { REVERTIBLE_SETTINGS } from "@/lib/operator/settings-history";
 import { AUDIT_EVENT_LABELS, formatDateTime } from "@/lib/ui/labels";
 import { SETTING_LABELS, settingValue, settingsDifferences } from "@/lib/operator/setting-labels";
 import { requireOperatorPermission } from "@/lib/operator/context";
 import { queryText } from "@/lib/ui/search-params.mjs";
 import { positivePage } from "@/components/list-pagination";
 import { AdminAlert, AdminBadge, AdminHeading, AdminPagination, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
+import { AdminConfirmFormButton } from "@/components/operator/admin-settings-history-controls";
 
 const settingsHistory = z.object({ count: z.number().int().nonnegative(), items: z.array(z.object({ id: z.string(), actor_id: z.string().nullable(), event_type: z.string(), created_at: z.string(), unit_name: z.string().nullable(), details: z.record(z.string(), z.unknown()) })) });
 const operatorTeam = z.array(z.object({ user_id: z.string(), email: z.string() }));
@@ -46,7 +50,7 @@ export default async function SettingsHistoryPage({ searchParams }: { searchPara
         <td>{formatDateTime(change.created_at)}</td><td>{actor(change.actor_id)}{change.unit_name && <small>{change.unit_name}</small>}</td>
         <td><AdminBadge>{AUDIT_EVENT_LABELS[change.event_type] ?? (change.event_type === "settings.changed" ? "Configuração alterada" : change.event_type)}</AdminBadge>{change.event_type === "contract.template_saved" && typeof change.details.version === "number" && <small>Versão {change.details.version}</small>}</td>
         <td>{change.differences.length ? <ul className="a2-history-values">{change.differences.map(([key, value]) => <li key={key}><strong>{labels[key] ?? key}</strong><span>{settingValue(key, value.de)} → {settingValue(key, value.para)}</span></li>)}</ul> : <span>Sem valores comparáveis</span>}</td>
-        <td>Somente leitura</td>
+        <td>{change.event_type === "settings.changed" && change.differences.length > 0 && change.differences.every(([key]) => REVERTIBLE_SETTINGS.has(key)) ? <form action={revertSettingsChange}><input type="hidden" name="event" value={change.id} />{change.differences.map(([key]) => <input key={key} type="hidden" name="keys" value={key} />)}<AdminConfirmFormButton confirmation={`Restaurar os valores anteriores?\n\n${change.differences.map(([key, value]) => `${labels[key] ?? key}: ${settingValue(key, value.para)} → ${settingValue(key, value.de)}`).join("\n")}`}><Undo2 size={14} aria-hidden="true" /> Desfazer</AdminConfirmFormButton></form> : "—"}</td>
       </tr>)}</tbody></AdminTable>}
       {result && <AdminPagination page={page} count={result.count} pageSize={30} label="Paginação do histórico" href={(next) => { const query = new URLSearchParams({ pagina: String(next) }); if (scope) query.set("origem", scope); if (person) query.set("pessoa", person); return `/operador/configuracoes/historico?${query}`; }} />}
     </AdminPanel>}
