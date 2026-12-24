@@ -395,3 +395,9 @@ Pendências e decisões de produto:
 - Asaas, WhatsApp, e-mail e bureau não são exercitados no sandbox. Os testes param na fronteira dessas integrações.
 - Servidor de produção: SSH só por chave, fail2ban ativo e kernel atualizado em 22/12/2026 (ver release-327552594d7a).
 - Entrega do produto só depois do aceite do contrato: regra ativa desde o release 327552594d7a.
+
+## Migração progressiva para Go — decisão de 24/12/2026
+
+Stack-alvo: Next.js para a experiência web, Flutter para apps móveis, Go/Chi para backend, PostgreSQL por sqlc + pgx, Redis para cache, River para filas, Supabase Auth/MFA no primeiro corte, S3 privado, REST/WebSockets, OpenAPI, Grafana/Prometheus/Sentry, Docker/Coolify e GitHub Actions após validar equivalência do release. A arquitetura e os gates estão em [`arquitetura/migracao-backend-go.md`](arquitetura/migracao-backend-go.md).
+
+Estado nesta revisão: o backup sintético de QA foi restaurado em banco temporário PostgreSQL 17.11 do sandbox; o restore em PostgreSQL oficial vazio ainda depende da definição de roles e extensões compatíveis. Foi criada a primeira base Go/Chi/pgx, sem tráfego público, na branch `feat/go-postgres-backend-foundation` (commit `cada7f86`). `go test ./...`, `go vet ./...` e build Docker passaram no sandbox. Nenhuma mudança foi aplicada à produção. Permanecem pendentes o contexto seguro de Auth/RLS para conexões pgx, a primeira rota de negócio, S3, WebSockets, River/Redis, os apps Flutter e a validação final de restore no banco-alvo independente.
