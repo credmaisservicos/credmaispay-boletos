@@ -77,7 +77,7 @@ async function readFinanceComposition(client: OperatorClient, from: string, to: 
 }
 
 export default async function OperatorFinancePage(
-  { searchParams }: { searchParams: Promise<{ periodo?: string }> } = { searchParams: Promise.resolve({}) },
+  { searchParams }: { searchParams: Promise<{ periodo?: string }> },
 ) {
   const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
