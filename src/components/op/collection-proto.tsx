@@ -136,7 +136,8 @@ export function CollectionProtoTable(props: Props) {
                       <div className="cell-sub">
                         {first && (
                           <>
-                            Vencimento contratado: {formatDay(first.contractual_due_on ?? first.due_on)} · Vencimento efetivo: {formatDay(first.due_on)}
+                            Vencimento contratado: {formatDay(first.contractual_due_on ?? first.due_on)} · Vencimento efetivo:{" "}
+                            {formatDay(first.due_on)}
                             <br />
                           </>
                         )}

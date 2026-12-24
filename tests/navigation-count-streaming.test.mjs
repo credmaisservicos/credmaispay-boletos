@@ -21,7 +21,8 @@ test("the shared shell passes navigation across a server boundary", () => {
 
 function loadComponent(relative, pathname = "/loja") {
   const file = new URL(`../src/${relative}`, import.meta.url);
-  const source = ts.transpileModule(readFileSync(file, "utf8"), { // raw: compiled
+  const source = ts.transpileModule(readFileSync(file, "utf8"), {
+    // raw: compiled
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
   const output = { exports: {} };

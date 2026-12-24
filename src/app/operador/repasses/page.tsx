@@ -185,9 +185,10 @@ function ApprovalAction({
 
 function Drawer({ payout, canFinance }: { payout: ViewRow; canFinance: boolean }) {
   const net = Number(payout.amount_cents);
-  const status = payout.status === "completed"
-    ? { label: "Confirmado", tone: PAYOUT_STATUS.completed.tone }
-    : PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "b-orange" };
+  const status =
+    payout.status === "completed"
+      ? { label: "Confirmado", tone: PAYOUT_STATUS.completed.tone }
+      : (PAYOUT_STATUS[payout.status] ?? { label: payout.status, tone: "b-orange" });
   return (
     <>
       <Link className="overlay open" href="/operador/repasses" aria-label="Fechar detalhes" />
@@ -347,9 +348,10 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
   const selected = params.abrir ? [...rows, ...(history.rows as ViewRow[])].find((row) => row.id === params.abrir) : undefined;
   const tab = params.filtro ?? "pendentes";
   const tabHref = (value: string) => (value === "pendentes" ? "/operador/repasses" : `/operador/repasses?filtro=${value}`);
-  const status = (row: ViewRow) => row.status === "completed"
-    ? { label: "Confirmado", tone: PAYOUT_STATUS.completed.tone }
-    : PAYOUT_STATUS[row.status] ?? { label: row.status, tone: "b-orange" };
+  const status = (row: ViewRow) =>
+    row.status === "completed"
+      ? { label: "Confirmado", tone: PAYOUT_STATUS.completed.tone }
+      : (PAYOUT_STATUS[row.status] ?? { label: row.status, tone: "b-orange" });
   const pendingRows = filters.q
     ? rows.filter((row) => `${row.store_name ?? ""} ${row.customer_name ?? ""}`.toLocaleLowerCase().includes(filters.q.toLocaleLowerCase()))
     : rows;

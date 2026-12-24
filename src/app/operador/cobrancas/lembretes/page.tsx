@@ -142,70 +142,71 @@ export default async function OperatorBillingRemindersPage({
           </div>
         ) : (
           <>
-          <AdminAlert tone="info">
-            Prévia do reagendamento: {retryableCount} elegível(is) e {excludedCount} excluído(s) nesta lista. Entregas incertas permanecem excluídas até a conciliação.
-          </AdminAlert>
-          <AdminTable label="Avisos automáticos" scroll>
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Parcela</th>
-                <th>Data programada</th>
-                <th>Situação</th>
-                <th className="r">Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((job) => {
-                const target = targets.get(job.installment_id ?? "");
-                const sale = target ? sales.get(target.sale_id) : undefined;
-                const failed = job.status === "failed" && job.last_error_code !== "delivery_result_unknown";
-                return (
-                  <tr key={job.id}>
-                    <td>
-                      <div className="cell-main">{sale?.customerName ?? "Cliente"}</div>
-                      <div className="cell-sub">
-                        {storeName.get(job.store_id) ?? "Loja"} · {job.channel === "email" ? "E-mail" : "WhatsApp"}
-                      </div>
-                    </td>
-                    <td>{target ? `Parcela ${target.installment_number} · ${formatCents(target.amount_cents)}` : "—"}</td>
-                    <td>{formatDay(job.scheduled_on)}</td>
-                    <td>
-                      <span className={`badge ${failed ? "b-red" : job.status === "sent" ? "b-green" : "b-blue"}`}>
-                        {job.status === "failed"
-                          ? "Falhou"
-                          : job.status === "scheduled"
-                            ? "Programada"
-                            : job.status === "sent"
-                              ? "Enviada"
-                              : "Em processamento"}
-                      </span>
-                      {job.last_error_code && <div className="cell-sub">{job.last_error_code}</div>}
-                    </td>
-                    <td className="r">
-                      <div className="row-actions">
-                        {canFinance && failed && (
-                          <form action={retryNotification}>
-                            <input type="hidden" name="job_id" value={job.id} />
-                            <AdminSubmit className="btn btn-sm">Reagendar</AdminSubmit>
-                          </form>
-                        )}
-                        <details className="op-menu">
-                          <summary className="btn btn-sm">
-                            Mais <Icon name="chevD" size={13} />
-                          </summary>
-                          <div className="menu">
-                            <Link href={`/operador/cobrancas/lembretes?filtro=${filter.key}&id=${job.id}`}>Ver detalhes</Link>
-                            {target && <Link href={`/operador/cobrancas?abrir=${target.sale_id}`}>Abrir cobrança</Link>}
-                          </div>
-                        </details>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </AdminTable>
+            <AdminAlert tone="info">
+              Prévia do reagendamento: {retryableCount} elegível(is) e {excludedCount} excluído(s) nesta lista. Entregas incertas permanecem
+              excluídas até a conciliação.
+            </AdminAlert>
+            <AdminTable label="Avisos automáticos" scroll>
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Parcela</th>
+                  <th>Data programada</th>
+                  <th>Situação</th>
+                  <th className="r">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((job) => {
+                  const target = targets.get(job.installment_id ?? "");
+                  const sale = target ? sales.get(target.sale_id) : undefined;
+                  const failed = job.status === "failed" && job.last_error_code !== "delivery_result_unknown";
+                  return (
+                    <tr key={job.id}>
+                      <td>
+                        <div className="cell-main">{sale?.customerName ?? "Cliente"}</div>
+                        <div className="cell-sub">
+                          {storeName.get(job.store_id) ?? "Loja"} · {job.channel === "email" ? "E-mail" : "WhatsApp"}
+                        </div>
+                      </td>
+                      <td>{target ? `Parcela ${target.installment_number} · ${formatCents(target.amount_cents)}` : "—"}</td>
+                      <td>{formatDay(job.scheduled_on)}</td>
+                      <td>
+                        <span className={`badge ${failed ? "b-red" : job.status === "sent" ? "b-green" : "b-blue"}`}>
+                          {job.status === "failed"
+                            ? "Falhou"
+                            : job.status === "scheduled"
+                              ? "Programada"
+                              : job.status === "sent"
+                                ? "Enviada"
+                                : "Em processamento"}
+                        </span>
+                        {job.last_error_code && <div className="cell-sub">{job.last_error_code}</div>}
+                      </td>
+                      <td className="r">
+                        <div className="row-actions">
+                          {canFinance && failed && (
+                            <form action={retryNotification}>
+                              <input type="hidden" name="job_id" value={job.id} />
+                              <AdminSubmit className="btn btn-sm">Reagendar</AdminSubmit>
+                            </form>
+                          )}
+                          <details className="op-menu">
+                            <summary className="btn btn-sm">
+                              Mais <Icon name="chevD" size={13} />
+                            </summary>
+                            <div className="menu">
+                              <Link href={`/operador/cobrancas/lembretes?filtro=${filter.key}&id=${job.id}`}>Ver detalhes</Link>
+                              {target && <Link href={`/operador/cobrancas?abrir=${target.sale_id}`}>Abrir cobrança</Link>}
+                            </div>
+                          </details>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </AdminTable>
           </>
         )}
       </AdminPanel>
