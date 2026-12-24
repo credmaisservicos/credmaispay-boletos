@@ -29,7 +29,7 @@ const FILTERS = [
   ["aguardando", "Aguardando análise"],
   ["em-analise", "Em análise"],
   ["informacao", "Aguardando loja"],
-  ["todas", "Todas as solicitações"],
+  ["todas", "Todas"],
 ] as const;
 const STATUS_CLASS: Record<string, string> = {
   submitted: "b-blue",
@@ -68,8 +68,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   );
   const canCredit = operatorCan(membership.operator_role, "credit");
   const isAdmin = operatorCan(membership.operator_role, "admin");
-  const requestedFilter = params.aba === "todas" ? "todos" : params.filtro;
-  const filter = ["todos", "na-loja", "aguardando", "em-analise", "informacao"].includes(requestedFilter ?? "")
+  const requestedFilter = params.aba === "todas" ? "todas" : params.filtro;
+  const filter = ["todos", "todas", "na-loja", "aguardando", "em-analise", "informacao"].includes(requestedFilter ?? "")
     ? requestedFilter!
     : "todos";
   const rawQuery = (params.q ?? "").trim().slice(0, 100);
@@ -138,15 +138,17 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const returnTo = hrefFor(filter, page);
   const drawerHref = (id: string) => returnTo + (returnTo.includes("?") ? "&" : "?") + "abrir=" + id;
   type QueueRow = (typeof pageRows)[number];
-  const mayAnalyze = (row: QueueRow) => canCredit && ["submitted", "in_review"].includes(row.status) &&
+  const mayAnalyze = (row: QueueRow) => row.item_type === "application" && canCredit && ["submitted", "in_review"].includes(row.status) &&
     (!row.assigned_to || row.assigned_to === user.id || isAdmin);
   const nextStep = (row: QueueRow) => {
+    if (row.item_type === "contract") return row.contract_stage === "identidade" ? "Conferência de identidade" : row.contract_stage === "envio" ? "Acompanhar envio" : "Aguardando aceite do cliente";
     if (row.status === "needs_information") return "Loja precisa responder à pendência";
     if (!row.assigned_to) return singleMode ? "Pronta para análise" : "Aguardando atribuição";
     if (row.assigned_to === user.id) return "Sua análise";
     return "Responsável pela análise — " + (operatorName.get(row.assigned_to) ?? "outro operador");
   };
   const selected = params.abrir && validUuid(params.abrir) ? pageRows.find((row) => row.id === params.abrir) : undefined;
+  const selectedDetailHref = selected?.item_type === "contract" ? `/operador/solicitacoes/${selected.application_id}` : selected ? `/operador/solicitacoes/${selected.id}` : "/operador/solicitacoes";
   const selectedCustomer = selected ? customerOf.get(selected.customer_id) : undefined;
   const selectedCpf = selectedCustomer?.cpf ? (canCredit ? selectedCustomer.cpf : hideCpf(selectedCustomer.cpf)) : "CPF indisponível";
   const target = settings?.response_target_minutes ?? 30;
@@ -204,12 +206,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 {FILTERS.map(([key, label]) => (
                   <Link
                     key={key}
-                    aria-current={key === filter && params.aba !== "todas" ? "page" : undefined}
-                    className={`tab${(key === "todas" ? params.aba === "todas" : filter === key && params.aba !== "todas") ? " active" : ""}`}
-                    href={key === "todas" ? "/operador/solicitacoes?aba=todas" : hrefFor(key)}
+                    aria-current={key === filter ? "page" : undefined}
+                    className={`tab${filter === key ? " active" : ""}`}
+                    href={hrefFor(key)}
                   >
                     {label}
-                    {key !== "todas" && result && <span className="t-count">{counts[key] ?? 0}</span>}
+                    {result && <span className="t-count">{counts[key] ?? 0}</span>}
                   </Link>
                 ))}
               </nav>
@@ -269,6 +271,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     <th>Compra</th>
                     <th className="r">Valor</th>
                     <th>Situação</th>
+                    <th>Espera</th>
                     <th className="r">Ação</th>
                   </tr>
                 </thead>
@@ -282,18 +285,24 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     const title = customer?.full_name ?? row.customer_name ?? "Cliente";
                     const priority = Boolean(app?.operator_priority);
                     const canDecide = mayAnalyze(row);
+                    const contractHref = row.application_id ? `/operador/solicitacoes/${row.application_id}` : "/operador/contratos";
+                    const contractAction = row.contract_stage === "identidade"
+                      ? <Link className="btn btn-sm btn-primary" href="/operador/identidade">Ver identidade</Link>
+                      : row.contract_stage === "envio"
+                        ? <Link className="btn btn-sm btn-primary" href="/operador/contratos">Ver envio</Link>
+                        : <Link className="btn btn-sm btn-primary" href={contractHref}>Continuar contrato</Link>;
                     return (
-                      <tr key={row.id} data-open="ficha">
+                      <tr key={`${row.item_type}-${row.id}`} data-open="ficha">
                         {!singleMode && <td className="check-cell">
-                          <input
-                            disabled={!canCredit}
-                            className="row-check"
-                            type="checkbox"
-                            form="queue-bulk"
-                            name="application_id"
-                            value={row.id}
-                            aria-label={`Selecionar ${title}`}
-                          />
+                          {row.item_type === "application" && <input
+                              disabled={!canCredit}
+                              className="row-check"
+                              type="checkbox"
+                              form="queue-bulk"
+                              name="application_id"
+                              value={row.id}
+                              aria-label={`Selecionar ${title}`}
+                            />}
                         </td>}
                         <td>
                           <Link href={drawerHref(row.id)}>
@@ -330,6 +339,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                             </span>
                             {row.customer_waiting && <span className="badge b-blue">Cliente na loja</span>}
                             {row.origin === "online_form" && <span className="badge b-orange">Ficha online · termos estimados</span>}
+                            {row.item_type === "contract" && <span className="badge b-orange">Contrato · {row.contract_stage === "identidade" ? "identidade" : row.contract_stage === "envio" ? "envio" : "aceite"}</span>}
                             {row.late && row.status !== "needs_information" && <span className="badge b-red">Fora da meta</span>}
                             {priority && <span className="badge b-orange">Prioridade de hoje</span>}
                           </div>
@@ -337,8 +347,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                           {canCredit && viewerOf.has(row.id) && <div className="cell-sub">{viewerOf.get(row.id)} também abriu a ficha</div>}
                         </td>
                         <td>
+                          <span className="badge"><span className="screen-reader-only">Tempo de espera:</span>{waitLabel(sentAt)}</span>
+                          {row.item_type === "contract" && row.delivery_status && <div className="cell-sub">Envio: {row.delivery_status}</div>}
+                        </td>
+                        <td>
                           <div className="row-actions">
-                            {canDecide ? (
+                            {row.item_type === "contract" ? contractAction : canDecide ? (
                               <Link
                                 className="btn btn-sm btn-primary"
                                 href={`/operador/analise?id=${row.id}&queue_return=${encodeURIComponent(returnTo)}`}
@@ -350,7 +364,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                                 Ver ficha
                               </Link>
                             )}
-                            {canCredit && (
+                            {canCredit && row.item_type === "application" && (
                               <form action={setApplicationPriority}>
                                 <input type="hidden" name="return_to" value={returnTo} />
                                 <input type="hidden" name="application_id" value={row.id} />
@@ -370,7 +384,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                                 Mais <Icon name="chevD" size={13} />
                               </summary>
                               <div className="menu">
-                                {canCredit && !singleMode && (
+                                {canCredit && row.item_type === "application" && !singleMode && (
                                   <form action={assignFromQueue}>
                                     {queueForm}
                                     <input type="hidden" name="application_id" value={row.id} />
@@ -378,8 +392,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                                     <button type="submit">Atribuir a mim</button>
                                   </form>
                                 )}
-                                <Link href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}`}>Abrir ficha completa</Link>
-                                {canCredit && <Link href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}#conversa`}>Pedir documentos</Link>}
+                                <Link href={`${contractHref}?queue_return=${encodeURIComponent(returnTo)}`}>{row.item_type === "contract" ? "Abrir venda e contrato" : "Abrir ficha completa"}</Link>
+                                {canCredit && row.item_type === "application" && <Link href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}#conversa`}>Pedir documentos</Link>}
                                 {store?.phone && <a href={`tel:${store.phone}`}>Ligar para a loja</a>}
                               </div>
                             </details>
@@ -472,7 +486,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 {mayAnalyze(selected) && <Link className="btn btn-primary" href={`/operador/analise?id=${selected.id}&queue_return=${encodeURIComponent(returnTo)}`}>
                   Analisar esta ficha
                 </Link>}
-                <Link className="btn" href={`/operador/solicitacoes/${selected.id}?queue_return=${encodeURIComponent(returnTo)}`}>
+                <Link className="btn" href={`${selectedDetailHref}?queue_return=${encodeURIComponent(returnTo)}`}>
                   Abrir ficha completa
                 </Link>
               </div>

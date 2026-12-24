@@ -89,6 +89,17 @@ test("the queue shortcut needs Alt+Shift and ignores dialogs and fields", () => 
   assert.match(read("src/app/operador/fila/page.tsx"), /Alt\+Shift\+K/);
   assert.match(read("src/app/operador/ajuda/page.tsx"), /Alt\+Shift\+F — abrir a fila/);
 });
+test("credit worklist keeps applications and pending contracts in one safe projection", () => {
+  const queue = read("src/app/operador/fila/page.tsx");
+  const sql = read("supabase/sql-functions/public/operator_analysis_queue.sql");
+  assert.match(sql, /distinct on \(sc\.sale_id\)/);
+  assert.match(sql, /'contract'::text item_type/);
+  assert.match(sql, /contract_stage/);
+  assert.match(queue, /<th>Espera<\/th>/);
+  assert.match(queue, /row\.item_type === "contract" \? contractAction/);
+  assert.match(queue, /Ver identidade/);
+  assert.match(queue, /Ver envio/);
+});
 
 test("automatic approval page keeps the AI advisory role separate from fixed rules", () => {
   const settings = read("src/app/operador/configuracoes/aprovacao-automatica/page.tsx");

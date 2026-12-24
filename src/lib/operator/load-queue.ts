@@ -8,7 +8,7 @@ import { selectByIds } from "@/lib/queries/batch";
 const VIEWER_WINDOW_MS = 3 * 60_000;
 
 type QueuePage = {
-  items: (ApplicationListRow & { customer_name: string; store_name: string; assigned_to: string | null; recommendation: string | null; late: boolean })[];
+  items: (ApplicationListRow & { item_type: "application" | "contract"; application_id: string; sale_id: string | null; contract_status: string | null; contract_identity_required: boolean; contract_stage: string | null; delivery_status: string | null; customer_name: string; store_name: string; assigned_to: string | null; recommendation: string | null; late: boolean })[];
   count: number;
   page: number;
   page_count: number;
