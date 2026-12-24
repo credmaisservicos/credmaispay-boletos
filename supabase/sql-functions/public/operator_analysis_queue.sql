@@ -6,7 +6,8 @@ declare v_uid uuid:=auth.uid();v jsonb;v_digits text;v_target integer;
 begin
  if not private.is_operator() then raise exception 'operator required' using errcode='42501';end if;
  if p_filter is null or p_filter not in('todos','na-loja','aguardando','em-analise','informacao') or p_query is null or length(p_query)>100
- or p_order is null or p_order not in('espera','maior','menor','recentes') or p_mine is null then raise exception 'invalid queue filter' using errcode='22023';end if;
+ or p_order is null or p_order not in('espera','maior','menor','recentes') or p_mine is null
+ or (p_min is not null and p_max is not null and p_min > p_max) then raise exception 'invalid queue filter: amount range is inverted' using errcode='22023';end if;
  select coalesce(response_target_minutes,30) into v_target from public.platform_settings where singleton;
  v_digits:=regexp_replace(p_query,'[^0-9]','','g');
  with base as materialized (

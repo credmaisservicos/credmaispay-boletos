@@ -206,7 +206,6 @@ export async function loadDetailView({
     openInstallments: liveInstallments.filter((item) => item.status !== "paid").length,
     assignedTo: assignment ? (assignment.user_id === user.id ? "me" : "other") : "none",
     canCredit,
-    singleMode,
     canDecide,
   });
   const pendingRequest = waitingStore ? (decisions ?? []).find((item) => item.action === "needs_information") : undefined;
@@ -279,6 +278,7 @@ export async function loadDetailView({
     inReview,
     waitingStore,
     canDecide,
+    singleMode,
     today,
     installments,
     automatic,
