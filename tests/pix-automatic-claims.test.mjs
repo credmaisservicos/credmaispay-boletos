@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
 const migration = readFileSync(new URL("../supabase/migrations/202611220250_pix_automatic_authorization_claims.sql", import.meta.url), "utf8");
-const source = readFileSync(new URL("../src/lib/bank/pix-automatic.ts", import.meta.url), "utf8");
+const source = readSource(new URL("../src/lib/bank/pix-automatic.ts", import.meta.url));
 
 test("the database keeps ambiguous Pix Automatic authorization claims attached to a sale", () => {
   assert.match(migration, /kind in \('charge','transfer','authorization'\)/);

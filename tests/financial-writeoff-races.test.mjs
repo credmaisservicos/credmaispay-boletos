@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
-const read = path => readFileSync(new URL(path, root), "utf8");
+const read = path => readSource(new URL(path, root));
 
 test("manual installment write-off cancels and closes every matching Asaas operation", () => {
   const sql = read("supabase/migrations/202611210215_entry_pix_writeoff_serialization.sql");
   assert.match(sql, /o\.remote_id is null[\s\S]*o\.target_reference='installment:'\|\|p_id::text[\s\S]*return jsonb_build_object\('busy',true\)/);
   assert.match(sql, /'asaas:'\|\|o\.environment\|\|':'\|\|o\.remote_id[\s\S]*o\.target_reference='installment:'\|\|p_id::text/);
-  const payoffCharges = sql.match(/select p\.charge_id from public\.sale_payoffs p[\s\S]*?\n      union/i)?.[0] ?? "";
+  const payoffCharges = sql.match(/select p\.charge_id from public\.sale_payoffs p[\s\S]*?\s+union/i)?.[0] ?? "";
   assert.match(payoffCharges, /p\.status='open' and p\.charge_id like 'asaas:%'/);
   assert.doesNotMatch(payoffCharges, /charge_expires_at\s*>\s*now\(\)/);
   assert.match(sql, /set state='closed',updated_at=now\(\)[\s\S]*o\.target_reference='installment:'\|\|v_installment_id::text/);

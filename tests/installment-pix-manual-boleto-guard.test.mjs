@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 const migrationPath = "supabase/migrations/202611230260_installment_pix_manual_boleto_guard.sql";
 const fixturePath = "tests/db/installment-pix-manual-boleto-guard.sql";
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
 const migrationPath = "supabase/migrations/202611220237_document_storage_vender_capability.sql";
@@ -8,7 +9,7 @@ const fixturePath = "tests/db/application-document-storage-capability.sql";
 
 test("application document Storage policies require vender and an open application", () => {
   assert.ok(existsSync(new URL(migrationPath, root)), "the Storage capability migration must exist");
-  const migration = readFileSync(new URL(migrationPath, root), "utf8")
+  const migration = readSource(new URL(migrationPath, root))
     .replace(/--.*$/gm, "")
     .replace(/\s+/g, " ")
     .toLowerCase();
@@ -30,7 +31,7 @@ test("application document Storage policies require vender and an open applicati
 
 test("the SQL fixture exercises Storage read/insert RLS and verifies delete policy separately from direct SQL", () => {
   assert.ok(existsSync(new URL(fixturePath, root)), "the Storage RLS regression fixture must exist");
-  const fixture = readFileSync(new URL(fixturePath, root), "utf8");
+  const fixture = readSource(new URL(fixturePath, root));
   for (const behavior of [
     "staff without vender cannot read an open application upload",
     "staff without vender cannot insert an open application upload",

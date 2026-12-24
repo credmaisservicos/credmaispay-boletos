@@ -7,6 +7,7 @@ import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadTs } from './_ts-module.mjs';
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const token = 'a'.repeat(43);
@@ -98,7 +99,7 @@ test('entry is payable in the customer app only after contract acceptance', () =
 });
 test('sale completion waits for consent and both customer payment targets redact pending-contract entry codes', () => {
   const migration = readFileSync(new URL('../supabase/migrations/202611220240_entry_contract_consent.sql', import.meta.url), 'utf8');
-  const applications = readFileSync(new URL('../src/app/actions/applications.ts', import.meta.url), 'utf8');
+  const applications = readSource(new URL('../src/app/actions/applications.ts', import.meta.url));
   const completion = applications.match(/export async function completeSale[\s\S]*?(?=export async function retryNotification)/)?.[0];
   assert.ok(completion);
   assert.doesNotMatch(completion, /issueEntryCharge/);
@@ -107,7 +108,7 @@ test('sale completion waits for consent and both customer payment targets redact
   assert.match(migration, /customer_overview_before_entry_contract_consent/);
   assert.match(migration, /portal_view_before_entry_contract_consent/);
   assert.match(migration, /jsonb_set\([^\n]*'\{entry_pix\}'/);
-  const portal = readFileSync(new URL('../src/app/c/[token]/page.tsx', import.meta.url), 'utf8');
+  const portal = readSource(new URL('../src/app/c/[token]/page.tsx', import.meta.url));
   assert.match(portal, /contractAllowsPayments = data\.contract_payment_allowed === true/);
   assert.match(portal, /!canPay/);
   assert.match(portal, /Aceite o contrato acima para liberar o pagamento da entrada/);
@@ -232,7 +233,7 @@ test('portais mantêm dados e autorização existentes ao acrescentar flag de bo
 });
 
 test('customer portal hides every payment method while a payment proof is under review', () => {
-  const page = readFileSync(new URL('../src/app/c/[token]/page.tsx', import.meta.url), 'utf8');
+  const page = readSource(new URL('../src/app/c/[token]/page.tsx', import.meta.url));
   assert.match(page, /payment_review_pending/);
   assert.match(page, /payment_update_pending/);
   assert.match(page, /Comprovante em ver/);
@@ -255,8 +256,8 @@ test('database gate redacts portal charges and serializes proof review with paym
 
 test('customer account overview redacts payment methods during a retained cancellation claim', () => {
   const migration = readFileSync(new URL('../supabase/migrations/202611220238_customer_payment_proof_partial_reconciliation.sql', import.meta.url), 'utf8');
-  const page = readFileSync(new URL('../src/app/cliente/(app)/pay-card.tsx', import.meta.url), 'utf8');
-  const session = readFileSync(new URL('../src/lib/customer/session.ts', import.meta.url), 'utf8');
+  const page = readSource(new URL('../src/app/cliente/(app)/pay-card.tsx', import.meta.url));
+  const session = readSource(new URL('../src/lib/customer/session.ts', import.meta.url));
   assert.match(migration, /customer_overview_before_payment_proof_reconciliation/);
   assert.match(migration, /payment_update_pending/);
   assert.match(migration, /entry_pix/);

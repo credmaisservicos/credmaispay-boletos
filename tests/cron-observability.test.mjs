@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
 import * as customerEmail from "../src/lib/customer/email.ts";
-import { routeSource } from "./_source.mjs";
+import { readSource, routeSource } from "./_source.mjs";
 
 const health = loadTs("src/lib/health.ts", { "server-only": {} });
 
@@ -130,8 +129,8 @@ test("enabled Asaas with invalid configuration is an operational problem", () =>
 });
 
 test("configured bureau cron records its first queue-query failure and is required by health", () => {
-  const cron = readFileSync(new URL("../src/app/api/cron/bureau/route.ts", import.meta.url), "utf8");
-  const healthRoute = readFileSync(new URL("../src/app/api/cron/saude/route.ts", import.meta.url), "utf8");
+  const cron = readSource(new URL("../src/app/api/cron/bureau/route.ts", import.meta.url));
+  const healthRoute = readSource(new URL("../src/app/api/cron/saude/route.ts", import.meta.url));
   assert.match(cron, /if \(error\)[\s\S]*?admin\.rpc\("record_heartbeat",\s*\{\s*p_job:\s*"bureau",\s*p_ok:\s*false,\s*p_error:\s*"consultation_queue_unavailable"/);
   assert.ok(cron.indexOf('p_job: "bureau", p_ok: false') < cron.indexOf('error: heartbeatError ? "heartbeat_failed" : "query_failed"'));
   assert.match(healthRoute, /requiredHeartbeatJobs\(\{[\s\S]*?bureau: bureauConfigured\(\)/);

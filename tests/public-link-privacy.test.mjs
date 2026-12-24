@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import pino from "pino";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 test("sensitive public pages suppress both caching and referrers", async () => {
   const config = loadTs("next.config.ts").default;
@@ -45,7 +45,7 @@ test("demo links require their own signing key", () => {
 });
 
 test("the public signup sends the generic response when the database refuses a duplicate", () => {
-  const action = readFileSync(new URL("../src/app/actions/store-signup.ts", import.meta.url), "utf8");
+  const action = readSource(new URL("../src/app/actions/store-signup.ts", import.meta.url));
   const start = action.indexOf("p_ip_hash: ipHash");
   const stop = action.indexOf("const DB_MESSAGES", start);
   const publicSignup = action.slice(start, stop);

@@ -7,6 +7,7 @@ import * as modules from "../src/lib/operator-modules.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { parseTaskDateTime } from "../src/lib/operator/task-date.ts";
 import * as commercial from "../src/lib/commercial-reporting.ts";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 function load(path, imports) {
@@ -196,7 +197,7 @@ function callerPage(route, userId, params = {}, role = "admin") {
     "@/lib/store/health": load("../src/lib/store/health.ts", {}),
     "@/lib/operator/finance-view": load("../src/lib/operator/finance-view.ts", {}),
   };
-  const source = readFileSync(new URL(`../src/app/operador/${route}/page.tsx`, import.meta.url), "utf8");
+  const source = readSource(new URL(`../src/app/operador/${route}/page.tsx`, import.meta.url));
   for (const [, name] of source.matchAll(/from "([^"]+)"/g)) if (!Object.hasOwn(imports, name)) imports[name] = components;
   return load(`../src/app/operador/${route}/page.tsx`, imports).default({ searchParams: Promise.resolve(params) });
 }
@@ -260,7 +261,7 @@ test("announcement edits and cancellations preserve the validated page and reaut
     }) },
   };
   for (const path of ["../src/app/actions/admin-management.ts", "../src/app/actions/operator-edits.ts"]) {
-    for (const [, name] of readFileSync(new URL(path, import.meta.url), "utf8").matchAll(/from "(@\/[^"]+)"/g)) imports[name] ??= {};
+    for (const [, name] of readSource(new URL(path, import.meta.url)).matchAll(/from "(@\/[^"]+)"/g)) imports[name] ??= {};
   }
   const { editStoreAnnouncement } = load("../src/app/actions/admin-management.ts", imports);
   const { cancelStoreAnnouncement } = load("../src/app/actions/operator-edits.ts", imports);

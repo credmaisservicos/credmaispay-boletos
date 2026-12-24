@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { readFileSync } from "node:fs";
 import * as payoutCalendar from "../src/lib/store/payout-calendar.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
+import { readSource } from "./_source.mjs";
 
 const ui = new Proxy({}, { get: (_target, key) => key === "__esModule" ? true : String(key) });
 const jsx = (type, props) => ({ type, props });
@@ -57,7 +58,7 @@ function page({ incomplete = false, additional = 0 } = {}) {
   };
   class Clock extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-30T18:00:00Z"])); } }
   function evaluate(path) {
-    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
     const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } });
     const module = { exports: {} };
     new Function("require", "module", "exports", "Date", outputText)(

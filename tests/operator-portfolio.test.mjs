@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { readFileSync } from "node:fs";
 import { operatorMonthRange } from "../src/lib/operator-modules.ts";
+import { readSource } from "./_source.mjs";
 
 function loadPortfolio() {
-  const source = readFileSync(new URL("../src/app/operador/vencidas/portfolio.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/app/operador/vencidas/portfolio.ts", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => {

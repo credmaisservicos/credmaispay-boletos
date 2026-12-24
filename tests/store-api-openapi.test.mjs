@@ -7,6 +7,7 @@ import * as guide from "../src/lib/store/api-guide.ts";
 import { apiOperations, buildApiOpenApi } from "../src/lib/store/api-openapi.ts";
 import { isAllowedPreviewRequest } from "../src/lib/preview/policy.mjs";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 test("versioned OpenAPI and the served contract match the runtime schemas", async () => {
   const source = JSON.parse(readFileSync(new URL("../docs/api/openapi.json", import.meta.url), "utf8"));
@@ -62,7 +63,7 @@ test("each operation has a matching route, valid examples, permissions and appro
   for (const operation of apiOperations) {
     const route = `../src/app${operation.path.replace(/\{([^}]+)\}/g, "[$1]")}/route.ts`;
     assert.equal(existsSync(new URL(route, import.meta.url)), true, operation.id);
-    assert.match(readFileSync(new URL(route, import.meta.url), "utf8"), new RegExp(`export (?:async )?function ${operation.method.toUpperCase()}\\(`));
+    assert.match(readSource(new URL(route, import.meta.url)), new RegExp(`export (?:async )?function ${operation.method.toUpperCase()}\\(`));
     assert.ok(operation.schema.safeParse(operation.responseExample).success, operation.id);
     const documented = generated.paths[operation.path][operation.method];
     assert.equal(documented["x-required-scope"], operation.scope);

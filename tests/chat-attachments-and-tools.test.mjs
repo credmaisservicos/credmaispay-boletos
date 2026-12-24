@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as chatFiles from '../src/lib/application-chat-files.mjs';
 import { loadTs } from './_ts-module.mjs';
+import { readSource } from "./_source.mjs";
 
 const { chatAttachmentFolder, CHAT_ATTACHMENT_PATH } = chatFiles;
 const STORE = '11111111-1111-4111-8111-111111111111';
@@ -25,7 +26,7 @@ test('chat file folder: store and application UUIDs, lowercase, never a CPF', ()
 });
 
 function route(path, { context }) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   const imports = {
@@ -80,7 +81,7 @@ test('template test send: 5 per hour per administrator, recipient comes from the
   assert.match(fn, /pg_advisory_xact_lock/);
   assert.match(fn, /auth\.users u where u\.id = v_uid/);
   assert.match(fn, /f\.user_id = v_uid and f\.factor_type = 'phone' and f\.status = 'verified'/);
-  const action = readFileSync(new URL('../src/app/actions/message-test.ts', import.meta.url), 'utf8');
+  const action = readSource(new URL('../src/app/actions/message-test.ts', import.meta.url));
   assert.match(action, /"54000"/);
   assert.doesNotMatch(action, /formData\.get\("(email|phone|to)"\)/, 'the browser never picks the recipient');
 });
@@ -88,7 +89,7 @@ test('template test send: 5 per hour per administrator, recipient comes from the
 test('settings undo whitelist: database and screen agree, lists included, 2FA and automatic approval excluded', () => {
   const sqlBlock = migration.slice(migration.indexOf('v_allowed constant text[] := array['), migration.indexOf('];', migration.indexOf('v_allowed constant')));
   const sqlKeys = new Set([...sqlBlock.matchAll(/'([a-z0-9_]+)'/g)].map((match) => match[1]));
-  const source = readFileSync(new URL('../src/lib/operator/settings-history.ts', import.meta.url), 'utf8');
+  const source = readSource(new URL('../src/lib/operator/settings-history.ts', import.meta.url));
   const tsBlock = source.slice(source.indexOf('REVERTIBLE_SETTINGS = new Set(['), source.indexOf(']);', source.indexOf('REVERTIBLE_SETTINGS')));
   const tsKeys = new Set([...tsBlock.matchAll(/"([a-z0-9_]+)"/g)].map((match) => match[1]));
   assert.deepEqual([...tsKeys].sort(), [...sqlKeys].sort());

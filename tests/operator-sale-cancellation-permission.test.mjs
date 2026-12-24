@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 test("sale cancellation requires finance permission in the server action and RPC", () => {
-  const actionFile = readFileSync(new URL("../src/app/actions/cancellations.ts", import.meta.url), "utf8");
+  const actionFile = readSource(new URL("../src/app/actions/cancellations.ts", import.meta.url));
   const start = actionFile.indexOf("export async function cancelSale(");
   const end = actionFile.indexOf("export async function cancelInstallment(", start);
   const action = actionFile.slice(start, end);

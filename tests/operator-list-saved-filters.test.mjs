@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -9,6 +8,7 @@ import { z } from "zod";
 import * as unit from "../src/lib/store/active-unit.mjs";
 import * as directory from "../src/lib/operator/store-directory.mjs";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const user = "00000000-0000-4000-8000-000000000081";
 const shop = "00000000-0000-0000-0000-000000000082";
@@ -104,7 +104,7 @@ for (const [scope, input, query, title] of cases) {
     assert.ok(html.includes(pathname + "?" + query.replaceAll("&", "&amp;")));
     assert.match(html, /aria-current="true"/);
     assert.doesNotMatch(html, /123\.456\.789|[a-f0-9]{40}/);
-    const route = readFileSync(new URL("../src/app" + pathname + "/page.tsx", import.meta.url), "utf8");
+    const route = readSource(new URL("../src/app" + pathname + "/page.tsx", import.meta.url));
     assert.ok(route.replace(/\s+/g, " ").includes(scope === "cobrancas" ? "<BillingSavedFilters" : '<OperatorListSavedFilters scope="' + scope + '"'));
     await assert.rejects(a.deleteOperatorListFilter(data), /filtro_salvo=removido/);
     assert.deepEqual(a.events.at(-2), ["delete", "operator_saved_filters", { id, user_id: user, page: scope }]);

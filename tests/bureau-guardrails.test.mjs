@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8"); // raw: compiled
 
 class MockBureauError extends Error {
   constructor(code, status = 0) { super(code); this.code = code; this.status = status; }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const saleId = "00000000-0000-4000-8000-000000000001";
 const installmentId = "00000000-0000-4000-8000-000000000002";
@@ -145,8 +146,8 @@ test("cancellation reservation failure prevents provider calls", async () => {
 });
 
 test("both operator cancellation entry points cancel provider charges before calling the cancellation RPC", () => {
-  const direct = readFileSync(new URL("../src/app/actions/cancellations.ts", import.meta.url), "utf8");
-  const approval = readFileSync(new URL("../src/app/actions/store-tools.ts", import.meta.url), "utf8");
+  const direct = readSource(new URL("../src/app/actions/cancellations.ts", import.meta.url));
+  const approval = readSource(new URL("../src/app/actions/store-tools.ts", import.meta.url));
   const directStart = direct.indexOf("export async function cancelSale(");
   const directEnd = direct.indexOf("export async function cancelInstallment(", directStart);
   const directBody = direct.slice(directStart, directEnd);

@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import * as progress from "../src/lib/store/advance-progress.mjs";
-import { routeSource } from "./_source.mjs";
+import { readSource, routeSource } from "./_source.mjs";
 
-const source = (name) => readFileSync(new URL("../" + name, import.meta.url), "utf8");
+const source = (name) => readSource(new URL("../" + name, import.meta.url));
 const cardSource = source("src/components/store/advance-card.tsx");
 const props = {
   sale: { status: "active", entry_cents: 0, entry_status: "none", sale_amount_cents: 10000, commission_cents: 500 },

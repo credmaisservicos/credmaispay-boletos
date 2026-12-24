@@ -56,6 +56,7 @@ function setup({ originResult = "ok", destinationResult = "ok", challengeError =
 }
 
 import { createRequire } from "node:module";
+import { readSource } from "./_source.mjs";
 const require = createRequire(import.meta.url);
 const zod = require("zod");
 
@@ -138,7 +139,7 @@ test("a changed public ficha payload conflicts before extras, referrals, or mess
 });
 
 test("the public QA message guard contains no control character and skips QA names", async () => {
-  const source = readFileSync(new URL("../src/app/api/ficha/[slug]/route.ts", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/api/ficha/[slug]/route.ts", import.meta.url));
   assert.ok(!source.includes("\u0008"), "the QA word boundary must not contain U+0008");
   assert.match(source, /if \(!\/\\bQA\$\/\.test\(data\.full_name\) && await checkFichaConfirmationPhone/);
   const s = setup();
@@ -148,7 +149,7 @@ test("the public QA message guard contains no control character and skips QA nam
 });
 
 test("the public ficha tells the customer to confirm an existing ficha after a payload conflict", () => {
-  const form = readFileSync(new URL("../src/app/ficha/[slug]/self-service-form.tsx", import.meta.url), "utf8");
+  const form = readSource(new URL("../src/app/ficha/[slug]/self-service-form.tsx", import.meta.url));
   assert.match(form, /submission_conflict:[^\n]*(fale com a loja|loja antes)/i);
 });
 
