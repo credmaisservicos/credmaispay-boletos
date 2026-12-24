@@ -27,6 +27,19 @@ test("exportações verificam o papel e percorrem o recorte completo", () => {
   assert.match(dashboard, /dashboardStores\(data/);
 });
 
+test("relatório e exportação compartilham os filtros de loja e segmento", () => {
+  const page = source("app/operador/relatorios/page.tsx");
+  const exporter = source("app/operador/relatorios/exportar/route.ts");
+  assert.match(page, /p_store_id: filters\.valid \? filters\.store : null/);
+  assert.match(page, /p_segment: filters\.valid \? filters\.segment : null/);
+  assert.match(page, /p_from: previousFrom,[\s\S]*p_store_id: filters\.valid \? filters\.store : null,[\s\S]*p_segment: filters\.valid \? filters\.segment : null/);
+  assert.match(page, /loja: filters\.store/);
+  assert.match(page, /segmento: filters\.segment/);
+  assert.match(exporter, /readPortfolioFilter\(\{ loja: params\.get\("loja"\), segmento: params\.get\("segmento"\) \}\)/);
+  assert.match(exporter, /p_store_id: filters\.store, p_segment: filters\.segment/);
+  assert.match(exporter, /operatorCan\(context\.membership\.operator_role, "finance"\)/);
+});
+
 test("CPF fica fora do relatório para quem não tem crédito", () => {
   const page = source("app/operador/relatorios/montar/page.tsx");
   const route = source("app/operador/relatorios/montar/csv/route.ts");
