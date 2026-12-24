@@ -9,6 +9,7 @@ import { parseMoneyCents, percentToBps } from "@/lib/ui/money";
 import { COMPANY_DOCUMENT_REQUESTS, COMPANY_REPRESENTATION_LABEL, type ApprovalCompany } from "@/lib/operator/company-approval";
 import { DECISION_HOLD_EVENT, REQUEST_DOCUMENT_EVENT } from "./operator-document-viewer";
 import { formatCents } from "@/lib/ui/labels";
+import { useConfirmation } from "@/components/confirmation-dialog";
 
 type Decision = "approved" | "needs_information" | "rejected";
 type Exposure = { limit_cents: number; open_cents: number };
@@ -64,6 +65,7 @@ export function OperatorCreditDecision(props: Props) {
   const { applicationId, company, exposure, storeExposure, customerName, proposedAmount, cashPrice, proposedEntry, proposedInstallmentCount, paymentFrequency, defaultAddonRateBps, maxInstallments, today, validDays, incomeCents, queueReturn, nextHref, aiRequest } = props;
   const [state, formAction, pending] = useActionState(reviewApplication, {});
   const [action, setAction] = useState<Decision>("approved");
+  const { ask, dialog } = useConfirmation();
   const [saleAmount, setSaleAmount] = useState(moneyInput(proposedAmount));
   const [entry, setEntry] = useState(moneyInput(proposedEntry));
   const [count, setCount] = useState(String(proposedInstallmentCount));
@@ -171,12 +173,20 @@ export function OperatorCreditDecision(props: Props) {
       {action !== "approved" && <div className="a2-decision-templates" aria-label="Mensagens prontas">{(company ? COMPANY_DOCUMENT_REQUESTS : TEMPLATES[action]).map((template) => <button key={template.label} type="button" onClick={() => { setReason(template.text); if (template.docs) setDocs(template.docs); }}>{template.label}</button>)}</div>}
       {action === "needs_information" && <fieldset className="a2-requested-docs"><legend>Documentos que a loja deve reenviar</legend>{DOC_GROUPS.map(([value, label]) => <label key={value}><input type="checkbox" name="requested_documents" value={value} checked={docs.includes(value)} onChange={(event) => setDocs((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} />{company && value === "income" ? COMPANY_REPRESENTATION_LABEL : label}</label>)}</fieldset>}
       {action === "needs_information" && docs.length === 0 && <p className="a2-decision-hint" role="status">Marque ao menos um documento.</p>}
-      {aiRequest && <button className="a2-button is-secondary" type="button" onClick={() => { setAction("needs_information"); setReason(aiRequest.text); setDocs(aiRequest.documents); }}>Pedir o que a IA sugeriu</button>}
+      {aiRequest && <button className="a2-button is-secondary" type="button" onClick={() => ask({
+        title: "Pedido sugerido pela IA",
+        detail: <><p>A IA sugere pedir à loja:</p><blockquote className="a2-ai-request-text">{aiRequest.text}</blockquote>
+          {aiRequest.documents.length > 0 && <p>Documentos que serão marcados: <strong>{aiRequest.documents.map((value) => DOC_GROUPS.find(([key]) => key === value)?.[1] ?? value).join(", ")}</strong>.</p>}
+          <p><small>É só uma sugestão: o texto vai para a mensagem e você pode editar antes de registrar. Nada é enviado agora.</small></p></>,
+        label: "Usar este pedido",
+        onConfirm: () => { setAction("needs_information"); setReason(aiRequest.text); setDocs(aiRequest.documents); },
+      })}>Pedir o que a IA sugeriu</button>}
       {state.message && <p className="a2-alert is-danger" role="alert">{state.message}</p>}
       <button className="a2-button is-primary a2-decision-submit" type="submit" disabled={invalid || waiting || pending}>{pending ? "Salvando…" : waiting ? "Registrando em instantes…" : "Registrar decisão e abrir próxima"}</button>
       <p className="a2-decision-hint">Após confirmar, há {UNDO_MS / 1000} segundos para desfazer. Os atalhos apenas escolhem a opção.</p>
     </form>
     {waiting && <div className="a2-decision-toast" role="status"><span>Registrando {action === "approved" ? "aprovação" : action === "rejected" ? "recusa" : "pedido de ajuste"} de {customerName}…</span><div><button type="button" onClick={sendNow}>Enviar agora</button><button type="button" onClick={undo}>Desfazer</button></div></div>}
+    {dialog}
     {nextHref && <Link className={`a2-button is-secondary${waiting ? " is-disabled" : ""}`} href={nextHref} aria-disabled={waiting || undefined} onClick={(event) => { if (waiting) event.preventDefault(); }}>Próxima ficha</Link>}
   </div>;
 }
