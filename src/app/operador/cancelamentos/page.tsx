@@ -4,7 +4,7 @@ import { decideSaleCancellation } from "@/app/actions/store-tools";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { selectByIds } from "@/lib/queries/batch";
-import { formatCents, formatDateTime } from "@/lib/ui/labels";
+import { CONTRACT_STATUS_LABELS, ENTRY_STATUS_LABELS, formatCents, formatDateTime, installmentDisplay, INSTALLMENT_LABELS, todayInBrazil } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
 import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
@@ -36,6 +36,7 @@ type InstallmentContext = {
   amount_cents: number;
   paid_amount_cents: number | null;
   paid_at: string | null;
+  due_on: string;
   status: string;
 };
 type ContractContext = { sale_id: string; status: string; template_version: number; accepted_at: string | null };
@@ -77,21 +78,6 @@ export default async function OperatorCancellationRequestsPage({
       rows.map((row) => row.sale_id),
     ),
   ]);
-  const saleIds = sales.map((row) => row.id);
-  const [{ data: installments }, { data: contracts }] = saleIds.length
-    ? await Promise.all([
-        client.from("installments").select("sale_id, installment_number, amount_cents, paid_amount_cents, paid_at, status").in("sale_id", saleIds).order("installment_number"),
-        client.from("sale_contracts").select("sale_id, status, template_version, accepted_at").in("sale_id", saleIds).order("created_at", { ascending: false }),
-      ])
-    : [{ data: [] as InstallmentContext[] }, { data: [] as ContractContext[] }];
-  const installmentsBySale = new Map<string, InstallmentContext[]>();
-  for (const item of (installments ?? []) as InstallmentContext[]) {
-    const current = installmentsBySale.get(item.sale_id) ?? [];
-    current.push(item);
-    installmentsBySale.set(item.sale_id, current);
-  }
-  const contractBySale = new Map<string, ContractContext>();
-  for (const contract of (contracts ?? []) as ContractContext[]) if (!contractBySale.has(contract.sale_id)) contractBySale.set(contract.sale_id, contract);
   const storeName = new Map(stores.map((row) => [row.id, row.name]));
   const saleById = new Map(sales.map((row) => [row.id, row]));
   const { data: applications } = await selectByIds<{ id: string; customer_id: string }>(
@@ -120,9 +106,18 @@ export default async function OperatorCancellationRequestsPage({
   };
   const selected = params.abrir ? rows.find((row) => row.id === params.abrir) : undefined;
   const selectedSale = selected ? saleById.get(selected.sale_id) : undefined;
-  const selectedInstallments = selected ? installmentsBySale.get(selected.sale_id) ?? [] : [];
-  const selectedContract = selected ? contractBySale.get(selected.sale_id) : undefined;
-  const paidInstallments = selectedInstallments.reduce((sum, item) => sum + (item.status === "paid" ? Number(item.paid_amount_cents ?? item.amount_cents) : 0), 0);
+  const [{ data: selectedInstallments }, { data: selectedContracts }] = selected
+    ? await Promise.all([
+        client.from("installments").select("sale_id, installment_number, amount_cents, paid_amount_cents, paid_at, due_on, status").eq("sale_id", selected.sale_id).order("installment_number"),
+        client.from("sale_contracts").select("sale_id, status, template_version, accepted_at").eq("sale_id", selected.sale_id).order("created_at", { ascending: false }).limit(1),
+      ])
+    : [{ data: [] as InstallmentContext[] }, { data: [] as ContractContext[] }];
+  const selectedContract = (selectedContracts ?? [])[0] as ContractContext | undefined;
+  const selectedInstallmentRows = (selectedInstallments ?? []) as InstallmentContext[];
+  const today = todayInBrazil();
+  const statusLabel = (map: Record<string, string>, status: string) => map[status] ?? "Situação não reconhecida";
+  const unknownStatus = (map: Record<string, string>, status: string) => map[status] ? statusLabel(map, status) : <span title={status}>Situação não reconhecida</span>;
+  const paidInstallments = selectedInstallmentRows.reduce((sum, item) => sum + (item.status === "paid" ? Number(item.paid_amount_cents ?? item.amount_cents) : 0), 0);
   const closeHref = href();
   const errorText =
     params.erro === "nao-cancelavel"
@@ -289,11 +284,11 @@ export default async function OperatorCancellationRequestsPage({
                   </div>
                   <div>
                     <dt>Contrato</dt>
-                    <dd>{selectedContract ? `${selectedContract.status} · versão ${selectedContract.template_version}${selectedContract.accepted_at ? ` · aceito em ${formatDateTime(selectedContract.accepted_at)}` : ""}` : "Não encontrado"}</dd>
+                    <dd>{selectedContract ? <>{unknownStatus(CONTRACT_STATUS_LABELS, selectedContract.status)} · versão {selectedContract.template_version}{selectedContract.accepted_at ? ` · aceito em ${formatDateTime(selectedContract.accepted_at)}` : ""}</> : "Não encontrado"}</dd>
                   </div>
                   <div>
                     <dt>Entrada</dt>
-                    <dd>{selectedSale ? `${formatCents(Number(selectedSale.entry_cents))} · ${selectedSale.entry_status}${selectedSale.entry_paid_at ? ` em ${formatDateTime(selectedSale.entry_paid_at)}` : ""}` : "—"}</dd>
+                    <dd>{selectedSale ? <>{formatCents(Number(selectedSale.entry_cents))} · {unknownStatus(ENTRY_STATUS_LABELS, selectedSale.entry_status)}{selectedSale.entry_paid_at ? ` em ${formatDateTime(selectedSale.entry_paid_at)}` : ""}</> : "—"}</dd>
                   </div>
                   <div>
                     <dt>Parcelas</dt>
@@ -303,9 +298,9 @@ export default async function OperatorCancellationRequestsPage({
               </div>
               <div className="d-section">
                 <h3>Pagamentos e impacto financeiro</h3>
-                {selectedInstallments.length ? (
+                {selectedInstallmentRows.length ? (
                   <ul className="plain-list">
-                    {selectedInstallments.map((item) => <li key={`${selected.sale_id}:${item.installment_number}`}><b>Parcela {item.installment_number}</b> · {formatCents(Number(item.amount_cents))} · {item.status}{item.status === "paid" ? ` · recebido ${formatCents(Number(item.paid_amount_cents ?? item.amount_cents))}` : ""}</li>)}
+                    {selectedInstallmentRows.map((item) => <li key={`${selected.sale_id}:${item.installment_number}`}><b>Parcela {item.installment_number}</b> · {formatCents(Number(item.amount_cents))} · {INSTALLMENT_LABELS[item.status] ? installmentDisplay(item.status, item.due_on, today).label : <span title={item.status}>Situação não reconhecida</span>}{item.status === "paid" ? ` · recebido ${formatCents(Number(item.paid_amount_cents ?? item.amount_cents))}` : ""}</li>)}
                   </ul>
                 ) : <p className="small muted">Parcelas não disponíveis nesta consulta.</p>}
                 <p className="small muted">Recebido em parcelas: {formatCents(paidInstallments)}. Aprovar solicita o cancelamento da venda e o estorno das cobranças; o estorno permanece pendente até a confirmação do provedor e não é exibido como concluído. Recusar mantém a venda e avisa o motivo.</p>

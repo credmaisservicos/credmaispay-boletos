@@ -24,6 +24,12 @@ test("cancelamento mostra contrato, entrada, parcelas, pagamentos e estorno pend
   const page = source("app/operador/cancelamentos/page.tsx");
   for (const text of ["sale_contracts", "entry_status", "installments", "paid_amount_cents", "estorno permanece pendente"]) assert.match(page, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), text);
   assert.match(page, /impacto financeiro/i);
+  assert.match(page, /CONTRACT_STATUS_LABELS/);
+  assert.match(page, /ENTRY_STATUS_LABELS/);
+  assert.match(page, /INSTALLMENT_LABELS/);
+  assert.match(page, /eq\("sale_id", selected\.sale_id\)/);
+  assert.doesNotMatch(page, /\.in\("sale_id", saleIds\)/);
+  assert.match(page, /Situação não reconhecida/);
   assert.match(page, /Confirmo o cancelamento/);
 });
 
