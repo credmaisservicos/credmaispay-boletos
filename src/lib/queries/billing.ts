@@ -10,6 +10,7 @@ export type SaleContext = {
   customerId: string | null;
   customerName: string;
   installmentCount: number;
+  saleAmountCents: number;
   paymentFrequency: PaymentFrequency;
   late_fee_bps: number | null;
   late_interest_monthly_bps: number | null;
@@ -18,8 +19,8 @@ export type SaleContext = {
 /** Resolves sale → application → customer under the caller's RLS and preserves partial errors. */
 export async function loadSaleContextResult(client: SupabaseClient, saleIds: string[]) {
   const contexts = new Map<string, SaleContext>();
-  const { data: sales, error: salesError } = await selectByIds<Pick<SaleContext, "late_fee_bps" | "late_interest_monthly_bps"> & { id: string; application_id: string; installment_count: number; payment_frequency: PaymentFrequency }>(
-    client, "sales", "id, application_id, installment_count, payment_frequency, late_fee_bps, late_interest_monthly_bps", saleIds,
+  const { data: sales, error: salesError } = await selectByIds<Pick<SaleContext, "late_fee_bps" | "late_interest_monthly_bps"> & { id: string; application_id: string; sale_amount_cents: number; installment_count: number; payment_frequency: PaymentFrequency }>(
+    client, "sales", "id, application_id, sale_amount_cents, installment_count, payment_frequency, late_fee_bps, late_interest_monthly_bps", saleIds,
   );
   if (!sales.length) return { contexts, error: salesError };
   const { data: applications, error: applicationsError } = await selectByIds<{ id: string; customer_id: string; protocol: string }>(
@@ -40,6 +41,7 @@ export async function loadSaleContextResult(client: SupabaseClient, saleIds: str
       customerId: application?.customer_id ?? null,
       customerName: customerById.get(application?.customer_id ?? "") ?? "Cliente",
       installmentCount: sale.installment_count,
+      saleAmountCents: sale.sale_amount_cents,
       paymentFrequency: sale.payment_frequency,
       late_fee_bps: sale.late_fee_bps,
       late_interest_monthly_bps: sale.late_interest_monthly_bps,
