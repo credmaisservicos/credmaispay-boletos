@@ -12,6 +12,11 @@ begin
     'session_id', v_session.id, 'store_id', v_session.store_id, 'expires_at', v_session.expires_at,
     'created_at', v_session.created_at,
     'store_name', (select name from public.stores where id = v_session.store_id),
+    'closed', exists(select 1 from public.pre_applications p where p.upload_session_id=v_session.id
+      and p.store_id=v_session.store_id and (p.application_id is not null or p.status in ('converted','discarded'))),
+    'statement_reference', (select to_char(p.created_at at time zone 'America/Sao_Paulo','YYYY-MM-DD')
+      from public.pre_applications p where p.upload_session_id=v_session.id and p.store_id=v_session.store_id
+      order by p.created_at desc, p.id desc limit 1),
     'company', (select p.buyer_company is not null from public.pre_applications p where p.upload_session_id = v_session.id
       and p.store_id = v_session.store_id order by p.created_at desc, p.id desc limit 1),
     'files', coalesce((

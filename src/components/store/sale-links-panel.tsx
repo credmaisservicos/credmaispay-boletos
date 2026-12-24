@@ -40,7 +40,7 @@ export function SaleLinksPanel({ saleId, hasPhone, hasEmail, phoneHint, emailHin
         </ModalAction>
         : <form action={action}><input type="hidden" name="sale_id" value={saleId} /><input type="hidden" name="send" value="qr" />
           <button className="chronicle-button" data-primary type="submit" disabled={pending}><QrCode size={16} aria-hidden /> Mostrar QR do contrato</button></form>}
-      {(hasPhone || hasEmail) && <ModalAction label="Enviar link do contrato" triggerClassName="chronicle-button">
+      {(hasPhone || hasEmail) && <ModalAction label={active ? "Enviar ou reenviar link" : "Enviar link do contrato"} triggerClassName="chronicle-button">
         <form action={action}>
           <input type="hidden" name="sale_id" value={saleId} />
           {state.message && <p className={state.sent ? "info-banner" : "form-error"} role="status">{state.message}</p>}

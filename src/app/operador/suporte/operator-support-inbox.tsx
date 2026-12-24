@@ -160,7 +160,14 @@ export async function OperatorSupportInbox({
           <span style={{ flex: 1 }} />
           <form className="search-box" method="get">
             <Icon name="search" size={15} />
-            <input className="input" type="search" name="q" defaultValue={term} placeholder="Nome ou assunto" aria-label="Buscar suporte" />
+            <input
+              className="input"
+              type="search"
+              name="q"
+              defaultValue={term}
+              placeholder="Nome ou assunto"
+              aria-label="Filtrar nesta lista"
+            />
             <button className="btn btn-sm" type="submit">
               Buscar
             </button>

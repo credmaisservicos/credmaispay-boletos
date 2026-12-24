@@ -152,6 +152,11 @@ export function CaptureForm({ token, contract, sessionContract, onSessionStatus 
         return;
       }
       const error = payload?.error ?? "unavailable";
+      // Another tab or a submitted request with a lost response can advance the server state.
+      if (sessionContract && ["pending_review", "ready", "invalid_session", "closed", "no_document", "duplicate"].includes(error)) {
+        onSessionStatus?.(error);
+        return;
+      }
       const retry = error === "busy" || error === "unavailable" || error === "bad_images";
       setStep(retry ? "idle" : "closed");
       setMessage(error === "busy" ? "O serviço está ocupado. Tente novamente em instantes com o mesmo link."
@@ -163,7 +168,12 @@ export function CaptureForm({ token, contract, sessionContract, onSessionStatus 
         : error === "too_many" ? "Muitas tentativas neste navegador. Aguarde e abra o mesmo link novamente."
         : "O serviço de conferência está indisponível agora. Tente novamente em instantes.");
     } catch {
-      if (mounted.current) { stop(); setStep("idle"); setMessage("Não foi possível enviar as fotos. Abra a câmera e tente novamente."); }
+      if (mounted.current) {
+        stop();
+        if (sessionContract) { onSessionStatus?.("checking"); return; }
+        setStep("idle");
+        setMessage("Não foi possível confirmar o envio. Atualize a página antes de tentar novamente.");
+      }
     } finally {
       capturing.current = false;
     }
@@ -174,7 +184,9 @@ export function CaptureForm({ token, contract, sessionContract, onSessionStatus 
     {!sessionContract && <p className="info-banner" role="status">Recebemos suas fotos para conferência.</p>}
     {sessionContract ? null : continueTo ? <><p>Agora você pode abrir o contrato da compra. A assinatura ainda depende das confirmações exigidas para ela.</p><div><Link className="button-primary" href={continueTo}>Ver contrato da compra</Link></div></> : <p>A loja segue com a proposta e envia o link do contrato quando ele estiver disponível.</p>}
   </div>;
-  if (step === "closed") return <p className="form-error" role="alert">{message}</p>;
+  if (step === "closed") return <><p className="form-error" role="alert">{message}</p>
+    {contract && <a className="button-secondary" href="#atendimento">Falar com a loja</a>}
+  </>;
   const currentStep = step === "idle" || step === "opening" ? 1 : step === "camera" ? 2 : 3;
   const busy = step === "opening" || step === "capturing" || step === "sending";
   const stepLabels = [contract ? "Documento e autorização" : "Autorizar", "Posicionar rosto", "Tirar e enviar fotos"];
@@ -215,6 +227,11 @@ export function CaptureForm({ token, contract, sessionContract, onSessionStatus 
     {(step === "camera" || step === "capturing") && <div className="identity-camera"><video ref={video} playsInline muted aria-label="Prévia da câmera" /><span className="identity-face-guide" aria-hidden="true" /></div>}
     {step === "idle" && <button className="button-primary" type="button" disabled={!consent || (Boolean(contract) && !documentFront)} onClick={openCamera}>Abrir a câmera</button>}
     {step === "idle" && missing.length > 0 && <p className="form-microcopy !m-0" role="status">Para continuar, falta {missing.join(" e ")}.</p>}
+    {(contract || sessionContract) && (step === "idle" || step === "opening") && <details className="acc-more">
+      <summary>Não consigo usar a câmera</summary>
+      <p>Permita o acesso à câmera no navegador ou use outro aparelho de confiança. Se precisar de ajuda, peça orientação à loja. A confirmação continua sendo feita por você. Não compartilhe o link nem o código de acesso.</p>
+      {contract && <a className="button-secondary" href="#atendimento">Ver contatos da loja</a>}
+    </details>}
     {step === "camera" && <>
       <p id="identity-camera-instructions">Alinhe o rosto na moldura oval e olhe para a câmera. Vamos tirar três fotos, uma de cada vez.</p>
       <label className="cancel-confirm"><input type="checkbox" checked={audio} onChange={(event) => setAudio(event.target.checked)} /> Ouvir as instruções da câmera</label>

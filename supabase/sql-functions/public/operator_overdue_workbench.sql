@@ -14,9 +14,9 @@ begin
 
   with overdue as materialized (
     select i.id, i.store_id, i.sale_id, i.installment_number, i.due_on, i.amount_cents, i.boleto_url, i.written_off_at,
-      v_today - i.due_on as late_days
+      v_today - private.collection_effective_due_on(i.due_on) as late_days
     from public.installments i
-    where i.status not in ('paid', 'cancelled') and i.due_on < v_today
+    where i.status not in ('paid', 'cancelled') and i.due_on < v_today and private.collection_effective_due_on(i.due_on) < v_today
   ), filtered as materialized (
     select o.* from overdue o
     where (p_store_id is null or o.store_id = p_store_id) and o.late_days >= p_min_days

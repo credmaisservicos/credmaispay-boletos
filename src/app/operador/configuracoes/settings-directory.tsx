@@ -12,7 +12,7 @@ export function SettingsDirectory({ summaries }: { summaries: Partial<Record<Set
 
   return (
     <div className="a2-settings-directory">
-      <label className="a2-settings-search search-box">
+      <label className="a2-settings-search search-box" aria-label="Filtrar nesta lista">
         <Search size={17} aria-hidden="true" />
         <span className="screen-reader-only">Buscar configurações</span>
         <input

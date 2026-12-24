@@ -23,7 +23,7 @@ export function DashboardStores({ view }: { view: DashboardView }) {
               </>
             )}
             <label className="a2-field" htmlFor="dashboard-store">
-              <span>Buscar loja</span>
+              <span>Filtrar nesta lista</span>
               <input id="dashboard-store" name="q" type="search" defaultValue={search} maxLength={100} placeholder="Nome da loja" />
             </label>
             <button className="a2-button is-primary" type="submit">
@@ -73,7 +73,7 @@ export function DashboardStores({ view }: { view: DashboardView }) {
                       Vencido
                     </Link>
                   </th>
-                  <th>Antecipações a enviar</th>
+                  <th>Repasses pendentes</th>
                 </tr>
               </thead>
               <tbody>

@@ -57,7 +57,7 @@ export default async function InvalidContactsPage({ searchParams }: { searchPara
               type="search"
               defaultValue={query}
               placeholder="Cliente ou loja"
-              aria-label="Buscar contato"
+              aria-label="Filtrar nesta lista"
             />
             <select className="select" name="problema" defaultValue={problem} aria-label="Filtrar problema">
               <option value="">Todos os problemas</option>

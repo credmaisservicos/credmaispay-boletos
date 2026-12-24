@@ -7,6 +7,7 @@ test("the queue loader scopes detail reads to the visible page and gates sensiti
     const calls = [];
     const client = {
       from(table) {
+        assert.notEqual(table, "application_decisions", "opening a page must not fetch every decision today");
         const query = new Proxy({}, { get: (_, key) => key === "then" ? resolve => resolve({ data: [] }) : () => query });
         return query;
       },
@@ -19,14 +20,15 @@ test("the queue loader scopes detail reads to the visible page and gates sensiti
     const { loadOperatorQueue } = loadTs("src/lib/operator/load-queue.ts", {
       "@/lib/ui/labels": { todayInBrazil: () => "2026-11-27" },
       "@/lib/operator/permissions": { operatorCan: currentRole => currentRole === "analyst" },
-      "@/lib/queries/operator-stores": { loadOperatorStoreOptions: async () => ({ data: [], error: null }) },
-      "@/lib/queries/batch": { selectAllPages: async () => ({ data: [], error: null }),
+      "@/lib/queries/operator-stores": { loadOperatorStoreOptions: () => assert.fail("read only stores on this page") },
+      "@/lib/queries/batch": { selectAllPages: () => assert.fail("no unlimited read"),
         selectByIds: async (_client, table, _columns, ids) => { calls.push([table, ids]); return { data: [] }; } },
     });
     const result = await loadOperatorQueue({ client, user: { id: "operator-qa" }, membership: { operator_role: role } },
       { requestedPage: 2, filter: "na-loja", rawQuery: "QA", storeFilter: "unit-qa", minCents: 100, maxCents: 900, mine: true, order: "maior" });
     assert.equal(result.result.page, 2);
-    assert.deepEqual(calls[0], ["operator_analysis_queue", { p_page: 2, p_filter: "na-loja", p_query: "QA", p_store: "unit-qa",
+    const queueCall = calls.find(([name]) => name === "operator_analysis_queue");
+    assert.deepEqual(queueCall, ["operator_analysis_queue", { p_page: 2, p_filter: "na-loja", p_query: "QA", p_store: "unit-qa",
       p_min: 100, p_max: 900, p_mine: true, p_order: "maior" }]);
     assert.ok(calls.some(([name, ids]) => name === "customers" && ids.join() === "buyer-qa"));
     assert.equal(calls.some(([name, args]) => name === "operator_customer_similarity_badges" && args.p_application_ids.join() === "app-qa"), role === "analyst");

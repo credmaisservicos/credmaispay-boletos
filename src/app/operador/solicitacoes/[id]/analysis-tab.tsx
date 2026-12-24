@@ -43,6 +43,7 @@ export function AnalysisTab({ view }: { view: DetailView }) {
     aiReview,
     verifications,
     canCredit,
+    singleMode,
     tab,
     inReview,
     waitingStore,
@@ -453,7 +454,7 @@ export function AnalysisTab({ view }: { view: DetailView }) {
                     query={{}}
                   />
                 )}
-                {["submitted", "in_review"].includes(application.status) && (
+                {!singleMode && ["submitted", "in_review"].includes(application.status) && (
                   <AssignmentCard
                     applicationId={application.id}
                     assignedToMe={assignment?.user_id === user.id}

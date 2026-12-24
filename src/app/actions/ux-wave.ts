@@ -103,7 +103,7 @@ export async function shareSaleLinks(_previous: SaleLinksState, formData: FormDa
   const result = await sendSaleLinks(context.client, saleId.data, url, base, channel);
   const label = channel === "whatsapp" ? "WhatsApp" : "e-mail";
   const message = {
-    accepted: `O provedor aceitou o envio por ${label}.`,
+    accepted: `O provedor aceitou o envio por ${label}. Isso não confirma a entrega da mensagem nem a assinatura do contrato.`,
     unknown: `O envio por ${label} ficou sem confirmação. Confira com o cliente antes de reenviar.`,
     failed: `O link foi gerado, mas o envio por ${label} falhou.`,
     skipped: `A venda não tem ${label} cadastrado para este cliente.`,

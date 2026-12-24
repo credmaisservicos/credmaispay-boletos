@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canInviteStoreBranch, groupStoreDirectory, storeDirectoryQuery, storeDirectoryHref, operatorStoreHref, normalizeStoreDirectorySearch } from "../src/lib/operator/store-directory.mjs";
+import { canInviteStoreBranch, groupStoreDirectory, storeDirectoryQuery, storeDirectoryHref, operatorStoreHref, normalizeStoreDirectorySearch, normalizeStoreDocumentSearch } from "../src/lib/operator/store-directory.mjs";
 
 const storeId = "00000000-0000-4000-8000-000000000002";
 
@@ -42,6 +42,11 @@ test("a matching branch retains its matrix as context and keeps other branches o
 test("matches Portuguese store names and cities without requiring accents", () => {
   assert.equal(normalizeStoreDirectorySearch(" Ótica de São Paulo "), "otica de sao paulo");
   assert.equal(normalizeStoreDirectorySearch(null), "");
+});
+
+test("normalizes a formatted CNPJ for the directory pre-creation search", () => {
+  assert.equal(normalizeStoreDocumentSearch("11.222.333/0001-81"), "11222333000181");
+  assert.equal(normalizeStoreDocumentSearch("  "), "");
 });
 
 test("returns to the filtered directory with the opened store selected", () => {

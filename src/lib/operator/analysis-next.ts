@@ -1,6 +1,6 @@
 const ID = /^[0-9a-f-]{36}$/i;
-// shortcut: the visited list travels in the URL (ids only), capped at 50; past that a long queue may revisit old files.
-const SEEN_LIMIT = 50;
+// The URL carries ids only; retain the complete sequence so long queues do not revisit old files.
+const SEEN_LIMIT = 10_000;
 
 /** Ids already visited in this sequence, read from the `seen` query value. */
 export function parseSeen(value: unknown) {

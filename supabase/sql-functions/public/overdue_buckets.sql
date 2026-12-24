@@ -14,7 +14,7 @@ begin
   select b.ord::integer, count(x.id)::bigint, coalesce(sum(x.amount_cents), 0)::bigint
   from unnest(p_mins, p_maxs) with ordinality as b(min_days, max_days, ord)
   left join public.installments x on x.due_on < v_today and x.status not in ('paid', 'cancelled') and x.written_off_at is null
-    and v_today - x.due_on between b.min_days and b.max_days
+    and v_today - private.collection_effective_due_on(x.due_on) between b.min_days and b.max_days
   group by b.ord order by b.ord;
 end;
 $$;

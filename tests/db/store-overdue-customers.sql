@@ -5,6 +5,7 @@ declare
   v_owner uuid:=current_setting('qa.payments.owner')::uuid;
   v_agreement uuid:=current_setting('qa.payments.agreement')::uuid;
   v_today date:=(now() at time zone 'America/Sao_Paulo')::date;
+  v_days integer:=v_today-private.collection_effective_due_on(v_today-30);
   v_staff uuid:=gen_random_uuid();
   v_other uuid:=gen_random_uuid();
   v_result jsonb;
@@ -23,18 +24,18 @@ begin
 
   perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',v_owner,'aal','aal2')::text,true);
   set local role authenticated;
-  v_result:=public.store_overdue_customers('GUARD',30,10000,99,false);
+  v_result:=public.store_overdue_customers('GUARD',v_days,10000,99,false);
   if v_result->>'count' is distinct from '1' or v_result->>'page' is distinct from '1'
-    or v_result->'rows'->0->>'overdue_days' is distinct from '30' or v_result->'rows'->0->>'overdue_count' is distinct from '2'
+    or v_result->'rows'->0->>'overdue_days' is distinct from v_days::text or v_result->'rows'->0->>'overdue_count' is distinct from '2'
     or v_result->'rows'->0->>'overdue_cents' is distinct from '10000' then
     raise exception 'overdue aggregates included a replaced installment or ignored filters: %',v_result;
   end if;
-  if public.store_overdue_customers('',31,null,1,false)->>'count' is distinct from '0'
-    or public.store_overdue_customers('',30,10001,1,false)->>'count' is distinct from '0'
+  if public.store_overdue_customers('',v_days+1,null,1,false)->>'count' is distinct from '0'
+    or public.store_overdue_customers('',v_days,10001,1,false)->>'count' is distinct from '0'
     or public.store_overdue_customers('Outro cliente',null,null,1,false)->>'count' is distinct from '0' then
     raise exception 'minimum age, amount or customer filters were ignored';
   end if;
-  v_result:=public.store_overdue_customers('191.000.001-46',30,10000,1,true);
+  v_result:=public.store_overdue_customers('191.000.001-46',v_days,10000,1,true);
   if v_result->>'count' is distinct from '1' or v_result->'rows'->0 ?| array['cpf','phone','neighborhood'] then
     raise exception 'the export differs from the screen filters or exposes customer contact data';
   end if;

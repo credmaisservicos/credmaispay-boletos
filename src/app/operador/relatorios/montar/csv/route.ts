@@ -2,6 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { getAccessContext } from "@/lib/auth/access";
 import { DATASETS } from "@/lib/operator/report-builder";
 import { auditedCsvBatchResponse } from "@/lib/csv-batches";
+import { operatorCan } from "@/lib/operator/permissions";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,8 +15,9 @@ export async function GET(request: Request) {
   const base = params.get("base") ?? "";
   if (!Object.hasOwn(DATASETS, base)) return new Response("Escolha a base do relatório.", { status: 400 });
   const dataset = DATASETS[base];
-  const columns = [...new Set(params.getAll("c"))].filter(key => Object.hasOwn(dataset.columns, key));
-  const keys = columns.length ? columns : Object.keys(dataset.columns);
+  const canReadCpf = operatorCan(context.membership.operator_role, "credit");
+  const columns = [...new Set(params.getAll("c"))].filter(key => Object.hasOwn(dataset.columns, key) && (canReadCpf || key !== "cpf"));
+  const keys = columns.length ? columns : Object.keys(dataset.columns).filter(key => canReadCpf || key !== "cpf");
   const from = params.get("de") ?? "", to = params.get("ate") ?? "", store = params.get("loja") ?? "", status = params.get("status") ?? "";
 
   const { client } = context;

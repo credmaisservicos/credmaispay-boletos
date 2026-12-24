@@ -21,15 +21,15 @@ begin
   end if;
 
   with due_items as (
-    select s.application_id,i.due_on,i.amount_cents
+    select s.application_id,private.collection_effective_due_on(i.due_on) as due_on,i.amount_cents
     from public.installments i join public.sales s on s.id=i.sale_id and s.store_id=i.store_id
     where i.store_id=v_store and s.status='active' and i.status not in ('paid','cancelled')
-      and i.agreement_id is null and i.due_on<v_today
+      and i.agreement_id is null and i.due_on<v_today and private.collection_effective_due_on(i.due_on)<v_today
     union all
-    select s.application_id,i.due_on,i.amount_cents
+    select s.application_id,private.collection_effective_due_on(i.due_on) as due_on,i.amount_cents
     from public.agreement_installments i join public.agreements a on a.id=i.agreement_id and a.store_id=i.store_id
     join public.sales s on s.id=a.sale_id and s.store_id=a.store_id
-    where i.store_id=v_store and s.status='active' and a.status='active' and i.status not in ('paid','cancelled') and i.due_on<v_today
+    where i.store_id=v_store and s.status='active' and a.status='active' and i.status not in ('paid','cancelled') and i.due_on<v_today and private.collection_effective_due_on(i.due_on)<v_today
   ), totals as (
     select ap.customer_id,min(i.due_on) as oldest_due_on,count(*) as overdue_count,sum(i.amount_cents)::bigint as overdue_cents
     from due_items i join public.applications ap on ap.id=i.application_id and ap.store_id=v_store group by ap.customer_id

@@ -85,7 +85,21 @@ test("the queue shortcut needs Alt+Shift and ignores dialogs and fields", () => 
   assert.doesNotMatch(tools, /event\.key === "f"/);
   assert.match(tools, /event\.altKey && event\.shiftKey[^\n]*KeyF/);
   assert.match(tools, /dialog\[open\], \[role=dialog\], \[aria-modal=true\]/);
+  assert.match(read("src/app/operador/fila/page.tsx"), /Alt\+Shift\+J/);
+  assert.match(read("src/app/operador/fila/page.tsx"), /Alt\+Shift\+K/);
   assert.match(read("src/app/operador/ajuda/page.tsx"), /Alt\+Shift\+F — abrir a fila/);
+});
+test("credit worklist keeps applications and pending contracts in one safe projection", () => {
+  const queue = read("src/app/operador/fila/page.tsx");
+  const sql = read("supabase/sql-functions/public/operator_analysis_queue.sql");
+  assert.match(sql, /distinct on \(sc\.sale_id\)/);
+  assert.match(sql, /'contract'::text item_type/);
+  assert.match(sql, /contract_stage/);
+  assert.match(queue, /<th>Espera<\/th>/);
+  assert.match(queue, /aria-label="Filtrar nesta fila"/);
+  assert.match(queue, /row\.item_type === "contract" \? contractAction/);
+  assert.match(queue, /Ver identidade/);
+  assert.match(queue, /Ver envio/);
 });
 
 test("automatic approval page keeps the AI advisory role separate from fixed rules", () => {

@@ -1,3 +1,5 @@
+import { financeComposition, forecastSeries, forecastWindow } from "@/lib/operator/finance-view";
+import "./operator-finance.css";
 import Link from "next/link";
 import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
@@ -5,19 +7,11 @@ import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { loadAdvanceQueue } from "@/lib/operator/payouts";
 import { receivableTotals, type ReceivableSummaryRow } from "@/lib/operator/receivables";
-import { formatCents, todayInBrazil } from "@/lib/ui/labels";
+import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
-const day = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "America/Sao_Paulo" })
-    .format(new Date(`${iso}T12:00:00-03:00`))
-    .replace(".", "");
-const isoDay = (base: string, offset: number) => {
-  const date = new Date(`${base}T12:00:00-03:00`);
-  date.setDate(date.getDate() + offset);
-  return date.toISOString().slice(0, 10);
-};
-
+type PaidInstallment = { amount_cents: number; paid_amount_cents: number | null };
+type PaidEntry = { entry_cents: number };
 async function readAllRows<Row>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>) {
   const rows: Row[] = [];
   try {
@@ -33,55 +27,117 @@ async function readAllRows<Row>(page: (from: number, to: number) => PromiseLike<
   }
 }
 
+type OperatorClient = Awaited<ReturnType<typeof requireOperator>>["client"];
+async function readFinanceComposition(client: OperatorClient, from: string, to: string) {
+  const start = `${from}T00:00:00-03:00`;
+  const end = `${to}T23:59:59.999-03:00`;
+  const [installments, agreements, entries] = await Promise.all([
+    readAllRows<PaidInstallment>((pageFrom, pageTo) =>
+      client
+        .from("installments")
+        .select("amount_cents,paid_amount_cents")
+        .eq("status", "paid")
+        .is("agreement_id", null)
+        .gte("paid_at", start)
+        .lte("paid_at", end)
+        .order("id")
+        .range(pageFrom, pageTo),
+    ),
+    readAllRows<PaidInstallment>((pageFrom, pageTo) =>
+      client
+        .from("agreement_installments")
+        .select("amount_cents,paid_amount_cents")
+        .eq("status", "paid")
+        .eq("is_entry", false)
+        .gte("paid_at", start)
+        .lte("paid_at", end)
+        .order("id")
+        .range(pageFrom, pageTo),
+    ),
+    readAllRows<PaidEntry>((pageFrom, pageTo) =>
+      client
+        .from("sales")
+        .select("entry_cents")
+        .eq("entry_status", "paid")
+        .gte("entry_paid_at", start)
+        .lte("entry_paid_at", end)
+        .order("id")
+        .range(pageFrom, pageTo),
+    ),
+  ]);
+  const sumPaid = (result: Awaited<ReturnType<typeof readAllRows<PaidInstallment>>>) =>
+    result.error || result.truncated
+      ? null
+      : result.data.reduce((total, row) => total + Number(row.paid_amount_cents ?? row.amount_cents), 0);
+  return financeComposition({
+    installmentsCents: sumPaid(installments),
+    agreementsCents: sumPaid(agreements),
+    entriesCents: entries.error || entries.truncated ? null : entries.data.reduce((total, row) => total + Number(row.entry_cents), 0),
+  });
+}
+
 export default async function OperatorFinancePage(
-  { searchParams }: { searchParams: Promise<{ periodo?: string }> } = { searchParams: Promise.resolve({}) },
+  { searchParams }: { searchParams: Promise<{ periodo?: string }> },
 ) {
   const { client, membership, user } = await requireOperator();
   const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const days = params.periodo === "30" ? 30 : 7;
   const today = todayInBrazil();
-  const periodEnd = todayInBrazil(days);
+  const period = forecastWindow(today, days);
+  const periodEnd = period.to;
   const monthStart = `${today.slice(0, 8)}01`;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(
     new Date(`${today.slice(0, 7)}-15T12:00:00-03:00`),
   );
-  const [paidResult, dueResult, payoutResult, reviewResult, treasuryResult, monthlyFeesResult, completedTransfers, advanceQueue] =
-    await Promise.all([
-      client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }),
-      client.rpc("operator_receivables_summary", { p_to: periodEnd }),
-      client.rpc("payout_status_summary"),
-      user
-        ? client
-            .from("reconciliation_reviews")
-            .select("kind,ref")
-            .eq("reviewed_by", user.id)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-      client.rpc("operator_treasury_summary", { p_month: `${today.slice(0, 7)}-01` }),
-      readAllRows<{ amount_cents: number; status: string }>((from, to) =>
-        client
-          .from("store_fees")
-          .select("amount_cents,status")
-          .eq("reference_month", `${today.slice(0, 7)}-01`)
-          .order("id")
-          .range(from, to),
-      ),
-      readAllRows<{ amount_cents: number }>((from, to) =>
-        client
-          .from("store_payouts")
-          .select("amount_cents")
-          .eq("source", "advance")
-          .eq("status", "completed")
-          .gte("completed_at", `${monthStart}T00:00:00-03:00`)
-          .lte("completed_at", `${today}T23:59:59.999-03:00`)
-          .order("id")
-          .range(from, to),
-      ),
-      loadAdvanceQueue(client, 1),
-    ]);
+  const [
+    paidResult,
+    dueResult,
+    forecastResult,
+    payoutResult,
+    reviewResult,
+    treasuryResult,
+    monthlyFeesResult,
+    completedTransfers,
+    advanceQueue,
+    composition,
+  ] = await Promise.all([
+    client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }),
+    client.rpc("operator_receivables_summary", { p_to: today }),
+    client.rpc("operator_receivable_calendar", { p_from: period.from, p_to: period.to }),
+    client.rpc("payout_status_summary"),
+    user
+      ? client
+          .from("reconciliation_reviews")
+          .select("kind,ref")
+          .eq("reviewed_by", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    client.rpc("operator_treasury_summary", { p_month: `${today.slice(0, 7)}-01` }),
+    readAllRows<{ amount_cents: number; status: string }>((from, to) =>
+      client
+        .from("store_fees")
+        .select("amount_cents,status")
+        .eq("reference_month", `${today.slice(0, 7)}-01`)
+        .order("id")
+        .range(from, to),
+    ),
+    readAllRows<{ amount_cents: number }>((from, to) =>
+      client
+        .from("store_payouts")
+        .select("amount_cents")
+        .eq("source", "advance")
+        .eq("status", "completed")
+        .gte("completed_at", `${monthStart}T00:00:00-03:00`)
+        .lte("completed_at", `${today}T23:59:59.999-03:00`)
+        .order("id")
+        .range(from, to),
+    ),
+    loadAdvanceQueue(client, 1),
+    readFinanceComposition(client, monthStart, today),
+  ]);
   const summary = (result: { data: unknown; error: unknown }) =>
     result.error || !Array.isArray(result.data) ? null : receivableTotals(result.data as ReceivableSummaryRow[]).network;
   const paid = summary(paidResult);
@@ -107,30 +163,13 @@ export default async function OperatorFinancePage(
     paid && treasury && monthlyFees != null && completed != null && treasury.fees_cents != null && treasury.expenses_paid_cents != null
       ? paid.pagos.cents + monthlyFees - completed - Number(treasury.fees_cents) - Number(treasury.expenses_paid_cents)
       : null;
-  const daily = await Promise.all(
-    Array.from({ length: days }, (_, index) => {
-      const date = isoDay(today, index);
-      return client.rpc("operator_receivables_summary", { p_store_id: null, p_from: date, p_to: date }).then((result) => ({
-        date,
-        cents:
-          result.error || !Array.isArray(result.data)
-            ? null
-            : Number(
-                (result.data as { view: string; amount_cents: number }[])
-                  .filter((row) => row.view === "proximos")
-                  .reduce((sum, row) => sum + Number(row.amount_cents), 0),
-              ),
-      }));
-    }),
-  );
-  const maxDaily = Math.max(1, ...daily.map((item) => item.cents ?? 0));
+  const forecast = forecastSeries(forecastResult, period);
   const lastReview = reviewResult?.error ? null : reviewResult?.data;
   return (
     <>
-      <style>{`.bar-chart{display:grid;grid-template-columns:repeat(${days},minmax(0,1fr));align-items:end;gap:8px;height:170px}.bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}.bar-col .bar{width:100%;max-width:30px;border-radius:4px 4px 0 0;background:var(--blue)}.bar-col .bar-value{font-size:11px}.money-line{display:flex;justify-content:space-between;gap:12px}.positive{color:var(--green)}.negative{color:var(--red)}`}</style>
       <AdminHeading
         title="Visão geral do dinheiro"
-        description="Quanto entrou, quanto vai entrar e quanto você deve às lojas — sem precisar abrir cinco telas."
+        description="Recebimentos de parcelas e acordos, vencimentos e antecipações às lojas."
         actions={
           <>
             <Link className="btn" href="/operador/financeiro/recebimentos">
@@ -154,16 +193,16 @@ export default async function OperatorFinancePage(
       <AdminMetrics>
         <Link href={`/operador/financeiro/recebimentos?ver=pagos&de=${monthStart}&ate=${today}`}>
           <AdminMetric
-            label={`Recebido em ${monthLabel}`}
+            label={`Parcelas recebidas em ${monthLabel}`}
             value={paid ? formatCents(paid.pagos.cents) : "Indisponível"}
             hint={paid ? count(paid.pagos.count, "parcela paga", "parcelas pagas") : "Resumo indisponível"}
           />
         </Link>
         <Link href={`/operador/financeiro/recebimentos?de=${today}&ate=${periodEnd}`}>
           <AdminMetric
-            label={`Vai entrar nos próximos ${days} dias`}
-            value={due ? formatCents(due.proximos.cents) : "Indisponível"}
-            hint={due ? count(due.proximos.count, "parcela a vencer", "parcelas a vencer") : "Resumo indisponível"}
+            label={`Previsto para os próximos ${days} dias`}
+            value={forecast ? formatCents(forecast.cents) : "Indisponível"}
+            hint={forecast ? count(forecast.count, "parcela a vencer", "parcelas a vencer") : "Resumo indisponível"}
           />
         </Link>
         <Link href="/operador/financeiro/recebimentos?ver=atrasados">
@@ -195,7 +234,7 @@ export default async function OperatorFinancePage(
             <AdminBar>
               <div>
                 <h2 className="section-title">Projeção de entrada</h2>
-                <div className="section-sub">Parcelas que vencem no período, pelo histórico de pagamento</div>
+                <div className="section-sub">Parcelas e acordos em aberto com vencimento no período</div>
               </div>
               <nav className="tabs">
                 <Link className={`tab${days === 7 ? " active" : ""}`} href="/operador/financeiro">
@@ -206,29 +245,50 @@ export default async function OperatorFinancePage(
                 </Link>
               </nav>
             </AdminBar>
-            <div className="bar-chart" style={{ marginTop: 14 }}>
-              {daily.map((item) => (
-                <div className="bar-col" key={item.date}>
-                  <div className="bar-value" title={item.cents == null ? "Valor indisponível" : formatCents(item.cents)}>
-                    {days === 30 || item.cents === 0 ? null : item.cents == null ? "—" : formatCents(item.cents)}
+            {forecast ? (
+              <div className="finance-calendar" role="list" aria-label="Previsão diária de recebimentos">
+                {forecast.daily.map(({ key, count: items, cents }) => (
+                  <div key={key} role="listitem" className="finance-day">
+                    <Link
+                      className="finance-day-link"
+                      href={`/operador/financeiro/recebimentos?ver=proximos&de=${key}&ate=${key}`}
+                      aria-label={`${formatDay(key)} · ${count(items, "parcela", "parcelas")} · ${formatCents(cents)}`}
+                      title={`${formatDay(key)} · ${formatCents(cents)}`}
+                    >
+                      <span className="finance-amount">{days === 7 && cents > 0 ? formatCents(cents) : null}</span>
+                      <span
+                        className="finance-bar"
+                        style={{ height: cents === 0 ? 0 : Math.max(3, Math.round((cents / forecast.peak) * 100)) }}
+                      />
+                      <span>{days === 7 ? key.slice(8) + "/" + key.slice(5, 7) : key.slice(-2)}</span>
+                    </Link>
                   </div>
-                  <div className="bar" style={{ height: `${Math.max(3, Math.round(((item.cents ?? 0) / maxDaily) * 100))}px` }} />
-                  <span>{day(item.date)}</span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p role="alert">
+                Previsão indisponível. <Link href={`/operador/financeiro?periodo=${days}`}>Tentar novamente</Link>
+              </p>
+            )}
           </AdminPanel>
           <AdminPanel className="is-flush">
             <AdminBar>
               <h2 className="section-title" style={{ flex: 1 }}>
-                Próximos pagamentos às lojas
+                Antecipações para aprovar
               </h2>
               <Link className="btn btn-sm" href="/operador/repasses?filtro=pendentes">
                 Ver antecipações
               </Link>
             </AdminBar>
             <div className="mini-list">
-              {advanceQueue.rows.length ? (
+              {advanceQueue.error ? (
+                <div className="empty" role="alert">
+                  <h3>Não foi possível consultar as antecipações</h3>
+                  <Link className="btn btn-sm" href="/operador/repasses#a-aprovar">
+                    Consultar novamente
+                  </Link>
+                </div>
+              ) : advanceQueue.rows.length ? (
                 advanceQueue.rows.slice(0, 3).map((row) => (
                   <div className="mini-row" key={row.id}>
                     <span style={{ flex: 1 }}>
@@ -245,8 +305,8 @@ export default async function OperatorFinancePage(
                 ))
               ) : (
                 <div className="empty">
-                  <h3>Nenhum pagamento pendente</h3>
-                  <p>As próximas antecipações aprovadas aparecem aqui.</p>
+                  <h3>Nenhuma antecipação aguardando aprovação</h3>
+                  <p>Novos pedidos aparecerão aqui.</p>
                 </div>
               )}
             </div>
@@ -254,35 +314,43 @@ export default async function OperatorFinancePage(
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <AdminPanel className="is-pad">
-            <h2 className="section-title">Saldo de {monthLabel}, explicado</h2>
-            <div className="section-sub">De onde veio e para onde foi o dinheiro do mês</div>
+            <h2 className="section-title">Resumo de {monthLabel}</h2>
+            <div className="section-sub">Parcelas e acordos pagos, sem as entradas das vendas.</div>
             <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5 }}>
-              <div className="money-line">
+              <div className="finance-money-line">
                 <span className="muted">+ Parcelas recebidas</span>
-                <b className="positive">{paid ? formatCents(paid.pagos.cents) : "—"}</b>
+                <b className="finance-positive">{paid ? formatCents(paid.pagos.cents) : "—"}</b>
               </div>
-              <div className="money-line">
+              <div className="finance-money-line">
                 <span className="muted">+ Mensalidades das lojas</span>
-                <b className="positive">{monthlyFees == null ? "—" : formatCents(monthlyFees)}</b>
+                <b className="finance-positive">{monthlyFees == null ? "—" : formatCents(monthlyFees)}</b>
               </div>
-              <div className="money-line">
+              <div className="finance-money-line">
                 <span className="muted">− Antecipações pagas às lojas</span>
-                <b className="negative">{completed == null ? "—" : `−${formatCents(completed)}`}</b>
+                <b className="finance-negative">{completed == null ? "—" : `−${formatCents(completed)}`}</b>
               </div>
-              <div className="money-line">
+              <div className="finance-money-line">
                 <span className="muted">− Taxas do Asaas</span>
-                <b className="negative">{treasury?.fees_cents == null ? "—" : `−${formatCents(Number(treasury.fees_cents))}`}</b>
+                <b className="finance-negative">{treasury?.fees_cents == null ? "—" : `−${formatCents(Number(treasury.fees_cents))}`}</b>
               </div>
-              <div className="money-line">
+              <div className="finance-money-line">
                 <span className="muted">− Despesas do mês</span>
-                <b className="negative">
+                <b className="finance-negative">
                   {treasury?.expenses_paid_cents == null ? "—" : `−${formatCents(Number(treasury.expenses_paid_cents))}`}
                 </b>
               </div>
-              <div className="money-line" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-                <b>Saldo do mês</b>
+              <div className="finance-money-line" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                <b>Resultado dos itens acima</b>
                 <b>{balance == null ? "—" : formatCents(balance)}</b>
               </div>
+              <p className="section-sub" style={{ marginTop: 14 }}>
+                Composição dos recebimentos pagos nesta visão:{" "}
+                {composition.items
+                  .map((item) => `${item.label}: ${item.cents == null ? "Indisponível" : formatCents(item.cents)}`)
+                  .join(" + ")}{" "}
+                = {composition.total == null ? "Indisponível" : formatCents(composition.total)}. Mensalidades, antecipações, taxas e
+                despesas ficam fora desta composição.
+              </p>
             </div>
           </AdminPanel>
           <AdminPanel className="is-pad">

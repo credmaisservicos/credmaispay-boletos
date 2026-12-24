@@ -8,9 +8,9 @@ begin
   if not (select private.is_operator()) then raise exception 'operator access required' using errcode = '42501'; end if;
   return query
   with overdue as (
-    select i.sale_id, sum(i.amount_cents)::bigint as cents, count(*) as items, max(v_today - i.due_on) as days
+    select i.sale_id, sum(i.amount_cents)::bigint as cents, count(*) as items, max(v_today - private.collection_effective_due_on(i.due_on)) as days
     from public.installments i join public.sales s on s.id = i.sale_id
-    where s.status = 'active' and i.status not in ('paid', 'cancelled') and i.agreement_id is null and i.due_on < v_today
+    where s.status = 'active' and i.status not in ('paid', 'cancelled') and i.agreement_id is null and i.due_on < v_today and private.collection_effective_due_on(i.due_on) < v_today
     group by i.sale_id
   ), contact as (
     select distinct on (cc.sale_id) cc.sale_id, cc.created_at, cc.promised_on, cc.promise_status

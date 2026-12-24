@@ -9,6 +9,31 @@ begin
   if not (select private.is_operator()) then
     raise exception 'operator access required' using errcode = '42501';
   end if;
+  -- Recebimentos includes agreements. Keep them out of the ordinary boleto actions.
+  if p_today is not null and p_filter in ('recebimentos:pagos','recebimentos:atrasados','recebimentos:proximos') then
+    return (
+      with items as materialized (
+        select * from private.operator_receivable_rows(p_today,p_store_id,p_from,p_to,v_query)
+      ), summary as (
+        select i.store_id, i.view, count(*) as installment_count, sum(i.amount_cents) as amount_cents
+        from items i group by i.store_id, i.view
+      ), selected as (
+        select * from items where view=split_part(p_filter,':',2)
+      ), counts as (
+        select count(*) as total from selected
+      ), page as (
+        select total, least(greatest(1,coalesce(p_page,1)),greatest(0,total-1)/50+1) as number from counts
+      ), rows as (
+        select * from selected
+        order by case when view='pagos' then period_day end desc, period_day, id
+        limit 50 offset (((select number from page)-1)*50)
+      )
+      select jsonb_build_object('page',p.number,'total',p.total,
+        'summary',coalesce((select jsonb_agg(to_jsonb(s)) from summary s),'[]'::jsonb),
+        'rows',coalesce((select jsonb_agg(to_jsonb(r) order by case when r.view='pagos' then r.period_day end desc, r.period_day, r.id) from rows r),'[]'::jsonb))
+      from page p
+    );
+  end if;
   if p_today is null or p_filter is null
     or p_filter not in ('cobrar', 'futuras', 'abertas', 'vencidas', 'semana', 'proximas', 'sem-boleto', 'pagas', 'todas') then
     raise exception 'invalid installment filters' using errcode = '22023';
@@ -28,9 +53,9 @@ begin
           when 'abertas' then i.status not in ('paid', 'cancelled')
           when 'cobrar' then i.status not in ('paid', 'cancelled') and i.due_on <= p_today + 30
           when 'futuras' then i.status not in ('paid', 'cancelled') and i.due_on > p_today + 30
-          when 'vencidas' then i.status not in ('paid', 'cancelled') and i.due_on < p_today
-          when 'semana' then i.status not in ('paid', 'cancelled') and i.due_on between p_today and p_today + 7
-          when 'proximas' then i.status not in ('paid', 'cancelled') and i.due_on >= p_today
+          when 'vencidas' then i.status not in ('paid', 'cancelled') and i.due_on < p_today and private.collection_effective_due_on(i.due_on) < p_today
+          when 'semana' then i.status not in ('paid', 'cancelled') and private.collection_effective_due_on(i.due_on) between p_today and p_today + 7
+          when 'proximas' then i.status not in ('paid', 'cancelled') and private.collection_effective_due_on(i.due_on) >= p_today
           when 'sem-boleto' then i.status = 'scheduled' and i.boleto_url is null
           when 'pagas' then i.status = 'paid'
           else true

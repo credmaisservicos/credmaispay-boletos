@@ -119,7 +119,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "payout.retry_requested": "Reenvio de antecipação solicitado",
   "application.cancelled": "Solicitação cancelada",
   "sale.cancelled": "Venda cancelada",
-  "sale.links_sent": "Contrato e Pix enviados ao cliente",
+  "sale.links_sent": "Tentativa de envio do link de aceite",
   "document.ai_review": "Documento lido pela IA",
   "installment.cancelled": "Parcela cancelada",
   "installment.paid_manual": "Baixa manual de parcela",
@@ -247,6 +247,19 @@ export const FEE_STATUS: Record<string, { label: string; tone: string }> = {
   cancelled: { label: "Cancelada", tone: "status-review" },
 };
 
+export const CONTRACT_STATUS_LABELS: Record<string, string> = {
+  pending: "Aguardando aceite",
+  accepted: "Aceito",
+  cancelled: "Cancelado",
+};
+
+export const ENTRY_STATUS_LABELS: Record<string, string> = {
+  not_required: "Sem entrada",
+  pending: "Pendente",
+  paid: "Paga",
+  cancelled: "Cancelada",
+};
+
 /** Title of a store fee: the setup charge, or the monthly fee identified by its period start date. */
 export const feeTitle = (kind: string, periodStart: string) => kind === "setup" ? "Taxa de adesão" : `Mensalidade de ${formatDay(periodStart)}`;
 
@@ -280,7 +293,7 @@ export function waitLabel(iso: string, now = Date.now()) {
   return `há ${days} dia${days === 1 ? "" : "s"}`;
 }
 
-const INSTALLMENT_LABELS: Record<string, string> = {
+export const INSTALLMENT_LABELS: Record<string, string> = {
   scheduled: "Aguardando emissão do boleto",
   issued: "Boleto emitido",
   sent: "Boleto enviado ao cliente",

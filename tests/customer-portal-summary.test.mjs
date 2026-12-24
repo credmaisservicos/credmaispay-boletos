@@ -11,14 +11,20 @@ import { readSource } from "./_source.mjs";
 const require = createRequire(import.meta.url);
 const token = 'a'.repeat(43);
 const item = (number, status, amount_cents) => ({ number, status, amount_cents, updated_cents: null, due_on: '2026-12-01', paid_at: status === 'paid' ? '2026-11-01' : null, boleto_url: null, digitable_line: null });
-async function portal(data, configured = false, status = "ok", contractStatus = "ok", expired = { status: "ok", data: null }, link = token) {
+async function portal(data, configured = false, status = "ok", contractStatus = "ok", expired = { status: "ok", data: null }, link = token, identity = null) {
   const imports = {
+    'next/headers': { cookies: async () => ({ get: () => ({ value: "b".repeat(43) }) }) },
+    '@/lib/identity/contract-capture': { contractIdentityCaptureEnabled: () => true, contractIdentityCookie: () => 'challenge' },
+    '@/lib/identity/capture': { CAPTURE_TOKEN_PATTERN: /^[a-z]{43}$/ },
+    '@/lib/supabase/admin': { createSupabaseAdminClient: () => ({ rpc: async () => ({ data: identity }) }) },
+    './identity-review': { PortalIdentityReview: () => createElement('button', null, 'Atualizar situação') },
+    './contract-form': { ContractAcceptForm: () => createElement('button', null, 'Aceitar contrato') },
     'next/image': { default: () => null },
     'next/server': { connection: async () => {} },
     '@/lib/bank/asaas': { getBankConfig: () => configured ? {} : null },
     '@/app/cliente/(app)/installment-pix': { InstallmentPix: props => createElement('button', null, `PIX-${props.agreement ? 'agreement' : 'common'}-${props.number}`) },
     '@/lib/supabase/public-rpc-view': { readPublicRpc: async name => name === "expired_portal_store_contact" ? expired
-      : name === "portal_view" ? { status, data } : { status: contractStatus, data: null } },
+      : name === "portal_view" ? { status, data } : { status: contractStatus, data: identity ? { status: "pending", body: "Teste", identity_required: true, sha256: "f".repeat(64) } : null } },
     '@/lib/ui/labels': { formatCents: cents => `BRL ${cents}`, formatDay: day => day },
     '@/lib/billing/payment-terms': { isPaymentFrequency: () => false },
   };
@@ -79,4 +85,14 @@ test('portal pendente de aceite esconde Pix, boletos e linhas digitáveis', asyn
   }, true);
   assert.doesNotMatch(html, /PIX-|Abrir boleto|Copiar linha digitável|Código de barras/);
   assert.match(html, /Aguarde a confirmação do contrato para liberar o pagamento/);
+});
+
+test('portal só anuncia o passo de aceite se a identidade estiver pronta', async () => {
+  const render = state => portal({ ...base, contract_payment_allowed: false }, false, "ok", "ok", undefined, token, state);
+  for (const state of ["collect", "retry", "closed", "unavailable", "pending_review"]) {
+    const html = await render(state);
+    assert.doesNotMatch(html, /Passo 2 de 2|Aceitar contrato/);
+    if (state === "pending_review") assert.match(html, /Passo 1 de 2.*Atualizar situação/);
+  }
+  assert.match(await render("ready"), /Passo 2 de 2.*Aceitar contrato/);
 });

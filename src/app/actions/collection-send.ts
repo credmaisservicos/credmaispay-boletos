@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
-import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { effectiveDueOn, lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { sendCustomerMessageDelivery } from "@/lib/messages/delivery";
 import { collectionNoticeContact } from "@/lib/messages/collection-contact";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -35,6 +35,9 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   if (!policyRow || policyError) return { ok: false, reason: "calendário de cobrança indisponível" };
   const { data: customer } = await client.from("customers").select("full_name, phone, email, cpf").eq("id", application.customer_id).maybeSingle();
   if (!customer) return { ok: false, reason: "cliente não encontrado" };
+  const policy = readCollectionPolicy(policyRow, sale);
+  const overdue = items.filter((item) => effectiveDueOn(item.due_on, policy) < today());
+  if (!overdue.length) return { ok: false, reason: "sem parcela vencida" };
   // Good practice: only between 8h and 20h (Brasília), respecting "do not contact" requests.
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(new Date()));
   if (hour < 8 || hour >= 20) return { ok: false, reason: "fora do horário permitido para cobrança (8h às 20h)" };
@@ -48,8 +51,7 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   if (claimError) return { ok: false, reason: "não foi possível reservar o envio" };
   channels = (claimed ?? []) as string[];
   if (!channels.length) return { ok: false, reason: "cobrança já enviada hoje para este cliente" };
-  const policy = readCollectionPolicy(policyRow, sale ?? null);
-  const lines = items.map((item) => {
+  const lines = overdue.map((item) => {
     const updated = Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy);
     return { ...item, updated };
   });
@@ -58,7 +60,7 @@ async function sendOne(context: Context, saleId: string, requested: string[]) {
   const { data: paymentToken } = base ? await client.rpc("issue_collection_payment_link", { p_sale_id: saleId }) : { data: null };
   const paymentUrl = paymentToken ? `${base}/pagar/${paymentToken}` : `${base}/cliente`;
   const first = customer.full_name.split(" ")[0];
-  const detail = lines.map((item) => `• Parcela ${item.installment_number} — venceu ${day(item.due_on)} — ${money(item.updated)} hoje`).join("\n\n");
+  const detail = lines.map((item) => `• Parcela ${item.installment_number} — venceu ${day(effectiveDueOn(item.due_on, policy))} — ${money(item.updated)} hoje`).join("\n\n");
   const { footer } = await collectionNoticeContact(client);
   const text = `Olá, ${first}! Aqui é a CredCompras, sobre o seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}).\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto, total atualizado hoje de ${money(total)}:\n\n${detail}\n\nConsulte as opções e os recibos desta compra: ${paymentUrl}\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredCompras.\n\n${footer}`;
   const emailText = `Olá, ${first}.\n\nConsta${lines.length > 1 ? "m" : ""} ${lines.length} parcela${lines.length > 1 ? "s" : ""} em aberto do seu crediário na ${store?.name ?? "loja"} (protocolo ${application.protocol}), total atualizado hoje de ${money(total)}.\n\n${detail}\n\nConsulte as opções e os recibos desta compra: ${paymentUrl}\n\nSe já pagou, desconsidere. Para negociar, abra Atendimento no app da CredCompras.\n\n${footer}`;

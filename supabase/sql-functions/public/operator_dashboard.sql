@@ -25,17 +25,23 @@ begin
   ), sold as (
     select s.store_id, count(*) as sales, sum(s.sale_amount_cents) as sold_cents
     from public.sales s where s.created_at >= v_since group by s.store_id
+  ), receivables as materialized (
+    select r.* from private.operator_receivable_rows(v_today, null, null, null, null) r
+    where r.view <> 'pagos' or r.period_day between coalesce(p_since, v_today - 30) and v_today
   ), received as (
-    select i.store_id, sum(i.amount_cents) as installment_cents, sum(i.amount_cents - coalesce(p.amount_cents, 0)) as share_cents
-    from public.installments i
-    left join public.store_payouts p on p.installment_id = i.id and p.status <> 'cancelled'
-    where i.status = 'paid' and i.paid_at >= v_since
+    select i.store_id, sum(i.amount_cents) as installment_cents,
+           sum(i.amount_cents - coalesce(p.amount_cents, ap.amount_cents, 0)) as share_cents
+    from receivables i
+    left join public.store_payouts p on i.kind='installment' and p.installment_id=i.id and p.status<>'cancelled'
+    left join public.store_payouts ap on i.kind<>'installment' and ap.agreement_installment_id=i.id and ap.status<>'cancelled'
+    where i.view='pagos'
     group by i.store_id
   ), entries as (
     select s.store_id, sum(s.entry_cents) as entry_cents, sum(s.entry_cents - coalesce(p.amount_cents, 0)) as share_cents
     from public.sales s
     left join public.store_payouts p on p.sale_id = s.id and p.source = 'entry' and p.status <> 'cancelled'
     where s.entry_status = 'paid' and s.entry_paid_at >= v_since
+      and s.entry_paid_at < ((v_today + 1)::timestamp at time zone 'America/Sao_Paulo')
     group by s.store_id
   ), advances as (
     select p.store_id, sum(p.amount_cents) as advance_cents
@@ -43,10 +49,9 @@ begin
     where p.source = 'advance' and p.status = 'completed' and p.completed_at >= v_since
     group by p.store_id
   ), balances as (
-    select i.store_id,
-      sum(i.amount_cents) filter (where i.status not in ('paid', 'cancelled')) as open_cents,
-      sum(i.amount_cents) filter (where i.status not in ('paid', 'cancelled') and i.due_on < v_today) as overdue_cents
-    from public.installments i group by i.store_id
+    select i.store_id, sum(i.amount_cents) as open_cents,
+      sum(i.amount_cents) filter (where i.view='atrasados') as overdue_cents
+    from receivables i where i.view <> 'pagos' group by i.store_id
   ), payouts as (
     select p.store_id,
       sum(p.amount_cents) filter (where p.status in ('awaiting_approval', 'pending', 'processing', 'failed')) as pending_cents,

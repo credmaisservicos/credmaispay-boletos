@@ -10,7 +10,7 @@ begin
   if not (select private.is_operator()) and not (select private.store_can('financeiro_ler')) then raise exception 'access denied' using errcode = '42501'; end if;
   return query
   with scoped as (
-    select i.status, i.due_on, i.amount_cents, i.boleto_url
+    select i.status, case when i.status not in ('paid', 'cancelled') then private.collection_effective_due_on(i.due_on) end as due_on, i.amount_cents, i.boleto_url
     from public.installments i
     where (v_scope is null and (select private.is_operator())) or i.store_id = v_scope
   ), buckets as (

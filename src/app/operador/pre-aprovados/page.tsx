@@ -209,7 +209,7 @@ export default async function PreapprovalsPage({
           <AdminBar>
             <form className="search-box" action="/operador/pre-aprovados" method="get">
               <Icon name="search" size={15} />
-              <input className="input" name="q" defaultValue={q} placeholder="Cliente ou CPF" />
+              <input className="input" name="q" aria-label="Filtrar nesta lista" defaultValue={q} placeholder="Cliente ou CPF" />
               {filter !== "active" && <input type="hidden" name="filtro" value={filter} />}
             </form>
             <span style={{ flex: 1 }} />

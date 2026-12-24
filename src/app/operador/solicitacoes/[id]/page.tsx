@@ -68,6 +68,7 @@ export default async function OperatorApplicationDetailPage({
     inReview,
     waitingStore,
     canDecide,
+    singleMode,
     restriction,
     linkedLate,
     erro,
@@ -221,9 +222,10 @@ export default async function OperatorApplicationDetailPage({
                         Analisar em sequência
                       </Link>
                     )}
-                    {canCredit && application.status === "in_review" && assignment?.user_id !== user.id && (
+                    {canCredit && !singleMode && application.status === "in_review" && assignment?.user_id !== user.id && (
                       <form action={assignApplication}>
                         <input type="hidden" name="application_id" value={application.id} />
+                        <input type="hidden" name="assignment_action" value="me" />
                         <button className="a2-button is-secondary" type="submit" name="user_id" value={user.id}>
                           Atribuir a mim
                         </button>

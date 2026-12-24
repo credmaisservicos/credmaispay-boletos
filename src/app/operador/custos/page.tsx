@@ -93,7 +93,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
           <form action="/operador/custos" method="get" className="search-box">
             <label htmlFor="expense-month">Mês</label>
             <input id="expense-month" type="month" name="mes" defaultValue={month} max={current} />
-            <input className="input" name="q" defaultValue={params.q ?? ""} placeholder="Buscar despesa" />
+            <input className="input" name="q" aria-label="Filtrar nesta lista" defaultValue={params.q ?? ""} placeholder="Buscar despesa" />
             <button className="btn btn-sm" type="submit">
               Buscar
             </button>

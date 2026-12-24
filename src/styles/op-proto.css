@@ -178,6 +178,12 @@
   color: #84a3cc;
   white-space: nowrap;
 }
+.op-proto .nav-group-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
 .op-proto .nav-item {
   display: flex;
   align-items: center;

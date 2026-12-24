@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { storeApplicationStep, storeSaleStep } from "../src/lib/workflow/store-sale.ts";
+import { storeApplicationStep, storeSaleLinkGuidance, storeSaleStep } from "../src/lib/workflow/store-sale.ts";
 import { applicationListHref, applicationListQuery, applicationReturnParam, fichasListHref, fichasListQuery, fichasReturnParam } from "../src/lib/store/application-list-return.ts";
 import { installmentDisplay, PAYOUT_STATUS } from "../src/lib/ui/labels.ts";
 
@@ -34,13 +34,25 @@ test("a loja entra pela confirmação da venda somente enquanto a aprovação é
 
 test("o contrato pendente aponta para o link e o aceite, mesmo se houver entrada", () => {
   const sale = { ...activeSale, entry_cents: 10000, entry_status: "pending" };
-  assert.deepEqual(storeSaleStep({ ...input, sale, contractStatus: "pending" })?.action, { label: "Enviar link de aceite", href: `${saleHref}#contrato` });
+  assert.deepEqual(storeSaleStep({ ...input, sale, contractStatus: "pending" })?.action, { label: "Acompanhar aceite", href: `${saleHref}#contrato` });
   assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canAccept: false })?.action, undefined);
-  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canComplete: false })?.action?.label, "Enviar link de aceite");
+  assert.equal(storeSaleStep({ ...input, sale, contractStatus: "pending", canComplete: false })?.action?.label, "Acompanhar aceite");
   assert.equal(storeSaleStep({ ...input, sale, contractUnavailable: true })?.title, "Status do contrato indisponível");
   const restricted = storeSaleStep({ ...input, sale, contractStatus: "pending", contractRestricted: true });
   assert.equal(restricted?.title, "Contrato com acesso restrito");
   assert.equal(restricted?.action, undefined);
+});
+
+test("link criado, tentativa, consulta indisponível e aceite são situações distintas", () => {
+  const guidance = (active, attempted, unavailable = false) => storeSaleLinkGuidance({ active, attempted, unavailable });
+  assert.match(guidance(true, true), /não confirma a entrega.*antes de reenviar/);
+  assert.match(guidance(true, false), /link ativo sem tentativa/);
+  assert.match(guidance(false, true), /tentativa.*não há link ativo/);
+  assert.match(guidance(false, false), /Gere o QR/);
+  assert.match(guidance(false, false, true), /Atualize a página/);
+  assert.match(guidance(true, true, true), /Atualize a página/);
+  assert.doesNotMatch(storeSaleStep({ ...input, contractStatus: "pending" }).description, /envie|entregue|enviado/i);
+  assert.notEqual(storeSaleStep(input).action?.label, "Acompanhar aceite");
 });
 
 test("entrada recebida na loja vai para o envio e venda cancelada não oferece ação", () => {

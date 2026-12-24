@@ -104,7 +104,7 @@ function collectionAction(queueError = false) {
     "next/navigation": { redirect(path) { throw new Error(`redirect:${path}`); } },
     zod: { z: { uuid: () => ({ safeParse: (value) => ({ success: value === saleId, data: value }) }) } },
     "@/lib/auth/access": { getAccessContext: async () => ({ client, membership: { active: true, role: "operator", operator_role: "admin" } }) },
-    "@/lib/billing/late-charges": { lateChargesCents: () => 0, readCollectionPolicy: () => ({}) },
+    "@/lib/billing/late-charges": { effectiveDueOn: (day) => day, lateChargesCents: () => 0, readCollectionPolicy: () => ({}) },
     "@/lib/messages/delivery": delivery,
     "@/lib/messages/collection-contact": { collectionNoticeContact: async () => ({ footer: "Preferências no app" }) },
     "@/lib/messages/welcome": welcome,

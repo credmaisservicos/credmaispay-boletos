@@ -320,6 +320,13 @@ test("disabled or corrupt Storage never blocks filling the application", () => {
   }
 });
 
+test("an online intake can recover a sale price before the shop submits it", () => {
+  const own = scope("store-a", "user-a", "ficha:incoming");
+  const app = applicationHarness([[own, JSON.stringify({ at: Date.now(), values: { proposed_sale_amount: "100.00" } })]]);
+  assert.ok(recover(app.mount(own, { initialRequestKey: "incoming", onlineIntake: true, initialValues: { full_name: "Cadastro online" } })));
+  assert.deepEqual(app.reads, [own]);
+});
+
 test("a server draft never restores a browser draft over its saved values", () => {
   const own = scope("store-a", "user-a", "solicitacao:saved");
   const app = applicationHarness([[own, saved()]]);

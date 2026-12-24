@@ -667,6 +667,18 @@ async function receivedForms(source = "equipe_rua", origin) {
   return { tree: await Page({ searchParams: Promise.resolve({ origem: origin }) }), sourceFilters, visitDates };
 }
 
+test("the store can define an unpriced intake without creating a second request", async () => {
+  const { tree } = await receivedForms("whatsapp");
+  assert.ok(nodes(tree, n => n.props?.children === "Definir condições").length > 0);
+  const id = "00000000-0000-4000-8000-000000000001";
+  const incoming = await newApplicationDraftIdentity({ storeId: "store-a", userId: "user-a" }, { ficha: id }, {
+    pre_applications: { data: { ...resumedProduct.customers.data, product: null, amount_cents: null, status: "opened", upload_session_id: null }, error: null },
+  });
+  assert.equal(incoming.props.initialRequestKey, id);
+  assert.equal(incoming.props.onlineIntake, true);
+  assert.equal(incoming.props.initialValues.proposed_sale_amount, undefined);
+});
+
 test("the store forms visit window uses the Brazilian date after 21:00", async (t) => {
   t.mock.method(Date, "now", () => Date.parse("2026-11-26T23:30:00-03:00"));
   assert.deepEqual((await receivedForms()).visitDates, ["2026-10-27"]);

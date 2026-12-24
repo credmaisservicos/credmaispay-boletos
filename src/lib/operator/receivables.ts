@@ -9,10 +9,19 @@ export type ReceivableView = (typeof RECEIVABLE_VIEWS)[number];
 export const receivableView = (key: string | undefined): ReceivableView => RECEIVABLE_VIEWS.find((item) => item.key === key) ?? RECEIVABLE_VIEWS[0];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const validDay = (v: unknown): v is string => typeof v === "string" && DAY.test(v) &&
+  Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+export function invalidReceivableFilter(params: { loja?: unknown; de?: unknown; ate?: unknown; ver?: unknown; q?: unknown }, store: string | null) {
+  return Boolean((params.loja && (!store || typeof params.loja !== "string"))
+    || (params.de && !validDay(params.de)) || (params.ate && !validDay(params.ate))
+    || (params.ver && !RECEIVABLE_VIEWS.some(view => view.key === params.ver))
+    || (params.q && typeof params.q !== "string"));
+}
+
 /** Optional period (YYYY-MM-DD) from the query string; an inverted range is swapped. */
 export function receivablePeriod(from: string | null | undefined, to: string | null | undefined) {
-  const start = from && DAY.test(from) && !Number.isNaN(Date.parse(from)) ? from : "";
-  const end = to && DAY.test(to) && !Number.isNaN(Date.parse(to)) ? to : "";
+  const start = validDay(from) ? from : "";
+  const end = validDay(to) ? to : "";
   return start && end && start > end ? { from: end, to: start } : { from: start, to: end };
 }
 

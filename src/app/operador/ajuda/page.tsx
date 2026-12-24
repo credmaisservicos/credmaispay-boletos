@@ -3,15 +3,20 @@ import { operatorCan } from "@/lib/operator/permissions";
 import Link from "next/link";
 import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export default async function OperatorHelpPage() {
-  const { membership } = await requireOperator();
+  const { membership, client } = await requireOperator();
+  const mode = operatorCan(membership.operator_role, "credit")
+    ? await (client as unknown as SupabaseClient).rpc("operator_credit_mode")
+    : { data: null };
+  const singleMode = Boolean((mode.data as { single?: boolean } | null)?.single);
   const shortcuts = [
-    "/ — ir para a busca",
-    "Ctrl+K — abrir a busca rápida",
+    "/ — abrir a busca global",
+    "Ctrl+K — abrir a busca no sistema",
     "Alt+Shift+F — abrir a fila",
-    "Analisar em sequência: A aprovar, I pedir informação, R recusar, D documentos, N próxima (nenhum atalho envia a decisão)",
-    "Esc — sair da análise",
+    "Analisar em sequência: A aprovar, I pedir ajuste, R recusar, D focar documentos, N próxima (nenhum atalho envia a decisão)",
+    "Esc — sair da análise e voltar à fila",
   ];
   const sections = [
     {
@@ -19,7 +24,9 @@ export default async function OperatorHelpPage() {
       items: [
         {
           q: "Por onde começo?",
-          a: "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.",
+          a: singleMode
+            ? "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro e a ficha já fica com o administrador responsável."
+            : "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.",
           href: "/operador/fila",
           link: "Fila de análise",
         },

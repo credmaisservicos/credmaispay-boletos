@@ -9,7 +9,7 @@ import "@/styles/loja-wave.css";
 
 export const metadata: Metadata = { title: "Enviar documentos · CredCompras", robots: { index: false, follow: false } };
 
-type SessionInfo = { session_id: string; store_name: string; expires_at: string; files: { slot: string; created_at: string }[]; company?: boolean | null };
+type SessionInfo = { session_id: string; store_name: string; expires_at: string; files: { slot: string; created_at: string }[]; company?: boolean | null; closed?: boolean; statement_reference?: string | null };
 
 /** Page opened on the phone from the QR code: take photos of the customer's documents. */
 export default async function PhoneUploadPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ pedidos?: string | string[]; empresa?: string | string[]; pdf?: string | string[] }> }) {
@@ -31,8 +31,8 @@ export default async function PhoneUploadPage({ params, searchParams }: { params
       {only !== null && result?.status !== "unavailable" && !info && <p>Este link de fotos venceu ou não é válido. Fale com a loja (ou com quem te atendeu) para receber outro.</p>}
       {only && info && <>
         <p>Loja <strong>{info.store_name}</strong>{only.length > 0 ? " · documentos solicitados pela loja" : ""}.</p>
-        <p>Tire a foto de cada documento com boa luz, sem cortes, ou escolha um arquivo da galeria ou do banco.</p>
-        <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} pdfSlots={pdfSlots} company={company} />
+        {!info.closed && <p>Tire a foto de cada documento com boa luz, sem cortes, ou escolha um arquivo da galeria ou do banco.</p>}
+        <PhoneUploader token={token} initial={info.files.map((file) => file.slot)} expiresAt={info.expires_at} only={only} pdfSlots={pdfSlots} company={company} initiallyClosed={info.closed} statementReference={info.statement_reference} />
       </>}
     </section>
     <p className="form-microcopy">As fotos vão direto para o armazenamento privado da CredCompras. Este link tem validade limitada. <a href="/privacidade">Política de privacidade</a></p>

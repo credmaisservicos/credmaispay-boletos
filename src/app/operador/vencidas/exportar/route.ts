@@ -3,7 +3,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { csvDay, csvMoney } from "@/lib/csv";
 import { auditedCsvBatchResponse } from "@/lib/csv-batches";
-import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { effectiveDueOn, lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { selectByIds } from "@/lib/queries/batch";
 import { loadSaleContextResult } from "@/lib/queries/billing";
 import { todayInBrazil } from "@/lib/ui/labels";
@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   const { client } = context;
   const { data: settings, error: policyError } = await client.rpc("collection_policy_calendar");
   if (!settings || policyError) return new Response("Calendário de cobrança indisponível.", { status: 503 });
+  const calendar = readCollectionPolicy(settings);
   const days = (due: string) => Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(due + "T12:00:00Z")) / 86_400_000);
   const header = ["Cliente", "CPF", "Telefone", "E-mail", "Protocolo", "Loja", "Parcela", "Vencimento", "Dias de atraso",
     "Valor (R$)", "Atualizado hoje (R$)", "Boleto"];
@@ -41,12 +42,12 @@ export async function GET(request: Request) {
       if (customers.error) throw customers.error;
       const storeName = new Map(stores.data.map(row => [row.id, row.name]));
       const customer = new Map(customers.data.map(row => [row.id, row]));
-      yield data.map(row => {
+      yield data.filter(row => effectiveDueOn(row.due_on, calendar) < today).map(row => {
         const sale = saleResult.contexts.get(row.sale_id);
         const person = customer.get(sale?.customerId ?? "");
         const updated = Number(row.amount_cents) + lateChargesCents(Number(row.amount_cents), row.due_on, today, readCollectionPolicy(settings, sale ?? null));
         return [sale?.customerName ?? "", person?.cpf ?? "", person?.phone ?? "", person?.email ?? "", sale?.protocol ?? "",
-          storeName.get(row.store_id) ?? "", row.installment_number + "/" + (sale?.installmentCount ?? ""), csvDay(row.due_on), days(row.due_on),
+          storeName.get(row.store_id) ?? "", row.installment_number + "/" + (sale?.installmentCount ?? ""), csvDay(row.due_on), days(effectiveDueOn(row.due_on, calendar)),
           csvMoney(row.amount_cents), csvMoney(updated), row.boleto_url ? "registrado" : "sem boleto"];
       });
       if (data.length < batchSize) return;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
 import {
+  AdminAlert,
   AdminBadge,
   AdminEmpty,
   AdminHeading,
@@ -102,13 +103,20 @@ export default async function OperatorReportsPage({
   const params = await searchParams;
   const { period, from, to } = reportPeriod(params.periodo);
   const filters = readPortfolioFilter(params);
-  const [{ data: monthData }, portfolioReport, { data: cohortData }, { data: stores }] = await Promise.all([
-    client.rpc("financial_report", { p_from: from, p_to: to }),
+  const [{ data: monthData, error: monthError }, portfolioReport, { data: cohortData, error: cohortError }, { data: stores, error: storesError }] = await Promise.all([
+    client.rpc("financial_report", {
+      p_from: from,
+      p_to: to,
+      p_store_id: filters.valid ? filters.store : null,
+      p_segment: filters.valid ? filters.segment : null,
+    }),
     loadPortfolioReport(client, filters),
     client.rpc("sales_cohort_report", { p_from: from }),
     loadOperatorStoreOptions(client),
   ]);
   const months = numericRows<MonthRow>(monthData);
+  const reportUnavailable = Boolean(monthError || cohortError || storesError);
+  const portfolioUnavailable = filters.valid && !portfolioReport;
   const aging = portfolioReport?.aging ?? [];
   const sum = (key: keyof MonthRow) => months.reduce((total, row) => total + Number(row[key]), 0);
   const agingSum = (key: keyof AgingRow) => aging.reduce((total, row) => total + Number(row[key]), 0);
@@ -145,7 +153,12 @@ export default async function OperatorReportsPage({
     .slice(0, 10);
   const previousTo = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const { data: previousData, error: previousError } = compare
-    ? await client.rpc("financial_report", { p_from: previousFrom, p_to: previousTo })
+    ? await client.rpc("financial_report", {
+        p_from: previousFrom,
+        p_to: previousTo,
+        p_store_id: filters.valid ? filters.store : null,
+        p_segment: filters.valid ? filters.segment : null,
+      })
     : { data: null, error: null };
   const previousMonths = numericRows<MonthRow>(previousData);
   const compareOn = compare && !previousError;
@@ -172,12 +185,13 @@ export default async function OperatorReportsPage({
             <Link className="btn" href="/operador/financeiro">
               Financeiro
             </Link>
-            <a className="btn" href={`/operador/relatorios/exportar?periodo=${period.key}`}>
+            <a className="btn" href={`/operador/relatorios/exportar?${new URLSearchParams({ periodo: period.key, ...(filters.store ? { loja: filters.store } : {}), ...(filters.segment ? { segmento: filters.segment } : {}) })}`}>
               <Download size={14} aria-hidden="true" /> Exportar CSV
             </a>
           </>
         }
       />
+      {(reportUnavailable || portfolioUnavailable) && <AdminAlert tone="danger">NÃ£o foi possÃ­vel carregar todos os dados do relatÃ³rio. Atualize a pÃ¡gina para tentar novamente.</AdminAlert>}
       <AdminPanel title="Período e filtros">
         <form className="inline-actions" action="/operador/relatorios">
           <label>
@@ -220,13 +234,14 @@ export default async function OperatorReportsPage({
           </button>
         </form>
       </AdminPanel>
+      {!reportUnavailable && <>
       <AdminMetrics>
         <AdminMetric label="Receita no período" value={formatCents(revenue)} hint="Comissões, mensalidades e taxas" />
         <AdminMetric label="Recebido de clientes" value={formatCents(received)} hint="Entradas, parcelas e acordos" />
         <AdminMetric
           label="Carteira em aberto"
-          value={formatCents(portfolio)}
-          hint={`${pct(overdueTotal, portfolio)} vencida`}
+          value={portfolioUnavailable ? "IndisponÃ­vel" : formatCents(portfolio)}
+          hint={portfolioUnavailable ? "Risco da carteira indisponÃ­vel" : `${pct(overdueTotal, portfolio)} vencida`}
           tone="attn"
         />
         <AdminMetric label="Mensalidades e adesões" value={formatCents(fees)} hint="Pagas pelas lojas no período" />
@@ -256,6 +271,7 @@ export default async function OperatorReportsPage({
           </tbody>
         </AdminTable>
       </AdminPanel>
+      </>}
     </AdminScreen>
   );
 }

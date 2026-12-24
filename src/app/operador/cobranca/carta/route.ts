@@ -1,6 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
-import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { effectiveDueOn, lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { textPdf } from "@/lib/pdf";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
@@ -35,7 +35,8 @@ export async function GET(request: Request) {
   if (!customer) return new Response("Cliente não encontrado.", { status: 404 });
   if (!policyRow || policyError) return new Response("Calendário de cobrança indisponível.", { status: 503 });
   const policy = readCollectionPolicy(policyRow, sale ?? null);
-  const lines = items.map((item) => ({ ...item, updated: Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy) }));
+  const lines = items.filter((item) => effectiveDueOn(item.due_on, policy) < today()).map((item) => ({ ...item, updated: Number(item.amount_cents) + lateChargesCents(Number(item.amount_cents), item.due_on, today(), policy) }));
+  if (!lines.length) return new Response("Esta venda não tem parcelas vencidas.", { status: 409 });
   const total = lines.reduce((sum, item) => sum + item.updated, 0);
   const creditor = settings?.beneficiary_legal_name ?? "CredCompras";
   const address = [customer.address_line, customer.address_number, customer.address_complement, customer.neighborhood, customer.city && `${customer.city}/${customer.state ?? ""}`, customer.postal_code && `CEP ${customer.postal_code}`].filter(Boolean).join(", ");

@@ -20,6 +20,8 @@ begin
     join public.applications ax on ax.id = sx.application_id and ax.store_id = sx.store_id
     join public.customers cx on cx.id = ax.customer_id and cx.store_id = ax.store_id
     where not private.contact_channel_blocked(cx.cpf, j.channel)
+      -- A holiday can be registered after scheduling. Recheck before claiming existing notices.
+      and (j.reminder_kind not like 'overdue%' or private.collection_effective_due_on(coalesce(i.due_on,ai.due_on)) < v_today)
       and j.status = 'scheduled' and j.scheduled_on <= v_today and j.channel = any(p_channels) and (
       (i.id is not null and i.status in ('issued','sent','overdue') and i.boleto_url is not null)
       or (ai.id is not null and ai.status = 'open' and ag.status = 'active' and ai.boleto_url is not null)
@@ -55,7 +57,7 @@ begin
   update public.notification_jobs j set status = 'cancelled', last_error_code = 'contact_opted_out', updated_at = now()
   from blocked b where j.id = b.id;
   return query
-    select j.id,j.channel,cu.email,cu.phone,cu.full_name,coalesce(i.due_on,ai.due_on),coalesce(i.amount_cents,ai.amount_cents),
+    select j.id,j.channel,cu.email,cu.phone,cu.full_name,private.collection_effective_due_on(coalesce(i.due_on,ai.due_on)),coalesce(i.amount_cents,ai.amount_cents),
       coalesce(i.boleto_url,ai.boleto_url),coalesce(i.digitable_line,ai.digitable_line),a.protocol,j.reminder_kind,
       private.issue_payment_link(s.id,'reminder'),
       s.late_fee_bps,s.late_interest_monthly_bps,j.reminder_stage

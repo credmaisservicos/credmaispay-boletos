@@ -127,7 +127,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.passkey_login_challenge`](../../supabase/sql-functions/public/passkey_login_challenge.sql) | 1 | `202611010051_profiles_branches_passkeys` | `app/api/cliente/biometria/route.ts` |
 | [`public.read_audited_sale_contract`](../../supabase/sql-functions/public/read_audited_sale_contract.sql) | 1 | `202611280509_audited_sale_contract_fields` | `app/actions/store-tools.ts`, `app/api/contratos/[saleId]/route.ts`, `lib/operator/load-application.ts` +1 |
 | [`public.record_access_review`](../../supabase/sql-functions/public/record_access_review.sql) | 1 | `202611260431_periodic_access_reviews` | `app/actions/access-review.ts` |
-| [`public.register_upload_session_file`](../../supabase/sql-functions/public/register_upload_session_file.sql) | 3 | `202612220558_online_form_application_conversion` | `app/api/enviar/[token]/route.ts` |
+| [`public.register_upload_session_file`](../../supabase/sql-functions/public/register_upload_session_file.sql) | 4 | `202612240561_online_form_terms_documents` | `app/api/enviar/[token]/route.ts` |
 | [`public.reset_user_mfa`](../../supabase/sql-functions/public/reset_user_mfa.sql) | 1 | `202611010029_panel_improvements` | `app/actions/improvements.ts` |
 | [`public.revoke_branch_access`](../../supabase/sql-functions/public/revoke_branch_access.sql) | 1 | `202611010051_profiles_branches_passkeys` | `app/actions/wave6.ts` |
 | [`public.revoke_unit_staff_access`](../../supabase/sql-functions/public/revoke_unit_staff_access.sql) | 3 | `202611260316_store_team_step_up` | `app/actions/team.ts` |
@@ -143,7 +143,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.store_network_fee_pix_access`](../../supabase/sql-functions/public/store_network_fee_pix_access.sql) | 1 | `202611280484_store_fee_batch_reservation` | `app/unidades/network-overview.tsx` |
 | [`public.store_owner_mfa_required`](../../supabase/sql-functions/public/store_owner_mfa_required.sql) | 1 | `202611260311_mandatory_store_owner_mfa` | `app/actions/account-security.ts`, `app/entrar/ativar/page.tsx`, `lib/auth/access.ts` |
 | [`public.unit_linked_access`](../../supabase/sql-functions/public/unit_linked_access.sql) | 1 | `202611130188_unit_linked_access` | `app/loja/equipe/page.tsx` |
-| [`public.upload_session_info`](../../supabase/sql-functions/public/upload_session_info.sql) | 2 | `202611260280_field_company_intake` | `app/api/enviar/[token]/route.ts`, `app/rua/nova/page.tsx` |
+| [`public.upload_session_info`](../../supabase/sql-functions/public/upload_session_info.sql) | 3 | `202612240561_online_form_terms_documents` | `app/api/enviar/[token]/route.ts`, `app/rua/nova/page.tsx` |
 | [`public.user_recent_sessions`](../../supabase/sql-functions/public/user_recent_sessions.sql) | 1 | `202611010029_panel_improvements` | `app/operador/equipe/page.tsx`, `app/operador/seguranca/page.tsx` |
 | [`public.verify_customer_login`](../../supabase/sql-functions/public/verify_customer_login.sql) | 2 | `202611260308_customer_daily_code_attempts` | `app/api/cliente/entrar/route.ts` |
 | [`public.verify_customer_login_link`](../../supabase/sql-functions/public/verify_customer_login_link.sql) | 1 | `202611040097_ux_customer` | `app/api/cliente/link/route.ts` |
@@ -359,7 +359,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.attach_store_fee_charge`](../../supabase/sql-functions/public/attach_store_fee_charge.sql) | 2 | `202610310015_audit_fixes` | `lib/bank/store-fee-charge.ts` |
 | [`public.automatic_entry_charges_to_issue`](../../supabase/sql-functions/public/automatic_entry_charges_to_issue.sql) | 1 | `202611250267_entry_and_webhook_reconciliation` | `lib/bank/entry-charge.ts` |
 | [`public.begin_message_template_test`](../../supabase/sql-functions/public/begin_message_template_test.sql) | 1 | `202611120180_chat_attachments_and_tools` | `app/actions/message-test.ts` |
-| [`public.billing_summary`](../../supabase/sql-functions/public/billing_summary.sql) | 2 | `202611250275_store_staff_capabilities` | `app/operador/cobrancas/lote/page.tsx`, `app/operador/cobrancas/page.tsx`, `app/operador/tv/page.tsx` |
+| [`public.billing_summary`](../../supabase/sql-functions/public/billing_summary.sql) | 3 | `202612240562_receivables_effective_due` | `app/operador/cobrancas/lote/page.tsx`, `app/operador/cobrancas/page.tsx`, `app/operador/tv/page.tsx` |
 | [`public.cancel_agreement`](../../supabase/sql-functions/public/cancel_agreement.sql) | 3 | `202611270476_agreement_cancellation_asaas` | `app/actions/agreements.ts` |
 | [`public.cancel_installment`](../../supabase/sql-functions/public/cancel_installment.sql) | 4 | `202611260402_automatic_installment_cancellation` | `app/actions/cancellations.ts` |
 | [`public.carnet_installments_to_issue`](../../supabase/sql-functions/public/carnet_installments_to_issue.sql) | 4 | `202611270481_boleto_and_bureau_queue_depth` | `lib/bank/boleto-charge.ts` |
@@ -376,8 +376,8 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.claim_store_webhooks`](../../supabase/sql-functions/public/claim_store_webhooks.sql) | 1 | `202611270460_store_webhook_outbox` | `app/api/cron/webhooks-lojas/route.ts` |
 | [`public.close_collection_promise`](../../supabase/sql-functions/public/close_collection_promise.sql) | 1 | `202611040064_operator_edit_undo` | `app/actions/operator-edits.ts` |
 | [`public.collection_notice_identity`](../../supabase/sql-functions/public/collection_notice_identity.sql) | 1 | `202611260374_collection_notice_identity` | `lib/messages/collection-contact.ts` |
-| [`public.collection_policy_calendar`](../../supabase/sql-functions/public/collection_policy_calendar.sql) | 1 | `202611260297_collection_business_days` | `app/actions/collection-send.ts`, `app/api/cron/notificacoes/route.ts`, `app/operador/cobranca-hoje/page.tsx` +7 |
-| [`public.collection_queue_today`](../../supabase/sql-functions/public/collection_queue_today.sql) | 2 | `202611040094_ux_payments` | `app/actions/collection-send.ts`, `app/operador/cobranca-hoje/page.tsx` |
+| [`public.collection_policy_calendar`](../../supabase/sql-functions/public/collection_policy_calendar.sql) | 1 | `202611260297_collection_business_days` | `app/actions/collection-send.ts`, `app/api/cron/notificacoes/route.ts`, `app/operador/cobranca-hoje/page.tsx` +8 |
+| [`public.collection_queue_today`](../../supabase/sql-functions/public/collection_queue_today.sql) | 3 | `202612240562_receivables_effective_due` | `app/actions/collection-send.ts`, `app/operador/cobranca-hoje/page.tsx` |
 | [`public.collection_recovery`](../../supabase/sql-functions/public/collection_recovery.sql) | 1 | `202611010046_wave3_improvements` | `app/operador/indicadores/page.tsx` |
 | [`public.complete_customer_payment_proof`](../../supabase/sql-functions/public/complete_customer_payment_proof.sql) | 1 | `202611210225_customer_payment_proof_cancellation` | `lib/bank/payment-proof.ts` |
 | [`public.complete_installment_pix`](../../supabase/sql-functions/public/complete_installment_pix.sql) | 4 | `202611250269_public_payment_link_proof_pause` | `lib/bank/installment-charge.ts` |
@@ -402,7 +402,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.disable_store_webhook`](../../supabase/sql-functions/public/disable_store_webhook.sql) | 1 | `202611270460_store_webhook_outbox` | `app/loja/integracoes/actions.ts` |
 | [`public.due_uncertain_asaas_charges`](../../supabase/sql-functions/public/due_uncertain_asaas_charges.sql) | 2 | `202611280484_store_fee_batch_reservation` | `lib/bank/asaas-charge-recovery.ts` |
 | [`public.enqueue_asaas_webhook`](../../supabase/sql-functions/public/enqueue_asaas_webhook.sql) | 1 | `202611260434_asaas_webhook_queue` | `app/api/webhooks/asaas/route.ts` |
-| [`public.enqueue_overdue_store_webhooks`](../../supabase/sql-functions/public/enqueue_overdue_store_webhooks.sql) | 1 | `202611300526_store_webhook_overdue_boleto` | `app/api/cron/webhooks-lojas/route.ts` |
+| [`public.enqueue_overdue_store_webhooks`](../../supabase/sql-functions/public/enqueue_overdue_store_webhooks.sql) | 2 | `202612240562_receivables_effective_due` | `app/api/cron/webhooks-lojas/route.ts` |
 | [`public.finish_asaas_webhook`](../../supabase/sql-functions/public/finish_asaas_webhook.sql) | 1 | `202611260434_asaas_webhook_queue` | `app/api/cron/asaas-webhooks/route.ts` |
 | [`public.finish_asaas_webhook_retry`](../../supabase/sql-functions/public/finish_asaas_webhook_retry.sql) | 1 | `202611260303_asaas_webhook_anomaly_reprocessing` | `app/actions/reconciliation-resolution.ts` |
 | [`public.finish_payment_receipt`](../../supabase/sql-functions/public/finish_payment_receipt.sql) | 1 | `202611010033_requested_docs_receipts_upload_verify` | `app/api/cron/notificacoes/route.ts` |
@@ -424,15 +424,15 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.my_max_installments`](../../supabase/sql-functions/public/my_max_installments.sql) | 1 | `202611040070_installment_limits` | `app/loja/etiquetas/page.tsx`, `app/loja/orcamentos/page.tsx`, `app/loja/produtos/[id]/page.tsx` +3 |
 | [`public.notify_expired_entry_pix`](../../supabase/sql-functions/public/notify_expired_entry_pix.sql) | 1 | `202611260302_entry_pix_expiry_notifications` | `app/api/cron/notificacoes/route.ts` |
 | [`public.operator_billing_agenda`](../../supabase/sql-functions/public/operator_billing_agenda.sql) | 1 | `202611270482_billing_agenda_and_reminder_totals` | — |
-| [`public.operator_billing_installment_page`](../../supabase/sql-functions/public/operator_billing_installment_page.sql) | 4 | `202612200551_receivables_period` | `app/operador/cobrancas/page.tsx`, `app/operador/financeiro/recebimentos/exportar/route.ts`, `app/operador/financeiro/recebimentos/page.tsx` |
+| [`public.operator_billing_installment_page`](../../supabase/sql-functions/public/operator_billing_installment_page.sql) | 5 | `202612240562_receivables_effective_due` | `app/operador/cobrancas/page.tsx`, `app/operador/financeiro/recebimentos/exportar/route.ts`, `app/operador/financeiro/recebimentos/page.tsx` |
 | [`public.operator_billing_reminder_page`](../../supabase/sql-functions/public/operator_billing_reminder_page.sql) | 1 | `202611280483_operator_billing_pages` | `app/operador/cobrancas/lembretes/page.tsx` |
 | [`public.operator_billing_reminder_totals`](../../supabase/sql-functions/public/operator_billing_reminder_totals.sql) | 1 | `202611270482_billing_agenda_and_reminder_totals` | — |
 | [`public.operator_charge_timeline`](../../supabase/sql-functions/public/operator_charge_timeline.sql) | 1 | `202611280508_store_operational_payment_records` | — |
 | [`public.operator_collection_productivity`](../../supabase/sql-functions/public/operator_collection_productivity.sql) | 2 | `202611260465_scoped_operator_evidence_reporting` | `app/operador/equipe/cobranca/page.tsx` |
 | [`public.operator_function_collection`](../../supabase/sql-functions/public/operator_function_collection.sql) | 1 | `202611260464_scoped_operator_workspaces` | `app/operador/funcoes/page.tsx` |
-| [`public.operator_overdue_workbench`](../../supabase/sql-functions/public/operator_overdue_workbench.sql) | 1 | `202611260286_operator_scale` | `app/operador/vencidas/page.tsx` |
-| [`public.operator_receivables_summary`](../../supabase/sql-functions/public/operator_receivables_summary.sql) | 1 | `202612200551_receivables_period` | `app/operador/financeiro/page.tsx`, `app/operador/financeiro/recebimentos/page.tsx` |
-| [`public.overdue_buckets`](../../supabase/sql-functions/public/overdue_buckets.sql) | 1 | `202611040084_operator_wave` | — |
+| [`public.operator_overdue_workbench`](../../supabase/sql-functions/public/operator_overdue_workbench.sql) | 2 | `202612240562_receivables_effective_due` | `app/operador/vencidas/page.tsx` |
+| [`public.operator_receivables_summary`](../../supabase/sql-functions/public/operator_receivables_summary.sql) | 2 | `202612240562_receivables_effective_due` | `app/operador/financeiro/page.tsx` |
+| [`public.overdue_buckets`](../../supabase/sql-functions/public/overdue_buckets.sql) | 2 | `202612240562_receivables_effective_due` | — |
 | [`public.pay_link_agreement_pix_target`](../../supabase/sql-functions/public/pay_link_agreement_pix_target.sql) | 3 | `202611230260_installment_pix_manual_boleto_guard` | — |
 | [`public.pay_link_installment_pix_target`](../../supabase/sql-functions/public/pay_link_installment_pix_target.sql) | 2 | `202611220238_customer_payment_proof_partial_reconciliation` | — |
 | [`public.payment_receipt_view`](../../supabase/sql-functions/public/payment_receipt_view.sql) | 1 | `202611290520_payment_receipt_coupon` | — |
@@ -480,7 +480,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.reverse_manual_agreement_payment`](../../supabase/sql-functions/public/reverse_manual_agreement_payment.sql) | 1 | `202611060120_financial_management_actions` | — |
 | [`public.reverse_manual_entry_payment`](../../supabase/sql-functions/public/reverse_manual_entry_payment.sql) | 1 | `202611040071_reverse_manual_payment` | `app/actions/payment-reversal.ts` |
 | [`public.reverse_manual_payment`](../../supabase/sql-functions/public/reverse_manual_payment.sql) | 1 | `202611040071_reverse_manual_payment` | `app/actions/payment-reversal.ts` |
-| [`public.schedule_overdue_reminders`](../../supabase/sql-functions/public/schedule_overdue_reminders.sql) | 6 | `202611290518_collection_ladder_eve` | `app/api/cron/notificacoes/route.ts` |
+| [`public.schedule_overdue_reminders`](../../supabase/sql-functions/public/schedule_overdue_reminders.sql) | 7 | `202612240562_receivables_effective_due` | `app/api/cron/notificacoes/route.ts` |
 | [`public.set_agreement_max_discount`](../../supabase/sql-functions/public/set_agreement_max_discount.sql) | 3 | `202611260344_dual_financial_settings` | `app/actions/compliance.ts` |
 | [`public.set_agreement_offer_rules`](../../supabase/sql-functions/public/set_agreement_offer_rules.sql) | 1 | `202611040094_ux_payments` | `app/actions/ux-payments.ts` |
 | [`public.set_collection_policy`](../../supabase/sql-functions/public/set_collection_policy.sql) | 4 | `202611260344_dual_financial_settings` | `app/actions/fees.ts` |
@@ -491,7 +491,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.store_billing_block`](../../supabase/sql-functions/public/store_billing_block.sql) | 1 | `202610310013_setup_block_and_operator_whatsapp` | `app/actions/payments.ts`, `app/actions/ux-wave.ts`, `app/loja/caixa/exportar/route.ts` +10 |
 | [`public.store_fee_batch_payment_context`](../../supabase/sql-functions/public/store_fee_batch_payment_context.sql) | 1 | `202611280484_store_fee_batch_reservation` | `lib/bank/store-fee-batch.ts` |
 | [`public.store_network_fee_pix_page`](../../supabase/sql-functions/public/store_network_fee_pix_page.sql) | 1 | `202611280484_store_fee_batch_reservation` | `app/unidades/financeiro/mensalidades/page.tsx` |
-| [`public.store_overdue_customers`](../../supabase/sql-functions/public/store_overdue_customers.sql) | 1 | `202611260404_store_overdue_customers` | `lib/queries/store-overdue.ts` |
+| [`public.store_overdue_customers`](../../supabase/sql-functions/public/store_overdue_customers.sql) | 2 | `202612240562_receivables_effective_due` | `lib/queries/store-overdue.ts` |
 | [`public.store_pix_change_review`](../../supabase/sql-functions/public/store_pix_change_review.sql) | 1 | `202611260400_store_pix_change` | `app/actions/store-pix-change.ts` |
 | [`public.store_pix_change_status`](../../supabase/sql-functions/public/store_pix_change_status.sql) | 1 | `202611260400_store_pix_change` | `app/loja/repasses/conta/page.tsx` |
 | [`public.store_receivables_calendar`](../../supabase/sql-functions/public/store_receivables_calendar.sql) | 2 | `202611250275_store_staff_capabilities` | `app/loja/recebiveis/exportar/route.ts` |
@@ -513,7 +513,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`private.applications_set_field_agent`](../../supabase/sql-functions/private/applications_set_field_agent.sql) | 2 | `202611260280_field_company_intake` | — |
 | [`private.apply_contract_identity_default`](../../supabase/sql-functions/private/apply_contract_identity_default.sql) | 1 | `202611300532_owner_operating_settings` | — |
 | [`private.apply_decision`](../../supabase/sql-functions/private/apply_decision.sql) | 3 | `202611260315_store_credit_portfolio` | — |
-| [`private.auto_approve_personal_application`](../../supabase/sql-functions/private/auto_approve_personal_application.sql) | 3 | `202611300529_auto_approval_payment_capacity` | — |
+| [`private.auto_approve_personal_application`](../../supabase/sql-functions/private/auto_approve_personal_application.sql) | 4 | `202612240564_online_form_human_review` | — |
 | [`private.auto_assign_application`](../../supabase/sql-functions/private/auto_assign_application.sql) | 1 | `202611120168_credit_workflow` | — |
 | [`private.bind_contract_identity_verification`](../../supabase/sql-functions/private/bind_contract_identity_verification.sql) | 2 | `202611260351_contract_identity_context` | — |
 | [`private.bureau_apply_reuse`](../../supabase/sql-functions/private/bureau_apply_reuse.sql) | 1 | `202611040069_bureau_reuse` | — |
@@ -567,7 +567,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`private.settings_values_for_review`](../../supabase/sql-functions/private/settings_values_for_review.sql) | 1 | `202611260344_dual_financial_settings` | — |
 | [`private.start_store_consultation`](../../supabase/sql-functions/private/start_store_consultation.sql) | 1 | `202611250275_store_staff_capabilities` | `app/actions/bureau.ts` |
 | [`private.store_credit_move`](../../supabase/sql-functions/private/store_credit_move.sql) | 2 | `202611040091_ux_store` | — |
-| [`private.submit_application_impl`](../../supabase/sql-functions/private/submit_application_impl.sql) | 1 | `202611260287_grouped_bank_statements` | — |
+| [`private.submit_application_impl`](../../supabase/sql-functions/private/submit_application_impl.sql) | 2 | `202612240561_online_form_terms_documents` | — |
 | [`private.unit_application_open`](../../supabase/sql-functions/private/unit_application_open.sql) | 2 | `202611250275_store_staff_capabilities` | — |
 | [`private.unit_can_upload_application`](../../supabase/sql-functions/private/unit_can_upload_application.sql) | 1 | `202611250275_store_staff_capabilities` | — |
 | [`private.valid_cpf`](../../supabase/sql-functions/private/valid_cpf.sql) | 1 | `202611010032_store_full_registration` | — |
@@ -602,7 +602,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.contract_identity_artifacts_for_cleanup`](../../supabase/sql-functions/public/contract_identity_artifacts_for_cleanup.sql) | 2 | `202612090543_identity_evidence_retention` | — |
 | [`public.contract_identity_auto_input`](../../supabase/sql-functions/public/contract_identity_auto_input.sql) | 1 | `202611300533_contract_identity_auto_review` | `lib/identity/contract-auto-review.ts` |
 | [`public.contract_identity_portal_state`](../../supabase/sql-functions/public/contract_identity_portal_state.sql) | 1 | `202611260352_contract_identity_review` | `app/api/identidade/contrato/[token]/route.ts`, `app/c/[token]/page.tsx` |
-| [`public.convert_pre_application`](../../supabase/sql-functions/public/convert_pre_application.sql) | 1 | `202612220558_online_form_application_conversion` | — |
+| [`public.convert_pre_application`](../../supabase/sql-functions/public/convert_pre_application.sql) | 2 | `202612240561_online_form_terms_documents` | — |
 | [`public.cpf_credit_exposure`](../../supabase/sql-functions/public/cpf_credit_exposure.sql) | 1 | `202611260314_cpf_credit_limit_decision` | `app/operador/analise/analysis-view.tsx`, `lib/operator/load-application.ts` |
 | [`public.cpf_restriction_links`](../../supabase/sql-functions/public/cpf_restriction_links.sql) | 1 | `202611120168_credit_workflow` | `app/operador/restricoes/page.tsx` |
 | [`public.create_identity_capture`](../../supabase/sql-functions/public/create_identity_capture.sql) | 3 | `202611250278_store_reporting_scopes` | `app/actions/identity.ts` |
@@ -902,7 +902,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.archive_network_notice`](../../supabase/sql-functions/public/archive_network_notice.sql) | 1 | `202611280514_network_notices` | `app/actions/network-notices.ts` |
 | [`public.cancel_store_announcement`](../../supabase/sql-functions/public/cancel_store_announcement.sql) | 2 | `202611280489_operator_announcement_page` | `app/actions/operator-edits.ts` |
 | [`public.claim_customer_notices`](../../supabase/sql-functions/public/claim_customer_notices.sql) | 2 | `202611210224_notification_queue_reliability` | `lib/customer/notices.ts` |
-| [`public.claim_due_notification_jobs`](../../supabase/sql-functions/public/claim_due_notification_jobs.sql) | 10 | `202611280506_collection_live_payment_links` | `app/api/cron/notificacoes/route.ts` |
+| [`public.claim_due_notification_jobs`](../../supabase/sql-functions/public/claim_due_notification_jobs.sql) | 11 | `202612240562_receivables_effective_due` | `app/api/cron/notificacoes/route.ts` |
 | [`public.claim_push_due_reminder_jobs`](../../supabase/sql-functions/public/claim_push_due_reminder_jobs.sql) | 2 | `202611260375_automatic_collection_calendar` | `lib/push/send.ts` |
 | [`public.claim_push_due_reminders`](../../supabase/sql-functions/public/claim_push_due_reminders.sql) | 3 | `202611260375_automatic_collection_calendar` | — |
 | [`public.claim_store_terms_change_notice`](../../supabase/sql-functions/public/claim_store_terms_change_notice.sql) | 1 | `202611260364_store_terms_notice_delivery` | `lib/contracts/store-terms-change-notice.ts` |
@@ -1191,9 +1191,9 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.generate_monthly_fees`](../../supabase/sql-functions/public/generate_monthly_fees.sql) | 7 | `202611260380_platform_tariff_vigency` | `app/api/cron/notificacoes/route.ts` |
 | [`public.get_store_api_monthly_usage`](../../supabase/sql-functions/public/get_store_api_monthly_usage.sql) | 1 | `202611270445_store_api_monthly_usage` | `app/loja/integracoes/page.tsx` |
 | [`public.install_store_terms_branch`](../../supabase/sql-functions/public/install_store_terms_branch.sql) | 1 | `202611260367_store_terms_branch_offers` | `app/actions/store-terms-branch.ts` |
-| [`public.list_store_api_changes`](../../supabase/sql-functions/public/list_store_api_changes.sql) | 1 | `202611300528_store_api_change_feed` | `lib/store/api-read.ts` |
+| [`public.list_store_api_changes`](../../supabase/sql-functions/public/list_store_api_changes.sql) | 2 | `202612240562_receivables_effective_due` | `lib/store/api-read.ts` |
 | [`public.list_store_api_keys`](../../supabase/sql-functions/public/list_store_api_keys.sql) | 1 | `202611260447_store_api_keys` | `app/loja/integracoes/page.tsx` |
-| [`public.list_store_api_resources`](../../supabase/sql-functions/public/list_store_api_resources.sql) | 4 | `202611300527_store_import_services` | `lib/store/api-read.ts` |
+| [`public.list_store_api_resources`](../../supabase/sql-functions/public/list_store_api_resources.sql) | 5 | `202612240562_receivables_effective_due` | `lib/store/api-read.ts` |
 | [`public.lookup_store_api_resource`](../../supabase/sql-functions/public/lookup_store_api_resource.sql) | 1 | `202611270442_store_api_resource_reads` | `lib/store/api-read.ts` |
 | [`public.mark_store_fee_paid`](../../supabase/sql-functions/public/mark_store_fee_paid.sql) | 4 | `202611260336_dual_ledger_approval` | `app/actions/fees.ts` |
 | [`public.monthly_closing_by_store`](../../supabase/sql-functions/public/monthly_closing_by_store.sql) | 3 | `202611260342_asaas_refund_monthly_closing` | `app/operador/fechamento/exportar/route.ts`, `app/operador/fechamento/page.tsx`, `app/operador/tesouraria/page.tsx` |
@@ -1339,7 +1339,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`public.financial_report`](../../supabase/sql-functions/public/financial_report.sql) | 3 | `202611040071_reverse_manual_payment` | `app/operador/painel/dashboard-view.tsx`, `app/operador/relatorios/exportar/route.ts`, `app/operador/relatorios/page.tsx` |
 | [`public.manage_report_preset`](../../supabase/sql-functions/public/manage_report_preset.sql) | 1 | `202611060122_customer_organization_actions` | `app/actions/personal-organization.ts` |
 | [`public.module_export`](../../supabase/sql-functions/public/module_export.sql) | 3 | `202611260423_store_aftersale_deadlines` | `lib/module-export-handler.ts` |
-| [`public.operator_dashboard`](../../supabase/sql-functions/public/operator_dashboard.sql) | 7 | `202611260301_application_approval_expiry` | `app/operador/painel/dashboard-view.tsx`, `app/operador/painel/exportar/route.ts` |
+| [`public.operator_dashboard`](../../supabase/sql-functions/public/operator_dashboard.sql) | 8 | `202612240562_receivables_effective_due` | `app/operador/painel/dashboard-view.tsx`, `app/operador/painel/exportar/route.ts` |
 | [`public.operator_deadline_summary`](../../supabase/sql-functions/public/operator_deadline_summary.sql) | 1 | `202611090144_deadlines_commissions` | `components/operator/admin-deadline-notice.tsx`, `components/operator/deadline-alerts.tsx` |
 | [`public.operator_insights`](../../supabase/sql-functions/public/operator_insights.sql) | 3 | `202611260301_application_approval_expiry` | `app/operador/indicadores/page.tsx` |
 | [`public.operator_monthly_series`](../../supabase/sql-functions/public/operator_monthly_series.sql) | 2 | `202611260301_application_approval_expiry` | `app/operador/painel/dashboard-view.tsx`, `lib/operator/load-store.ts` |
@@ -1433,7 +1433,7 @@ Gerado por `node scripts/sql-function-index.mjs` a partir de `supabase/baseline/
 | [`private.valid_cnpj`](../../supabase/sql-functions/private/valid_cnpj.sql) | 2 | `202611030061_alphanumeric_cnpj` | — |
 | [`private.validate_company_buyer`](../../supabase/sql-functions/private/validate_company_buyer.sql) | 1 | `202611250271_company_buyer` | — |
 | [`public.analysis_time_now`](../../supabase/sql-functions/public/analysis_time_now.sql) | 1 | `202611040091_ux_store` | `components/store/analysis-time.tsx` |
-| [`public.analyst_stats`](../../supabase/sql-functions/public/analyst_stats.sql) | 1 | `202611010044_wave2_improvements` | `app/operador/indicadores/page.tsx`, `lib/operator/load-queue.ts` |
+| [`public.analyst_stats`](../../supabase/sql-functions/public/analyst_stats.sql) | 1 | `202611010044_wave2_improvements` | `app/operador/indicadores/page.tsx` |
 | [`public.assign_operator`](../../supabase/sql-functions/public/assign_operator.sql) | 2 | `202611260313_operator_finance_access_step_up` | `app/actions/operator-team.ts` |
 | [`public.begin_marketing_material_deletion`](../../supabase/sql-functions/public/begin_marketing_material_deletion.sql) | 1 | `202611060121_admin_management_actions` | `app/actions/admin-management.ts` |
 | [`public.begin_operational_delivery`](../../supabase/sql-functions/public/begin_operational_delivery.sql) | 1 | `202611060124_delivery_completion` | `lib/messages/operational.ts` |

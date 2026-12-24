@@ -91,6 +91,7 @@ type Props = {
   /** Installment limit of the store segment (the database enforces it too). */
   maxInstallments?: number;
   initialRequestKey?: string;
+  onlineIntake?: boolean;
   initialValues?: InitialValues;
   defaultPaymentRatesBps: Record<PaymentFrequency, number>;
   today: string;
@@ -181,6 +182,7 @@ export function ApplicationForm({
   requestReason,
   maxInstallments = 12,
   initialRequestKey,
+  onlineIntake = false,
   initialValues = {},
   defaultPaymentRatesBps,
   today,
@@ -463,7 +465,8 @@ export function ApplicationForm({
   // Unidentified legacy drafts stay untouched; their ownership cannot be established.
   const DRAFT_KEY = draftStorageKey;
   // The store computer can be shared: the device draft keeps only the sale, never who the customer is (LGPD).
-  const autosave = !initialRequestKey;
+  // An online intake has an idempotency key before the shop has saved any sale terms.
+  const autosave = !initialRequestKey || onlineIntake;
   const [initial] = useState(initialValues);
   useEffect(() => {
     if (!autosave) return;
@@ -479,7 +482,7 @@ export function ApplicationForm({
         if (saved && !canRestoreDraft(saved.at)) localStorage.removeItem(DRAFT_KEY);
         else if (
           saved &&
-          (!initial.full_name ||
+          (!initial.full_name || onlineIntake ||
             Object.entries(saved.values).some(
               ([name, value]) => value && name in initial && value !== (initial as Record<string, string | undefined>)[name],
             ))
@@ -490,7 +493,7 @@ export function ApplicationForm({
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [autosave, initial, DRAFT_KEY]);
+  }, [autosave, initial, onlineIntake, DRAFT_KEY]);
   // "Rascunho salvo há Xs": the existing on-device draft (there is no partial draft on the server before sending).
   const [localSavedAt, setLocalSavedAt] = useState<number | null>(null);
   const [clock, setClock] = useState(0);
