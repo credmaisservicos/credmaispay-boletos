@@ -238,16 +238,20 @@
   .credit-analysis-page .seq-col.decide .a2-offer-preview > :is(span:first-child, .a2-offer-cet) { display: none; }
   .credit-analysis-page .seq-col.decide .a2-price-composition { gap: 1px; }
   .credit-analysis-page .seq-col.decide .a2-decision-submit { grid-column: 4; grid-row: 1; }
-  .credit-analysis-page .seq-col.decide .a2-decision-form > .a2-decision-hint:last-child { grid-column: 4; grid-row: 2 / span 3; margin: 0; padding-bottom: 38px; font-size: 11.5px; }
+  .credit-analysis-page .seq-col.decide .a2-decision-form > .a2-decision-hint:last-child { grid-column: 4; grid-row: 3 / span 2; margin: 0; padding-bottom: 42px; font-size: 11.5px; }
   .credit-analysis-page .seq-col.decide .a2-decision-form > label:has(input[name="valid_until"]) { grid-column: 1; grid-row: 2; }
   .credit-analysis-page .seq-col.decide .a2-decision-form > label:has(input[name="valid_until"]) small { display: none; }
   .credit-analysis-page .seq-col.decide .a2-decision-form > label:has(textarea) { grid-column: 2; grid-row: 2; }
   .credit-analysis-page .seq-col.decide .a2-field textarea { min-height: 38px; height: 38px; }
-  .credit-analysis-page .seq-col.decide .a2-decision-form:not(:has(.a2-decision-fields)) > label:has(textarea) { grid-column: 2 / 4; grid-row: 1; }
-  .credit-analysis-page .seq-col.decide .a2-decision-form:not(:has(.a2-decision-fields)) .a2-field textarea { height: 60px; }
-  .credit-analysis-page .seq-col.decide .a2-decision-templates { grid-column: 2 / 4; grid-row: 2; }
-  .credit-analysis-page .seq-col.decide .a2-requested-docs { grid-column: 1 / 4; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .credit-analysis-page .seq-col.decide .a2-decision-form > button.a2-button.is-secondary { grid-column: 4; }
+  /* Pedir info / Recusar: documents under the options, a tall message in the middle with its ready-made texts, actions on the right. */
+  .credit-analysis-page .seq-col.decide .a2-decision-form:not(:has(.a2-decision-fields)) > label:has(textarea) { grid-column: 2 / 4; grid-row: 1 / span 2; }
+  .credit-analysis-page .seq-col.decide .a2-decision-form:not(:has(.a2-decision-fields)) .a2-field textarea { height: 112px; }
+  .credit-analysis-page .seq-col.decide .a2-decision-templates { grid-column: 2 / 4; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .credit-analysis-page .seq-col.decide .a2-decision-templates::before { content: "Mensagens prontas:"; color: var(--admin-muted); font-size: 12.5px; }
+  .credit-analysis-page .seq-col.decide .a2-requested-docs { grid-column: 1; grid-row: 2 / span 3; grid-template-columns: minmax(0, 1fr); gap: 4px; align-self: start; }
+  .credit-analysis-page .seq-col.decide .a2-requested-docs legend { font-size: 12.5px; }
+  .credit-analysis-page .seq-col.decide .a2-decision-form:not(:has(.a2-decision-fields)) > .a2-decision-hint[role="status"] { grid-column: 1; grid-row: 5; margin: 0; }
+  .credit-analysis-page .seq-col.decide .a2-decision-form > button.a2-button.is-secondary { grid-column: 4; grid-row: 2; }
   .credit-analysis-page .seq-col.facts { padding-inline: 12px; }
   .seq > .credit-analysis-page { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
 }
