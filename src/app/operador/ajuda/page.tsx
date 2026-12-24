@@ -24,7 +24,9 @@ export default async function OperatorHelpPage() {
       items: [
         {
           q: "Por onde começo?",
-          a: "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.",
+          a: singleMode
+            ? "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro e a ficha já fica com o administrador responsável."
+            : "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro. Use “Atribuir a mim” para outro operador não pegar a mesma.",
           href: "/operador/fila",
           link: "Fila de análise",
         },
@@ -167,7 +169,6 @@ export default async function OperatorHelpPage() {
     },
   ];
   const guides = sections.flatMap((section) => section.items);
-  if (singleMode) guides[0].items[0].a = "Em Solicitações > Fila de análise: cliente aguardando na loja aparece primeiro e a ficha já fica com o administrador responsável.";
   return (
     <AdminScreen>
       <AdminHeading title="Ajuda" description="Guias curtos das tarefas do dia a dia e os atalhos de teclado do painel." />
