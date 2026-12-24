@@ -1,4 +1,4 @@
-﻿# Go API transition service
+# Go API transition service
 
 This service is the first migration slice. It currently exposes only `/health/live` and `/health/ready`; it is not wired into public traffic. Supabase Auth/MFA and all existing routes remain owned by Next.js until each route is migrated and verified.
 
