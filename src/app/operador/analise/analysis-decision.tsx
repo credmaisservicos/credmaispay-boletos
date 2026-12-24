@@ -21,6 +21,7 @@ export function AnalysisDecision({ view }: { view: AnalysisView }) {
     creditLimit,
     creditExposure,
     takenByOther,
+    assignee,
     canDecide,
     storeExposure,
     aiRequest,
@@ -70,7 +71,7 @@ export function AnalysisDecision({ view }: { view: AnalysisView }) {
                 : "Esta solicitação não está na fila de análise."}
           </AdminAlert>
         )}
-        {canDecide && application.status === "submitted" && (
+        {canDecide && application.status === "submitted" && !assignee.has(application.id) && (
           <p className="credit-analysis-hint">Ao decidir, esta ficha ficará atribuída a você.</p>
         )}
         {canDecide && (
