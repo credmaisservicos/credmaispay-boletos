@@ -139,6 +139,7 @@ export default async function OperatorDeliveriesPage({
                   row.kind === "contract" || row.kind === "welcome" ? row.reference_id : promiseSales.get(row.reference_id ?? "");
                 const sale = saleId ? sales.get(saleId) : undefined;
                 const bad = row.status === "failed" || row.status === "unknown";
+                const channelOutcomes = Object.entries(row.channel_outcomes ?? {}).filter(([channel, outcome]) => channel && outcome);
                 return (
                   <tr key={row.id}>
                     <td>
@@ -151,6 +152,11 @@ export default async function OperatorDeliveriesPage({
                         {STATES[row.status] ?? row.status}
                       </span>
                       {row.error_code && <div className="cell-sub">{row.error_code}</div>}
+                      {channelOutcomes.length > 0 && (
+                        <div className="cell-sub" aria-label="Última tentativa por canal">
+                          Última tentativa por canal: {channelOutcomes.map(([channel, outcome]) => `${channel}: ${outcome}`).join(" · ")}
+                        </div>
+                      )}
                     </td>
                     <td className="r">
                       <div className="row-actions">
