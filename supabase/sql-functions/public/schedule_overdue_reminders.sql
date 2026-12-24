@@ -21,7 +21,7 @@ begin
     select i.due_on - b as on_date, 'before_' || b as kind, null::smallint as stage
     from unnest(private.before_reminder_days(v_settings.reminder_days_before)) as b
     union all
-    select i.due_on + d, 'overdue_' || d, least(n, 3)::smallint from unnest(v_settings.overdue_reminder_days) with ordinality as steps(d, n)
+    select private.collection_effective_due_on(i.due_on) + d, 'overdue_' || d, least(n, 3)::smallint from unnest(v_settings.overdue_reminder_days) with ordinality as steps(d, n)
   ) as step
   where i.status in ('issued', 'sent', 'overdue', 'scheduled')
     and (i.boleto_url is not null or coalesce(p_pix, false))
@@ -38,7 +38,7 @@ begin
     select ai.due_on - b as on_date, 'before_' || b as kind, null::smallint as stage
     from unnest(private.before_reminder_days(v_settings.reminder_days_before)) as b
     union all
-    select ai.due_on + d, 'overdue_' || d, least(n, 3)::smallint from unnest(v_settings.overdue_reminder_days) with ordinality as steps(d, n)
+    select private.collection_effective_due_on(ai.due_on) + d, 'overdue_' || d, least(n, 3)::smallint from unnest(v_settings.overdue_reminder_days) with ordinality as steps(d, n)
   ) as step
   where ai.status = 'open'
     and (ai.boleto_url is not null or coalesce(p_pix, false))

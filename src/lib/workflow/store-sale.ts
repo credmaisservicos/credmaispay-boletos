@@ -40,6 +40,19 @@ export function storeApplicationStep({ status, detailHref, resumeHref, approvalU
   }
 }
 
+// sale.links_sent is recorded before the provider is contacted, even if link creation later fails.
+export function storeSaleLinkGuidance({ active, attempted, unavailable }: {
+  active: boolean;
+  attempted: boolean;
+  unavailable: boolean;
+}) {
+  if (unavailable) return "Não foi possível conferir o link ou o histórico de envio. Atualize a página antes de tentar de novo.";
+  if (attempted && active) return "A tentativa de envio não confirma a entrega. Confira com o cliente antes de reenviar ou mostre o QR no balcão.";
+  if (attempted) return "Houve uma tentativa de envio, mas não há link ativo. Gere um novo QR ou envie um novo link ao contato cadastrado.";
+  if (active) return "Há um link ativo sem tentativa de envio registrada. Mostre o QR ao cliente ou use um contato cadastrado.";
+  return "Ainda não há link ativo nem tentativa registrada. Gere o QR ou envie o link ao contato cadastrado.";
+}
+
 /** Presentation only. Each linked page still decides what the current user can do. */
 export function storeSaleStep({
   detailHref, saleHref, approved, approvalUntil, sale, contractStatus, contractUnavailable, contractRestricted, canAccept, canComplete, canEditDelivery, delivery, deliveryUnavailable, advance,
@@ -81,8 +94,8 @@ export function storeSaleStep({
   if (contractStatus === "pending") return {
     title: "Aguardando aceite do cliente",
     owner: "Cliente e loja",
-    description: canAccept ? "Envie o link pelo WhatsApp ou e-mail cadastrado, ou mostre o QR ao cliente." : "Uma pessoa da loja com acesso ao aceite pode enviar o link para o cliente assinar.",
-    action: canAccept ? { label: "Enviar link de aceite", href: `${saleHref}#contrato` } : undefined,
+    description: canAccept ? "Confira o link de aceite e acompanhe a assinatura do cliente." : "Uma pessoa da loja com acesso ao aceite pode enviar o link para o cliente assinar.",
+    action: canAccept ? { label: "Acompanhar aceite", href: `${saleHref}#contrato` } : undefined,
   };
   if (contractStatus !== "accepted") return {
     title: contractStatus === "cancelled" ? "Contrato cancelado" : "Contrato indisponível",

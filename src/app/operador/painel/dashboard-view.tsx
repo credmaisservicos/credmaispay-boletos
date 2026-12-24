@@ -1,32 +1,10 @@
 import { requireOperator } from "@/lib/operator/context";
-import { addDays, daysSince, monthBefore } from "@/lib/ui/dates";
+import { addDays, monthBefore } from "@/lib/ui/dates";
 import { formatCents, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import type { MonthRow } from "@/lib/queries/reports";
+import { dashboardPeriod, dashboardStores, type StoreRow } from "./dashboard-filters";
 
-export type StoreRow = {
-  store_id: string;
-  store_name: string;
-  store_active: boolean;
-  applications: number;
-  approved: number;
-  rejected: number;
-  cancelled: number;
-  avg_review_minutes: number | null;
-  sales: number;
-  sold_cents: number;
-  received_cents: number;
-  credmais_share_cents: number;
-  open_cents: number;
-  overdue_cents: number;
-  payout_pending_cents: number;
-  payout_completed_cents: number;
-};
-
-export const PERIODS = [
-  { key: "30", label: "30 dias", days: 30 },
-  { key: "90", label: "90 dias", days: 90 },
-  { key: "365", label: "12 meses", days: 365 },
-] as const;
+export { PERIODS, type StoreRow } from "./dashboard-filters";
 
 export const percent = (part: number, total: number) =>
   total ? `${(Math.round((part / total) * 1000) / 10).toLocaleString("pt-BR")}%` : "—";
@@ -44,12 +22,9 @@ export async function loadDashboardView({
   const { client, membership } = await requireOperator();
   const params = await searchParams;
   const today = todayInBrazil();
-  const customStart = typeof params.desde === "string" ? params.desde : "";
-  const customDays = daysSince(customStart, today);
-  const period = customDays
-    ? { key: "custom", label: `Desde ${formatDay(customStart)}`, days: customDays }
-    : (PERIODS.find((item) => item.key === params.periodo) ?? PERIODS[0]);
-  const since = addDays(today, -period.days);
+  const { customStart, customDays, preset, days } = dashboardPeriod(params.periodo, params.desde, today);
+  const period = customDays ? { key: "custom", label: `Desde ${formatDay(customStart)}`, days } : preset;
+  const since = addDays(today, 1 - period.days);
   const previousSince = addDays(since, -period.days);
   const head = { count: "exact" as const, head: true };
   const [
@@ -94,15 +69,7 @@ export async function loadDashboardView({
       .limit(6),
   ]);
 
-  const rows = ((data ?? []) as StoreRow[]).map(
-    (row) =>
-      Object.fromEntries(
-        Object.entries(row).map(([key, value]) => [
-          key,
-          typeof value === "string" && /_cents$|^(applications|approved|rejected|cancelled|sales)$/.test(key) ? Number(value) : value,
-        ]),
-      ) as StoreRow,
-  );
+  const { rows, filtered, search, order, direction } = dashboardStores(data, params);
   const total = (key: keyof StoreRow) => rows.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
   const totalFrom = (source: unknown, key: keyof StoreRow) =>
     ((source ?? []) as StoreRow[]).reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
@@ -160,24 +127,7 @@ export async function loadDashboardView({
     ? periodsWithSales.reduce((sum, row) => sum + Number(row.avg_review_minutes) * row.applications, 0) /
       periodsWithSales.reduce((sum, row) => sum + row.applications, 0)
     : null;
-  const normalized = (value: string) =>
-    value
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase("pt-BR");
-  const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const sorts: Record<string, (row: StoreRow) => number> = {
-    vendido: (row) => row.sold_cents,
-    recebido: (row) => row.received_cents,
-    aberto: (row) => row.open_cents,
-    vencido: (row) => row.overdue_cents,
-    aprovacao: (row) => (row.approved + row.rejected ? row.approved / (row.approved + row.rejected) : -1),
-  };
-  const order = typeof params.ordem === "string" && Object.hasOwn(sorts, params.ordem) ? params.ordem : "";
-  const direction = params.direcao === "asc" ? "asc" : "desc";
   const sortState = (key: string) => (order === key ? (direction === "asc" ? "ascending" : "descending") : undefined);
-  const matched = rows.filter((row) => normalized(row.store_name).includes(normalized(search)));
-  const filtered = order ? [...matched].sort((a, b) => (direction === "asc" ? 1 : -1) * (sorts[order](a) - sorts[order](b))) : matched;
   const pages = Math.max(1, Math.ceil(filtered.length / 20));
   const page = Math.min(
     pages,
@@ -195,7 +145,7 @@ export async function loadDashboardView({
     [documents, "documentos pendentes"],
     [support, "suporte das lojas"],
     [customerSupport, "atendimento dos clientes"],
-    [payouts, "falhas de antecipação"],
+    [payouts, "falhas de repasse"],
     [advancesWaiting, "antecipações a aprovar"],
     [periodFinancial, "resultado financeiro"],
   ].flatMap(([result, label]) => ((result as { error?: unknown }).error ? [label] : []));
@@ -203,7 +153,7 @@ export async function loadDashboardView({
     { href: "/operador/fila?filtro=na-loja", label: "Clientes esperando na loja", result: waiting },
     { href: "/operador/fila?filtro=aguardando", label: "Aguardando primeira análise", result: submitted },
     { href: "/operador/fila?filtro=informacao", label: "Aguardando informações da loja", result: documents },
-    { href: "/operador/repasses?filtro=falhas", label: "Antecipações com falha", result: payouts },
+    { href: "/operador/repasses?filtro=falhas", label: "Repasses com falha", result: payouts },
     { href: "/operador/repasses", label: "Antecipações a aprovar", result: advancesWaiting },
     { href: "/operador/caixa", label: "Atendimentos sem resposta", result: null },
   ];
@@ -264,13 +214,10 @@ export async function loadDashboardView({
     monthRows,
     periodsWithSales,
     avgReview,
-    normalized,
     search,
-    sorts,
     order,
     direction,
     sortState,
-    matched,
     filtered,
     pages,
     page,

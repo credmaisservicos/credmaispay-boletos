@@ -27,7 +27,7 @@ test("finance downloads audited CPF-masked overdue data with the same contact an
     "@/lib/auth/access": { getAccessContext: async () => context }, "@/lib/operator/permissions": permissions,
     "@/lib/csv": csv, "@/lib/csv-batches": loadTs("src/lib/csv-batches.ts", { "@/lib/csv": csv }),
     "@/lib/ui/labels": { todayInBrazil: () => "2026-11-27" },
-    "@/lib/billing/late-charges": { readCollectionPolicy: () => null, lateChargesCents: () => 150 },
+    "@/lib/billing/late-charges": { effectiveDueOn: (day) => day, readCollectionPolicy: () => null, lateChargesCents: () => 150 },
     "@/lib/queries/batch": {
       selectByIds: async (_client, table) => ({ data: table === "stores" ? [{ id: "unit-qa", name: "Loja QA" }] : [{ id: "customer-qa", cpf: "19000000001", phone: "11900000001", email: "customer@example.invalid" }] }),
     },

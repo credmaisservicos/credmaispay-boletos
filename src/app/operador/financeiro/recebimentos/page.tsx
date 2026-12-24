@@ -5,12 +5,13 @@ import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import {
   RECEIVABLE_VIEWS as VIEWS,
+  invalidReceivableFilter,
   receivablePeriod,
   receivableTotals,
   receivableView,
   type ReceivableSummaryRow,
 } from "@/lib/operator/receivables";
-import { loadSaleContexts } from "@/lib/queries/billing";
+import { loadSaleContextResult } from "@/lib/queries/billing";
 import { loadOperatorStoreOptions } from "@/lib/queries/operator-stores";
 import { parseUnitId } from "@/lib/store/active-unit.mjs";
 import { PAID_METHOD_LABELS } from "@/lib/store/daily-cash";
@@ -23,10 +24,12 @@ type Installment = {
   installment_number: number;
   due_on: string;
   amount_cents: number;
+  kind: "installment" | "agreement" | "agreement_entry";
+  period_day: string;
   status: string;
   paid_method: string | null;
 };
-type InstallmentPage = { rows?: Installment[]; total?: number; page?: number } | null;
+type InstallmentPage = { rows?: Installment[]; summary?: ReceivableSummaryRow[]; total?: number; page?: number } | null;
 
 export default async function OperatorReceivablesPage({
   searchParams,
@@ -39,16 +42,18 @@ export default async function OperatorReceivablesPage({
   const today = todayInBrazil();
   const view = receivableView(params.ver);
   const store = parseUnitId(params.loja) ?? "";
+  if (invalidReceivableFilter(params, store)) {
+    return <div className="card card-pad" role="alert">Filtros inválidos. <Link href="/operador/financeiro/recebimentos">Limpar filtros</Link></div>;
+  }
   const period = receivablePeriod(params.de, params.ate);
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const pageNo = Math.max(1, Number(params.pagina) || 1);
-  const [{ data: summaryRows, error: summaryError }, { data: rawPage, error: listError }, { data: stores }] = await Promise.all([
-    client.rpc("operator_receivables_summary", { p_store_id: store || null, p_from: period.from || null, p_to: period.to || null }),
+  const [{ data: rawPage, error: listError }, { data: stores, error: storeError }] = await Promise.all([
     client.rpc("operator_billing_installment_page", {
       p_today: today,
       p_store_id: store || null,
       p_day: null,
-      p_filter: view.filter,
+      p_filter: `recebimentos:${view.key}`,
       p_query: search,
       p_page: pageNo,
       p_from: period.from || null,
@@ -60,8 +65,10 @@ export default async function OperatorReceivablesPage({
   const rows = page?.rows ?? [];
   const total = Number(page?.total ?? 0);
   const actualPage = Number(page?.page ?? pageNo);
-  const totals = summaryError ? null : receivableTotals((summaryRows ?? []) as ReceivableSummaryRow[]).network;
-  const sales = await loadSaleContexts(
+  const summary = page?.summary ? receivableTotals(page.summary) : null;
+  const totals = summary?.network;
+  const rankedStores = [...(summary?.byStore ?? [])].sort((a, b) => b[1].pagos.cents - a[1].pagos.cents).slice(0, 5);
+  const { contexts: sales, error: saleError } = await loadSaleContextResult(
     client,
     rows.map((row) => row.sale_id),
   );
@@ -84,9 +91,9 @@ export default async function OperatorReceivablesPage({
     <>
       <AdminHeading
         title="Recebimentos"
-        description="Parcelas que vão entrar, as atrasadas e as já pagas. Exporte para conferir com o extrato quando precisar."
+        description="Parcelas comuns e de acordos. As pagas usam a data e o valor recebidos. As demais usam o vencimento em dia útil. Entradas de vendas ficam fora deste relatório."
         actions={
-          canExport && (
+          canExport && !listError && summary && !saleError && !storeError && (
             <details className="op-menu">
               <summary className="btn">
                 <Icon name="download" size={15} /> Exportar <Icon name="chevD" size={13} />
@@ -133,6 +140,9 @@ export default async function OperatorReceivablesPage({
               </nav>
               <span style={{ flex: 1 }} />
               <form action="/operador/financeiro/recebimentos" method="get" className="search-box">
+                <input type="hidden" name="loja" value={store} />
+                <input type="hidden" name="de" value={period.from} />
+                <input type="hidden" name="ate" value={period.to} />
                 <input className="input" name="q" defaultValue={search} placeholder="Cliente ou loja" />
                 <input type="hidden" name="ver" value={view.key} />
                 <button className="btn btn-sm" type="submit">
@@ -143,6 +153,7 @@ export default async function OperatorReceivablesPage({
             <div className="toolbar">
               <form action="/operador/financeiro/recebimentos" method="get" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input type="hidden" name="ver" value={view.key} />
+                <input type="hidden" name="q" value={search} />
                 <select className="select" name="loja" defaultValue={store} aria-label="Filtrar por loja">
                   <option value="">Todas as lojas</option>
                   {(stores ?? []).map((row) => (
@@ -158,12 +169,13 @@ export default async function OperatorReceivablesPage({
                 </button>
               </form>
             </div>
-            {(summaryError || listError) && (
+            {(!summary || listError) && (
               <div className="card-pad">
                 <p className="muted">Não foi possível carregar as parcelas. Atualize para tentar novamente.</p>
               </div>
             )}
-            {rows.length ? (
+            {(saleError || storeError) && <p role="alert">Dados da venda ou da loja indisponíveis. Tente novamente.</p>}
+            {!summary || listError ? null : rows.length ? (
               <div className="table-wrap">
                 <table className="tbl">
                   <thead>
@@ -171,7 +183,7 @@ export default async function OperatorReceivablesPage({
                       <th>Cliente</th>
                       <th>Parcela</th>
                       <th>Forma</th>
-                      <th>Vencimento</th>
+                      <th>{view.key === "pagos" ? "Pagamento" : "Vencimento útil"}</th>
                       <th className="r">Valor</th>
                       <th className="r">Ação</th>
                     </tr>
@@ -179,7 +191,7 @@ export default async function OperatorReceivablesPage({
                   <tbody>
                     {rows.map((row) => {
                       const sale = sales.get(row.sale_id);
-                      const late = row.status !== "paid" && row.due_on < today;
+                      const late = row.kind === "installment" && view.key === "atrasados";
                       const method =
                         row.status === "paid"
                           ? (PAID_METHOD_LABELS[(row.paid_method ?? "other") as keyof typeof PAID_METHOD_LABELS] ?? "Boleto ou Pix")
@@ -190,15 +202,15 @@ export default async function OperatorReceivablesPage({
                             <div className="cell-main">{sale?.customerName ?? "Cliente"}</div>
                             <div className="cell-sub">{names.get(row.store_id) ?? "Loja"}</div>
                           </td>
-                          <td>Parcela {row.installment_number}</td>
+                          <td>{row.kind === "agreement_entry" ? "Entrada do acordo" : row.kind === "agreement" ? `Acordo · ${row.installment_number}` : `Parcela ${row.installment_number}`}</td>
                           <td>{method}</td>
-                          <td>{formatDay(row.due_on)}</td>
+                          <td>{formatDay(row.period_day)}</td>
                           <td className="r strong">{formatCents(row.amount_cents)}</td>
                           <td>
                             <div className="row-actions">
                               <Link
                                 className="btn btn-sm"
-                                href={`/operador/financeiro/recebimentos?${query(view.key)}&abrir=${encodeURIComponent(row.id)}`}
+                                href={`/operador/financeiro/recebimentos?${query(view.key, actualPage)}&abrir=${encodeURIComponent(row.id)}`}
                               >
                                 Ver
                               </Link>
@@ -231,14 +243,14 @@ export default async function OperatorReceivablesPage({
           <div className="card card-pad">
             <h2 className="section-title">Resumo por loja</h2>
             <div className="section-sub">Recebido no período</div>
-            {stores?.length ? (
+            {rankedStores.length ? (
               <div className="link-list" style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
-                {stores.slice(0, 5).map((storeOption) => (
+                {rankedStores.map(([unitId, unitTotals]) => (
                   <Link
-                    key={storeOption.id}
-                    href={`/operador/financeiro/recebimentos?${query(view.key)}&loja=${encodeURIComponent(storeOption.id)}`}
+                    key={unitId}
+                    href={`/operador/financeiro/recebimentos?${new URLSearchParams({ ...Object.fromEntries(query("pagos")), loja: unitId })}`}
                   >
-                    {storeOption.name}
+                    {names.get(unitId) ?? "Loja"} · {formatCents(unitTotals.pagos.cents)}
                   </Link>
                 ))}
               </div>
@@ -250,16 +262,16 @@ export default async function OperatorReceivablesPage({
       </div>
       {selected && (
         <>
-          <Link className="overlay open" href={href(view.key)} aria-label="Fechar detalhes" />
+          <Link className="overlay open" href={pageHref(actualPage)} aria-label="Fechar detalhes" />
           <aside className="drawer open" role="dialog" aria-modal="true">
             <div className="drawer-head">
               <div>
                 <h2>{sales.get(selected.sale_id)?.customerName ?? "Cliente"}</h2>
                 <p>
-                  Parcela {selected.installment_number} · {formatDay(selected.due_on)}
+                  {selected.kind === "installment" ? "Parcela" : "Acordo"} {selected.installment_number} · Vencimento original {formatDay(selected.due_on)}
                 </p>
               </div>
-              <Link href={href(view.key)} aria-label="Fechar">
+              <Link href={pageHref(actualPage)} aria-label="Fechar">
                 ×
               </Link>
             </div>
@@ -279,7 +291,7 @@ export default async function OperatorReceivablesPage({
                   </div>
                   <div>
                     <dt>Situação</dt>
-                    <dd>{selected.status === "paid" ? "Paga" : selected.due_on < today ? "Em atraso" : "A vencer"}</dd>
+                    <dd>{selected.status === "paid" ? "Paga" : view.key === "atrasados" ? "Em atraso" : "A vencer"}</dd>
                   </div>
                 </dl>
               </div>

@@ -51,3 +51,28 @@ export function dueDays(rows: { due_on: string; installment_count: number; amoun
     return { key, ...(totals.get(key) ?? { count: 0, cents: 0 }) };
   });
 }
+
+/** Calendar windows include the first day. Work in calendar dates, independent of the host's timezone. */
+export function forecastWindow(today: string, length: 7 | 30) {
+  const end = new Date(Date.parse(today + "T12:00:00Z") + (length - 1) * 86_400_000);
+  return { from: today, to: end.toISOString().slice(0, 10), length };
+}
+
+export function forecastSeries(response: { data: unknown; error: unknown }, period: ReturnType<typeof forecastWindow>) {
+  if (response.error || !Array.isArray(response.data)) return null;
+  const seen = new Set<string>();
+  const safe = (v: unknown) => (typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v))) &&
+    Number.isSafeInteger(Number(v)) && Number(v) >= 0;
+  for (const row of response.data) {
+    if (!row || typeof row.due_on !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.due_on) ||
+        row.due_on < period.from || row.due_on > period.to || seen.has(row.due_on) ||
+        !safe(row.installment_count) || !safe(row.amount_cents)) return null;
+    seen.add(row.due_on);
+  }
+  const daily = dueDays(response.data, period.from, period.length);
+  if (daily.filter(item => seen.has(item.key)).length !== seen.size) return null;
+  const cents = daily.reduce((sum, item) => sum + item.cents, 0);
+  const count = daily.reduce((sum, item) => sum + item.count, 0);
+  if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(count)) return null;
+  return { daily, cents, count, peak: Math.max(1, ...daily.map(item => item.cents)) };
+}

@@ -34,7 +34,7 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
     <>
       <AdminHeading
         title="Fichas online"
-        description="Formulários em que o cliente ainda precisa terminar de enviar os documentos. Quando a documentação fica completa, a ficha é enviada automaticamente para a fila de análise."
+        description="Fichas que aguardam a loja ou o envio dos documentos. Quando a documentação fica completa, a ficha é enviada automaticamente para análise se houver valor informado. Sem valor, a loja precisa definir as condições e enviar a proposta."
       />
       {error ? (
         <div className="card">
@@ -47,8 +47,8 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
         <div className="card">
           <div className="empty">
             <Icon name="checkCircle" size={26} />
-            <h3>Nenhuma ficha aguardando documentos</h3>
-            <p>As fichas completas seguem automaticamente para a fila de análise.</p>
+            <h3>Nenhuma ficha pendente</h3>
+            <p>As propostas enviadas ficam na fila de análise.</p>
           </div>
         </div>
       ) : (
@@ -66,11 +66,11 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
               />
             </form>
             <span style={{ flex: 1 }} />
-            <span className="muted small">{visible.length} aguardando o cliente</span>
+            <span className="muted small">{visible.length} pendente(s)</span>
           </div>
           <div className="table-wrap">
             <table className="tbl">
-              <caption className="screen-reader-only">Fichas online aguardando documentos do cliente</caption>
+              <caption className="screen-reader-only">Fichas online pendentes</caption>
               <thead>
                 <tr>
                   <th>Cliente</th>
@@ -94,7 +94,7 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
                     <td className="r money">{form.amount_cents != null ? formatCents(Number(form.amount_cents)) : "—"}</td>
                     <td>
                       <span className={`badge ${form.status === "opened" ? "b-orange" : "b-blue"}`}>
-                        {STATUS_LABELS[form.status] ?? form.status}
+                        {form.amount_cents == null ? "Aguardando valor da loja" : STATUS_LABELS[form.status] ?? form.status}
                       </span>
                       <div style={{ marginTop: 4 }}>
                         <span className="sla sla-ok">
@@ -110,7 +110,7 @@ export default async function OperatorOnlineFormsPage({ searchParams }: { search
             </table>
           </div>
           <div className="table-foot">
-            <span>Documentos incompletos ficam aguardando o cliente; a loja não precisa enviar a proposta.</span>
+            <span>Documentos incompletos ficam pendente(s); a loja não precisa enviar a proposta.</span>
           </div>
         </div>
       )}

@@ -119,7 +119,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
   "payout.retry_requested": "Reenvio de antecipação solicitado",
   "application.cancelled": "Solicitação cancelada",
   "sale.cancelled": "Venda cancelada",
-  "sale.links_sent": "Contrato e Pix enviados ao cliente",
+  "sale.links_sent": "Tentativa de envio do link de aceite",
   "document.ai_review": "Documento lido pela IA",
   "installment.cancelled": "Parcela cancelada",
   "installment.paid_manual": "Baixa manual de parcela",

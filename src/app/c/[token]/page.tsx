@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CredComprasIdentity } from "@/components/credcompras-identity";
-import { AutoRefresh } from "@/components/auto-refresh";
+import { PortalIdentityReview } from "./identity-review";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
@@ -138,9 +138,14 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       {data.sale_status === "cancelled" && <p className="form-error" role="alert">Esta compra foi cancelada. Não pague os boletos abaixo.</p>}
       {paymentReviewPending && <p className="status-explainer" role="status">Comprovante em verificação. Os pagamentos estão pausados até a loja concluir a conferência.</p>}
       {paymentUpdatePending && <p className="status-explainer" role="status">Estamos atualizando suas cobranças. Aguarde alguns minutos antes de tentar pagar novamente.</p>}
-      {contractPending && <p className="status-explainer">{contract?.identity_required
-        ? identity === "collect" || identity === "retry" ? "Passo 1 de 2: confirme sua identidade logo abaixo." : "Passo 2 de 2: confira os valores e aceite o contrato logo abaixo."
-        : "Confira os valores e aceite o contrato logo abaixo."} Depois, este mesmo link mostra as parcelas.</p>}
+      {contractPending && <p className="status-explainer" role="status">
+        {identity === null ? "Confira os valores e leia o contrato antes de aceitar."
+          : identity === "ready" ? "Passo 2 de 2 · Identidade confirmada. Confira os valores e aceite o contrato abaixo."
+          : identity === "pending_review" ? "Passo 1 de 2 · Identidade em análise. Aguarde a confirmação antes de aceitar."
+          : identity === "closed" ? "Este link não permite continuar a confirmação de identidade."
+          : identity === "unavailable" ? "A conferência de identidade está indisponível no momento."
+          : "Passo 1 de 2 · Confira os valores e confirme sua identidade abaixo."}
+      </p>}
       {!canPay && data.sale_status === "active" && !contractPending && <p className="status-explainer" role="status">Aguarde a confirmação do contrato para liberar os pagamentos desta compra.</p>}
       {canPay && !paymentsPaused && !justAccepted && <div className="inline-actions">
         {entryPending ? <a className="button-primary" href="#entrada">{data.entry_pix && !expiredPix ? "Ver pagamento da entrada" : "Ver situação da entrada"}</a>
@@ -181,14 +186,10 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
         {identity === "retry" && <p className="info-banner" role="status">Precisamos de novas fotos do documento e do rosto. Envie a captura para continuar.</p>}
         <CaptureForm token={token} contract={{ sha256: contract.sha256, documentOcr: contractDocumentOcrEnabled() }} />
       </> : <>
-        {identity === "pending_review" && <>
-          <p className="info-banner" role="status">Recebemos seu documento e suas selfies. Estamos conferindo, normalmente em menos de um minuto, e a assinatura aparece aqui sozinha. Se for preciso um analista, volte a este link neste navegador em até 72 horas.</p>
-          {/* The automatic check usually finishes within a minute: refresh for a few minutes, then stop. */}
-          <AutoRefresh seconds={8} forSeconds={240} />
-        </>}
+        {identity === "pending_review" && <PortalIdentityReview />}
         {identity === "unavailable" && <ErrorNote retry>A conferência de identidade está indisponível. Tente novamente ou fale com a loja onde fez a compra.</ErrorNote>}
         {identity === "closed" && <p className="form-error" role="status">Este link parou de aceitar capturas. Peça um novo link à loja onde comprou.</p>}
-        {contractPending && (identity === null || identity === "ready") && <ContractAcceptForm token={token} sha256={contract.sha256} />}
+        {contractPending && (identity === null || identity === "ready") && <ContractAcceptForm key={contract.sha256} token={token} sha256={contract.sha256} />}
       </>}
     </section>}
 
@@ -261,8 +262,8 @@ export default async function CustomerPortalPage({ params, searchParams }: { par
       <div className="inline-actions"><a className="button-primary" href="/cliente">Abrir o app do cliente</a></div>
     </section>}
 
-    <section className="portal-card portal-contact">
-      <h2>Dúvidas sobre pagamento</h2>
+    <section className="portal-card portal-contact" id="atendimento">
+      <h2>{contractPending ? "Atendimento sobre o contrato" : "Dúvidas sobre pagamento"}</h2>
       <p>Os boletos são emitidos pela <strong>CredCompras</strong>{data.beneficiary_legal_name ? ` (${data.beneficiary_legal_name}${data.beneficiary_cnpj ? `, CNPJ ${cnpj(data.beneficiary_cnpj)}` : ""})` : ""}. Pague somente pelos boletos desta página.</p>
       {(data.support_phone || data.support_email) && <p>Atendimento: {[data.support_phone, data.support_email].filter(Boolean).join(" · ")}</p>}
       <p>Loja: {data.store_name}{data.store_phone ? ` · ${data.store_phone}` : ""}</p>

@@ -73,7 +73,7 @@ export function DashboardStores({ view }: { view: DashboardView }) {
                       Vencido
                     </Link>
                   </th>
-                  <th>Antecipações a enviar</th>
+                  <th>Repasses pendentes</th>
                 </tr>
               </thead>
               <tbody>

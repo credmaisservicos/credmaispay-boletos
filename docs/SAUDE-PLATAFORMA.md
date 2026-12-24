@@ -1,5 +1,13 @@
 # Saúde e foco da plataforma
 
+## Revisão de 24/12/2026 em ambiente de testes
+
+A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise, acompanhamento do aceite e recebimentos. O [roteiro de verificação](REVISAO-FLUXO-CREDITO-2412.md) descreve os cenários e as diferenças entre os relatórios.
+
+- Fichas sem preço aguardam a loja. Propostas online com condições estimadas exigem análise humana.
+- As quatro migrações de 0561 a 0564 passaram juntas nos testes específicos em PostgreSQL descartável. O ambiente permanente não recebeu essas migrações.
+- A homologação da câmera real e dos provedores externos permanece separada. Os dados publicados e o histórico de fichas anteriores não foram reprocessados.
+
 ## Referência atual
 
 - Data: 2026-12-22

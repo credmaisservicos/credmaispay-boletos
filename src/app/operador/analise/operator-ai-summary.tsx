@@ -6,7 +6,9 @@ type PrecheckLine = { label: string; status: string; summary: string | null; fin
 const LABELS: Record<string, string> = { approve: "Sugere aprovar", reject: "Sugere recusar", request_info: "Sugere pedir informações", unavailable: "Sem parecer" };
 const VERDICT: Record<string, string> = { approve: "Aprovar", reject: "Não aprovar", request_info: "Pedir informações" };
 const firstSentence = (text: string) => (text.match(/^.*?[.!?](\s|$)/)?.[0] ?? text).trim();
-const AUTO_REASONS: Record<string, string> = { desligada: "aprovação automática desligada", valor: "valor acima do limite automático", sinais: "há sinais de atenção", documentos: "documento marcado com problema", historico: "histórico de pagamento curto", atrasos: "histórico com atraso, acordo ou baixa" };
+const AUTO_REASONS: Record<string, string> = {
+  termos_estimados: "a ficha online usa condições estimadas e requer análise humana",
+  desligada: "aprovação automática desligada", valor: "valor acima do limite automático", sinais: "há sinais de atenção", documentos: "documento marcado com problema", historico: "histórico de pagamento curto", atrasos: "histórico com atraso, acordo ou baixa" };
 const strings = (items: unknown) => Array.isArray(items) ? items.filter((item): item is string => typeof item === "string") : [];
 
 export function OperatorAiSummary({ review, prechecks, embedded = false }: { review: Review | null; prechecks: PrecheckLine[]; embedded?: boolean }) {

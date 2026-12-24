@@ -108,10 +108,8 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
   for (const row of visitRows ?? []) visits.set(row.source || "direto", (visits.get(row.source || "direto") ?? 0) + Number(row.visits));
   const totalVisits = [...visits.values()].reduce((sum, value) => sum + value, 0);
   const sessions = canReadDocuments ? rows.flatMap((row) => row.upload_session_id ? [row.upload_session_id] : []) : [];
-  const cpfs = [...new Set(rows.map((row) => row.cpf))];
-  const [{ data: files, error: filesError }, { data: customers, error: customersError }, { data: referrals }] = await Promise.all([
+  const [{ data: files, error: filesError }, { data: referrals }] = await Promise.all([
     sessions.length ? client.from("upload_session_files").select("session_id, slot").in("session_id", sessions) : Promise.resolve({ data: [] as { session_id: string; slot: string }[], error: null }),
-    cpfs.length ? client.from("customers").select("id, cpf").eq("store_id", storeId).in("cpf", cpfs) : Promise.resolve({ data: [] as { id: string; cpf: string }[], error: null }),
     rows.length ? client.from("referrals").select("pre_application_id, referrer_first_name").in("pre_application_id", rows.map((row) => row.id)) : Promise.resolve({ data: [] as { pre_application_id: string; referrer_first_name: string }[] }),
   ]);
   const referrerOf = new Map((referrals ?? []).map((row) => [row.pre_application_id, row.referrer_first_name]));
@@ -121,16 +119,9 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
     slots.add(file.slot);
     photoSlots.set(file.session_id, slots);
   }
-  // A form becomes "converted" once this CPF has an application sent after the form was received.
-  const customerIds = (customers ?? []).map((row) => row.id);
-  const { data: applications, error: applicationsError } = customerIds.length
-    ? await client.from("applications").select("id, customer_id, submitted_at").in("customer_id", customerIds).not("submitted_at", "is", null).order("submitted_at", { ascending: false })
-    : { data: [] as { id: string; customer_id: string; submitted_at: string }[], error: null };
-  const relatedUnavailable = Boolean(customersError || applicationsError);
-  const cpfOfCustomer = new Map((customers ?? []).map((row) => [row.id, row.cpf]));
-  const applicationFor = (row: PreApplication) => (applications ?? []).find((app) => app.id === row.application_id)
-    ?? (applications ?? []).find((app) => cpfOfCustomer.get(app.customer_id) === row.cpf && app.submitted_at >= row.created_at);
-  const bulkAvailable = !error && !relatedUnavailable && (canComplement || assignmentOptions.length > 0)
+  // Multiple purchases can share a CPF. Display only the link recorded for this form.
+  const applicationFor = (row: PreApplication) => row.application_id ? { id: row.application_id } : null;
+  const bulkAvailable = !error && (canComplement || assignmentOptions.length > 0)
     && rows.some((row) => ["new", "opened"].includes(row.status) && !applicationFor(row));
   const selectionKey = [returnQuery, params.lote_atribuido === "1", params.lote_descartado === "1",
     ...rows.map((row) => `${row.id}:${row.status}:${row.assigned_staff_id ?? ""}`)].join("|");
@@ -158,7 +149,7 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
         })} tabsLabel="Situação" showEmptyTabs />
       {from && to && from > to && <ErrorNote>A data inicial é maior que a final. Ajuste o período ou limpe os filtros.</ErrorNote>}
       {error && <ErrorNote retry>Não foi possível carregar as fichas. Tente novamente para consultar a fila.</ErrorNote>}
-      {(filesError || relatedUnavailable) && <ErrorNote retry>Não foi possível consultar todos os documentos ou vínculos com solicitações. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
+      {filesError && <ErrorNote retry>Não foi possível consultar todos os documentos. Tente novamente antes de iniciar um atendimento.</ErrorNote>}
       {!error && rows.length === 0 && <div className="queue-empty">
         <h2>{activeFilters.length ? "Nenhuma ficha neste filtro" : "Nenhuma ficha para atender"}</h2>
         <p>{activeFilters.length ? "Ajuste ou limpe os filtros acima para ver outras fichas." : "As fichas preenchidas pelo link ou pelo cartaz da loja aparecem aqui."}</p>
@@ -186,11 +177,12 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
       const phone = storeContactPhone(row.phone);
       const converted = Boolean(application) || row.status === "converted";
       const canAssign = assignmentOptions.length > 0 && !converted && row.status !== "discarded";
-      const canDiscard = canComplement && !relatedUnavailable && !converted && row.status !== "discarded";
+      const canDiscard = canComplement && !converted && row.status !== "discarded";
       return <tr role="row" key={row.id}>
         <td role="cell"><div className="fichas-person">{bulkAvailable && !converted && ["new", "opened"].includes(row.status) && <label className="lv-check-target"><input className="lv-check" type="checkbox" form="fichas-bulk" name="ids" value={row.id} aria-label={`Marcar ficha de ${row.full_name}`} /></label>}<div><strong className="row-title">{row.full_name}</strong><small>CPF {hideCpf(row.cpf)}</small>{canSell && <details><summary className="row-subtle-link">Ver CPF completo</summary><small>{formatCpf(row.cpf)}</small></details>}{referrerOf.has(row.id) && <span className="status-pill status-review" title={`Indicação de ${referrerOf.get(row.id)}`}>Indicação</span>}</div></div></td>
         <td role="cell" data-label="Produto e valor">{row.product || "Produto não informado"}<small>{row.amount_cents !== null ? formatCents(Number(row.amount_cents)) : "Valor não informado"}{row.preferred_visit ? ` · visita: ${row.preferred_visit}` : ""}</small></td>
         <td role="cell" data-label="Situação"><span className={`status-pill ${status.tone}`}>{status.label}</span>
+          {!converted && row.status !== "discarded" && row.amount_cents == null && <small>Aguardando valor e condições da loja</small>}
           {row.status === "discarded" && <small>Fora da fila. Restaure só se o cliente quiser continuar.</small>}</td>
         <td role="cell" data-label="Recebida"><time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time><small>{row.source ? sourceLabel(row.source) : "Link direto"}</small>{!application && !converted && ["new", "opened"].includes(row.status) && waitingDays(row.created_at) >= 2 && <small className="fichas-waiting">aguardando há {waitingDays(row.created_at)} dias</small>}</td>
         {canReadDocuments && <td role="cell" data-label="Documentos"><span className="inline-flex items-center gap-1"><Camera size={14} aria-hidden />{filesError ? "Indisponível" : photos === 0 ? "Nenhum arquivo enviado" : `${photos} ${photos === 1 ? "arquivo recebido" : "arquivos recebidos"}`}</span>
@@ -198,9 +190,9 @@ export default async function StoreSelfServiceFormsPage({ searchParams }: { sear
         <td role="cell" className="text-right"><div className="inline-actions !flex-wrap">
           {application ? <Link className="button-primary" href={`/loja/solicitacoes/${application.id}${returnParam ? `?${returnParam}` : ""}`}>Ver solicitação</Link>
             : converted ? <Link className="button-secondary" href={`/loja/solicitacoes?q=${encodeURIComponent(row.full_name)}`}>Buscar solicitação</Link>
-            : !relatedUnavailable && (row.status === "discarded"
+            : (row.status === "discarded"
               ? canComplement && <form action={restorePreApplication}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-secondary" pendingLabel="Restaurando…">Restaurar</PendingSubmit></form>
-              : canSell && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-primary" pendingLabel="Abrindo ficha…">{row.status === "opened" ? "Continuar atendimento" : "Atender ficha"}</PendingSubmit></form>)}
+              : canSell && <form action={setPreApplicationStatus}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="status" value="opened" /><input type="hidden" name="voltarFichas" value={returnQuery} /><PendingSubmit className="button-primary" pendingLabel="Abrindo ficha…">{row.amount_cents == null ? "Definir condições" : row.status === "opened" ? "Continuar atendimento" : "Atender ficha"}</PendingSubmit></form>)}
           {(phone || canAssign || canDiscard) && <ActionMenu key={`${row.status}:${row.assigned_staff_id ?? ""}`} title={`Ficha de ${row.full_name}`}>
           {canAssign && <ModalAction label="Atribuir responsável" subtitle={row.full_name} triggerClassName="button-secondary">
             <form action={assignStorePreApplication} className="grid gap-3">

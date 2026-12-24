@@ -11,7 +11,7 @@ begin
   if p_limit is null or p_limit not between 1 and 1000 then raise exception 'invalid limit' using errcode='22023'; end if;
   for v_item in
     select i.id,i.store_id,i.sale_id from public.installments i
-    where i.due_on<v_today and i.due_on>=v_today-30 and i.status not in ('paid','cancelled')
+    where i.due_on<v_today and private.collection_effective_due_on(i.due_on) between v_today-30 and v_today-1 and i.status not in ('paid','cancelled')
       and exists (select 1 from private.store_webhook_endpoints e where e.store_id=i.store_id and e.disabled_at is null)
       and not exists (select 1 from private.store_webhook_overdue_sent s where s.installment_id=i.id)
     order by i.due_on,i.id limit p_limit

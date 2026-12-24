@@ -12,6 +12,7 @@ import { loadOperatorQueue } from "@/lib/operator/load-queue";
 import { operatorCan } from "@/lib/operator/permissions";
 import { APPLICATION_STATUS_LABELS, formatCents, waitLabel } from "@/lib/ui/labels";
 import { normalizeSavedQueueFilter as normalizeQueueFilter } from "@/lib/operator/saved-queue-filter";
+import { parseMoneyCents } from "@/lib/ui/money";
 import { hideCpf } from "@/lib/ui/masks";
 import "./operator-queue.css";
 import { QueueKeyboardControls } from "./queue-keyboard-controls";
@@ -62,7 +63,9 @@ type Params = {
 export default async function OperatorQueuePage({ searchParams }: { searchParams: Promise<Params> }) {
   const context = await requireOperator();
   const { user, membership } = context;
-  const params = await searchParams;
+  const params: Params = Object.fromEntries(
+    Object.entries(await searchParams).filter(([, value]) => typeof value === "string"),
+  );
   const canCredit = operatorCan(membership.operator_role, "credit");
   const isAdmin = operatorCan(membership.operator_role, "admin");
   const requestedFilter = params.aba === "todas" ? "todos" : params.filtro;
@@ -73,17 +76,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
   const storeFilter = validUuid(params.loja) ? params.loja! : "";
   const order = params.ordem && Object.hasOwn(ORDER, params.ordem) ? params.ordem : "espera";
   const requestedPage = Number(params.pagina ?? "1");
-  const parsedMoney = (value: string | undefined) =>
-    value
-      ? Number(
-          value
-            .replace(/[^0-9,.-]/g, "")
-            .replace(".", "")
-            .replace(",", "."),
-        ) * 100
-      : Number.NaN;
-  const minValue = parsedMoney(params.min),
-    maxValue = parsedMoney(params.max);
+  const minValue = parseMoneyCents(params.min ?? "");
+  const maxValue = parseMoneyCents(params.max ?? "");
   const loaded = await loadOperatorQueue(context, {
     requestedPage,
     filter,
@@ -107,7 +101,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
     settings,
     savedFilters,
     savedFiltersError,
-    decisionsError,
+    viewerOf,
   } = loaded;
   const currentSearch = new URLSearchParams();
   if (filter !== "todos") currentSearch.set("filtro", filter);
@@ -125,25 +119,35 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
       ? ((await context.client.from("pre_applications").select("id", { count: "exact", head: true }).in("status", ["new", "opened"]))
           .count ?? 0)
       : 0;
-  const returnTo = "/operador/fila";
-  const hrefFor = (nextFilter: string, nextPage = 1, nextOrder = order) => {
-    const search = new URLSearchParams();
+  const page = result?.page ?? 1;
+  const pages = result?.page_count ?? 1;
+  const hrefFor = (nextFilter: string, nextPage = 1, nextOrder = order, mine = params.minhas === "1") => {
+    const search = new URLSearchParams(currentSearch);
+    search.delete("filtro");
+    search.delete("ordem");
+    search.delete("minhas");
     if (nextFilter !== "todos") search.set("filtro", nextFilter);
-    if (rawQuery) search.set("q", rawQuery);
-    if (storeFilter) search.set("loja", storeFilter);
-    if (params.min) search.set("min", params.min);
-    if (params.max) search.set("max", params.max);
-    if (params.minhas === "1") search.set("minhas", "1");
     if (nextOrder !== "espera") search.set("ordem", nextOrder);
+    if (mine) search.set("minhas", "1");
     if (nextPage > 1) search.set("pagina", String(nextPage));
     const query = search.toString();
-    return `/operador/fila${query ? `?${query}` : ""}`;
+    return "/operador/fila" + (query ? "?" + query : "");
+  };
+  const returnTo = hrefFor(filter, page);
+  const drawerHref = (id: string) => returnTo + (returnTo.includes("?") ? "&" : "?") + "abrir=" + id;
+  type QueueRow = (typeof pageRows)[number];
+  const mayAnalyze = (row: QueueRow) => canCredit && ["submitted", "in_review"].includes(row.status) &&
+    (!row.assigned_to || row.assigned_to === user.id || isAdmin);
+  const nextStep = (row: QueueRow) => {
+    if (row.status === "needs_information") return "Loja precisa responder à pendência";
+    if (!row.assigned_to) return "Aguardando atribuição";
+    if (row.assigned_to === user.id) return "Sua análise";
+    return "Responsável pela análise — " + (operatorName.get(row.assigned_to) ?? "outro operador");
   };
   const selected = params.abrir && validUuid(params.abrir) ? pageRows.find((row) => row.id === params.abrir) : undefined;
   const selectedCustomer = selected ? customerOf.get(selected.customer_id) : undefined;
   const selectedCpf = selectedCustomer?.cpf ? (canCredit ? selectedCustomer.cpf : hideCpf(selectedCustomer.cpf)) : "CPF indisponível";
-  if (selectedCustomer?.cpf) selectedCustomer.cpf = selectedCpf;
-  const target = Number(settings?.response_target_minutes ?? 30);
+  const target = settings?.response_target_minutes ?? 30;
   const queueForm = <input type="hidden" name="return_to" value={returnTo} />;
   const assignOptions = creditTeam
     .filter((member) => member.user_id !== user.id)
@@ -178,7 +182,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 <div className="menu">
                   <Link href="/operador/solicitacoes">Todas as solicitações</Link>
                   <div className="menu-sep" />
-                  {canCredit && <Link href="/operador/fila?ordem=maior">Ordenar por maior valor</Link>}
+                  {canCredit && <Link href={hrefFor(filter, 1, "maior")}>Ordenar por maior valor</Link>}
                   {isAdmin && <Link href={`${hrefFor(filter)}#controles`}>Controles da fila</Link>}
                 </div>
               </details>
@@ -191,35 +195,18 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         {params.removido && <AdminAlert tone="success">Filtro removido.</AdminAlert>}
         {params.atribuida && <AdminAlert tone="success">Atribuição registrada.</AdminAlert>}
         {params.vazia && <AdminAlert tone="info">Nenhuma ficha livre para pegar agora.</AdminAlert>}
-        {result?.count === 0 ? (
-          <div className="card a2-queue-results">
-            <div className="empty">
-              <div className="e-icon">
-                <Icon name="checkCircle" size={26} />
-              </div>
-              <h3>Nenhuma ficha para analisar</h3>
-              <p>Uma ficha entra nesta fila quando a loja envia a proposta completa. Ajuste a busca ou troque de aba para ver as demais.</p>
-              {waitingForms > 0 && (
-                <p style={{ marginTop: 10 }}>
-                  <Link href="/operador/fichas">
-                    {waitingForms} {waitingForms === 1 ? "ficha online aguarda" : "fichas online aguardam"} a loja enviar a proposta
-                  </Link>
-                </p>
-              )}
-            </div>
-          </div>
-        ) : (
           <div className="card a2-queue-results">
             <div className="toolbar">
               <nav className="tabs" aria-label="Etapa da fila">
                 {FILTERS.map(([key, label]) => (
                   <Link
                     key={key}
+                    aria-current={key === filter && params.aba !== "todas" ? "page" : undefined}
                     className={`tab${(key === "todas" ? params.aba === "todas" : filter === key && params.aba !== "todas") ? " active" : ""}`}
                     href={key === "todas" ? "/operador/solicitacoes?aba=todas" : hrefFor(key)}
                   >
                     {label}
-                    <span className="t-count">{counts[key === "todas" ? "todos" : key] ?? 0}</span>
+                    {key !== "todas" && result && <span className="t-count">{counts[key] ?? 0}</span>}
                   </Link>
                 ))}
               </nav>
@@ -237,11 +224,37 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                   ))}
                 </div>
               </details>
+              {canCredit && <Link className="btn btn-sm" href={hrefFor(filter, 1, order, params.minhas !== "1")}>
+                {params.minhas === "1" ? "Todas as atribuições" : "Só as minhas"}
+              </Link>}
+              {currentSearch.size > 0 && <Link className="btn btn-sm" href="/operador/fila">Limpar filtros</Link>}
               <form className="search-box" method="get">
+                {Array.from(currentSearch.entries()).map(([name, value]) =>
+                  name === "q" ? null : <input key={name} type="hidden" name={name} value={value} />
+                )}
                 <Icon name="search" size={15} />
-                <input className="input" name="q" defaultValue={rawQuery} placeholder="Cliente, CPF, loja ou protocolo" />
+                <input className="input" name="q" aria-label="Buscar na fila" defaultValue={rawQuery} placeholder="Cliente, CPF, loja ou protocolo" />
               </form>
             </div>
+            {!result ? (
+              <AdminAlert tone="danger">Não foi possível carregar a fila. <Link href={returnTo}>Tentar novamente</Link></AdminAlert>
+            ) : result.count === 0 ? (
+            <div className="empty">
+              <div className="e-icon">
+                <Icon name="checkCircle" size={26} />
+              </div>
+              <h3>Nenhuma ficha para analisar</h3>
+              <p>Uma ficha entra nesta fila quando a loja envia a proposta completa. Ajuste a busca ou troque de aba para ver as demais.</p>
+              {waitingForms > 0 && (
+                <p style={{ marginTop: 10 }}>
+                  <Link href="/operador/fichas">
+                    {waitingForms} {waitingForms === 1 ? "ficha online aguarda" : "fichas online aguardam"} a loja enviar a proposta
+                  </Link>
+                </p>
+              )}
+            </div>
+            ) : (
+              <>
             <form id="queue-bulk" action={assignFromQueue} hidden>
               {queueForm}
             </form>
@@ -268,14 +281,12 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     const status = STATUS_TEXT[row.status] ?? row.status;
                     const title = customer?.full_name ?? row.customer_name ?? "Cliente";
                     const priority = Boolean(app?.operator_priority);
-                    const canDecide =
-                      canCredit &&
-                      ["submitted", "in_review"].includes(row.status) &&
-                      (!row.assigned_to || row.assigned_to === user.id || isAdmin);
+                    const canDecide = mayAnalyze(row);
                     return (
                       <tr key={row.id} data-open="ficha">
                         <td className="check-cell">
                           <input
+                            disabled={!canCredit}
                             className="row-check"
                             type="checkbox"
                             form="queue-bulk"
@@ -285,7 +296,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                           />
                         </td>
                         <td>
-                          <Link href={`${returnTo}?abrir=${row.id}`}>
+                          <Link href={drawerHref(row.id)}>
                             <div className="cell-main">{title}</div>
                           </Link>
                           <div className="cell-sub">
@@ -294,6 +305,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                         </td>
                         <td>
                           <div>{row.sale_description ?? "Compra de crédito"}</div>
+                          {canCredit && app?.buyer_company?.legal_name && <div className="cell-sub">{app.buyer_company.legal_name}</div>}
                           <div className="cell-sub">{store?.name ?? row.store_name ?? "Loja"}</div>
                         </td>
                         <td className="r">
@@ -316,9 +328,13 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                             <span className="badge">
                               <span className="screen-reader-only">Tempo de espera:</span>esperando {waitLabel(sentAt)}
                             </span>
+                            {row.customer_waiting && <span className="badge b-blue">Cliente na loja</span>}
                             {row.origin === "online_form" && <span className="badge b-orange">Ficha online · termos estimados</span>}
+                            {row.late && row.status !== "needs_information" && <span className="badge b-red">Fora da meta</span>}
                             {priority && <span className="badge b-orange">Prioridade de hoje</span>}
                           </div>
+                          <div className="cell-sub">{nextStep(row)}</div>
+                          {canCredit && viewerOf.has(row.id) && <div className="cell-sub">{viewerOf.get(row.id)} também abriu a ficha</div>}
                         </td>
                         <td>
                           <div className="row-actions">
@@ -330,7 +346,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                                 Analisar
                               </Link>
                             ) : (
-                              <Link className="btn btn-sm" href={`${returnTo}?abrir=${row.id}`}>
+                              <Link className="btn btn-sm" href={drawerHref(row.id)}>
                                 Ver ficha
                               </Link>
                             )}
@@ -361,8 +377,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                                     <button type="submit">Atribuir a mim</button>
                                   </form>
                                 )}
-                                <Link href={`/operador/solicitacoes/${row.id}`}>Abrir ficha completa</Link>
-                                <Link href={`/operador/solicitacoes/${row.id}#conversa`}>Pedir documentos</Link>
+                                <Link href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}`}>Abrir ficha completa</Link>
+                                {canCredit && <Link href={`/operador/solicitacoes/${row.id}?queue_return=${encodeURIComponent(returnTo)}#conversa`}>Pedir documentos</Link>}
                                 {store?.phone && <a href={`tel:${store.phone}`}>Ligar para a loja</a>}
                               </div>
                             </details>
@@ -374,6 +390,13 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 </tbody>
               </table>
             </div>
+            {pages > 1 && (
+              <nav className="toolbar" aria-label="Páginas da fila">
+                {page > 1 && <Link className="btn btn-sm" href={hrefFor(filter, page - 1)}>Anterior</Link>}
+                <span aria-current="page">Página {page} de {pages}</span>
+                {page < pages && <Link className="btn btn-sm" href={hrefFor(filter, page + 1)}>Próxima</Link>}
+              </nav>
+            )}
             <div className="table-foot">
               <span>
                 {result?.count ?? pageRows.length} fichas {"\u00b7"} use <span className="kbd">J</span>/<span className="kbd">K</span> para
@@ -393,17 +416,18 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 </>
               )}
             </div>
+              </>
+            )}
           </div>
-        )}
         {selected && (
           <>
             <Link className="overlay open" href={returnTo} aria-label="Fechar ficha" />
-            <aside className="drawer open" role="dialog" aria-modal="true">
+            <aside className="drawer open" role="dialog" aria-modal="true" aria-label="Detalhes da ficha">
               <div className="drawer-head">
                 <div>
                   <h2>{customerOf.get(selected.customer_id)?.full_name ?? selected.customer_name ?? "Cliente"}</h2>
                   <div className="small muted">
-                    {selected.protocol} {"\u00b7"} {customerOf.get(selected.customer_id)?.cpf ?? "CPF indisponível"}
+                    {selected.protocol} {"\u00b7"} {selectedCpf}
                   </div>
                 </div>
                 <Link className="icon-btn" href={returnTo} aria-label="Fechar">
@@ -429,23 +453,25 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                     <div>
                       <span>Parcelas</span>
                       <b>
-                        {selected.proposed_installment_count}x de {money(selected.proposed_installment_cents)}
+                        {selected.proposed_sale_amount_cents == null ? "A definir com a loja"
+                          : `${selected.proposed_installment_count}x de ${money(selected.proposed_installment_cents)}`}
                       </b>
                     </div>
                   </div>
                 </div>
                 <div className="d-section">
                   <h3>Situação</h3>
+                  <p>{nextStep(selected)}</p>
                   <p className="muted">
                     {STATUS_TEXT[selected.status] ?? selected.status} {"\u00b7"} {waitLabel(selected.submitted_at ?? selected.created_at)}
                   </p>
                 </div>
               </div>
               <div className="drawer-foot">
-                <Link className="btn btn-primary" href={`/operador/analise?id=${selected.id}&queue_return=${encodeURIComponent(returnTo)}`}>
+                {mayAnalyze(selected) && <Link className="btn btn-primary" href={`/operador/analise?id=${selected.id}&queue_return=${encodeURIComponent(returnTo)}`}>
                   Analisar esta ficha
-                </Link>
-                <Link className="btn" href={`/operador/solicitacoes/${selected.id}`}>
+                </Link>}
+                <Link className="btn" href={`/operador/solicitacoes/${selected.id}?queue_return=${encodeURIComponent(returnTo)}`}>
                   Abrir ficha completa
                 </Link>
               </div>
@@ -471,7 +497,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
               </label>
               <AdminSubmit className="btn btn-sm">Aplicar</AdminSubmit>
             </form>
-            {isAdmin && (
+            {isAdmin && !settings && <AdminAlert tone="warning">Configurações da fila indisponíveis.</AdminAlert>}
+            {isAdmin && settings && (
               <form action={saveResponseTarget}>
                 <input type="hidden" name="return_to" value={returnTo} />
                 <label>
@@ -480,7 +507,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 <AdminSubmit className="btn btn-sm">Salvar meta</AdminSubmit>
               </form>
             )}
-            {isAdmin && (
+            {isAdmin && settings && (
               <form action={setAutoAssign}>
                 {queueForm}
                 <input type="hidden" name="enabled" value={autoAssign ? "0" : "1"} />
@@ -501,7 +528,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             <>
               {savedFilters?.map((saved) => (
                 <div key={saved.id} className="toolbar">
-                  <Link href={saved.query ? `/operador/fila?${saved.query}` : returnTo}>{saved.name}</Link>
+                  <Link href={saved.query ? `/operador/fila?${saved.query}` : "/operador/fila"}>{saved.name}</Link>
                   <form action={deleteQueueFilter}>
                     <input type="hidden" name="id" value={saved.id} />
                     <input type="hidden" name="query" value="" />
@@ -519,7 +546,6 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             </>
           )}
         </details>
-        {decisionsError && <p className="small muted">Produção do operador indisponível.</p>}
       </div>
     </AdminScreen>
   );

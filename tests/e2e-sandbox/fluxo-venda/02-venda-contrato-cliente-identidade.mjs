@@ -44,7 +44,8 @@ try {
   const storeHeaders = { "x-active-store": storeId };
 
   const settings = (await sb.service("GET", "/rest/v1/platform_settings?singleton=eq.true&select=contract_identity_required")).data?.[0];
-  originalIdentityRequired = settings?.contract_identity_required ?? false;
+  if (typeof settings?.contract_identity_required !== "boolean") throw new Error("Configuração de identidade indisponível no sandbox.");
+  originalIdentityRequired = settings.contract_identity_required;
   rep.check(
     "configuração carregada (contract_identity_required e CONTRACT_IDENTITY_CAPTURE_ENABLED)",
     typeof originalIdentityRequired === "boolean",
@@ -588,7 +589,7 @@ try {
 
     // 4) Conferir fila de revisão de identidade do operador (RPC + página HTML /operador/identidade)
     const reviewsRes = await sb.rpc(OP, "list_contract_identity_reviews", {});
-    const reviewItem = (reviewsRes.data ?? []).find((r) => r.signer_name === "Diego Identidade Fluxo QA");
+    const reviewItem = (reviewsRes.data ?? []).find((r) => r.signer_cpf === appB.cpf);
     rep.check(
       "captura aparece na fila list_contract_identity_reviews() do operador",
       reviewsRes.ok && Boolean(reviewItem?.id),
@@ -794,6 +795,10 @@ try {
 
   // Também checa o bug de borda em customer_contract_face_capture_info quando captura expirou (>72h)
   const contractA = (await sb.service("GET", `/rest/v1/sale_contracts?sale_id=eq.${saleAId}&select=status,body_sha256,identity_required`)).data?.[0];
+  rep.check("A venda A exige identidade", contractA?.identity_required === true);
+  if (!cfg.contractIdentityCaptureEnabled) {
+    rep.blocked("Captura no app, aprovação e nova captura após expiração", "Captura desativada no sandbox.");
+  }
   if (contractA?.identity_required) {
     const faceInfoDirect = await sb.srpc("customer_contract_face_capture_info", { p_token: customerSessionToken, p_sale_id: saleAId });
     rep.check(
@@ -819,9 +824,9 @@ try {
     const formFace = new FormData();
     formFace.set("sale_id", saleAId);
     formFace.set("consent", "yes");
-    formFace.append("frame", new Blob([makePngBytes(0)], { type: "image/png" }), "f0.png");
-    formFace.append("frame", new Blob([makePngBytes(1)], { type: "image/png" }), "f1.png");
-    formFace.append("frame", new Blob([makePngBytes(2)], { type: "image/png" }), "f2.png");
+    formFace.append("frame", new Blob([makePngBytes(1)], { type: "image/png" }), "f0.png");
+    formFace.append("frame", new Blob([makePngBytes(2)], { type: "image/png" }), "f1.png");
+    formFace.append("frame", new Blob([makePngBytes(3)], { type: "image/png" }), "f2.png");
     const facePostRes = await fetch(`${cfg.storeBase}/api/cliente/aceite/identidade`, {
       method: "POST",
       headers: {
@@ -841,7 +846,8 @@ try {
 
     // Operador revisa a captura da Venda A
     const reviewsA = await sb.rpc(OP, "list_contract_identity_reviews", {});
-    const reviewA = (reviewsA.data ?? []).find((r) => r.signer_name === "Carla Entrada Fluxo QA");
+    const reviewA = (reviewsA.data ?? []).find((r) => r.signer_cpf === appA.cpf);
+    rep.check("A captura sintética do app aparece para o operador", reviewsA.ok && Boolean(reviewA?.id));
     if (reviewA?.id) {
       // Testa caso de borda: se valid_until expirar (simulado apenas se quisermos testar state='expired') —
       // NÃO alteramos para não sujar; apenas checamos que o fluxo normal aprova e conclui!
@@ -861,6 +867,8 @@ try {
         { role: "operator", fileLine: "src/app/operador/identidade/actions.ts:49" },
       );
 
+      const ready = await fetch(`${cfg.storeBase}/api/cliente/aceite/identidade?sale_id=${saleAId}`, { headers: { cookie: customerCookieHeader } });
+      rep.check("A mesma sessão passa de análise para pronta antes do aceite", ready.ok && (await ready.json()).state === "ready");
       // Agora testa o aceite via POST /api/cliente/aceite
       const appAccept = await fetch(`${cfg.storeBase}/api/cliente/aceite`, {
         method: "POST",
@@ -895,6 +903,8 @@ try {
 
     // Teste explícito de borda: captura expirada em /api/cliente/aceite/identidade (state='expired')
     // Verifica se o cliente consegue reenviar após expirar 72h (ver src/app/api/cliente/aceite/identidade/route.ts:55).
+    const enableIdentity = await sb.service("PATCH", "/rest/v1/platform_settings?singleton=eq.true", { contract_identity_required: true });
+    if (!enableIdentity.ok) throw new Error("Não foi possível preparar o cenário de expiração.");
     const appExpired = await sb.createAndSubmitApplication(ST, storeId, {
       fullName: "Eduardo Expirado Fluxo QA",
       saleAmountCents: 60000,
@@ -903,6 +913,7 @@ try {
       firstDueOn: dayInBrazil(20),
       description: "Teste Expiracao Identidade QA",
     });
+    rep.check("Proposta enviada para a nova captura após expiração", appExpired.ok);
     if (appExpired.ok) {
       loginCpfsToClean.push(appExpired.cpf);
       await sb.rpc(OP, "start_application_review", { p_application_id: appExpired.applicationId });
@@ -918,6 +929,7 @@ try {
         p_requested_documents: [],
       });
       const saleExpId = (await sb.rpc(ST, "complete_sale", { p_application_id: appExpired.applicationId, p_first_due_on: dayInBrazil(20) }, storeHeaders)).data;
+      if (!/^[a-f0-9-]{36}$/i.test(saleExpId)) throw new Error("Venda de expiração não criada.");
       const expCode = "246810";
       await sb.srpc("start_customer_login", { p_cpf: appExpired.cpf, p_code_hash: customerLoginCodeHash(cfg.cronSecret, appExpired.cpf, expCode) });
       const expEnter = await fetch(`${cfg.storeBase}/api/cliente/entrar`, {
@@ -929,24 +941,26 @@ try {
       const f1 = new FormData();
       f1.set("sale_id", saleExpId);
       f1.set("consent", "yes");
-      f1.append("frame", new Blob([makePngBytes(0)], { type: "image/png" }), "a.png");
-      f1.append("frame", new Blob([makePngBytes(1)], { type: "image/png" }), "b.png");
-      f1.append("frame", new Blob([makePngBytes(2)], { type: "image/png" }), "c.png");
+      f1.append("frame", new Blob([makePngBytes(1)], { type: "image/png" }), "a.png");
+      f1.append("frame", new Blob([makePngBytes(2)], { type: "image/png" }), "b.png");
+      f1.append("frame", new Blob([makePngBytes(3)], { type: "image/png" }), "c.png");
       const firstSubmit = await fetch(`${cfg.storeBase}/api/cliente/aceite/identidade`, {
         method: "POST",
         headers: { Origin: clientOrigin, cookie: expCookie, "cf-connecting-ip": "198.51.100.198" },
         body: f1,
       });
-      if (firstSubmit.status === 200) {
+      const submitted = firstSubmit.status === 200 && (await firstSubmit.json()).state === "pending_review";
+      rep.check("Captura inicial pendente para provar a expiração", submitted, `HTTP ${firstSubmit.status}`);
+      if (submitted) {
         // Expira a janela de 72h desta captura QA no Postgres do sandbox para reproduzir o cenário real pós-72h
-        psqlQuery(`update private.contract_identity_verifications set valid_until = consented_at + interval '1 second' where sale_id = '${saleExpId}'`);
+        psqlQuery(`update private.contract_identity_verifications set valid_until = consented_at + interval '1 microsecond' where sale_id = '${saleExpId}'`);
         const afterExpState = await (await fetch(`${cfg.storeBase}/api/cliente/aceite/identidade?sale_id=${saleExpId}`, { headers: { cookie: expCookie } })).json();
         const f2 = new FormData();
         f2.set("sale_id", saleExpId);
         f2.set("consent", "yes");
-        f2.append("frame", new Blob([makePngBytes(1)], { type: "image/png" }), "a2.png");
-        f2.append("frame", new Blob([makePngBytes(2)], { type: "image/png" }), "b2.png");
-        f2.append("frame", new Blob([makePngBytes(3)], { type: "image/png" }), "c2.png");
+        f2.append("frame", new Blob([makePngBytes(4)], { type: "image/png" }), "a2.png");
+        f2.append("frame", new Blob([makePngBytes(5)], { type: "image/png" }), "b2.png");
+        f2.append("frame", new Blob([makePngBytes(6)], { type: "image/png" }), "c2.png");
         const retryAfterExp = await fetch(`${cfg.storeBase}/api/cliente/aceite/identidade`, {
           method: "POST",
           headers: { Origin: clientOrigin, cookie: expCookie, "cf-connecting-ip": "198.51.100.197" },
@@ -967,9 +981,10 @@ try {
 } finally {
   // Restaura platform_settings.contract_identity_required exatamente ao valor original
   if (originalIdentityRequired !== null) {
-    await sb.service("PATCH", "/rest/v1/platform_settings?singleton=eq.true", {
+    const restored = await sb.service("PATCH", "/rest/v1/platform_settings?singleton=eq.true", {
       contract_identity_required: originalIdentityRequired,
     }).catch(() => null);
+    rep.check("Configuração original da identidade restaurada", restored?.ok === true);
   }
   for (const cpf of loginCpfsToClean) {
     await sb.service("DELETE", `/rest/v1/customer_login_codes?cpf=eq.${cpf}`).catch(() => null);

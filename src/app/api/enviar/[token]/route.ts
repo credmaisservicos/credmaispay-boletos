@@ -30,6 +30,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const anon = createClient(config.url, config.publishableKey, { auth: { persistSession: false }, global: { fetch: serverFetch } });
   const { data: session } = await anon.rpc("upload_session_info", { p_token: token });
   if (!session?.session_id) return NextResponse.json({ error: "expired" }, { status: 410 });
+  if (session.closed) return NextResponse.json({ error: "closed" }, { status: 409 });
   if (Array.isArray(session.files) && session.files.length >= 20) return NextResponse.json({ error: "too_many" }, { status: 409 });
 
   let form: FormData;
@@ -54,7 +55,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const { error } = await admin.rpc("register_upload_session_file", { p_session_id: session.session_id, p_slot: slot, p_object_path: path, p_mime: kind.mime, p_size: bytes.length });
   if (error) {
     await admin.storage.from("application-documents").remove([path]);
-    return NextResponse.json({ error: error.code === "54000" ? "too_many" : "expired" }, { status: 409 });
+    const reason = error.code === "54000" ? "too_many" : error.code === "P0U01" ? "closed"
+      : error.message === "session expired" ? "expired" : "registration_failed";
+    return NextResponse.json({ error: reason }, { status: 409 });
+  }
+  // Check the final state only when this upload can complete a public intake.
+  if (session.statement_reference && session.files?.length >= 5) {
+    const { data: updated } = await anon.rpc("upload_session_info", { p_token: token });
+    if (updated?.closed) return NextResponse.json({ ok: true, closed: true }, { headers: { "Cache-Control": "no-store" } });
   }
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

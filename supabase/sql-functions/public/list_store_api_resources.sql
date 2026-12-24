@@ -40,7 +40,7 @@ begin
     union all
     (select i.created_at,i.id,jsonb_build_object('id',i.id,'sale_id',i.sale_id,'number',i.installment_number,
       'due_on',i.due_on,'amount_cents',i.amount_cents,'status',i.status,'paid_at',i.paid_at,
-      'overdue',i.status not in ('paid','cancelled') and i.due_on<(now() at time zone 'America/Sao_Paulo')::date,
+      'overdue',i.status not in ('paid','cancelled') and private.collection_effective_due_on(i.due_on)<(now() at time zone 'America/Sao_Paulo')::date,
       'boleto_url',i.boleto_url,'digitable_line',i.digitable_line,'created_at',i.created_at)
       from public.installments i
       where p_resource='parcelas' and i.store_id=v_store and i.created_at>=p_since

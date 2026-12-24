@@ -100,7 +100,7 @@ export function SelfServiceForm({ slug, storeName, source = "", referral = "", a
   if (uploadUrl) return <section className="capp-card capp-done">
     <CheckCircle2 size={40} />
     <h2 ref={confirmation} tabIndex={-1}>Ficha enviada para a {storeName}!</h2>
-    <p className="capp-muted">{company ? "Envie o RG ou a CNH do representante, o comprovante de endereço, os extratos dos últimos três meses e o documento que comprova os poderes de representação." : "Agora as fotos dos documentos: RG ou CNH, comprovante de endereço e comprovante de renda (holerite ou extratos dos últimos 3 meses). Assim a análise fica mais rápida."}</p>
+    <p className="capp-muted">{company ? "Envie o RG ou a CNH do representante, o comprovante de endereço, os extratos dos últimos três meses e o documento que comprova os poderes de representação." : "Agora as fotos dos documentos: RG ou CNH, comprovante de endereço, os extratos dos três meses anteriores e um comprovante de renda (holerite ou equivalente)."}</p>
     <a className="capp-button" href={uploadUrl}><Camera size={18} /> Enviar fotos dos documentos</a>
     <p className="capp-muted">O link das fotos vale por 3 dias. Ele também pode chegar no seu WhatsApp. Se não chegar, envie as fotos agora por aqui.</p>
   </section>;

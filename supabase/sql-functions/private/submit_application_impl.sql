@@ -5,6 +5,7 @@ CREATE OR REPLACE FUNCTION private.submit_application_impl(p_application_id uuid
 declare
   v_application public.applications;
   v_document record;
+  v_pre public.pre_applications;
   v_prefix text;
   v_count integer;
   v_statement_months integer;
@@ -80,6 +81,24 @@ begin
     or v_statement_months <> 3 or v_valid_statement_months <> 3
     or (select count(*) from public.application_documents d where d.application_id = p_application_id and d.document_type in ('payslip', 'other_income') and d.active) < 1 then
     raise exception 'required documents are missing' using errcode = '23514';
+  end if;
+
+  -- Store completion binds only the original, visible intake. The CPF alone is not a sale identifier.
+  if v_application.status = 'draft' then
+    select * into v_pre from public.pre_applications
+      where id=v_application.request_key and store_id=v_application.store_id for update;
+    if found then
+      if not private.pre_application_visible(v_pre.id) or v_pre.status not in ('new','opened')
+        or v_pre.application_id is not null
+        or (v_pre.buyer_company->>'cnpj') is distinct from (v_application.buyer_company->>'cnpj')
+        or not exists (select 1 from public.customers c where c.id=v_application.customer_id
+          and c.store_id=v_pre.store_id and c.cpf=v_pre.cpf) then
+        raise exception 'online form changed or unavailable' using errcode='P0S01';
+      end if;
+      update public.pre_applications set application_id=v_application.id, status='converted',
+        handled_by=(select auth.uid()), handled_at=now()
+        where id=v_pre.id and store_id=v_application.store_id;
+    end if;
   end if;
 
   update public.applications set status = 'submitted', submitted_at = now(), updated_at = now() where id = p_application_id;

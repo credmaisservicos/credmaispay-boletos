@@ -56,17 +56,17 @@ export function DashboardIndicators({ view }: { view: DashboardView }) {
                 <dd>{minutes(avgReview)}</dd>
               </div>
               <div>
-                <dt>Antecipações a enviar</dt>
+                <dt>Repasses pendentes</dt>
                 <dd>{formatCents(total("payout_pending_cents"))}</dd>
               </div>
               <div>
-                <dt>Antecipado no período</dt>
+                <dt>Repasses concluídos no período</dt>
                 <dd>
                   {formatCents(total("payout_completed_cents"))} · {delta("payout_completed_cents", true)}
                 </dd>
               </div>
               <div>
-                <dt>Recebido menos antecipações</dt>
+                <dt>Saldo após repasses</dt>
                 <dd>{formatCents(total("credmais_share_cents"))}</dd>
               </div>
               <div>

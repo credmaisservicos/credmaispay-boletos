@@ -71,7 +71,7 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       const deadline = (item: ActionItem) => item.tone === "approved" ? validUntil.get(item.row.id)! : "9999-12-31";
       return deadline(a).localeCompare(deadline(b));
     }).map(({ row, name, tone, title, href, cta }): StorePriorityItem => ({ key: row.id, kind: tone === "approved" ? "aprovadas" : "documentos", name, tone, title, owner: "Loja", detail: `${row.protocol} · ${formatCents(row.proposed_sale_amount_cents)}`, href, cta })),
-    ...(contractPending ?? []).flatMap((row) => followUp(row.sale_id, "contratos", `Contrato aguardando aceite desde ${formatDay(localDay(row.created_at))}`, canAccept ? "/venda#contrato" : "#contrato-status", canAccept ? "Enviar link de aceite" : "Ver contrato", "Cliente e loja")),
+    ...(contractPending ?? []).flatMap((row) => followUp(row.sale_id, "contratos", `Contrato aguardando aceite desde ${formatDay(localDay(row.created_at))}`, canAccept ? "/venda#contrato" : "#contrato-status", canAccept ? "Acompanhar aceite" : "Ver contrato", "Cliente e loja")),
     ...(entryPending ?? []).flatMap((row) => followUp(row.id, "entradas", `${row.entry_charge_method === "store_pix" ? "Envio da entrada pendente" : "Entrada não paga"} desde ${formatDay(localDay(row.created_at))}`, "#entrada", row.entry_charge_method === "store_pix" ? "Enviar entrada" : "Ver entrada", row.entry_charge_method === "store_pix" ? "Loja" : "Cliente")),
     ...(reminders ?? []).map((note): StorePriorityItem => {
       const customer = note.customers as unknown as { full_name: string } | null;

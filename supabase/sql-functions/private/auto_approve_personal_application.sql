@@ -32,6 +32,9 @@ begin
   v_result := case
     when not coalesce(v_settings.auto_approve_enabled, false) then 'desligada'
     when v_app.id is null or v_app.status <> 'submitted' then 'status'
+    -- Only automatically converted intakes have estimated terms. A proposal completed
+    -- and priced by the store follows the ordinary store flow (origin = 'store').
+    when v_app.origin = 'online_form' then 'termos_estimados'
     when not coalesce(v_documents_complete, false) then 'documentos'
     when (select r.recommendation from public.application_ai_reviews r where r.application_id = p_application_id) is distinct from 'approve' then 'parecer'
     when v_app.proposed_sale_amount_cents - v_app.proposed_entry_cents > v_settings.auto_approve_max_cents then 'valor'

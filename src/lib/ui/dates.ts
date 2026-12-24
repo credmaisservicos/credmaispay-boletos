@@ -23,5 +23,5 @@ export function monthBefore(day: string, offset: number) {
 export function daysSince(since: string | null | undefined, today: string) {
   if (!since || !/^\d{4}-\d{2}-\d{2}$/.test(since)) return null;
   const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${since}T12:00:00Z`)) / 86_400_000);
-  return Number.isFinite(days) && days >= 1 && days <= 730 ? days : null;
+  return Number.isFinite(days) && days >= 1 && days <= 730 && addDays(today, -days) === since ? days : null;
 }

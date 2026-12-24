@@ -120,6 +120,7 @@ const rows = [{ store_id: "a", store_name: "Loja A", name: "Loja A", store: "Loj
 function reportPage(route, params, storeRows = rows) {
   const db = { from: () => chain({ data: [], count: 0, error: null }), rpc: name => chain({ data: name === "operator_dashboard" || name === "stores_health" ? storeRows : name === "operator_insights" ? { funnel: { forms: 3, submitted: 3, approved: 3, sales: 3, paid_off: 0 }, by_store: storeRows, by_hour: { 9: 3 }, by_weekday: {}, by_city: [], by_segment: [], agreements: {}, cancellations: {}, inactive_stores: [], refusal_alerts: [], contacts_to_fix: 0, first_unpaid: [] } : name === "analyst_stats" ? {} : name === "collection_recovery" ? null : [], error: null }) };
   const page = load(`../src/app/operador/${route}/page.tsx`, {
+    "./dashboard-filters": load("../src/app/operador/painel/dashboard-filters.ts", { "@/lib/ui/dates": load("../src/lib/ui/dates.ts") }),
     "@/lib/operator/context": { requireOperator: async () => ({ client: db, membership: { operator_role: "admin" } }) },
     "@/lib/operator/permissions": { operatorCan: () => true }, "@/lib/store/registration": { STORE_SEGMENTS: {} },
     "@/lib/ui/dates": { addDays: () => "2026-10-11", daysSince: () => 0, monthBefore: () => "2025-12" },
@@ -170,10 +171,16 @@ test("dashboard pagination, search and period controls retain sorting", async ()
   assert.equal(nodes(search, node => node.type === "input" && node.props.name === "direcao")[0].props.value, "asc");
 });
 test("dashboard keeps its primary action and export reachable in the heading", async () => {
-  const tree = await reportPage("painel", {});
+  const tree = await reportPage("painel", {
+    periodo: "90", desde: "2026-11-01", q: " Loja ", ordem: "recebido", direcao: "asc", pagina: "2",
+  });
   const heading = nodes(tree, node => node.type === "AdminHeading")[0];
   assert.ok(heading, "the dashboard uses the shared operator heading");
   const actions = nodes(heading.props.actions, node => ["Link", "a"].includes(node.type));
   assert.ok(actions.some(node => node.props.href === "/operador/caixa"));
-  assert.ok(actions.some(node => node.props.href.startsWith("/operador/painel/exportar")));
+  const csv = actions.find(node => node.props.href.startsWith("/operador/painel/exportar"));
+  assert.deepEqual(Object.fromEntries(new URL(csv.props.href, "https://test").searchParams), {
+    periodo: "90", q: "Loja", ordem: "recebido", direcao: "asc",
+  });
+  assert.equal(nodes(tree, node => node.type === "input" && node.props.name === "desde")[0].props.defaultValue, "");
 });

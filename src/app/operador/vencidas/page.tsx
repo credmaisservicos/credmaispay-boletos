@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getAnyConnectionState } from "@/lib/whatsapp/evolution";
-import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { effectiveDueOn, lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { parseUnitId } from "@/lib/store/active-unit.mjs";
@@ -123,7 +123,7 @@ export default async function OperatorOverduePage({
       id: item.id,
       sale_id: item.sale_id,
       installment_number: item.installment_number,
-      due_on: item.due_on,
+      due_on: effectiveDueOn(item.due_on, readCollectionPolicy(settings)),
       amount_cents: Number(item.amount_cents),
       boleto_url: item.boleto_url,
       digitable_line: null,

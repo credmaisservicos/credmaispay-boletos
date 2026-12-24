@@ -108,6 +108,7 @@ test("QR and channel selection reuse the active token and require confirmation b
   let blocked = false;
   const recorded = [];
   const sent = [];
+  let providerResult = "accepted";
   let sale = { application_id: applicationId };
   const client = {
     from(table) {
@@ -136,7 +137,7 @@ test("QR and channel selection reuse the active token and require confirmation b
     "@/lib/ai/document-precheck": { runDocumentPrecheck: async () => "not_allowed" },
     "@/lib/bank/entry-charge": { ENTRY_METHODS: [], issueEntryCharge: async () => "failed" },
     "@/lib/bank/pix-automatic": { startEntryAuthorization: async () => "failed" },
-    "@/lib/messages/welcome": { sendSaleLinks: async (...args) => { sent.push(args); return "accepted"; } },
+    "@/lib/messages/welcome": { sendSaleLinks: async (...args) => { sent.push(args); return providerResult; } },
     "@/lib/ui/money": { parseMoneyCents: () => 0 },
   });
   const form = (replace, send = "qr") => ({ get: key => ({ sale_id: saleId, send, replace: replace ? "yes" : null })[key] ?? null });
@@ -166,17 +167,28 @@ test("QR and channel selection reuse the active token and require confirmation b
   assert.deepEqual(recorded, []);
   assert.equal(sent.length, 0);
 
-  const delivered = await shareSaleLinks({}, form(false, "email"));
-  assert.equal(delivered.url, current.url);
-  assert.equal(delivered.sent, true);
+  const accepted = await shareSaleLinks({}, form(false, "email"));
+  assert.equal(accepted.url, current.url);
+  assert.equal(accepted.sent, true);
+  assert.match(accepted.message, /provedor aceitou o envio por e-mail.*não confirma a entrega.*assinatura/);
   assert.deepEqual(recorded, [["email"]]);
   assert.deepEqual(sent.map(args => [args[1], args[2], args.at(-1)]), [[saleId, current.url, "email"]]);
 
+  for (const [result, message] of [["unknown", /sem confirmação/], ["failed", /falhou/], ["skipped", /não tem WhatsApp/]]) {
+    providerResult = result;
+    const retry = await shareSaleLinks({}, form(false, "whatsapp"));
+    assert.equal(retry.url, current.url);
+    assert.equal(retry.sent, false);
+    assert.match(retry.message, message);
+  }
+  assert.deepEqual(recorded, [["email"], ["whatsapp"], ["whatsapp"], ["whatsapp"]]);
+  assert.equal(sent.length, 4);
+  recorded.length = sent.length = 0;
   sale = null;
   const closed = await shareSaleLinks({}, form(false, "whatsapp"));
   assert.match(closed.message, /contrato pendente/);
-  assert.deepEqual(recorded, [["email"]]);
-  assert.equal(sent.length, 1);
+  assert.deepEqual(recorded, []);
+  assert.equal(sent.length, 0);
 });
 test("contract summary shows a single first installment when one cent remains", () => {
   const body = text(brief().ContractBrief({ facts: { ...facts, count: 3, installmentCents: 334, totalInstallmentsCents: 1000 } }));

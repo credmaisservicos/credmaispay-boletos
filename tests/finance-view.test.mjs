@@ -53,3 +53,21 @@ test("due days sum cents per day and keep empty days at zero", () => {
 test("days between works across months", () => {
   assert.equal(view.daysBetween("2026-10-30", "2026-11-02"), 3);
 });
+
+test("forecasts cover inclusive calendar days, including month, year and leap day boundaries", () => {
+  const period = view.forecastWindow("2026-12-28", 7);
+  assert.equal(period.to, "2027-01-03");
+  assert.equal(view.forecastWindow("2028-02-01", 30).to, "2028-03-01");
+  const first = { due_on: period.from, installment_count: "2", amount_cents: "1070" };
+  const last = { due_on: period.to, installment_count: 1, amount_cents: 230 };
+  const series = view.forecastSeries({ data: [last, first] }, period);
+  assert.equal(series.daily.length, 7);
+  assert.equal(series.daily[1].cents, 0);
+  assert.equal(series.daily[6].cents, 230);
+  assert.equal(series.cents, 1300);
+  assert.equal(series.count, 3);
+  assert.equal(view.forecastSeries({ data: [] }, period).cents, 0);
+  for (const data of [null, [first, first], [{ ...first, amount_cents: null }], [{ ...first, due_on: "2027-01-04" }]]) {
+    assert.equal(view.forecastSeries({ data }, period), null);
+  }
+});

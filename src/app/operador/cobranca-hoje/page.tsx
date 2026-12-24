@@ -3,7 +3,7 @@ import { sendCollectionToAll } from "@/app/actions/collection-send";
 import { confirmAgreementProposal } from "@/app/actions/wave2";
 import { withdrawAgreementProposal } from "@/app/actions/operator-edits";
 import { getAnyConnectionState } from "@/lib/whatsapp/evolution";
-import { lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
+import { effectiveDueOn, lateChargesCents, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { COLLECTION_REASONS, collectionReason, isCollectionReason } from "@/lib/operator/finance-view";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -150,9 +150,13 @@ export default async function CollectionTodayPage({
     Number(item.amount_cents) +
     lateChargesCents(Number(item.amount_cents), item.due_on, today, readCollectionPolicy(policyRow, saleRates.get(item.sale_id) ?? null));
   const bySale = new Map<string, Installment[]>();
-  for (const item of (installmentResult.data ?? []) as Installment[]) bySale.set(item.sale_id, [...(bySale.get(item.sale_id) ?? []), item]);
+  const calendar = readCollectionPolicy(policyRow);
+  for (const item of (installmentResult.data ?? []) as Installment[]) {
+    const due = effectiveDueOn(item.due_on, calendar);
+    if (due < today) bySale.set(item.sale_id, [...(bySale.get(item.sale_id) ?? []), { ...item, due_on: due }]);
+  }
   const installmentsComplete =
-    !installmentResult.error &&
+    Boolean(policyRow) && !installmentResult.error &&
     visible.every((row) => saleRates.has(row.sale_id) && (bySale.get(row.sale_id)?.length ?? 0) === Number(row.overdue_count));
   const whatsappState = await getAnyConnectionState();
   const emailReady = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);

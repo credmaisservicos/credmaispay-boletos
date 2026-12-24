@@ -10,6 +10,7 @@ declare
   v_user uuid := current_setting('qa.delivery.user_a')::uuid;
   v_installment uuid := gen_random_uuid();
   v_today date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_days integer;
   v_token_hash text := repeat('a', 64);
   v_new_hash text := repeat('b', 64);
   v_claim jsonb;
@@ -65,19 +66,20 @@ begin
     raise exception 'manual link delivery used the automatic reminder budget';
   end if;
 
-  update public.platform_settings set overdue_reminder_days = array[1,3,5] where singleton;
+  select min(n) into v_days from generate_series(5,20) n where private.collection_effective_due_on(v_today-n)=v_today-n;
+  update public.platform_settings set overdue_reminder_days = array[1,3,v_days] where singleton;
   insert into public.installments (id, store_id, sale_id, installment_number, due_on, amount_cents, status, boleto_url)
-  values (v_installment, v_store, v_sale, 1, v_today - 5, 10000, 'issued', 'https://boleto.example.invalid/qa');
+  values (v_installment, v_store, v_sale, 1, v_today - v_days, 10000, 'issued', 'https://boleto.example.invalid/qa');
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   set local role service_role;
   perform public.schedule_overdue_reminders(false);
   reset role;
-  update public.platform_settings set overdue_reminder_days = array[4,5] where singleton;
+  update public.platform_settings set overdue_reminder_days = array[4,v_days] where singleton;
   set local role service_role;
   perform public.schedule_overdue_reminders(false);
   if (select count(*) from public.claim_due_notification_jobs(array['email','whatsapp'], 25, false) jobs
     where jobs.job_id in (select j.id from public.notification_jobs j where j.installment_id = v_installment)
-      and jobs.reminder_kind = 'overdue_5' and jobs.reminder_stage = 3) <> 2 then
+      and jobs.reminder_kind = ('overdue_' || v_days) and jobs.reminder_stage = 3) <> 2 then
     raise exception 'a policy change altered the existing template stage';
   end if;
   reset role;

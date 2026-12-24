@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { effectiveDueOn, readCollectionPolicy } from "@/lib/billing/late-charges";
 import { getAnyConnectionState } from "@/lib/whatsapp/evolution";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -44,7 +45,7 @@ export default async function OperatorBillingPage({
   if (storeFilter) current.set("loja", storeFilter);
   if (page > 1) current.set("pagina", String(page));
   const returnTo = `/operador/cobrancas${current.toString() ? `?${current}` : ""}`;
-  const [{ data: pageData, error: listError }, { data: stores }, saved, { data: summaryRows }] = await Promise.all([
+  const [{ data: pageData, error: listError }, { data: stores }, saved, { data: summaryRows }, { data: policyRow }] = await Promise.all([
     client.rpc("operator_billing_installment_page", {
       p_today: today,
       p_store_id: storeFilter || null,
@@ -56,7 +57,9 @@ export default async function OperatorBillingPage({
     loadOperatorStoreOptions(client),
     loadOperatorListFilters(client, "cobrancas", user.id),
     client.rpc("billing_summary", { p_store_id: storeFilter || null }),
+    client.rpc("collection_policy_calendar"),
   ]);
+  const calendar = readCollectionPolicy(policyRow);
   const items = (pageData?.rows ?? []) as Installment[];
   const itemCount = Number(pageData?.total ?? 0);
   const storeName = new Map((stores ?? []).map((store) => [store.id, store.name as string]));
@@ -82,7 +85,7 @@ export default async function OperatorBillingPage({
       id: item.id,
       sale_id: item.sale_id,
       installment_number: item.installment_number,
-      due_on: item.due_on,
+      due_on: effectiveDueOn(item.due_on, calendar),
       amount_cents: item.amount_cents,
       boleto_url: item.boleto_url,
       digitable_line: item.digitable_line,

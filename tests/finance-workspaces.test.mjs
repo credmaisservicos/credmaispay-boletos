@@ -11,7 +11,7 @@ const { financePeriod } = loadTs("src/lib/store/daily-cash.ts", {
   "@/lib/store/list-filters": loadTs("src/lib/store/list-filters.ts"),
 });
 
-function loadPage(area, authorization) {
+function loadPage(area, authorization, queueError = null) {
   const path = new URL(`../src/app/${area}/financeiro/page.tsx`, import.meta.url);
   const output = ts.transpileModule(readFileSync(path, "utf8"), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -33,8 +33,9 @@ function loadPage(area, authorization) {
     "@/lib/store/permissions": { storeCan: (member, capability) => member.role === "store_admin" || member.staff_permissions?.[capability] === true },
     "@/lib/ui/labels": labels,
     "@/lib/format": { formatMonth: (day) => `month ${day.slice(0, 7)}`, todayInBrazil: (offset = 0) => offset ? "2026-12-25" : "2026-11-25" },
+    "@/lib/operator/finance-view": loadTs("src/lib/operator/finance-view.ts"),
     "@/lib/operator/receivables": loadTs("src/lib/operator/receivables.ts"),
-    "@/lib/operator/payouts": { loadAdvanceQueue: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, gross_cents: 0, commission_cents: 0, oldest_at: null, error: null }) },
+    "@/lib/operator/payouts": { loadAdvanceQueue: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, gross_cents: 0, commission_cents: 0, oldest_at: null, error: queueError }) },
     "@/lib/queries/store-overdue": { readStoreOverdueFilters: () => ({ valid: true }), loadStoreOverdue: async () => ({ data: { count: 3 }, error: null }) },
   };
   const module = { exports: {} };
@@ -58,7 +59,9 @@ test("the operator workspace keeps open exceptions, approvals and failed sends d
     membership: { operator_role: "analyst" },
     client: { from: () => ({ select: () => ({ eq: () => ({ then: resolve => resolve({ data: [], error: null }) }) }) }), rpc: async (name, params) => ({
       error: null,
-      data: name === "operator_reconciliation_summary"
+      data: name === "operator_receivable_calendar"
+        ? [{ due_on: "2026-11-25", installment_count: 5, amount_cents: 2000 }]
+        : name === "operator_reconciliation_summary"
         ? [{ kind: "payment_problem", item_count: 7 }]
         : name === "operator_receivables_summary"
           ? (params.p_from ? [{ store_id: "s1", view: "pagos", installment_count: 2, amount_cents: 900 }]
@@ -68,10 +71,12 @@ test("the operator workspace keeps open exceptions, approvals and failed sends d
   }));
   const tree = await page();
   const metrics = find(tree, "AdminMetric");
-  // Money first: paid this month, due in 30 days, late today and still owed to stores (awaiting, approved and sending).
+  // Money first: paid this month, due in 7 days, late today and still owed to stores (awaiting, approved and sending).
   assert.deepEqual(metrics.map((metric) => metric.value), ["BRL 900", "BRL 2000", "BRL 300", "BRL 10500"]);
   const links = find(tree, "Link").map(({ href }) => href);
   assert.ok(links.includes("/operador/financeiro/recebimentos?ver=pagos&de=2026-11-01&ate=2026-11-25"));
+  assert.ok(links.includes("/operador/financeiro/recebimentos?de=2026-11-25&ate=2026-12-01"));
+  assert.equal(find(tree, "div").filter(el => el.role === "listitem").length, 7);
   // Pending work stays separate per kind and only when there is something to do.
   assert.ok(links.includes("/operador/conciliacao"));
   assert.ok(links.includes("/operador/repasses#a-aprovar"));
@@ -160,4 +165,23 @@ test("invalid and repeated date filters fall back to the current month", () => {
   assert.deepEqual(financePeriod({ de: "2026-11-27", ate: "2026-11-27" }, today), currentMonth);
   assert.deepEqual(financePeriod({ de: "2026-02-29", ate: today }, today), currentMonth);
   assert.deepEqual(financePeriod({ de: "0001-01-01", ate: today }, today), currentMonth);
+});
+
+test("failure to read the forecast or approval queue never looks like an empty queue", async () => {
+  const calls = [];
+  const page = loadPage("operador", async () => ({
+    membership: { operator_role: "finance" },
+    client: { rpc: async (name, params) => {
+      calls.push([name, params]);
+      return name === "operator_receivable_calendar" ? { error: true, data: null } : { data: [], error: null };
+    } },
+  }), "failed");
+  const tree = await page({ searchParams: Promise.resolve({ periodo: "30" }) });
+  assert.deepEqual(calls.filter(([name]) => name === "operator_receivable_calendar"), [
+    ["operator_receivable_calendar", { p_from: "2026-11-25", p_to: "2026-12-24" }],
+  ]);
+  assert.equal(calls.filter(([name]) => name === "operator_receivables_summary").length, 2);
+  assert.equal(find(tree, "AdminMetric")[1].value, "Indisponível");
+  assert.ok(find(tree, "div").some(el => el.role === "alert"));
+  assert.doesNotMatch(JSON.stringify(tree), /Nenhuma antecipação aguardando aprovação/);
 });

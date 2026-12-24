@@ -1,1 +1,41 @@
 
+.finance-calendar {
+  display: flex;
+  gap: .375rem;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: .75rem .25rem .5rem;
+  font-variant-numeric: tabular-nums;
+}
+.finance-day { flex: 1 0 auto; min-width: 4rem; }
+.finance-calendar:has(> :nth-child(8)) .finance-day { min-width: 1.625rem; }
+.finance-day-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .5rem;
+  min-height: 152px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: .75rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.finance-day-link:is(:hover, :focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+  color: var(--blue);
+}
+.finance-amount { font-size: .6875rem; font-weight: 600; }
+.finance-bar { width: min(68%, 40px); background: var(--blue); border-radius: 4px 4px 0 0; }
+.finance-money-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  padding-block: .375rem;
+  font-variant-numeric: tabular-nums;
+}
+.finance-positive { color: var(--green); }
+.finance-negative { color: var(--red); }

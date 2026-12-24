@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Camera, CheckCircle2, FileUp, LoaderCircle } from "lucide-react";
 import { phoneChecklist, phoneDocumentSlotsFor } from "@/lib/uploads/phone-checklist";
 import { compressImage, photoQualityWarning } from "@/lib/ui/image";
-import { formatDateTime } from "@/lib/ui/labels";
+import { monthBefore } from "@/lib/ui/dates";
+import { formatDateTime, formatMonth } from "@/lib/ui/labels";
 
 const ERRORS: Record<string, string> = {
   expired: "Este link de fotos venceu. Fale com a loja (ou com quem te atendeu) para receber outro.", too_large: "Arquivo muito grande (máximo 20 MB).",
@@ -15,9 +16,10 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_IDENTITY_BYTES = 15 * 1024 * 1024;
 
 /** One row per document: take a photo or pick a file (gallery or PDF from the bank app); the photo is shrunk and sent. */
-export function PhoneUploader({ token, initial, expiresAt, only = [], pdfSlots = [], company = false }: { token: string; initial: string[]; expiresAt: string; only?: string[]; pdfSlots?: string[]; company?: boolean }) {
+export function PhoneUploader({ token, initial, expiresAt, only = [], pdfSlots = [], company = false, initiallyClosed = false, statementReference }: { token: string; initial: string[]; expiresAt: string; only?: string[]; pdfSlots?: string[]; company?: boolean; initiallyClosed?: boolean; statementReference?: string | null }) {
   const available = phoneDocumentSlotsFor(company);
   const slots = only.length ? available.filter((item) => only.includes(item.slot)) : available;
+  const [closed, setClosed] = useState(initiallyClosed);
   const [done, setDone] = useState<Set<string>>(new Set(initial));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ slot: string; message: string } | null>(null);
@@ -40,7 +42,11 @@ export function PhoneUploader({ token, initial, expiresAt, only = [], pdfSlots =
       body.set("slot", slot);
       body.set("file", file);
       const response = await fetch(`/api/enviar/${token}`, { method: "POST", body });
-      const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: string };
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; closed?: boolean };
+      if (result.closed || result.error === "closed") {
+        setClosed(true);
+        return;
+      }
       if (!response.ok || !result.ok) throw new Error(ERRORS[result.error ?? ""] ?? "Não foi possível enviar. Confira a internet e tente de novo.");
       setDone((current) => new Set(current).add(slot));
     } catch (cause) {
@@ -49,6 +55,8 @@ export function PhoneUploader({ token, initial, expiresAt, only = [], pdfSlots =
       setBusy(null);
     }
   }
+
+  if (closed) return <p className="info-banner" role="status">O envio desta ficha foi encerrado. Para corrigir um documento, fale com a loja.</p>;
 
   const sent = slots.filter((item) => done.has(item.slot)).length;
   const required = phoneChecklist(done, company);
@@ -62,7 +70,9 @@ export function PhoneUploader({ token, initial, expiresAt, only = [], pdfSlots =
       {item.done ? <CheckCircle2 size={14} aria-hidden /> : <Camera size={14} aria-hidden />}<span>{item.label}<small>{item.done ? "Enviado" : item.detail ? `Falta · ${item.detail}` : "Falta"}</small></span>
     </li>)}</ul>}
     <ul>{slots.map(({ slot, label }) => <li key={slot} className={done.has(slot) ? "is-done" : ""}>
-      <span>{done.has(slot) ? <CheckCircle2 size={16} /> : <Camera size={16} />} {pdfSlots.includes(slot) ? "Extratos de vários meses em PDF" : label}</span>
+      <span>{done.has(slot) ? <CheckCircle2 size={16} /> : <Camera size={16} />} {pdfSlots.includes(slot) ? "Extratos de vários meses em PDF" : label}
+        {statementReference && slot.startsWith("bank_statement_") && <small>{formatMonth(monthBefore(statementReference, Number(slot.slice(-1))) + "-01")}</small>}
+      </span>
       <span className="inline-actions">{!pdfSlots.includes(slot) && picker(slot, true)}{picker(slot, false)}</span>
       {warnings[slot] && <small className="field-warning">{warnings[slot]}</small>}
       {error?.slot === slot && <p className="form-error" id={`upload-error-${slot}`} role="alert">{error.message}</p>}

@@ -1,10 +1,15 @@
 // Part of the preview RPC emulation (see ../rpc.ts).
 import "server-only";
+import { previewReceivableResult } from "./receivables";
 import { createHash } from "node:crypto";
 import { PreviewRpcContext, PreviewRpcResult, Row, addDays, brazilDay, cents, daysAgoIso, isOpen, table, today } from "./shared";
 
 export function billingAndPayoutsRpc(ctx: PreviewRpcContext): PreviewRpcResult {
   const { name, args, scope, inScope, mine, appOf } = ctx;
+  if (!scope && (
+    name === "operator_receivables_summary" || name === "operator_receivable_calendar" ||
+    (name === "operator_billing_installment_page" && String(args.p_filter).startsWith("recebimentos:"))
+  )) return previewReceivableResult(ctx);
   if (!scope && (name === "operator_billing_installment_page" || name === "operator_billing_reminder_page")) {
     const isInstallment = name === "operator_billing_installment_page";
     const query = String(args.p_query ?? "")
@@ -89,24 +94,6 @@ export function billingAndPayoutsRpc(ctx: PreviewRpcContext): PreviewRpcResult {
       totals.set(key, entry);
     }
     return { data: [...totals.values()] };
-  }
-  if (name === "operator_receivables_summary") {
-    const day = today();
-    const groups = new Map<string, Row[]>();
-    for (const row of table("installments").filter(inScope)) {
-      if (args.p_store_id && row.store_id !== args.p_store_id) continue;
-      const view = row.status === "paid" ? "pagos" : row.status === "cancelled" ? "" : String(row.due_on) < day ? "atrasados" : "proximos";
-      const periodDay = row.status === "paid" ? (row.paid_at ? brazilDay(row.paid_at) : "") : String(row.due_on);
-      if (!view || (args.p_from && periodDay < String(args.p_from)) || (args.p_to && periodDay > String(args.p_to))) continue;
-      const key = `${row.store_id}|${view}`;
-      groups.set(key, [...(groups.get(key) ?? []), row]);
-    }
-    return {
-      data: [...groups].map(([key, items]) => {
-        const [store_id, view] = key.split("|");
-        return { store_id, view, installment_count: items.length, amount_cents: cents(items) };
-      }),
-    };
   }
   if (name === "billing_summary") {
     const day = today();

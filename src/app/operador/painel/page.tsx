@@ -14,7 +14,7 @@ export default async function OperatorDashboardPage({
   const view = await loadDashboardView({
     searchParams,
   });
-  const { error, support, customerSupport, role, periodQuery, failed, priorities } = view;
+  const { error, support, customerSupport, role, query, failed, priorities } = view;
   return (
     <AdminScreen>
       <div className="rede-screen">
@@ -33,7 +33,7 @@ export default async function OperatorDashboardPage({
                 </Link>
               )}
               {operatorCan(role, "finance") && (
-                <a className="btn" href={`/operador/painel/exportar?${new URLSearchParams(periodQuery)}`}>
+                <a className="btn" href={`/operador/painel/exportar?${new URLSearchParams(query)}`}>
                   Exportar CSV
                 </a>
               )}
@@ -71,8 +71,9 @@ export default async function OperatorDashboardPage({
           description="A taxa de aprovação considera aprovadas ÷ (aprovadas + recusadas). O valor recebido é diferente do saldo bancário e não representa lucro. Uma venda pode ocorrer após uma aprovação do período anterior."
         >
           <p className="a2-muted">
-            Os totais de recebimento incluem entradas e parcelas pagas no período. O saldo de caixa subtrai as antecipações geradas às
-            lojas.
+            O total recebido inclui entradas e parcelas pagas no período, inclusive as de acordos. O saldo desconta os repasses
+            vinculados a esses pagamentos, exceto os cancelados, e as antecipações concluídas no período. Os repasses pendentes
+            incluem os que aguardam aprovação, estão em processamento ou tiveram falha, independentemente do período.
           </p>
         </AdminPanel>
       </div>

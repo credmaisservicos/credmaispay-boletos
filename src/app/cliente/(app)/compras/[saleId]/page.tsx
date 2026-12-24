@@ -124,7 +124,7 @@ export default async function CustomerPurchasePage({ params, searchParams }: { p
         <ContractBrief facts={facts} accepted={purchase.contract.status === "accepted"} />
         <ContractDocument body={contractText.body} pdfHref={`/api/cliente/contrato/${purchase.sale_id}`} accepted={purchase.contract.status === "accepted"} />
         <ListenContract text={contractText.body} />
-        {contractPending && <AppContractAccept saleId={purchase.sale_id} sha256={purchase.contract.sha256} defaultName={overview.name ?? ""} listQuery={listQuery} />}
+        {contractPending && <AppContractAccept key={purchase.sale_id + purchase.contract.sha256} saleId={purchase.sale_id} sha256={purchase.contract.sha256} defaultName={overview.name ?? ""} listQuery={listQuery} />}
         </>}
       </div></details>;
 

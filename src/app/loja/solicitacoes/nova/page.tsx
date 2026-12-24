@@ -153,10 +153,13 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
   // Self-service form sent by the customer: data and photos are used in the new application.
   if (!initialValues && ficha && /^[0-9a-f-]{36}$/i.test(ficha)) {
     const { data: pre, error: preError } = await client.from("pre_applications")
-      .select("full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, product, amount_cents, upload_session_id, buyer_company")
+      .select("status, application_id, full_name, cpf, birth_date, phone, email, postal_code, address_line, address_number, address_complement, neighborhood, city, state, occupation, monthly_income_cents, product, amount_cents, upload_session_id, buyer_company")
       .eq("id", ficha).eq("store_id", storeId).maybeSingle();
     if (preError || !pre) prefillUnavailable = true;
     if (pre) {
+      if (pre.application_id) redirect(`/loja/solicitacoes/${pre.application_id}`);
+      if (pre.status === "discarded" || pre.status === "converted") prefillUnavailable = true;
+      initialRequestKey = ficha;
       draftOrigin = `ficha:${ficha}`;
       fromFicha = pre.full_name;
       initialValues = {
@@ -305,6 +308,6 @@ export default async function NewApplicationPage({ searchParams }: { searchParam
       {resumeStatus === "draft" && <div className="info-banner">Os dados salvos foram preenchidos. Anexe os documentos para enviar.</div>}
       {(productsError || variantsError) && <ErrorNote retry>O catálogo de produtos não pôde ser carregado. Preencha a descrição e os valores manualmente ou tente novamente.</ErrorNote>}
       {phoneUnitsError && <ErrorNote retry>Não foi possível carregar os aparelhos disponíveis. Atualize a tela antes de enviar a proposta.</ErrorNote>}
-      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} canIncludeCommission={commissionAvailable === true} savedCommission={savedCommission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} phoneUnits={phoneUnits} initialPhoneFiles={initialPhoneFiles} storeSegment={storeSegment} allowCompanyBuyer={storeSegment === "pneus" || initialValues?.buyer_type === "company"} />
+      <ApplicationForm key={draftStorageKey} draftStorageKey={draftStorageKey} returnParam={submissionReturnParam} cancelHref={back.href} requestReason={complementing && requestedDocuments?.length ? requestReason ?? undefined : undefined} maxInstallments={maxInstallments} initialRequestKey={initialRequestKey} onlineIntake={Boolean(fromFicha)} initialValues={initialValues} defaultPaymentRatesBps={defaultPaymentRatesBps!} today={todayInBrazil()} commissionRateBps={commission} canIncludeCommission={commissionAvailable === true} savedCommission={savedCommission} existingDocuments={complementing ? existingDocuments ?? [] : undefined} requestedDocuments={requestedDocuments} products={products} phoneUnits={phoneUnits} initialPhoneFiles={initialPhoneFiles} storeSegment={storeSegment} allowCompanyBuyer={storeSegment === "pneus" || initialValues?.buyer_type === "company"} />
     </div>;
 }

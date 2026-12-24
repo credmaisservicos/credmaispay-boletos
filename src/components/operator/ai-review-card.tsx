@@ -11,6 +11,7 @@ const LABELS: Record<string, [string, string]> = {
 };
 // Why an "approve" opinion still came to a person (first rule that did not pass).
 const AUTO_REASONS: Record<string, string> = {
+  termos_estimados: "a ficha online usa condições estimadas e requer análise humana",
   desligada: "aprovação automática desligada",
   valor: "valor acima do limite automático",
   sinais: "há sinais de atenção",

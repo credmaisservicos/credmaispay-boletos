@@ -21,7 +21,7 @@ import { isPreviewMode } from "@/lib/preview/client";
 import { requireStoreCan } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 import { applicationListHref, applicationListQuery, applicationReturnParam } from "@/lib/store/application-list-return";
-import { storeSaleStep } from "@/lib/workflow/store-sale";
+import { storeSaleLinkGuidance, storeSaleStep } from "@/lib/workflow/store-sale";
 import { addDays } from "@/lib/ui/dates";
 import { formatCents, formatDateTime, formatDay, todayInBrazil } from "@/lib/ui/labels";
 import { formatCnpj } from "@/lib/validation/cnpj";
@@ -93,11 +93,11 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
   if (!customer) notFound();
   const company = application.buyer_company as BuyerCompany | null;
   const canReadAdvance = sale?.status === "active" && sale.payout_model === "advance" && Boolean(delivery?.delivered_on) && storeCan(membership, "repasses_ler");
-  const [{ data: automatic }, portalCookie, { data: activePortalLink }, { data: lastLinkAttempt }, { data: advance, error: advanceError }, { data: payoutStore, error: payoutStoreError }] = await Promise.all([
+  const [{ data: automatic }, portalCookie, { data: activePortalLink, error: linkError }, { data: lastLinkAttempt, error: attemptError }, { data: advance, error: advanceError }, { data: payoutStore, error: payoutStoreError }] = await Promise.all([
     sale ? client.from("pix_automatic_authorizations").select("status, copy_paste, expires_at").eq("sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
     cookies(),
-    sale && canAccept ? client.from("customer_portal_links").select("token_hash, expires_at").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
-    sale && canAccept ? client.from("audit_events").select("created_at").eq("application_id", id).eq("event_type", "sale.links_sent").order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
+    sale && canAccept ? client.from("customer_portal_links").select("token_hash, expires_at").eq("sale_id", sale.id).is("revoked_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null, error: null },
+    sale && canAccept ? client.from("audit_events").select("created_at").eq("application_id", id).eq("event_type", "sale.links_sent").eq("details->>sale_id", sale.id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null, error: null },
     sale && canReadAdvance ? client.from("store_payouts").select("status").eq("store_id", storeId).eq("sale_id", sale.id).eq("source", "advance").order("created_at", { ascending: false }).order("id").limit(1).maybeSingle() : { data: null, error: null },
     canReadAdvance ? client.from("stores").select("payout_method").eq("id", storeId).maybeSingle() : { data: null, error: null },
   ]);
@@ -138,8 +138,8 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       <div><StoreCrumb parent="Ficha da solicitação" href={detailHref}>Venda</StoreCrumb><h1 className="break-words">{company?.legal_name ?? customer.full_name}</h1>
         {company && <p>CNPJ {formatCnpj(company.cnpj)} · Representante {customer.full_name}</p>}<p>Protocolo {application.protocol}</p></div>
     </header>
-    {query.venda && sale && <div className="info-banner" role="status">
-      Venda concluída. {accepted ? "Contrato aceito. O cliente já pode ver os vencimentos no app." : contract?.status === "pending" ? "Envie o link de aceite ao cliente abaixo." : "Confira o status do contrato abaixo."}
+    {query.venda && sale?.status === "active" && <div className="info-banner" role="status">
+      Venda concluída. {accepted ? "Contrato aceito. O cliente já pode ver os vencimentos no app." : contract?.status === "pending" ? "Aguardando o aceite do cliente." : "Confira o status do contrato abaixo."}
     </div>}
     {query.erro && Object.hasOwn(ENTRY_ERRORS, query.erro) && <div className="form-error" role="alert">{ENTRY_ERRORS[query.erro]}</div>}
     {sale && <p className="screen-reader-only" role="status">{sale.status === "cancelled" ? "Venda cancelada." : !canReadContract ? "Contrato com acesso restrito." : contractError ? "Status do contrato indisponível." : accepted ? "Contrato aceito." : contract?.status === "pending" ? "Aguardando aceite do contrato." : contract?.status === "cancelled" ? "Contrato cancelado." : "Contrato ainda não gerado."}{entryNeeded && ` ${entryPaid ? "Entrada paga." : sale.entry_status === "cancelled" ? "Entrada cancelada." : sale.entry_charge_method === "store_pix" ? "Envio da entrada pendente." : "Entrada pendente."}`}</p>}
@@ -186,13 +186,14 @@ export default async function SaleScreenPage({ params, searchParams }: { params:
       {sale.status === "active" && contract?.status === "pending" && <section className="chronicle-widget request-card request-sale-stage" id="contrato" tabIndex={-1} aria-labelledby="await-accept">
         <div className="chronicle-widget-header"><h2 id="await-accept">Link de aceite</h2><span className="om-live" aria-hidden="true" /></div>
         {canAccept ? <>
-          <p>Envie o link ao contato cadastrado ou mostre o QR para o cliente aceitar o contrato no celular. Esta tela atualiza quando ele aceitar.</p>
-          <SaleLinksPanel saleId={sale.id} hasPhone={customerPhone.length >= 10} hasEmail={Boolean(customerEmail)}
-            phoneHint={hidePhone(customer.phone)} emailHint={hideEmail(customerEmail ?? "")} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
+          <p>{storeSaleLinkGuidance({ active: Boolean(activePortalLink), attempted: Boolean(lastLinkAttempt), unavailable: Boolean(linkError || attemptError) })}</p>
           {(lastLinkAttempt || activePortalLink) && <p className="ob-quiet">
             {lastLinkAttempt && <>Última tentativa de envio: {formatDateTime(lastLinkAttempt.created_at)}. </>}
             {activePortalLink && <>Link ativo até {formatDateTime(activePortalLink.expires_at)}.</>}
           </p>}
+          <p className="ob-quiet">Esta tela atualiza quando o cliente aceita o contrato.</p>
+          <SaleLinksPanel saleId={sale.id} hasPhone={customerPhone.length >= 10} hasEmail={Boolean(customerEmail)}
+            phoneHint={hidePhone(customer.phone)} emailHint={hideEmail(customerEmail ?? "")} initialUrl={initialPortalUrl} hasActiveLink={Boolean(activePortalLink)} />
           {storeCan(membership, "propostas_complementar") && <p className="ob-quiet">Para fazer no balcão, <Link className="table-link" href={`${detailHref}#verificacao`}>confirme o código do cliente</Link> e abra o <Link className="table-link" href={`${detailHref}#aceite`}>aceite no balcão</Link>.</p>}
         </> : <p className="status-explainer">Uma pessoa da loja com acesso ao aceite pode enviar o link para o cliente assinar.</p>}
       </section>}
