@@ -4,7 +4,7 @@ CREATE OR REPLACE FUNCTION public.retry_notification_job(p_job_id uuid) RETURNS 
     AS $$
 declare v_job public.notification_jobs; v_application_id uuid;
 begin
-  if not (select private.is_operator()) then raise exception 'operator access required' using errcode = '42501'; end if;
+  if not (select private.operator_can('finance')) then raise exception 'finance access required' using errcode = '42501'; end if;
   select * into v_job from public.notification_jobs where id = p_job_id for update;
   if not found then raise exception 'notification job not found' using errcode = 'P0002'; end if;
   if v_job.status <> 'failed' or v_job.last_error_code is not distinct from 'delivery_result_unknown' then
