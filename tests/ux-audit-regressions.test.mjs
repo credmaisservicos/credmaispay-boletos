@@ -96,6 +96,7 @@ test("credit worklist keeps applications and pending contracts in one safe proje
   assert.match(sql, /'contract'::text item_type/);
   assert.match(sql, /contract_stage/);
   assert.match(queue, /<th>Espera<\/th>/);
+  assert.match(queue, /aria-label="Filtrar nesta fila"/);
   assert.match(queue, /row\.item_type === "contract" \? contractAction/);
   assert.match(queue, /Ver identidade/);
   assert.match(queue, /Ver envio/);

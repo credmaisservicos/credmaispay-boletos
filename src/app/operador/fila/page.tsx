@@ -238,7 +238,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                   name === "q" ? null : <input key={name} type="hidden" name={name} value={value} />
                 )}
                 <Icon name="search" size={15} />
-                <input className="input" name="q" aria-label="Buscar na fila" defaultValue={rawQuery} placeholder="Cliente, CPF, loja ou protocolo" />
+                <input className="input" name="q" aria-label="Filtrar nesta fila" defaultValue={rawQuery} placeholder="Cliente, CPF, loja ou protocolo" />
               </form>
             </AdminBar>
             {!result ? (
