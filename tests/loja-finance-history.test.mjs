@@ -1,15 +1,16 @@
 ﻿import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { readFileSync } from "node:fs";
 import * as activeUnit from "../src/lib/store/active-unit.mjs";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const unitId = "11111111-1111-4111-8111-111111111111";
 const visitedDay = "2026-11-22";
 
 function setup({ authorized = true, unitRole = "store_admin" } = {}) {
-  const source = readFileSync(new URL("../src/app/actions/units.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/app/actions/units.ts", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const redirects = [], cookiesSet = [], queried = [];
   const mocks = {
@@ -91,7 +92,7 @@ test("a denied drill-down leaves the previous browser unit in place", async () =
 });
 
 test("the unit button remembers the confirmed unit before full navigation and preserves it on denial", async () => {
-  const source = readFileSync(new URL("../src/components/store/unit-select-button.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/components/store/unit-select-button.tsx", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
@@ -133,7 +134,7 @@ test("the unit button remembers the confirmed unit before full navigation and pr
 });
 
 test("an unscoped multi-unit download cannot reuse the browser cookie to read data", async () => {
-  const source = readFileSync(new URL("../src/lib/auth/access.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/lib/auth/access.ts", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;

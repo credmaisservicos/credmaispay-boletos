@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const push = loadTs("src/lib/push/send.ts", {
   "server-only": {},
@@ -40,6 +41,6 @@ test("health queue counts only states and exposes failed, unknown, and stale cla
 
 test("uncertain WhatsApp delivery is terminal and cannot be manually retried", () => {
   assert.match(hardening, /last_error_code\s+is not distinct from\s+'delivery_result_unknown'/i);
-  const page = readFileSync(new URL("../src/app/operador/cobrancas/lembretes/page.tsx", import.meta.url), "utf8");
+  const page = readSource(new URL("../src/app/operador/cobrancas/lembretes/page.tsx", import.meta.url));
   assert.match(page, /last_error_code\s*!==\s*["']delivery_result_unknown["']/);
 });

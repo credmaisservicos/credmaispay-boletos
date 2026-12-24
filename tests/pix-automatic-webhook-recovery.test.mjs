@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import ts from "typescript";
 import { readFileSync } from "node:fs";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 function setup({ remoteStatus = "CREATED", cancelError = null, operationState = "uncertain", operationAgeMs = 0, apiContractId } = {}) {
   const writes = [];
@@ -48,7 +49,7 @@ function setup({ remoteStatus = "CREATED", cancelError = null, operationState = 
       return query;
     },
   };
-  const routeSource = readFileSync(new URL("../src/app/api/webhooks/asaas/route.ts", import.meta.url), "utf8");
+  const routeSource = readFileSync(new URL("../src/app/api/webhooks/asaas/route.ts", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(routeSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const overrides = {

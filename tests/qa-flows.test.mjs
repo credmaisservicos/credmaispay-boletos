@@ -1,9 +1,9 @@
 import * as format from "../src/lib/format.ts";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { readFileSync } from "node:fs";
 import * as terms from "../src/lib/billing/payment-terms.ts";
 import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
@@ -16,6 +16,7 @@ import { publicStoreLink } from "../src/lib/store/public-link.ts";
 import * as cnpj from "../src/lib/validation/cnpj.ts";
 import * as customerEmail from "../src/lib/customer/email.ts";
 import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : String(name) });
@@ -54,7 +55,7 @@ test("a entrada automática escolhe somente a matriz ativa retornada para a sess
 });
 
 function load(path, overrides = {}) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", output)(name => {

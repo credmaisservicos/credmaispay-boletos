@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SUMMARY_DEFINITIONS, parseDay, quickPeriods, readSummaryFilters, saoPauloDay, summaryHref, summaryTotals } from "../src/lib/store/units-summary.mjs";
 import { INSTALLMENTS_NOTE, advanceProgress, advanceSteps } from "../src/lib/store/advance-progress.mjs";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url)).replace(/\r\n/g, "\n");
 const UNIT = "11111111-1111-4111-8111-111111111111";
 
 test("o dia do resumo é o de Brasília, mesmo quando em UTC já virou o dia", () => {

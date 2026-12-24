@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { validCpf } from "../src/lib/validation/cpf.ts";
 import { isValidCnpj, normalizeCnpj } from "../src/lib/validation/cnpj.ts";
 import { isNicheKey, NICHES } from "../src/lib/store/niches.ts";
+import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
-const source = readFileSync(new URL("../src/lib/store/registration.ts", import.meta.url), "utf8");
+const source = readFileSync(new URL("../src/lib/store/registration.ts", import.meta.url), "utf8"); // raw: compiled
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const registration = { exports: {} };
 vm.runInNewContext(output, { module: registration, exports: registration.exports, require: name => ({ "@/lib/validation/cpf": { validCpf }, "@/lib/validation/cnpj": { isValidCnpj, normalizeCnpj } })[name] });

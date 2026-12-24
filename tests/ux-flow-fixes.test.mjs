@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 const expectMatch = (source, pattern, message) => assert.ok(pattern.test(source), message);
 
 test("settings draft stays recoverable when History API cannot cancel Back or Forward", () => {

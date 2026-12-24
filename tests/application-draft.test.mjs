@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import test from "node:test";
@@ -10,6 +9,7 @@ import { parseMoneyCents } from "../src/lib/ui/money.ts";
 import { UFS } from "../src/lib/ui/cep.ts";
 import { monthBefore } from "../src/lib/ui/dates.ts";
 import { calculateCommissionChoice } from "../src/app/loja/simulador/sale-comparison.mjs";
+import { readFileSync } from "node:fs";
 import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
@@ -70,7 +70,7 @@ function applicationHarness(entries = [], { unavailable = false, deferDocuments 
   function load(name) {
     if (modules.has(name)) return modules.get(name);
     const module = { exports: {} };
-    const source = readFileSync(new URL(`../src/components/${name}`, import.meta.url), "utf8");
+    const source = readFileSync(new URL(`../src/components/${name}`, import.meta.url), "utf8"); // raw: compiled
     const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     vm.runInNewContext(output, { ...context, module, exports: module.exports,
       require(dependency) {

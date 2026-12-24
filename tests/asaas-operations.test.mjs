@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { normalizeCnpj } from "../src/lib/validation/cnpj.ts";
+import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 const require = createRequire(import.meta.url);
 function moduleAt(path, imports) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} }; new Function("require", "module", "exports", output)(name => name === "server-only" ? {} : Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports); return module.exports;
 }

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
-const source = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const source = path => readSource(new URL(`../${path}`, import.meta.url));
 const { heartbeatWriteError } = loadTs("src/lib/health.ts", { "server-only": {} });
 
 test("health heartbeat persistence reports database errors and thrown failures", async () => {
@@ -23,7 +23,7 @@ test("health cron checks heartbeat writes and fails closed when one cannot be sa
 
 test("main container healthcheck verifies database readiness", () => {
   const dockerfile = source("Dockerfile");
-  const healthcheck = dockerfile.match(/HEALTHCHECK[\s\S]*?\nCMD \["node", "server\.js"\]/)?.[0] ?? "";
+  const healthcheck = dockerfile.match(/HEALTHCHECK[\s\S]*?\s+CMD \["node", "server\.js"\]/)?.[0] ?? "";
   assert.match(healthcheck, /\/api\/ready/);
   assert.doesNotMatch(healthcheck, /\/entrar/);
 });

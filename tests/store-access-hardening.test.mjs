@@ -4,10 +4,11 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { storeCan } from "../src/lib/store/permissions.ts";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => {
@@ -92,10 +93,10 @@ test("every direct store billing check fails closed when its result is unknown",
     "../src/app/actions/ux-wave.ts",
   ];
   for (const path of guardedFiles) {
-    assert.match(readFileSync(new URL(path, import.meta.url), "utf8"), /blockedError\s*\|\|\s*typeof blocked !== "boolean"/, `${path} must stop if the billing decision is unknown`);
+    assert.match(readSource(new URL(path, import.meta.url)), /blockedError\s*\|\|\s*typeof blocked !== "boolean"/, `${path} must stop if the billing decision is unknown`);
   }
-  assert.match(readFileSync(new URL("../src/lib/module-export-handler.ts", import.meta.url), "utf8"), /blocked\.error\s*\|\|\s*typeof blocked\.data\s*!==\s*"boolean"/);
-  assert.match(readFileSync(new URL("../src/app/loja/mensalidade/page.tsx", import.meta.url), "utf8"), /billingCheckError &&/);
+  assert.match(readSource(new URL("../src/lib/module-export-handler.ts", import.meta.url)), /blocked\.error\s*\|\|\s*typeof blocked\.data\s*!==\s*"boolean"/);
+  assert.match(readSource(new URL("../src/app/loja/mensalidade/page.tsx", import.meta.url)), /billingCheckError &&/);
 });
 
 test("delivery updates cannot attach a store's record to another store's sale", () => {

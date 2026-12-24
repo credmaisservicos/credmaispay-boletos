@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { setImmediate } from "node:timers/promises";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 test("an update to the extra unit refreshes only that tab and the subscription recovers after disconnecting", async () => {
   const primary = "aaaaaaaa-aaaa-4000-8000-aaaaaaaaaaaa";
@@ -62,7 +62,7 @@ test("an update to the extra unit refreshes only that tab and the subscription r
 });
 
 test("the shell passes the server-validated unit and still offers manual refresh", () => {
-  const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const read = file => readSource(new URL(`../${file}`, import.meta.url));
   assert.match(read("src/app/loja/layout.tsx"), /requireStore\(true\)[\s\S]*?<AppShell[^\n]*storeId=\{storeId\}/);
   assert.match(read("src/components/app-shell.tsx"), /realtimeStoreId=\{isStore && !blocked && storeCan\(member, "propostas_ler"\) \? storeId : undefined\}/);
   assert.match(read("src/components/shell/app-shell-client.tsx"), /<RealtimeRefresh area=\{area\} storeId=\{realtimeStoreId\}/);

@@ -1,3 +1,4 @@
+import { readSource } from "./_source.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,7 +36,7 @@ function route(path, { context, formData }) {
   imports['@/lib/ui/search-params.mjs'] = { queryText: value => value ?? '' };
   imports['@/lib/store/list-filters'] = { storeListPage: () => 1 };
   const load = (sourcePath) => {
-    const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf8');
+    const source = readFileSync(new URL(sourcePath, import.meta.url), "utf8"); // raw: compiled
     const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const module = { exports: {} };
     vm.runInNewContext(output, { module, exports: module.exports, Response, URL, URLSearchParams, require: (name) => {

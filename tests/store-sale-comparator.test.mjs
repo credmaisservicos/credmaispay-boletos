@@ -1,7 +1,7 @@
 ﻿import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { calculateCommissionChoice, calculateSaleOutcome, parseComparisonRate, estimateSettlementDate } from "../src/app/loja/simulador/sale-comparison.mjs";
+import { readSource } from "./_source.mjs";
 
 test("the commission is charged once on the original price under either assumption", () => {
   assert.deepEqual(calculateCommissionChoice(100_000, 500, false), {
@@ -62,10 +62,10 @@ test("a settlement date requires an explicit calendar anchor and an exact number
 });
 
 test("the existing proposal receives its explicit simulation terms without the private comparison inputs", () => {
-  const source = readFileSync(new URL("../src/app/loja/simulador/simulator.tsx", import.meta.url), "utf8");
+  const source = readSource(new URL("../src/app/loja/simulador/simulator.tsx", import.meta.url));
   assert.match(source, /<StoreCommissionPreview saleCents=\{saleOk \? saleCents : null\} commissionRateBps=\{commissionRateBps\}/);
   assert.match(source, /<StoreSaleComparison[\s\S]*?commissionRateBps=\{commissionRateBps\}[\s\S]*?\/>/);
-  const prefill = source.match(/const prefill =[^\n]+/)?.[0];
+  const prefill = source.match(/const prefill =.*?(?=; const whatsapp)/)?.[0];
   assert.ok(prefill);
   for (const field of ["valor", "entrada", "parcelas", "frequencia", "origem"]) assert.ok(prefill.includes(field));
   assert.doesNotMatch(prefill, /cost|fee|settle|margin|tarifa|commission|passToCustomer/i);

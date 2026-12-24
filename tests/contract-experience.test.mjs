@@ -2,12 +2,13 @@ import * as format from "../src/lib/format.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 const require = createRequire(import.meta.url);
 function load(file, overrides = {}) {
-  const source = readFileSync(new URL(file, import.meta.url), "utf8");
+  const source = readFileSync(new URL(file, import.meta.url), "utf8"); // raw: compiled
   const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", "FormData", code)(name => {

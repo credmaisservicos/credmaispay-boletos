@@ -5,6 +5,7 @@ import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
 import * as fieldReceipt from "../src/lib/security/field-receipt.mjs";
 import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
+import { readSource } from "./_source.mjs";
 
 const token = "A".repeat(43);
 const formData = (overrides = {}) => {
@@ -75,12 +76,12 @@ test("street ficha retries reuse the same upload token and recover the committed
 });
 
 test("street ficha form keeps the submission token in session storage across retries", () => {
-  const form = readFileSync(new URL("../src/app/rua/nova/field-form.tsx", import.meta.url), "utf8");
+  const form = readSource(new URL("../src/app/rua/nova/field-form.tsx", import.meta.url));
   assert.match(form, /name="submission_token"/);
   assert.match(form, /sessionStorage\.getItem/);
   assert.match(form, /sessionStorage\.setItem/);
   assert.match(form, /sessionStorage\.removeItem/);
-  assert.match(readFileSync(new URL("../src/app/rua/nova/page.tsx", import.meta.url), "utf8"), /ClearFieldSubmissionToken agentId=\{user\.id\} token=\{token\}/);
+  assert.match(readSource(new URL("../src/app/rua/nova/page.tsx", import.meta.url)), /ClearFieldSubmissionToken agentId=\{user\.id\} token=\{token\}/);
 });
 
 test("field ficha database RPC serializes retries and binds an existing token to its agent and store", () => {
@@ -95,7 +96,7 @@ test("field ficha database RPC serializes retries and binds an existing token to
 });
 
 test("street ficha keeps retry error handling without setting React state inside effects", () => {
-  const form = readFileSync(new URL("../src/app/rua/nova/field-form.tsx", import.meta.url), "utf8");
+  const form = readSource(new URL("../src/app/rua/nova/field-form.tsx", import.meta.url));
   assert.match(form, /TERMINAL_SUBMISSION = new Set\(\["submission_expired", "submission_conflict", "submission_token"\]\)/);
   assert.match(form, /TERMINAL_SUBMISSION\.has\(state\.error\)/);
   assert.match(form, /TERMINAL_SUBMISSION\.has\(errorCode\)[\s\S]*?Conferir fichas enviadas em nova aba[\s\S]*?Usar novo identificador/);

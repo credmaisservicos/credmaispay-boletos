@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { routeSource } from "./_source.mjs";
+import { readSource, routeSource } from "./_source.mjs";
 import { test } from "node:test";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 
 test("consultas mantêm documento, finalidade, seleção e confirmação na ordem de uso", () => {
   const form = read("src/components/bureau/consult-form.tsx");

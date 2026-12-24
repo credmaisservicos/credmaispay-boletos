@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const permissions = loadTs("src/lib/store/permissions.ts");
 const capabilities = loadTs("src/lib/store/branch-team-permissions.ts", { "@/lib/store/permissions": permissions });
 const store = "12345678-0000-4000-8000-000000000001";
 const person = "12345678-0000-4000-8000-000000000002";
 const caller = "12345678-0000-4000-8000-000000000003";
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = path => readSource(new URL(`../${path}`, import.meta.url));
 
 function actions({ role = "store_admin", preview = false, error = null } = {}) {
   const calls = [], checks = [], refreshed = [];

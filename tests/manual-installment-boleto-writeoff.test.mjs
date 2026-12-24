@@ -3,14 +3,15 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
-const read = path => readFileSync(new URL(path, root), "utf8");
+const read = path => readSource(new URL(path, root));
 const require = createRequire(import.meta.url);
 const verifiedClient = { rpc: async () => ({ data: "authorized", error: null }) };
 
 function loadWriteoff(imports) {
-  const source = read("src/lib/bank/manual-writeoff.ts");
+  const source = readFileSync(new URL("../src/lib/bank/manual-writeoff.ts", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", js)(name => name === "server-only" ? {} : Object.hasOwn(imports, name) ? imports[name] : require(name), module, module.exports);

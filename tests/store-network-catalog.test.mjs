@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const id = index => `12345678-0000-4000-8000-${String(index).padStart(12, "0")}`;
 const branch = id(1), product = id(2), extraProduct = id(3);
@@ -61,7 +61,7 @@ test("a wrong unit, duplicate SKU, term conflict or incomplete receipt never loo
 });
 
 test("branch catalog hides quick pricing and disables the locked price fields in the full editor", () => {
-  const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const read = file => readSource(new URL(`../${file}`, import.meta.url));
   const catalog = read("src/app/loja/produtos/page.tsx");
   assert.match(catalog, /canEdit && \(!product\.network_source_product_id \|\| product\.network_price_editable\) && <ModalAction label="Alterar preço"/);
   assert.match(catalog, /<form action=\{updateProductPrice\}[^>]*>[\s\S]*?<MoneyInput[^>]+name="price" required/);
