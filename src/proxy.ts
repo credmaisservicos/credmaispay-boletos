@@ -10,9 +10,21 @@ import { storeDownloadHeaders } from "@/lib/store/active-unit.mjs";
 import { THEME_INIT_SCRIPT } from "@/lib/ui/theme";
 
 const CSP_REPORT_ONLY = "Content-Security-Policy-Report-Only";
+const RECESS_ENDS_AT = Date.parse("2026-12-28T03:00:00Z");
 
 export async function proxy(request: NextRequest) {
   if (!allowsBrowserWrite(request)) return new NextResponse("Origem da solicitação inválida.", { status: 403 });
+  if (isHolidayRecessActive(request)) {
+    if (isSafeMethod(request.method)) {
+      if (request.nextUrl.pathname === "/recesso") return NextResponse.next({ request });
+      const response = NextResponse.rewrite(new URL("/recesso", request.url), { headers: { "Cache-Control": "no-store" } });
+      return privateLinkHeaders(request, response);
+    }
+    return new NextResponse("Atendimento web em recesso até 27 de dezembro de 2026.", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": String(Math.ceil((RECESS_ENDS_AT - Date.now()) / 1000)) },
+    });
+  }
   const policy = documentPolicy(request);
   const next = (headers?: Headers | null) => {
     if (!policy) return privateLinkHeaders(request, headers ? NextResponse.next({ request: { headers } }) : NextResponse.next({ request }));
@@ -95,6 +107,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`https://${process.env.STORE_HOST}/previa?link=${encodeURIComponent(demoLink)}`), 307);
   }
   return clearDemoCookies(response, clearDemoSessionCookies);
+}
+
+function isHolidayRecessActive(request: NextRequest) {
+  if (Date.now() >= RECESS_ENDS_AT || /^\/api(?:\/|$)/.test(request.nextUrl.pathname)) return false;
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host)
+    .split(",")[0].trim().split(":")[0].toLowerCase();
+  const webHosts = new Set(publicAppHosts());
+  for (const value of [process.env.PUBLIC_SITE_URL, process.env.APP_URL]) {
+    if (!value) continue;
+    try { webHosts.add(new URL(value).hostname.toLowerCase()); } catch { /* Ignore invalid optional URLs. */ }
+  }
+  for (const value of [process.env.PUBLIC_API_URL, process.env.NEXT_PUBLIC_SUPABASE_URL]) {
+    if (!value) continue;
+    try { webHosts.delete(new URL(value).hostname.toLowerCase()); } catch { /* Ignore invalid optional URLs. */ }
+  }
+  return webHosts.has(host);
 }
 
 /** Store signup links carry a secret token: never indexed, cached or sent as referrer (next.config covers the other token routes). */

@@ -395,3 +395,10 @@ Pendências e decisões de produto:
 - Asaas, WhatsApp, e-mail e bureau não são exercitados no sandbox. Os testes param na fronteira dessas integrações.
 - Servidor de produção: SSH só por chave, fail2ban ativo e kernel atualizado em 22/12/2026 (ver release-327552594d7a).
 - Entrega do produto só depois do aceite do contrato: regra ativa desde o release 327552594d7a.
+
+## Recesso de Natal — 24 a 27/12/2026
+
+- Decisão temporária: exibir aviso de recesso nos hosts web institucionais e nos painéis de operador, loja e cliente até 27/12/2026. A liberação automática ocorre em 28/12/2026 às 00:00 no horário de Brasília.
+- Durante a janela, escritas iniciadas pelas telas recebem indisponibilidade temporária. API de parceiros, endpoints de webhook, rotinas cron, banco e serviços de integração permanecem ativos.
+- O aviso inclui Feliz Natal e animação decorativa do Papai Noel, desativada para quem prefere movimento reduzido.
+- Publicação e validação operacional devem ser registradas junto ao release; esta nota documenta o comportamento solicitado e não atesta deploy.
