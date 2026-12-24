@@ -89,7 +89,6 @@ const descriptions: Record<string, string> = {
   "/operador/demonstracao": "Gere um link para mostrar o painel a uma loja.",
   "/operador/materiais": "Organize os materiais de divulgação das lojas.",
   "/operador/avaliacoes": "Confira as notas de compras e atendimento e responda aos clientes.",
-  "/operador/tv": "Exiba o andamento da operação em uma tela compartilhada.",
   "/operador/prospeccao": "Acompanhe os contatos com potenciais lojas parceiras.",
   "/operador/funil-comercial": "Compare o avanço dos contatos entre as etapas comerciais.",
 };
@@ -185,8 +184,7 @@ export function operatorNavigation(operatorRole: string | null | undefined) {
         { href: "/operador/comunicados", label: "Comunicados às lojas", admin: true, more: true },
         { href: "/operador/avisos-clientes", label: "Avisos no app", admin: true, more: true },
         { href: "/operador/avaliacoes", label: "Avaliações", admin: true, more: true },
-        { href: "/operador/demonstracao", label: "Link de demonstração", admin: true, more: true },
-        { href: "/operador/tv", label: "Tela de acompanhamento", admin: true, more: true }),
+        { href: "/operador/demonstracao", label: "Link de demonstração", admin: true, more: true }),
     ] },
   ];
   return groups.filter((group) => group.items.length);

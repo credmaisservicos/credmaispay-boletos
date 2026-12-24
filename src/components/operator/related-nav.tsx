@@ -17,7 +17,6 @@ const groups = [
     views: [
       { key: "painel", href: "/operador/painel", label: "Visão gerencial", description: "Acompanhe os resultados e as prioridades de cada loja." },
       { key: "indicadores", href: "/operador/indicadores", label: "Indicadores", description: "Compare o funil, os segmentos e o desempenho no período." },
-      { key: "tv", href: "/operador/tv", label: "Painel para TV", description: "Exiba os indicadores da operação em uma tela compartilhada." },
     ],
   },
   {
