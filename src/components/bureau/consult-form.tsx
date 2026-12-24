@@ -41,6 +41,7 @@ export function BureauConsultForm({ items, balanceCents, requestNonce, initialDo
     <input type="hidden" name="request_nonce" value={requestNonce} />
     {preview && <p className="info-banner" role="status">Demonstração: escolha itens para ver a estimativa. Consultas e cobranças estão desativadas.</p>}
     {!operator && <ol className="bureau-steps" aria-label="Etapas da consulta">{steps.map((step, index) => <li key={step.label} className={step.done ? "is-done" : undefined} aria-current={index === currentStep ? "step" : undefined}><span aria-hidden>{index + 1}</span>{step.label}{step.done && <span className="screen-reader-only"> (concluída)</span>}</li>)}</ol>}
+    <div className="bureau-layout"><div className="bureau-main">
     <div className="task-fields">
       <div className="form-field"><label htmlFor="bureau-document">CPF ou CNPJ</label>
         <input id="bureau-document" name="document" required inputMode={type === "cpf" ? "numeric" : "text"} autoComplete="off" spellCheck={false} autoCapitalize="characters" placeholder={type === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"} value={document} maxLength={18}
@@ -51,13 +52,13 @@ export function BureauConsultForm({ items, balanceCents, requestNonce, initialDo
         {["Análise de crédito de cliente", "Análise de cadastro de loja", "Cobrança e localização de devedor", "Prevenção à fraude"].map((purpose) => <option key={purpose} value={purpose}>{purpose}</option>)}
       </select></div>}
     </div>
-    {bundles.some((bundle) => bundle.items.some((code) => usable.some((item) => item.code === code))) && <div className="bureau-bundles" role="group" aria-label="Pacotes prontos">
+    {bundles.some((bundle) => bundle.items.some((code) => usable.some((item) => item.code === code))) && <div className="bureau-bundles" role="group" aria-label="Pacotes prontos"><span className="bureau-bundles-label">Pacotes prontos</span>
       {bundles.map((bundle) => {
         const codes = [...new Set(bundle.items.filter((code) => usable.some((item) => item.code === code)))].slice(0, 15);
         if (!codes.length) return null;
         const price = usable.filter((item) => codes.includes(item.code)).reduce((sum, item) => sum + item.store_cents, 0);
         const active = codes.length === chosen.length && codes.every((code) => chosen.includes(code));
-        return <button key={bundle.name} type="button" className={`filter-chip${active ? " is-active" : ""}`} aria-pressed={active} onClick={() => setChosen(codes)}><strong>{bundle.name}</strong> · {codes.length} item(ns) · {money(price)}</button>;
+        return <button key={bundle.name} type="button" className={`filter-chip${active ? " is-active" : ""}`} aria-pressed={active} onClick={() => setChosen(codes)}><strong>{bundle.name}</strong><small>{codes.length} itens · {money(price)}</small></button>;
       })}
     </div>}
     <div className="bureau-selection">
@@ -71,17 +72,21 @@ export function BureauConsultForm({ items, balanceCents, requestNonce, initialDo
       {BUREAU_GROUPS.map((group) => {
         const groupItems = usable.filter((item) => bureauGroup(item.code) === group);
         if (!groupItems.length) return null;
-        return <div key={group}><p className="bureau-group-title">{group}</p><div className="task-fields">
+        return <div key={group}><p className="bureau-group-title">{group}</p><div className="bureau-item-list">
           {groupItems.map((item) => <label key={item.code} className="bureau-check bureau-item-option">
             <input type="checkbox" name="items" value={item.code} checked={chosen.includes(item.code)} disabled={!chosen.includes(item.code) && selected.length >= 15}
               onChange={(event) => setChosen((current) => event.target.checked ? [...current, item.code].slice(0, 15) : current.filter((code) => code !== item.code))} />
-            <span><strong>{item.name}</strong> · {money(item.store_cents)}<br /><small className="text-muted">{BUREAU_DESCRIPTIONS[item.code] ?? ""} {documentLabel(item.documents)}{item.requires_cep ? " · precisa do CEP" : ""}</small></span>
+            <span><strong>{item.name}</strong><small className="text-muted">{BUREAU_DESCRIPTIONS[item.code] ?? ""} {documentLabel(item.documents)}{item.requires_cep ? " · precisa do CEP" : ""}</small></span>
+            <span className="bureau-item-price">{money(item.store_cents)}</span>
           </label>)}
         </div></div>;
       })}
     </fieldset>
+    </div>
     <div className="task-review bureau-review" id="revisar-consulta" tabIndex={-1}>
       <h3>Revisar e consultar</h3>
+      {selected.length > 0 ? <ul className="bureau-picked" aria-label="Itens escolhidos">{selected.map((item) => <li key={item.code}><span>{item.name}</span><span>{money(item.store_cents)}</span></li>)}</ul>
+        : <p className="form-microcopy">Nenhum item escolhido ainda.</p>}
       {needsCep && <div className="form-field"><label htmlFor="bureau-cep">CEP do consultado</label><input id="bureau-cep" name="cep" required inputMode="numeric" placeholder="00000-000" value={cep} onChange={(event) => setCep(maskCep(event.target.value))} /></div>}
       <label className="bureau-check"><input type="checkbox" name="fresh" />
         <span><strong>Fazer nova consulta</strong><br /><small className="text-muted">Deixe desmarcado para reutilizar um resultado recente, quando disponível.</small></span></label>
@@ -100,6 +105,7 @@ export function BureauConsultForm({ items, balanceCents, requestNonce, initialDo
         {operator ? <small className="text-muted">Custo pago pela CredCompras. Nenhuma loja é cobrada.</small>
           : <small className={short ? "font-bold text-[var(--bad)]" : "text-muted"}>Saldo: {money(balanceCents)}{short ? " · saldo insuficiente, recarregue" : ""}</small>}
       </div>
+    </div>
     </div>
   </form>;
 }
