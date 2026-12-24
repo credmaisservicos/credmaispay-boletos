@@ -49,7 +49,8 @@ export function HoldToAccept({ busy, label, icon }: { busy: boolean; label: stri
   }
 
   return <div className="acc-hold-wrap">
-    <button ref={button} type="button" className={`acc-hold${phase === "holding" ? " is-holding" : ""}`} disabled={busy}
+    {/* data-intent-locked: keeps the global button palette (ButtonColors) from repainting it as a green outline. */}
+    <button ref={button} type="button" data-intent-locked="1" className={`acc-hold${phase === "holding" ? " is-holding" : ""}`} disabled={busy}
       onPointerDown={start} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onContextMenu={(event) => event.preventDefault()}
       onClick={(event) => { if (event.detail === 0) submit(); }}>
       <span className="acc-hold-fill" aria-hidden />
