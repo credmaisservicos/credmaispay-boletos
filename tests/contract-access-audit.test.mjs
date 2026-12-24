@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
-const read = path => readFileSync(new URL(path, root), "utf8");
+const read = path => readSource(new URL(path, root));
 
 test("contract PDF records an authorized access before loading signed storage", () => {
   const route = read("src/app/api/contratos/[saleId]/route.ts");

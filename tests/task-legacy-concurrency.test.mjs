@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { z } from 'zod';
+import { readFileSync } from 'node:fs';
+import { readSource } from "./_source.mjs";
 
 const id = '11111111-1111-4111-8111-111111111111';
 const author = '22222222-2222-4222-8222-222222222222';
@@ -30,7 +31,7 @@ function loadAction(file) {
     '@/lib/auth/access': { getAccessContext: async () => ({ client, user: { id: author }, membership: { active: true, role: 'operator', operator_role: 'admin' } }) },
     '@/lib/operator/task-date': { parseTaskDateTime: value => new Date(`${value}:00-03:00`) },
   };
-  const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+  const source = readFileSync(new URL(file, import.meta.url), "utf8"); // raw: compiled
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText,
     { module, exports: module.exports, require: name => imports[name] ?? {}, Date, URLSearchParams });
   return { actions: module.exports, row };

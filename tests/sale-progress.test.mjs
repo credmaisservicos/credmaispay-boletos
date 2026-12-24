@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 
 test("sale progress reports independent states instead of inventing a next step", () => {
   const sale = read("src/app/loja/solicitacoes/[id]/venda/page.tsx");

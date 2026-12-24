@@ -4,8 +4,9 @@ import test from "node:test";
 import { ACTIVE_UNIT_HEADER, parseUnitId, requestedUnit, unitState, withUnitHeader } from "../src/lib/store/active-unit.mjs";
 import * as unitScope from "../src/lib/store/active-unit.mjs";
 import { switcherUnits, unitPlace, unitStatus } from "../src/lib/store/units.mjs";
+import { readSource } from "./_source.mjs";
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = (path) => readSource(new URL(`../${path}`, import.meta.url));
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
@@ -86,14 +87,14 @@ test("situação da unidade: cobrança é só da própria unidade", () => {
   assert.deepEqual(switcherUnits([{ store_id: A, name: "Centro", city: "Recife", state: "PE", active: true }]), [{ id: A, name: "Centro", place: "Recife/PE", active: true }]);
 });
 
-const migration = read("supabase/migrations/202611130186_multiple_units.sql");
+const migration = readFileSync(new URL("../supabase/migrations/202611130186_multiple_units.sql", import.meta.url), "utf8");
 
 test("store approval serializes duplicate legal identifiers while allowing an owner's own branches", () => {
   const dir = new URL("../supabase/migrations/", import.meta.url);
   const names = readdirSync(dir).filter(name => name.endsWith(".sql")).sort();
-  const latest = names.reverse().find(name => readFileSync(new URL(name, dir), "utf8").includes("create or replace function private.apply_store_registration("));
+  const latest = names.reverse().find(name => readSource(new URL(name, dir)).includes("create or replace function private.apply_store_registration("));
   assert.ok(latest, "a forward migration must preserve the current registration function");
-  const source = readFileSync(new URL(latest, dir), "utf8");
+  const source = readSource(new URL(latest, dir));
   const registration = source.match(/create or replace function private\.apply_store_registration\([\s\S]*?\$\$;/i)?.[0] ?? "";
   assert.match(registration, /pg_advisory_xact_lock\(hashtextextended\(/i);
   const lock = registration.indexOf("pg_advisory_xact_lock");

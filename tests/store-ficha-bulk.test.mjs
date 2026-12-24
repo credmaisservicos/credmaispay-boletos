@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { readSource } from "./_source.mjs";
 
-const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+const source = (path) => readSource(new URL(`../src/${path}`, import.meta.url));
 
 test("fichas online list bulk actions only for visible unconverted rows", () => {
   const page = source("app/loja/fichas/page.tsx");

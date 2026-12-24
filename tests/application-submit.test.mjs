@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as storePermissions from "../src/lib/store/permissions.ts";
 import { addDays } from "../src/lib/ui/dates.ts";
 import * as birthDate from "../src/lib/validation/customer-birth-date.ts";
+import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const applicationId = "11111111-1111-4111-8111-111111111111";
@@ -47,7 +48,7 @@ function setup({ status = "draft", applicationError = null, knownError = null, m
     "@/lib/store/application-list-return": { applicationListQuery: () => "", applicationReturnParam: () => "" },
     "./ux-wave": { shareSaleLinks: async (_state, form) => { events.push(Object.fromEntries(form)); return {}; } },
   };
-  const source = readFileSync(new URL("../src/app/actions/applications.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/app/actions/applications.ts", import.meta.url), "utf8"); // raw: compiled
   const output = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   new Function("require", "module", "exports", output)(name => overrides[name] ?? {}, module, module.exports);

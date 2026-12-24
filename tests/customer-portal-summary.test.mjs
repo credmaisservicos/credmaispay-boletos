@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
+import { readFileSync } from "node:fs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const token = 'a'.repeat(43);
@@ -21,7 +22,7 @@ async function portal(data, configured = false, status = "ok", contractStatus = 
     '@/lib/ui/labels': { formatCents: cents => `BRL ${cents}`, formatDay: day => day },
     '@/lib/billing/payment-terms': { isPaymentFrequency: () => false },
   };
-  const source = readFileSync(new URL('../src/app/c/[token]/page.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/app/c/[token]/page.tsx', import.meta.url), "utf8"); // raw: compiled
   const output = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
   vm.runInNewContext(output, { module, exports: module.exports, require: name => imports[name] ?? ((name.startsWith('@/') || name.startsWith('./')) ? new Proxy({}, { get: () => () => null }) : require(name)) });

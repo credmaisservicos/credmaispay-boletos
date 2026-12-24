@@ -1,3 +1,4 @@
+import { readSource } from "./_source.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -5,7 +6,7 @@ import test from "node:test";
 import ts from "typescript";
 const require = createRequire(import.meta.url);
 function load(env = {}, fetch = () => { throw Error("Unexpected network"); }, wait = async () => {}) {
-  const source = readFileSync(new URL("../src/lib/bank/asaas-api.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/lib/bank/asaas-api.ts", import.meta.url), "utf8"); // raw: compiled
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const dependencies = {

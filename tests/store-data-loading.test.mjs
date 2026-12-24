@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+import { readFileSync } from "node:fs";
 import { storeApplicationStep, storeSaleStep } from "../src/lib/workflow/store-sale.ts";
 import { storeCan } from "../src/lib/store/permissions.ts";
 import { storeSetupProgress } from "../src/lib/store/setup-progress.mjs";
 import * as listFilters from "../src/lib/store/list-filters.ts";
 import * as listReturn from "../src/lib/store/application-list-return.ts";
 import * as documentRef from "../src/lib/security/document-ref.mjs";
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const today = "2026-11-06";
@@ -17,7 +18,7 @@ const components = new Proxy({}, { get: (_, name) => name === "__esModule" ? tru
 
 // Execute the actual server page with deterministic data at its imported I/O boundaries.
 function loadModule(path, overrides) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  const source = readFileSync(new URL(path, import.meta.url), "utf8"); // raw: compiled
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   });

@@ -5,6 +5,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import { parseMoneyCents } from '../src/lib/ui/money.ts';
 import * as search from '../src/lib/ui/search-params.mjs';
+import { readSource } from "./_source.mjs";
 
 const require = createRequire(import.meta.url);
 const USER = '11111111-1111-4111-8111-111111111111', STORE = '22222222-2222-4222-8222-222222222222', ID = '33333333-3333-4333-8333-333333333333';
@@ -31,7 +32,7 @@ function harness({ role = 'store_admin', error = null, network = false, existing
     'next/cache': { revalidatePath() {} }, 'next/navigation': { redirect: path => { throw Error(`REDIRECT ${path}`); }, unstable_rethrow: error => { if (error.message.startsWith('REDIRECT ')) throw error; } },
     '@/lib/auth/access': { getAccessContext: async () => context }, '@/lib/ui/money': { parseMoneyCents }, '@/lib/store/performance-filters': performance, '@/lib/store/list-filters': listFilters,
   };
-  if (readFileSync(new URL('../src/app/actions/operations.ts', import.meta.url), 'utf8').includes('@/lib/support-form-state')) imports['@/lib/support-form-state'] = load('../src/lib/support-form-state.ts', { '@/lib/ui/search-params.mjs': search, '@/lib/store/list-filters': listFilters });
+  if (readSource(new URL('../src/app/actions/operations.ts', import.meta.url)).includes('@/lib/support-form-state')) imports['@/lib/support-form-state'] = load('../src/lib/support-form-state.ts', { '@/lib/ui/search-params.mjs': search, '@/lib/store/list-filters': listFilters });
   imports['@/lib/store/form-state'] = { storeFormValues: (data, keys) => Object.fromEntries(keys.map(key => [key, String(data.get(key) ?? '')])) };
   return { ...load('../src/app/actions/operations.ts', imports), ...load('../src/app/actions/store-tools.ts', imports), calls, writes, filters };
 }

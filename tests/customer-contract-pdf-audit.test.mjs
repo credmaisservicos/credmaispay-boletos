@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
-const read = path => readFileSync(new URL(path, root), "utf8");
+const read = path => readSource(new URL(path, root));
 
 test("customer contract PDFs are audited after token authorization and before storage access", () => {
   const customer = read("src/app/api/cliente/contrato/[saleId]/route.ts");

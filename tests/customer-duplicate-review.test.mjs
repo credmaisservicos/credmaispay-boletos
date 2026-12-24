@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { loadTs } from "./_ts-module.mjs";
+import { readSource } from "./_source.mjs";
 
 const policy = loadTs("src/lib/store/customer-duplicate-review.ts");
 const source = "12345678-0000-4000-8000-000000000001";
 const other = "12345678-0000-4000-8000-000000000002";
 const ticket = "12345678-0000-4000-8000-000000000003";
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const read = path => readSource(new URL(`../${path}`, import.meta.url));
 
 function makeRequest({ preview = false, data = { ticket_id: ticket, opened: true }, error = null } = {}) {
   const called = [], checks = [], revalidations = [];

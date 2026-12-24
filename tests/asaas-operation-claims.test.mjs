@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 const migrationDir = new URL("../supabase/migrations/", import.meta.url);
 const migrationNames = readdirSync(migrationDir).filter(name => /^202611\d+_.*\.sql$/.test(name)).sort();
 const latestClaimMigration = migrationNames.reverse().find(name => {
   if (name <= "202611210225_customer_payment_proof_cancellation.sql") return false;
-  return readFileSync(new URL(name, migrationDir), "utf8").includes("create or replace function public.claim_asaas_operation(");
+  return readSource(new URL(name, migrationDir)).includes("create or replace function public.claim_asaas_operation(");
 });
 
 test("a corrected request after definite Asaas rejection receives a new operation generation", () => {
   assert.ok(latestClaimMigration, "a forward migration must update the operation claim without editing history");
-  const source = readFileSync(new URL(latestClaimMigration, migrationDir), "utf8");
+  const source = readSource(new URL(latestClaimMigration, migrationDir));
   const claim = source.match(/create or replace function public\.claim_asaas_operation\([\s\S]*?\$\$;/i)?.[0] ?? "";
   assert.match(claim, /state\s*=\s*'rejected'[\s\S]*?for update/i);
   assert.match(claim, /remote_id\s+is\s+null/i, "only a definite rejection without a remote payment may be replaced");

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readSource } from "./_source.mjs";
 
 const root = new URL("../", import.meta.url);
-const read = path => readFileSync(new URL(path, root), "utf8");
+const read = path => readSource(new URL(path, root));
 
 test("audit migration closes Storage and direct customer authorization gaps", () => {
   const sql = read("supabase/migrations/202611150193_audit_remediations.sql");
@@ -68,7 +68,7 @@ test("CI build jobs do not grant repository content write access or fallback rel
 test("image release requires the exact deployment artifact and reports registry failure", () => {
   for (const path of ["deploy/legacy-workflows/docker.yml", "deploy/legacy-workflows/vision.yml"]) {
     const source = read(path);
-    const artifact = source.match(/- uses: actions\/upload-artifact@v4[\s\S]*?(?=\n\s*- name: Publish registry copy)/)?.[0];
+    const artifact = source.match(/- uses: actions\/upload-artifact@v4[\s\S]*?(?=\s+- name: Publish registry copy)/)?.[0];
     assert.ok(artifact, `${path} must upload an exact deployment artifact`);
     assert.doesNotMatch(artifact, /continue-on-error:\s*true/);
     assert.match(artifact, /if-no-files-found:\s*error/);
@@ -91,7 +91,7 @@ test("the app image build rejects missing public Supabase configuration", () => 
 
 test("vision release cannot skip real-face fixtures and publish an untested model", () => {
   const workflow = read("deploy/legacy-workflows/vision.yml");
-  const fixtures = workflow.match(/- name: Face fixtures \(public domain\)[\s\S]*?(?=\n\s*- name: Worker tests)/)?.[0];
+  const fixtures = workflow.match(/- name: Face fixtures \(public domain\)[\s\S]*?(?=\s+- name: Worker tests)/)?.[0];
   assert.ok(fixtures, "the real-face fixture step must precede worker tests");
   assert.doesNotMatch(fixtures, /continue-on-error:\s*true/);
   assert.match(fixtures, /fetch_face_fixtures\.py/);
