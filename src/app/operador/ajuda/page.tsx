@@ -1,7 +1,7 @@
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import Link from "next/link";
-import { AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
 
 export default async function OperatorHelpPage() {
@@ -166,7 +166,7 @@ export default async function OperatorHelpPage() {
     <AdminScreen>
       <AdminHeading title="Ajuda" description="Guias curtos das tarefas do dia a dia e os atalhos de teclado do painel." />
       <div className="grid-main-side">
-        <div className="card">
+        <AdminPanel className="is-flush">
           <div className="task-list">
             {guides.map((item) => (
               <div className="task-row" key={item.q}>
@@ -185,15 +185,15 @@ export default async function OperatorHelpPage() {
               </div>
             ))}
           </div>
-        </div>
-        <div className="card card-pad">
+        </AdminPanel>
+        <AdminPanel className="is-pad">
           <h2 className="section-title">Atalhos de teclado</h2>
           <div style={{ marginTop: 11, display: "flex", flexDirection: "column", gap: 9, fontSize: 13.5, color: "var(--muted)" }}>
             {shortcuts.map((shortcut) => (
               <div key={shortcut}>{shortcut}</div>
             ))}
           </div>
-        </div>
+        </AdminPanel>
       </div>
     </AdminScreen>
   );

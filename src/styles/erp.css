@@ -43,7 +43,7 @@
 
 /* Boxes with a grey title bar */
 .erp-shell .a2-panel { gap: 0; padding: 0; overflow: hidden; border-radius: 4px; }
-.erp-shell .a2-panel > * { margin: 10px; }
+.erp-shell .a2-panel:not(.is-flush, .is-pad) > * { margin: 10px; }
 .erp-shell .a2-panel > .a2-panel-heading { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--admin-line); background: var(--admin-head); }
 .erp-shell .a2-panel > .a2-table-frame { margin: 0; }
 .erp-shell .a2-panel > .a2-pagination { margin: 0; padding: 6px 10px; }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -191,8 +191,8 @@ export default async function OperatorFinancePage(
       </AdminMetrics>
       <div className="grid-main-side">
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="card card-pad">
-            <div className="toolbar">
+          <AdminPanel className="is-pad">
+            <AdminBar>
               <div>
                 <h2 className="section-title">Projeção de entrada</h2>
                 <div className="section-sub">Parcelas que vencem no período, pelo histórico de pagamento</div>
@@ -205,7 +205,7 @@ export default async function OperatorFinancePage(
                   Próximos 30 dias
                 </Link>
               </nav>
-            </div>
+            </AdminBar>
             <div className="bar-chart" style={{ marginTop: 14 }}>
               {daily.map((item) => (
                 <div className="bar-col" key={item.date}>
@@ -217,16 +217,16 @@ export default async function OperatorFinancePage(
                 </div>
               ))}
             </div>
-          </div>
-          <div className="card">
-            <div className="toolbar">
+          </AdminPanel>
+          <AdminPanel className="is-flush">
+            <AdminBar>
               <h2 className="section-title" style={{ flex: 1 }}>
                 Próximos pagamentos às lojas
               </h2>
               <Link className="btn btn-sm" href="/operador/repasses?filtro=pendentes">
                 Ver antecipações
               </Link>
-            </div>
+            </AdminBar>
             <div className="mini-list">
               {advanceQueue.rows.length ? (
                 advanceQueue.rows.slice(0, 3).map((row) => (
@@ -250,10 +250,10 @@ export default async function OperatorFinancePage(
                 </div>
               )}
             </div>
-          </div>
+          </AdminPanel>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="card card-pad">
+          <AdminPanel className="is-pad">
             <h2 className="section-title">Saldo de {monthLabel}, explicado</h2>
             <div className="section-sub">De onde veio e para onde foi o dinheiro do mês</div>
             <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5 }}>
@@ -284,8 +284,8 @@ export default async function OperatorFinancePage(
                 <b>{balance == null ? "—" : formatCents(balance)}</b>
               </div>
             </div>
-          </div>
-          <div className="card card-pad">
+          </AdminPanel>
+          <AdminPanel className="is-pad">
             <h2 className="section-title">Mais rotinas financeiras</h2>
             <div className="link-list" style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
               <Link href="/operador/conciliacao">Conciliação</Link>
@@ -299,7 +299,7 @@ export default async function OperatorFinancePage(
               <Link href="/operador/fechamento">Fechamento do mês</Link>
               <Link href="/operador/mensalidades">Mensalidades</Link>
             </div>
-          </div>
+          </AdminPanel>
         </div>
       </div>
       <Link className="sr-only" href="/operador/repasses?filtro=falhas#historico">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBadge, AdminHeading, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { AdminMessageEditor } from "@/components/operator/admin-message-editor";
 
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -39,35 +39,33 @@ export default async function MessageTemplatesPage({
       {params.erro && <AdminAlert tone="danger">Não foi possível salvar o modelo. Atualize a página e tente novamente.</AdminAlert>}
       {error && <AdminAlert tone="danger">Não foi possível carregar os modelos salvos.</AdminAlert>}
       <AdminPanel>
-        <div className="table-wrap">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Mensagem</th>
-                <th>Canal</th>
-                <th>Ação</th>
+        <AdminTable label="Mensagens automáticas" scroll>
+          <thead>
+            <tr>
+              <th>Mensagem</th>
+              <th>Canal</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {MESSAGE_KEYS.map((item) => (
+              <tr key={item.key}>
+                <td className="cell-main">
+                  {item.label}
+                  <div className="cell-sub">{saved.get(item.key)?.body ?? DEFAULT_MESSAGES[item.key].body}</div>
+                </td>
+                <td>
+                  <AdminBadge tone="success">{item.channel === "email" ? "E-mail" : "WhatsApp"}</AdminBadge>
+                </td>
+                <td>
+                  <Link className="btn btn-sm btn-primary" href={`/operador/mensagens?texto=${item.key}`}>
+                    Editar
+                  </Link>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {MESSAGE_KEYS.map((item) => (
-                <tr key={item.key}>
-                  <td className="cell-main">
-                    {item.label}
-                    <div className="cell-sub">{saved.get(item.key)?.body ?? DEFAULT_MESSAGES[item.key].body}</div>
-                  </td>
-                  <td>
-                    <AdminBadge tone="success">{item.channel === "email" ? "E-mail" : "WhatsApp"}</AdminBadge>
-                  </td>
-                  <td>
-                    <Link className="btn btn-sm btn-primary" href={`/operador/mensagens?texto=${item.key}`}>
-                      Editar
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </AdminTable>
       </AdminPanel>
       <AdminPanel
         title={selected.label}

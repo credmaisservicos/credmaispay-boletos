@@ -18,7 +18,7 @@ import {
 import { PAYOUT_STATUS, formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { Icon } from "@/components/op/icon";
 import { PendingSubmit } from "@/components/pending-submit";
-import { AdminAlert, AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 type Params = {
   filtro?: string;
@@ -420,8 +420,8 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
           hint="receita da CredCompras no mês"
         />
       </AdminMetrics>
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs" aria-label="Situação das antecipações">
             {[
               ["pendentes", "Pendentes", advanceQueue.count],
@@ -442,9 +442,9 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
               Buscar
             </button>
           </form>
-        </div>
+        </AdminBar>
         {canFinance && reviewRows.length > 0 && (
-          <div className="toolbar">
+          <AdminBar>
             <BatchAdvanceReview rows={reviewRows} page={advanceQueue.page} />
             {stat("failed").count > 0 && (
               <form action={retryFailedPayouts}>
@@ -453,10 +453,10 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
                 </button>
               </form>
             )}
-          </div>
+          </AdminBar>
         )}
-        <div className="table-wrap">
-          <table className="tbl">
+        <>
+          <AdminTable label="Repasses por loja" scroll>
             <thead>
               <tr>
                 <th>Loja</th>
@@ -527,10 +527,10 @@ export default async function OperatorPayoutsPage({ searchParams }: { searchPara
                 </tr>
               )}
             </tbody>
-          </table>
+          </AdminTable>
           <div className="table-foot">Use “Aprovar selecionadas” para revisar os valores e destinos antes do envio.</div>
-        </div>
-      </div>
+        </>
+      </AdminPanel>
       {selected && <Drawer payout={selected} canFinance={canFinance} />}
     </>
   );

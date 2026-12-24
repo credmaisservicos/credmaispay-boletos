@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminHeading, AdminMetric, AdminMetrics, AdminPagination } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 import { Icon } from "@/components/op/icon";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
@@ -122,8 +122,8 @@ export default async function OperatorReceivablesPage({
       </AdminMetrics>
       <div className="grid-main-side">
         <div>
-          <div className="card">
-            <div className="toolbar">
+          <AdminPanel className="is-flush">
+            <AdminBar>
               <nav className="tabs" aria-label="Situação das parcelas">
                 {VIEWS.map((item) => (
                   <Link className={`tab${item.key === view.key ? " active" : ""}`} key={item.key} href={href(item.key)}>
@@ -139,8 +139,8 @@ export default async function OperatorReceivablesPage({
                   Buscar
                 </button>
               </form>
-            </div>
-            <div className="toolbar">
+            </AdminBar>
+            <AdminBar>
               <form action="/operador/financeiro/recebimentos" method="get" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input type="hidden" name="ver" value={view.key} />
                 <select className="select" name="loja" defaultValue={store} aria-label="Filtrar por loja">
@@ -157,15 +157,15 @@ export default async function OperatorReceivablesPage({
                   Filtrar
                 </button>
               </form>
-            </div>
+            </AdminBar>
             {(summaryError || listError) && (
-              <div className="card-pad">
+              <div className="a2-pad">
                 <p className="muted">Não foi possível carregar as parcelas. Atualize para tentar novamente.</p>
               </div>
             )}
             {rows.length ? (
-              <div className="table-wrap">
-                <table className="tbl">
+              <>
+                <AdminTable label="Parcelas recebidas" scroll>
                   <thead>
                     <tr>
                       <th>Cliente</th>
@@ -215,20 +215,20 @@ export default async function OperatorReceivablesPage({
                       );
                     })}
                   </tbody>
-                </table>
+                </AdminTable>
                 <AdminPagination page={actualPage} count={total} pageSize={50} href={pageHref} label="Páginas de recebimentos" />
                 <div className="table-foot">Mostrando {rows.length} parcelas com os filtros atuais.</div>
-              </div>
+              </>
             ) : (
               <div className="empty">
                 <h3>{view.empty}</h3>
                 <p>Troque a aba, a loja, o período ou limpe a busca para ver outras parcelas.</p>
               </div>
             )}
-          </div>
+          </AdminPanel>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="card card-pad">
+          <AdminPanel className="is-pad">
             <h2 className="section-title">Resumo por loja</h2>
             <div className="section-sub">Recebido no período</div>
             {stores?.length ? (
@@ -245,7 +245,7 @@ export default async function OperatorReceivablesPage({
             ) : (
               <p className="muted">Resumo indisponível.</p>
             )}
-          </div>
+          </AdminPanel>
         </div>
       </div>
       {selected && (

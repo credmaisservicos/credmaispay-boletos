@@ -4,7 +4,16 @@ import { grantPreapproval, revokePreapproval } from "@/app/actions/preapprovals"
 import { editPreapproval, extendPreapprovals, remindStoreAboutOffers } from "@/app/actions/credit-lists";
 import { AdminConfirmAction } from "@/components/operator/admin-confirm-action";
 import { AdminCsvButton } from "@/components/operator/admin-csv-button";
-import { AdminAlert, AdminEmpty, AdminHeading, AdminPagination, AdminScreen } from "@/components/operator/admin-ui";
+import {
+  AdminAlert,
+  AdminBar,
+  AdminEmpty,
+  AdminHeading,
+  AdminPagination,
+  AdminPanel,
+  AdminScreen,
+  AdminTable,
+} from "@/components/operator/admin-ui";
 import { ErrorNote } from "@/components/ui";
 import { positivePage } from "@/components/list-pagination";
 import { requireOperatorPermission } from "@/lib/operator/context";
@@ -192,148 +201,145 @@ export default async function PreapprovalsPage({
         <input type="hidden" name="return_to" value={self} />
       </form>
       {error || rows.length === 0 ? (
-        <div className="card">
+        <AdminPanel className="is-flush">
           <AdminEmpty title={page > 1 ? "Esta página não tem ofertas" : `Nenhuma oferta neste filtro${q ? " para esta busca" : ""}`} />
-        </div>
+        </AdminPanel>
       ) : (
-        <div className="card">
-          <div className="toolbar">
+        <AdminPanel className="is-flush">
+          <AdminBar>
             <form className="search-box" action="/operador/pre-aprovados" method="get">
               <Icon name="search" size={15} />
               <input className="input" name="q" defaultValue={q} placeholder="Cliente ou CPF" />
               {filter !== "active" && <input type="hidden" name="filtro" value={filter} />}
             </form>
             <span style={{ flex: 1 }} />
-          </div>
-          <div className="table-wrap">
-            <table className="tbl">
-              <caption className="screen-reader-only">Pré-aprovados</caption>
-              <thead>
-                <tr>
-                  <th className="check-cell">
-                    <span className="screen-reader-only">Selecionar</span>
-                  </th>
-                  <th>Cliente</th>
-                  <th>Loja</th>
-                  <th className="r">Limite</th>
-                  <th>Validade</th>
-                  <th className="r">Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const active = !row.revoked_at && row.valid_until >= today;
-                  const left = Math.max(
-                    0,
-                    Math.ceil((Date.parse(`${row.valid_until}T23:59:59-03:00`) - Date.parse(`${today}T12:00:00-03:00`)) / 86_400_000),
-                  );
-                  const person = personOf.get(row.cpf);
-                  return (
-                    <tr key={row.id}>
-                      <td className="check-cell">
+          </AdminBar>
+          <AdminTable label="Pré-aprovados" scroll>
+            <thead>
+              <tr>
+                <th className="check-cell">
+                  <span className="screen-reader-only">Selecionar</span>
+                </th>
+                <th>Cliente</th>
+                <th>Loja</th>
+                <th className="r">Limite</th>
+                <th>Validade</th>
+                <th className="r">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const active = !row.revoked_at && row.valid_until >= today;
+                const left = Math.max(
+                  0,
+                  Math.ceil((Date.parse(`${row.valid_until}T23:59:59-03:00`) - Date.parse(`${today}T12:00:00-03:00`)) / 86_400_000),
+                );
+                const person = personOf.get(row.cpf);
+                return (
+                  <tr key={row.id}>
+                    <td className="check-cell">
+                      {active && (
+                        <input
+                          type="checkbox"
+                          form="pa-bulk"
+                          name="selection"
+                          value={`${row.id}:${row.valid_until}`}
+                          aria-label={`Selecionar ${row.full_name ?? row.cpf}`}
+                        />
+                      )}
+                    </td>
+                    <td>
+                      <div className="cell-main">
+                        <Link href={`${cpfHref(row.cpf)}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
+                      </div>
+                      <div className="cell-sub">
+                        CPF {hideCpf(row.cpf)} · {row.note ?? "Oferta individual"}
+                      </div>
+                    </td>
+                    <td>{person ? (storeName.get(person.store_id) ?? "Loja") : "—"}</td>
+                    <td className="r">
+                      <strong>{formatCents(Number(row.amount_cents))}</strong>
+                      <div className="cell-sub">
+                        {row.max_installments ? `até ${row.max_installments}x` : "parcelas pela regra da loja"}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`badge ${active && left <= 7 ? "b-orange" : active ? "b-green" : "b-red"}`}>
+                        {row.revoked_at ? "Revogada" : active ? `vence em ${left} dias` : "Vencida"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="row-actions">
                         {active && (
-                          <input
-                            type="checkbox"
-                            form="pa-bulk"
-                            name="selection"
-                            value={`${row.id}:${row.valid_until}`}
-                            aria-label={`Selecionar ${row.full_name ?? row.cpf}`}
-                          />
+                          <form action={remindStoreAboutOffers}>
+                            {person && <input type="hidden" name="store_id" value={person.store_id} />}
+                            <input type="hidden" name="return_to" value={self} />
+                            <button className="btn btn-sm btn-primary" type="submit">
+                              Avisar loja
+                            </button>
+                          </form>
                         )}
-                      </td>
-                      <td>
-                        <div className="cell-main">
-                          <Link href={`${cpfHref(row.cpf)}#pre-aprovado`}>{row.full_name ?? "CPF sem cadastro"}</Link>
-                        </div>
-                        <div className="cell-sub">
-                          CPF {hideCpf(row.cpf)} · {row.note ?? "Oferta individual"}
-                        </div>
-                      </td>
-                      <td>{person ? (storeName.get(person.store_id) ?? "Loja") : "—"}</td>
-                      <td className="r">
-                        <strong>{formatCents(Number(row.amount_cents))}</strong>
-                        <div className="cell-sub">
-                          {row.max_installments ? `até ${row.max_installments}x` : "parcelas pela regra da loja"}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`badge ${active && left <= 7 ? "b-orange" : active ? "b-green" : "b-red"}`}>
-                          {row.revoked_at ? "Revogada" : active ? `vence em ${left} dias` : "Vencida"}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          {active && (
-                            <form action={remindStoreAboutOffers}>
-                              {person && <input type="hidden" name="store_id" value={person.store_id} />}
-                              <input type="hidden" name="return_to" value={self} />
-                              <button className="btn btn-sm btn-primary" type="submit">
-                                Avisar loja
-                              </button>
-                            </form>
-                          )}
-                          {active && (
-                            <form action={extendPreapprovals}>
-                              <input type="hidden" name="selection" value={`${row.id}:${row.valid_until}`} />
-                              <input type="hidden" name="return_to" value={self} />
-                              <button className="btn btn-sm" type="submit">
-                                Prorrogar 30 dias
-                              </button>
-                            </form>
-                          )}
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">
-                              Mais <Icon name="chevD" size={13} />
-                            </summary>
-                            <div className="menu">
-                              <Link href={`${cpfHref(row.cpf)}#pre-aprovado`}>Ver cliente</Link>
-                              {active && (
-                                <OperatorPreapprovalDisclosure label="Editar limite" title="Editar limite">
-                                  <form action={editPreapproval} className="opa-form">
-                                    <input type="hidden" name="id" value={row.id} />
-                                    <input type="hidden" name="return_to" value={self} />
-                                    <label>
-                                      Valor (R$)
-                                      <input
-                                        name="amount"
-                                        required
-                                        inputMode="decimal"
-                                        defaultValue={(Number(row.amount_cents) / 100).toFixed(2).replace(".", ",")}
-                                      />
-                                    </label>
-                                    <label>
-                                      Parcelas no máximo
-                                      <input name="max_installments" defaultValue={row.max_installments ?? ""} />
-                                    </label>
-                                    <label>
-                                      Válida até
-                                      <input name="valid_until" type="date" required min={today} defaultValue={row.valid_until} />
-                                    </label>
-                                    <button className="btn btn-primary" type="submit">
-                                      Salvar
-                                    </button>
-                                  </form>
-                                </OperatorPreapprovalDisclosure>
-                              )}
-                              {active && (
-                                <AdminConfirmAction
-                                  action={revokePreapproval}
-                                  hidden={{ id: row.id, return_to: self }}
-                                  label="Revogar"
-                                  warning="A loja e o cliente deixam de ver a oferta."
-                                  confirmLabel="Confirmo a revogação"
-                                />
-                              )}
-                            </div>
-                          </details>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {active && (
+                          <form action={extendPreapprovals}>
+                            <input type="hidden" name="selection" value={`${row.id}:${row.valid_until}`} />
+                            <input type="hidden" name="return_to" value={self} />
+                            <button className="btn btn-sm" type="submit">
+                              Prorrogar 30 dias
+                            </button>
+                          </form>
+                        )}
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">
+                            Mais <Icon name="chevD" size={13} />
+                          </summary>
+                          <div className="menu">
+                            <Link href={`${cpfHref(row.cpf)}#pre-aprovado`}>Ver cliente</Link>
+                            {active && (
+                              <OperatorPreapprovalDisclosure label="Editar limite" title="Editar limite">
+                                <form action={editPreapproval} className="opa-form">
+                                  <input type="hidden" name="id" value={row.id} />
+                                  <input type="hidden" name="return_to" value={self} />
+                                  <label>
+                                    Valor (R$)
+                                    <input
+                                      name="amount"
+                                      required
+                                      inputMode="decimal"
+                                      defaultValue={(Number(row.amount_cents) / 100).toFixed(2).replace(".", ",")}
+                                    />
+                                  </label>
+                                  <label>
+                                    Parcelas no máximo
+                                    <input name="max_installments" defaultValue={row.max_installments ?? ""} />
+                                  </label>
+                                  <label>
+                                    Válida até
+                                    <input name="valid_until" type="date" required min={today} defaultValue={row.valid_until} />
+                                  </label>
+                                  <button className="btn btn-primary" type="submit">
+                                    Salvar
+                                  </button>
+                                </form>
+                              </OperatorPreapprovalDisclosure>
+                            )}
+                            {active && (
+                              <AdminConfirmAction
+                                action={revokePreapproval}
+                                hidden={{ id: row.id, return_to: self }}
+                                label="Revogar"
+                                warning="A loja e o cliente deixam de ver a oferta."
+                                confirmLabel="Confirmo a revogação"
+                              />
+                            )}
+                          </div>
+                        </details>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
           <div className="table-foot">
             <span>Selecione para prorrogar ou revogar em lote.</span>
             <div className="row-actions">
@@ -348,7 +354,7 @@ export default async function PreapprovalsPage({
               </span>
             </div>
           </div>
-        </div>
+        </AdminPanel>
       )}
       {rows.length > 0 && <PreapprovalBatchRevoke returnTo={self} />}
       {!error &&

@@ -2,7 +2,7 @@ import { addHoliday, removeHoliday } from "@/app/actions/wave2";
 import { editHoliday } from "@/app/actions/admin-management";
 import { AdminSettingsForm } from "@/components/operator/admin-settings";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
-import { AdminHeading, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminHeading, AdminPanel, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import { formatDay, todayInBrazil } from "@/lib/ui/labels";
@@ -49,56 +49,54 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
         {!holidays.length ? (
           <p className="empty-state">Nenhum feriado cadastrado neste período.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Feriado</th>
-                  <th>Tipo</th>
-                  <th>Ação</th>
+          <AdminTable label="Feriados cadastrados" scroll>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Feriado</th>
+                <th>Tipo</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {holidays.map((row) => (
+                <tr key={row.day}>
+                  <td className="cell-main nowrap">{formatDay(row.day)}</td>
+                  <td>{row.name}</td>
+                  <td>
+                    <span className="badge b-navy">Nacional</span>
+                  </td>
+                  <td>
+                    {canEdit ? (
+                      <div className="row-actions">
+                        <details className="op-menu">
+                          <summary className="btn btn-sm">Mais</summary>
+                          <div className="menu">
+                            <details>
+                              <summary>Editar</summary>
+                              <AdminSettingsForm formKey={`edit-holiday-${row.day}`} action={editHoliday}>
+                                <input type="hidden" name="original_day" value={row.day} />
+                                <input name="day" type="date" defaultValue={row.day} required />
+                                <input name="name" defaultValue={row.name} required />
+                                <AdminSubmit>Salvar</AdminSubmit>
+                              </AdminSettingsForm>
+                            </details>
+                            <div className="menu-sep" />
+                            <form action={removeHoliday}>
+                              <input type="hidden" name="day" value={row.day} />
+                              <button type="submit">Remover</button>
+                            </form>
+                          </div>
+                        </details>
+                      </div>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {holidays.map((row) => (
-                  <tr key={row.day}>
-                    <td className="cell-main nowrap">{formatDay(row.day)}</td>
-                    <td>{row.name}</td>
-                    <td>
-                      <span className="badge b-navy">Nacional</span>
-                    </td>
-                    <td>
-                      {canEdit ? (
-                        <div className="row-actions">
-                          <details className="op-menu">
-                            <summary className="btn btn-sm">Mais</summary>
-                            <div className="menu">
-                              <details>
-                                <summary>Editar</summary>
-                                <AdminSettingsForm formKey={`edit-holiday-${row.day}`} action={editHoliday}>
-                                  <input type="hidden" name="original_day" value={row.day} />
-                                  <input name="day" type="date" defaultValue={row.day} required />
-                                  <input name="name" defaultValue={row.name} required />
-                                  <AdminSubmit>Salvar</AdminSubmit>
-                                </AdminSettingsForm>
-                              </details>
-                              <div className="menu-sep" />
-                              <form action={removeHoliday}>
-                                <input type="hidden" name="day" value={row.day} />
-                                <button type="submit">Remover</button>
-                              </form>
-                            </div>
-                          </details>
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </AdminTable>
         )}
       </AdminPanel>
     </AdminScreen>

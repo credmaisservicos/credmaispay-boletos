@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { AdminAlert, AdminBadge, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminScreen } from "@/components/operator/admin-ui";
+import {
+  AdminAlert,
+  AdminBadge,
+  AdminHeading,
+  AdminMetric,
+  AdminMetrics,
+  AdminPanel,
+  AdminScreen,
+  AdminTable,
+} from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { TeamInviteForm } from "./team-invite-form";
 import { setOperatorAccess } from "@/app/actions/operator-team";
@@ -168,90 +177,84 @@ export default async function OperatorTeamPage({
             </nav>
           }
         >
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Conta</th>
-                  <th>Papel</th>
-                  <th>2FA</th>
-                  <th>Último acesso</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((member) => (
-                  <tr key={member.user_id}>
-                    <td className="cell-main">
-                      {member.email}
-                      {member.user_id === user.id ? " (você)" : ""}
-                    </td>
-                    <td>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role}</td>
-                    <td>
-                      {member.mfa_enabled ? (
-                        <AdminBadge tone="success">Ativa</AdminBadge>
-                      ) : (
-                        <AdminBadge tone="warning">Pendente</AdminBadge>
-                      )}
-                    </td>
-                    <td>{member.last_sign_in_at ? formatDateTime(member.last_sign_in_at) : "Ainda não entrou"}</td>
-                    <td>
-                      {member.user_id === user.id ? (
-                        "—"
-                      ) : (
-                        <details className="op-menu">
-                          <summary className="btn btn-sm">Mais</summary>
-                          <div className="menu">
-                            <details>
-                              <summary>Alterar papel</summary>
-                              <form action={setOperatorAccess}>
-                                <input type="hidden" name="user_id" value={member.user_id} />
-                                <input type="hidden" name="active" value={String(member.active)} />
-                                <select name="operator_role" defaultValue={member.operator_role}>
-                                  {roleEntries.map(([value, label]) => (
-                                    <option key={value} value={value}>
-                                      {label}
-                                    </option>
-                                  ))}
-                                </select>
-                                <AdminSubmit>Salvar papel</AdminSubmit>
-                              </form>
-                            </details>
-                            <div className="menu-sep" />
-                            {actionDisclosure(
-                              setOperatorAccess,
-                              { user_id: member.user_id, operator_role: member.operator_role, active: String(!member.active) },
-                              member.active ? "Desativar acesso" : "Reativar acesso",
-                              member.active
-                                ? `A pessoa ${member.email} perderá o acesso ao painel; o histórico será preservado.`
-                                : `A pessoa ${member.email} recuperará o acesso ao painel.`,
-                              member.active ? "Confirmo desativar o acesso" : "Confirmo reativar o acesso",
+          <AdminTable label="Operadores" scroll>
+            <thead>
+              <tr>
+                <th>Conta</th>
+                <th>Papel</th>
+                <th>2FA</th>
+                <th>Último acesso</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member) => (
+                <tr key={member.user_id}>
+                  <td className="cell-main">
+                    {member.email}
+                    {member.user_id === user.id ? " (você)" : ""}
+                  </td>
+                  <td>{OPERATOR_ROLE_LABELS[member.operator_role] ?? member.operator_role}</td>
+                  <td>
+                    {member.mfa_enabled ? <AdminBadge tone="success">Ativa</AdminBadge> : <AdminBadge tone="warning">Pendente</AdminBadge>}
+                  </td>
+                  <td>{member.last_sign_in_at ? formatDateTime(member.last_sign_in_at) : "Ainda não entrou"}</td>
+                  <td>
+                    {member.user_id === user.id ? (
+                      "—"
+                    ) : (
+                      <details className="op-menu">
+                        <summary className="btn btn-sm">Mais</summary>
+                        <div className="menu">
+                          <details>
+                            <summary>Alterar papel</summary>
+                            <form action={setOperatorAccess}>
+                              <input type="hidden" name="user_id" value={member.user_id} />
+                              <input type="hidden" name="active" value={String(member.active)} />
+                              <select name="operator_role" defaultValue={member.operator_role}>
+                                {roleEntries.map(([value, label]) => (
+                                  <option key={value} value={value}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                              <AdminSubmit>Salvar papel</AdminSubmit>
+                            </form>
+                          </details>
+                          <div className="menu-sep" />
+                          {actionDisclosure(
+                            setOperatorAccess,
+                            { user_id: member.user_id, operator_role: member.operator_role, active: String(!member.active) },
+                            member.active ? "Desativar acesso" : "Reativar acesso",
+                            member.active
+                              ? `A pessoa ${member.email} perderá o acesso ao painel; o histórico será preservado.`
+                              : `A pessoa ${member.email} recuperará o acesso ao painel.`,
+                            member.active ? "Confirmo desativar o acesso" : "Confirmo reativar o acesso",
+                          )}
+                          {member.mfa_enabled &&
+                            actionDisclosure(
+                              resetUserMfa,
+                              { user_id: member.user_id, return_to: "/operador/equipe" },
+                              "Redefinir 2FA",
+                              `A 2FA de ${member.email} será removida até uma nova ativação.`,
+                              "Confirmo a redefinição",
                             )}
-                            {member.mfa_enabled &&
-                              actionDisclosure(
-                                resetUserMfa,
-                                { user_id: member.user_id, return_to: "/operador/equipe" },
-                                "Redefinir 2FA",
-                                `A 2FA de ${member.email} será removida até uma nova ativação.`,
-                                "Confirmo a redefinição",
-                              )}
-                            {(sessions.get(member.user_id) ?? []).length > 0 &&
-                              actionDisclosure(
-                                endUserSessions,
-                                { user_id: member.user_id, return_to: "/operador/equipe" },
-                                "Encerrar sessões",
-                                `Encerra as sessões de ${member.email} em todos os aparelhos.`,
-                                "Confirmo o encerramento",
-                              )}
-                          </div>
-                        </details>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                          {(sessions.get(member.user_id) ?? []).length > 0 &&
+                            actionDisclosure(
+                              endUserSessions,
+                              { user_id: member.user_id, return_to: "/operador/equipe" },
+                              "Encerrar sessões",
+                              `Encerra as sessões de ${member.email} em todos os aparelhos.`,
+                              "Confirmo o encerramento",
+                            )}
+                        </div>
+                      </details>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
         </AdminPanel>
         <aside>
           <AdminPanel title="Adicionar operador" description="O e-mail não pode ser de usuário de loja.">

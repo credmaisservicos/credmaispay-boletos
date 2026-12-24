@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/op/icon";
-import { AdminAlert, AdminHeading, AdminScreen } from "@/components/operator/admin-ui";
+import { AdminAlert, AdminBar, AdminHeading, AdminScreen, AdminTable } from "@/components/operator/admin-ui";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
 import { saveResponseTarget } from "@/app/actions/operator-tools";
 import { deleteQueueFilter, saveQueueFilter } from "@/app/actions/operator-saved-filters";
@@ -192,7 +192,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
         {params.atribuida && <AdminAlert tone="success">Atribuição registrada.</AdminAlert>}
         {params.vazia && <AdminAlert tone="info">Nenhuma ficha livre para pegar agora.</AdminAlert>}
         {result?.count === 0 ? (
-          <div className="card a2-queue-results">
+          <div className="a2-panel is-flush a2-queue-results">
             <div className="empty">
               <div className="e-icon">
                 <Icon name="checkCircle" size={26} />
@@ -209,8 +209,8 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             </div>
           </div>
         ) : (
-          <div className="card a2-queue-results">
-            <div className="toolbar">
+          <div className="a2-panel is-flush a2-queue-results">
+            <AdminBar>
               <nav className="tabs" aria-label="Etapa da fila">
                 {FILTERS.map(([key, label]) => (
                   <Link
@@ -241,139 +241,137 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 <Icon name="search" size={15} />
                 <input className="input" name="q" defaultValue={rawQuery} placeholder="Cliente, CPF, loja ou protocolo" />
               </form>
-            </div>
+            </AdminBar>
             <form id="queue-bulk" action={assignFromQueue} hidden>
               {queueForm}
             </form>
-            <div className="table-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th className="check-cell">
-                      <span className="screen-reader-only">Selecionar</span>
-                    </th>
-                    <th>Cliente</th>
-                    <th>Compra</th>
-                    <th className="r">Valor</th>
-                    <th>Situação</th>
-                    <th className="r">Ação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageRows.map((row) => {
-                    const customer = customerOf.get(row.customer_id);
-                    const store = storeById.get(row.store_id);
-                    const app = contextOf.get(row.id);
-                    const sentAt = row.submitted_at ?? row.created_at;
-                    const status = STATUS_TEXT[row.status] ?? row.status;
-                    const title = customer?.full_name ?? row.customer_name ?? "Cliente";
-                    const priority = Boolean(app?.operator_priority);
-                    const canDecide =
-                      canCredit &&
-                      ["submitted", "in_review"].includes(row.status) &&
-                      (!row.assigned_to || row.assigned_to === user.id || isAdmin);
-                    return (
-                      <tr key={row.id} data-open="ficha">
-                        <td className="check-cell">
-                          <input
-                            className="row-check"
-                            type="checkbox"
-                            form="queue-bulk"
-                            name="application_id"
-                            value={row.id}
-                            aria-label={`Selecionar ${title}`}
-                          />
-                        </td>
-                        <td>
-                          <Link href={`${returnTo}?abrir=${row.id}`}>
-                            <div className="cell-main">{title}</div>
-                          </Link>
-                          <div className="cell-sub">
-                            {row.protocol} {"\u00b7"} CPF {customer?.cpf ? hideCpf(customer.cpf) : "\u2014"}
-                          </div>
-                        </td>
-                        <td>
-                          <div>{row.sale_description ?? "Compra de crédito"}</div>
-                          <div className="cell-sub">{store?.name ?? row.store_name ?? "Loja"}</div>
-                        </td>
-                        <td className="r">
-                          <div className="strong">
-                            <span className="screen-reader-only">Valor da venda:</span>
-                            {money(row.proposed_sale_amount_cents)}
-                          </div>
-                          <div className="cell-sub">
-                            {row.proposed_sale_amount_cents == null
-                              ? "valor a definir com a loja"
-                              : `${row.proposed_installment_count}x de ${money(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`badge ${STATUS_CLASS[row.status] ?? ""}`}>
-                            <span className="screen-reader-only">Etapa:</span>
-                            {status}
+            <AdminTable label="Fichas na fila" scroll>
+              <thead>
+                <tr>
+                  <th className="check-cell">
+                    <span className="screen-reader-only">Selecionar</span>
+                  </th>
+                  <th>Cliente</th>
+                  <th>Compra</th>
+                  <th className="r">Valor</th>
+                  <th>Situação</th>
+                  <th className="r">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map((row) => {
+                  const customer = customerOf.get(row.customer_id);
+                  const store = storeById.get(row.store_id);
+                  const app = contextOf.get(row.id);
+                  const sentAt = row.submitted_at ?? row.created_at;
+                  const status = STATUS_TEXT[row.status] ?? row.status;
+                  const title = customer?.full_name ?? row.customer_name ?? "Cliente";
+                  const priority = Boolean(app?.operator_priority);
+                  const canDecide =
+                    canCredit &&
+                    ["submitted", "in_review"].includes(row.status) &&
+                    (!row.assigned_to || row.assigned_to === user.id || isAdmin);
+                  return (
+                    <tr key={row.id} data-open="ficha">
+                      <td className="check-cell">
+                        <input
+                          className="row-check"
+                          type="checkbox"
+                          form="queue-bulk"
+                          name="application_id"
+                          value={row.id}
+                          aria-label={`Selecionar ${title}`}
+                        />
+                      </td>
+                      <td>
+                        <Link href={`${returnTo}?abrir=${row.id}`}>
+                          <div className="cell-main">{title}</div>
+                        </Link>
+                        <div className="cell-sub">
+                          {row.protocol} {"\u00b7"} CPF {customer?.cpf ? hideCpf(customer.cpf) : "\u2014"}
+                        </div>
+                      </td>
+                      <td>
+                        <div>{row.sale_description ?? "Compra de crédito"}</div>
+                        <div className="cell-sub">{store?.name ?? row.store_name ?? "Loja"}</div>
+                      </td>
+                      <td className="r">
+                        <div className="strong">
+                          <span className="screen-reader-only">Valor da venda:</span>
+                          {money(row.proposed_sale_amount_cents)}
+                        </div>
+                        <div className="cell-sub">
+                          {row.proposed_sale_amount_cents == null
+                            ? "valor a definir com a loja"
+                            : `${row.proposed_installment_count}x de ${money(row.proposed_installment_cents)} · ${frequencyLabel(row.proposed_payment_frequency)}`}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`badge ${STATUS_CLASS[row.status] ?? ""}`}>
+                          <span className="screen-reader-only">Etapa:</span>
+                          {status}
+                        </span>
+                        <div style={{ marginTop: 4, display: "flex", gap: 5, flexWrap: "wrap" }}>
+                          <span className="badge">
+                            <span className="screen-reader-only">Tempo de espera:</span>esperando {waitLabel(sentAt)}
                           </span>
-                          <div style={{ marginTop: 4, display: "flex", gap: 5, flexWrap: "wrap" }}>
-                            <span className="badge">
-                              <span className="screen-reader-only">Tempo de espera:</span>esperando {waitLabel(sentAt)}
-                            </span>
-                            {row.origin === "online_form" && <span className="badge b-orange">Ficha online · termos estimados</span>}
-                            {priority && <span className="badge b-orange">Prioridade de hoje</span>}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="row-actions">
-                            {canDecide ? (
-                              <Link
-                                className="btn btn-sm btn-primary"
-                                href={`/operador/analise?id=${row.id}&queue_return=${encodeURIComponent(returnTo)}`}
+                          {row.origin === "online_form" && <span className="badge b-orange">Ficha online · termos estimados</span>}
+                          {priority && <span className="badge b-orange">Prioridade de hoje</span>}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          {canDecide ? (
+                            <Link
+                              className="btn btn-sm btn-primary"
+                              href={`/operador/analise?id=${row.id}&queue_return=${encodeURIComponent(returnTo)}`}
+                            >
+                              Analisar
+                            </Link>
+                          ) : (
+                            <Link className="btn btn-sm" href={`${returnTo}?abrir=${row.id}`}>
+                              Ver ficha
+                            </Link>
+                          )}
+                          {canCredit && (
+                            <form action={setApplicationPriority}>
+                              <input type="hidden" name="return_to" value={returnTo} />
+                              <input type="hidden" name="application_id" value={row.id} />
+                              <button
+                                className={`btn btn-sm${priority ? " btn-soft-orange" : ""}`}
+                                type="submit"
+                                name="priority"
+                                value={priority ? "0" : "1"}
                               >
-                                Analisar
-                              </Link>
-                            ) : (
-                              <Link className="btn btn-sm" href={`${returnTo}?abrir=${row.id}`}>
-                                Ver ficha
-                              </Link>
-                            )}
-                            {canCredit && (
-                              <form action={setApplicationPriority}>
-                                <input type="hidden" name="return_to" value={returnTo} />
-                                <input type="hidden" name="application_id" value={row.id} />
-                                <button
-                                  className={`btn btn-sm${priority ? " btn-soft-orange" : ""}`}
-                                  type="submit"
-                                  name="priority"
-                                  value={priority ? "0" : "1"}
-                                >
-                                  <Icon name="star" size={13} />
-                                  {priority ? "Priorizada" : "Priorizar"}
-                                </button>
-                              </form>
-                            )}
-                            <details className="op-menu">
-                              <summary className="btn btn-sm">
-                                Mais <Icon name="chevD" size={13} />
-                              </summary>
-                              <div className="menu">
-                                {canCredit && (
-                                  <form action={assignFromQueue}>
-                                    {queueForm}
-                                    <input type="hidden" name="application_id" value={row.id} />
-                                    <button type="submit">Atribuir a mim</button>
-                                  </form>
-                                )}
-                                <Link href={`/operador/solicitacoes/${row.id}`}>Abrir ficha completa</Link>
-                                <Link href={`/operador/solicitacoes/${row.id}#conversa`}>Pedir documentos</Link>
-                                {store?.phone && <a href={`tel:${store.phone}`}>Ligar para a loja</a>}
-                              </div>
-                            </details>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                                <Icon name="star" size={13} />
+                                {priority ? "Priorizada" : "Priorizar"}
+                              </button>
+                            </form>
+                          )}
+                          <details className="op-menu">
+                            <summary className="btn btn-sm">
+                              Mais <Icon name="chevD" size={13} />
+                            </summary>
+                            <div className="menu">
+                              {canCredit && (
+                                <form action={assignFromQueue}>
+                                  {queueForm}
+                                  <input type="hidden" name="application_id" value={row.id} />
+                                  <button type="submit">Atribuir a mim</button>
+                                </form>
+                              )}
+                              <Link href={`/operador/solicitacoes/${row.id}`}>Abrir ficha completa</Link>
+                              <Link href={`/operador/solicitacoes/${row.id}#conversa`}>Pedir documentos</Link>
+                              {store?.phone && <a href={`tel:${store.phone}`}>Ligar para a loja</a>}
+                            </div>
+                          </details>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </AdminTable>
             <div className="table-foot">
               <span>
                 {result?.count ?? pageRows.length} fichas {"\u00b7"} use <span className="kbd">J</span>/<span className="kbd">K</span> para
@@ -452,9 +450,9 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
             </aside>
           </>
         )}
-        <details id="controles" className="card card-pad" style={{ marginTop: 14 }}>
+        <details id="controles" className="a2-panel is-pad" style={{ marginTop: 14 }}>
           <summary className="section-title">Controles da fila</summary>
-          <div className="toolbar">
+          <AdminBar>
             <form action={setQueuePause}>
               {queueForm}
               <label>
@@ -489,9 +487,9 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                 </button>
               </form>
             )}
-          </div>
+          </AdminBar>
         </details>
-        <details className="card card-pad" style={{ marginTop: 14 }}>
+        <details className="a2-panel is-pad" style={{ marginTop: 14 }}>
           <summary className="section-title">
             Filtros salvos {"\u00b7"} {savedFilters?.length ?? 0}/10
           </summary>
@@ -500,7 +498,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
           ) : (
             <>
               {savedFilters?.map((saved) => (
-                <div key={saved.id} className="toolbar">
+                <div key={saved.id} className="a2-bar">
                   <Link href={saved.query ? `/operador/fila?${saved.query}` : returnTo}>{saved.name}</Link>
                   <form action={deleteQueueFilter}>
                     <input type="hidden" name="id" value={saved.id} />
@@ -511,7 +509,7 @@ export default async function OperatorQueuePage({ searchParams }: { searchParams
                   </form>
                 </div>
               ))}
-              <form action={saveQueueFilter} className="toolbar">
+              <form action={saveQueueFilter} className="a2-bar">
                 <input className="input" name="name" required maxLength={40} placeholder="Nome do filtro" />
                 <input type="hidden" name="query" value={normalizeSavedQueueFilter("") ?? ""} />
                 <AdminSubmit className="btn btn-sm">Salvar filtro atual</AdminSubmit>

@@ -108,9 +108,15 @@ export function AdminEmpty({ title, description, action }: { title: string; desc
   );
 }
 
-export function AdminTable({ children, label }: { children: ReactNode; label: string }) {
+/** Filter and action strip at the top of a panel (search, tabs, buttons). */
+export function AdminBar({ children }: { children: ReactNode }) {
+  return <div className="a2-bar">{children}</div>;
+}
+
+/** `scroll` keeps long lists inside the panel with the header row fixed. */
+export function AdminTable({ children, label, scroll = false }: { children: ReactNode; label: string; scroll?: boolean }) {
   return (
-    <div className="a2-table-frame">
+    <div className={`a2-table-frame${scroll ? " is-scroll" : ""}`}>
       <table className="a2-table">
         <caption className="screen-reader-only">{label}</caption>
         {children}

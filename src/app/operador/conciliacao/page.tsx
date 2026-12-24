@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminHeading, AdminMetric, AdminMetrics, AdminPagination } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPagination, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 import { requireOperator } from "@/lib/operator/context";
 import { operatorCan } from "@/lib/operator/permissions";
 import {
@@ -84,35 +84,33 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
             </>
           }
         />
-        <div className="card">
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Conferência</th>
-                  <th>Referência</th>
-                  <th>Tratamento</th>
-                  <th>Situação</th>
+        <AdminPanel className="is-flush">
+          <AdminTable label="Conferências e tratamentos financeiros" scroll>
+            <thead>
+              <tr>
+                <th>Conferência</th>
+                <th>Referência</th>
+                <th>Tratamento</th>
+                <th>Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reviews.map((review) => (
+                <tr key={review.id}>
+                  <td>{formatDateTime(review.created_at)}</td>
+                  <td>
+                    <code>{review.ref}</code>
+                  </td>
+                  <td>{review.resolution_type ?? "Conferência anterior"}</td>
+                  <td>{review.reopened_at ? "Reaberta" : "Encerrada"}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {reviews.map((review) => (
-                  <tr key={review.id}>
-                    <td>{formatDateTime(review.created_at)}</td>
-                    <td>
-                      <code>{review.ref}</code>
-                    </td>
-                    <td>{review.resolution_type ?? "Conferência anterior"}</td>
-                    <td>{review.reopened_at ? "Reaberta" : "Encerrada"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </AdminTable>
           {!result.error && (
             <AdminPagination page={pageNo} count={result.count ?? 0} pageSize={100} href={href} label="Páginas do histórico" />
           )}
-        </div>
+        </AdminPanel>
       </>
     );
   }
@@ -197,8 +195,8 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
           hint="valor diferente do esperado"
         />
       </AdminMetrics>
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <nav className="tabs">
             <Link className={`tab${!kind ? " active" : ""}`} href="/operador/conciliacao">
               Pendentes <span className="t-count">{summaryError ? "—" : open}</span>
@@ -214,15 +212,15 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
               Buscar
             </button>
           </form>
-        </div>
+        </AdminBar>
         {error || !result ? (
           <div className="empty">
             <h3>{summaryError ? "Conciliação indisponível" : "Nada a conferir"}</h3>
             <p>Diferenças entre o banco e o sistema aparecem aqui.</p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="tbl">
+          <>
+            <AdminTable label="Movimentações a conferir" scroll>
               <thead>
                 <tr>
                   <th>Quando</th>
@@ -273,11 +271,11 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
                   </tr>
                 )}
               </tbody>
-            </table>
+            </AdminTable>
             <AdminPagination page={result.page} count={result.count} pageSize={100} href={pageHref} label="Páginas da conciliação" />
-          </div>
+          </>
         )}
-      </div>
+      </AdminPanel>
       {selected && (
         <>
           <Link className="overlay open" href="/operador/conciliacao" aria-label="Fechar detalhes" />

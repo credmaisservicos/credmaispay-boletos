@@ -4,7 +4,7 @@ import { EXPENSE_CATEGORIES, EXPENSE_STATUSES, operatorMonthRange, type Operator
 import { commercialParams, commercialRange, commercialSearch } from "@/lib/commercial-reporting";
 import { formatCents, todayInBrazil } from "@/lib/ui/labels";
 import { ExpenseForm, MarkPaidForm } from "./expense-form";
-import { AdminHeading, AdminMetric, AdminMetrics } from "@/components/operator/admin-ui";
+import { AdminBar, AdminHeading, AdminMetric, AdminMetrics, AdminPanel, AdminTable } from "@/components/operator/admin-ui";
 
 export default async function CostsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { client, user } = await requireOperatorPermission("finance");
@@ -86,8 +86,8 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
           hint="despesas previstas"
         />
       </AdminMetrics>
-      <div className="card">
-        <div className="toolbar">
+      <AdminPanel className="is-flush">
+        <AdminBar>
           <span className="section-sub">Competência: {label}</span>
           <span style={{ flex: 1 }} />
           <form action="/operador/custos" method="get" className="search-box">
@@ -98,15 +98,15 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
               Buscar
             </button>
           </form>
-        </div>
+        </AdminBar>
         {error ? (
           <div className="empty">
             <h3>Despesas indisponíveis</h3>
             <p>Não foi possível carregar as despesas deste mês.</p>
           </div>
         ) : expenses.length ? (
-          <div className="table-wrap">
-            <table className="tbl">
+          <>
+            <AdminTable label="Despesas" scroll>
               <thead>
                 <tr>
                   <th>Despesa</th>
@@ -156,18 +156,18 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </AdminTable>
             <div className="table-foot">
               Mostrando {expenses.length} despesas · {count ?? "—"} registros.
             </div>
-          </div>
+          </>
         ) : (
           <div className="empty">
             <h3>Nenhuma despesa neste recorte</h3>
             <p>Altere os filtros ou lance uma despesa.</p>
           </div>
         )}
-      </div>
+      </AdminPanel>
       {editingExpense && (
         <ExpenseForm key={`${user.id}:edit:${editingExpense.id}:${month}`} expense={editingExpense} returnParams={params} month={month} />
       )}
