@@ -67,6 +67,21 @@ func (s *Supabase) CreateStoreTermsRepresentationSignedURL(ctx context.Context, 
 	return parsed.String(), nil
 }
 
+func (s *Supabase) CreateContractIdentitySignedURL(ctx context.Context, objectPath string, expiresIn int) (string, error) {
+	signedURL, err := s.CreateSignedURLInBucket(ctx, "contract-identity", objectPath, expiresIn)
+	if err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(signedURL)
+	if err != nil {
+		return "", errors.New("storage returned an invalid contract identity URL")
+	}
+	query := parsed.Query()
+	query.Set("download", "")
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
+}
+
 func (s *Supabase) CreateSignedURLInBucket(ctx context.Context, bucket, objectPath string, expiresIn int) (string, error) {
 	if expiresIn < 1 || expiresIn > 120 {
 		return "", errors.New("invalid signed URL lifetime")
@@ -198,7 +213,7 @@ func (s *Supabase) objectURLInBucket(action, bucket, objectPath string) (string,
 	if action != "sign" && action != "authenticated" && action != "upload" {
 		return "", errors.New("unsupported storage operation")
 	}
-	if bucket != attachmentBucket && bucket != "sale-contracts" && bucket != "store-registration-documents" && bucket != "application-documents" && bucket != "store-terms-representation" {
+	if bucket != attachmentBucket && bucket != "sale-contracts" && bucket != "store-registration-documents" && bucket != "application-documents" && bucket != "store-terms-representation" && bucket != "contract-identity" {
 		return "", errors.New("unsupported private storage bucket")
 	}
 	if bucket == "sale-contracts" && action != "authenticated" {
@@ -212,6 +227,9 @@ func (s *Supabase) objectURLInBucket(action, bucket, objectPath string) (string,
 	}
 	if bucket == "store-terms-representation" && action != "sign" {
 		return "", errors.New("store terms representations support signing only")
+	}
+	if bucket == "contract-identity" && action != "sign" {
+		return "", errors.New("contract identity evidence supports signing only")
 	}
 	segments := strings.Split(objectPath, "/")
 	if len(segments) == 0 {

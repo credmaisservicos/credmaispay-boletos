@@ -56,7 +56,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/operador/atendimentos/anexo` | POST (Go implementado; fallback Next ativo) | operator_attachment_access_allowed + RLS | customer_requests; rpc:register_operator_request_attachment | Storage privado; audita; remove objeto em falha |
 | `/api/operador/auditoria/documento/[id]` | GET (Go condicional; fallback Next) | operatorFunction auditor + JWT Supabase | rpc:authorize_operator_function_audit_document | Storage privado `application-documents` |
 | `/api/operador/cadastros/[id]/cartao-cnpj` | GET (Go condicional; fallback Next) | operator admin + JWT Supabase | rpc:audit_store_signup_document_access | Storage privado `store-registration-documents` |
-| `/api/operador/identidade/[id]/[artifact]` | GET | getAccessContext | rpc:open_contract_identity_review_artifact | storage |
+| `/api/operador/identidade/[id]/[artifact]` | GET (Go condicional; fallback Next) | operador credit + JWT Supabase | rpc:open_contract_identity_review_artifact (revalida permissão e audita) | Storage privado `contract-identity`, download forçado |
 | `/api/operador/identidade-aplicacao/[id]` | GET | getAccessContext | application_identity_artifacts,audit_events,identity-evidence | storage |
 | `/api/operador/lojas/poderes/[id]` | GET (Go condicional; fallback Next) | operador admin + JWT Supabase | rpc:access_store_terms_representation (revalida `operator_can('admin')` e audita) | Storage privado `store-terms-representation`, download forçado |
 | `/api/ready` | GET (Go condicional; fallback Supabase) | pública | ping PostgreSQL / stores | readiness `no-store` |

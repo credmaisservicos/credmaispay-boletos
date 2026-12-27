@@ -30,6 +30,9 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - `GET /api/operador/lojas/poderes/[id]` agora pode ser encaminhado ao Go após o gate de administrador do Next; o banco revalida `operator_can('admin')` e registra a auditoria antes da assinatura de 60 segundos. O bucket segue limitado a assinatura e a opção de download continua ativa.
 - A fatia passou em `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, 1.983 testes Node e build Next de 334 rotas no sandbox. Não houve migration, alteração de dados ou ativação em produção.
 
+- `GET /api/operador/identidade/[id]/[artifact]` agora pode ser encaminhado ao Go depois do gate `credit`; o RPC existente revalida a permissão e audita antes de assinar por 60 segundos no bucket privado `contract-identity`. O fallback Next preserva redirect 302, download forçado e `no-store`.
+- Esta fatia passou em `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, 1.986 testes Node e build Next de 334 rotas no sandbox. Nenhuma migration, alteração de dados ou ativação de produção foi feita.
+
 ## Critério de saúde
 
 Antes de novas features, o ciclo abaixo precisa continuar funcionando para uma loja de qualquer segmento:

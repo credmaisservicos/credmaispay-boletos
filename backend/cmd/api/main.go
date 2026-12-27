@@ -27,6 +27,7 @@ import (
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfinance"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfunctiondocuments"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatoridentitydocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorstoredocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorstoreterms"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storage"
@@ -174,6 +175,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/lojas/poderes/{id}", storeTerms.Get)
 		functionDocuments := operatorfunctiondocuments.NewHandler(operatorfunctiondocuments.NewPostgreSQLStore(db), storageClient)
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/auditoria/documento/{id}", functionDocuments.Get)
+		identityDocuments := operatoridentitydocuments.NewHandler(operatoridentitydocuments.NewPostgreSQLStore(db), storageClient)
+		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/identidade/{id}/{artifact}", identityDocuments.Get)
 	}
 	calendar := customercalendar.NewHandler(db, os.Getenv("STORE_HOST"))
 	router.Get("/api/cliente/calendario", calendar.Get)
