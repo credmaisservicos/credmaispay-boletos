@@ -41,10 +41,18 @@ func NewSupabase(baseURL, serviceKey string, client *http.Client) (*Supabase, er
 }
 
 func (s *Supabase) CreateSignedURL(ctx context.Context, objectPath string, expiresIn int) (string, error) {
+	return s.CreateSignedURLInBucket(ctx, attachmentBucket, objectPath, expiresIn)
+}
+
+func (s *Supabase) CreateStoreRegistrationSignedURL(ctx context.Context, objectPath string, expiresIn int) (string, error) {
+	return s.CreateSignedURLInBucket(ctx, "store-registration-documents", objectPath, expiresIn)
+}
+
+func (s *Supabase) CreateSignedURLInBucket(ctx context.Context, bucket, objectPath string, expiresIn int) (string, error) {
 	if expiresIn < 1 || expiresIn > 120 {
 		return "", errors.New("invalid signed URL lifetime")
 	}
-	endpoint, err := s.objectURL("sign", objectPath)
+	endpoint, err := s.objectURLInBucket("sign", bucket, objectPath)
 	if err != nil {
 		return "", err
 	}
@@ -171,11 +179,14 @@ func (s *Supabase) objectURLInBucket(action, bucket, objectPath string) (string,
 	if action != "sign" && action != "authenticated" && action != "upload" {
 		return "", errors.New("unsupported storage operation")
 	}
-	if bucket != attachmentBucket && bucket != "sale-contracts" {
+	if bucket != attachmentBucket && bucket != "sale-contracts" && bucket != "store-registration-documents" {
 		return "", errors.New("unsupported private storage bucket")
 	}
 	if bucket == "sale-contracts" && action != "authenticated" {
 		return "", errors.New("sale contracts support download only")
+	}
+	if bucket == "store-registration-documents" && action != "sign" {
+		return "", errors.New("store registration documents support signing only")
 	}
 	segments := strings.Split(objectPath, "/")
 	if len(segments) == 0 {

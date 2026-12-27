@@ -445,3 +445,8 @@ Pendências e decisões de produto:
 
 - `POST /api/cliente/sair` encaminha a revogação do token customizado ao Go; Next segue responsável por finalizar sessão de cadastro e remover cookies. Em indisponibilidade Go, a RPC Next continua como fallback.
 - Validação: Go 1.27.5 com race/vet/build, lint, typecheck, suíte Node completa (1.968/1.968) e build Next passaram. Sem migration, grant, alteração de dados ou configuração de produção.
+
+## Cartão CNPJ de cadastro no Go (27/12/2026)
+
+- `GET /api/operador/cadastros/[id]/cartao-cnpj` encaminha condicionalmente ao Go após o gate Next de operador administrador. A RPC existente repete a autorização e grava auditoria antes de fornecer o caminho; Go assina por 60 segundos exclusivamente no bucket privado `store-registration-documents`. Sem configuração Go, Next mantém seu fluxo atual.
+- Validação: Go 1.27.5 (`go test -race ./...`, `go vet ./...`, `go build ./...`), lint, typecheck, build Next (334 rotas) e suíte Node completa (1.974/1.974) passaram. Nenhuma migration, grant, dado ou configuração de produção mudou.
