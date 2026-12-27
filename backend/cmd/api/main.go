@@ -25,13 +25,14 @@ import (
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customersession"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/documentaccess"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/notificationactions"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfinance"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfunctiondocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatoridentitydocuments"
-	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/notificationactions"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorstoredocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorstoreterms"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/reportpresets"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storage"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeapi"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeinsights"
@@ -184,6 +185,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 		notifications := notificationactions.NewHandler(notificationactions.NewPostgreSQLStore(db))
 		router.With(auth.RequireUser(verifier)).Post("/api/actions/notifications/read-all", notifications.Post)
 		router.With(auth.RequireUser(verifier)).Post("/api/actions/notifications/manage-selection", notifications.ManageSelected)
+		reportPresets := reportpresets.NewHandler(reportpresets.NewPostgreSQLStore(db))
+		router.With(auth.RequireUser(verifier)).Post("/api/actions/operator/report-presets", reportPresets.Post)
 	}
 	calendar := customercalendar.NewHandler(db, os.Getenv("STORE_HOST"))
 	router.Get("/api/cliente/calendario", calendar.Get)
