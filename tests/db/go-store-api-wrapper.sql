@@ -55,6 +55,21 @@ begin
     or has_function_privilege('credmais_go_partner_api','public.import_store_api_products(uuid,text,jsonb,text)','execute') then
     raise exception 'Go partner role is not restricted to the product import wrapper';
   end if;
+  if not has_function_privilege('credmais_go_partner_api',
+      'public.go_store_api_authorize_customer_import(text,text,text)','execute')
+    or has_function_privilege('authenticated',
+      'public.go_store_api_authorize_customer_import(text,text,text)','execute')
+    or has_function_privilege('service_role',
+      'public.go_store_api_authorize_customer_import(text,text,text)','execute')
+    or not has_function_privilege('credmais_go_partner_api',
+      'public.go_store_api_import_customers(uuid,text,text,text,jsonb,text,boolean)','execute')
+    or has_function_privilege('authenticated',
+      'public.go_store_api_import_customers(uuid,text,text,text,jsonb,text,boolean)','execute')
+    or has_function_privilege('service_role',
+      'public.go_store_api_import_customers(uuid,text,text,text,jsonb,text,boolean)','execute')
+    or has_function_privilege('credmais_go_partner_api','public.import_store_api_customers(uuid,text,jsonb,text,boolean)','execute') then
+    raise exception 'Go partner role is not restricted to the customer import wrapper';
+  end if;
 
   update private.api_keys set scopes=array['produtos:ler']
     where key_hash=decode(repeat('9',64),'hex');
@@ -204,6 +219,10 @@ begin
   set local role credmais_go_partner_api;
   v_result:=public.go_store_api_authorize_product_import(repeat('9',64),repeat('a',64),'test');
   if v_result->'auth'->>'result' is distinct from 'ok' then raise exception 'Go import preflight failed: %',v_result; end if;
+  v_result:=public.go_store_api_authorize_customer_import(repeat('9',64),repeat('a',64),'test');
+  if v_result->'auth'->>'result' is distinct from 'forbidden' then
+    raise exception 'Go customer import preflight bypassed clientes:gravar scope: %',v_result;
+  end if;
   begin
     perform public.go_store_api_import_products(v_key_id,repeat('8',64),'test','go-wrapper-mismatch',
       '[{"name":"Go wrapper mismatch QA","sku":"GO-WRAPPER-MISMATCH","price_cents":1200}]'::jsonb,'fill_missing');
@@ -225,6 +244,32 @@ begin
     '[{"name":"Go wrapper import QA","sku":"GO-WRAPPER-IMPORT","price_cents":1300}]'::jsonb,'overwrite');
   if v_result->'auth'->>'result' is distinct from 'ok' or v_result->'import'->>'status' is distinct from 'conflict' then
     raise exception 'Go import wrapper did not preserve idempotency conflict: %', v_result;
+  end if;
+  reset role;
+  update private.api_keys set scopes=array['clientes:gravar'] where id=v_key_id;
+  set local role credmais_go_partner_api;
+  v_result:=public.go_store_api_authorize_product_import(repeat('9',64),repeat('a',64),'test');
+  if v_result->'auth'->>'result' is distinct from 'forbidden' then
+    raise exception 'Go product import preflight bypassed produtos:gravar scope: %',v_result;
+  end if;
+  v_result:=public.go_store_api_authorize_customer_import(repeat('9',64),repeat('a',64),'test');
+  if v_result->'auth'->>'result' is distinct from 'ok' then
+    raise exception 'Go customer import preflight did not enforce clientes:gravar: %',v_result;
+  end if;
+  v_result:=public.go_store_api_authorize_customer_import(repeat('9',64),repeat('a',64),'test');
+  if v_result->'auth'->>'key_id' is distinct from v_key_id::text then
+    raise exception 'Go customer import preflight returned an unexpected key';
+  end if;
+  begin
+    perform public.go_store_api_import_customers(v_key_id,repeat('9',64),'test','go-customer-no-basis',
+      jsonb_build_array(jsonb_build_object('cpf',v_customer_cpf,'full_name','Go customer wrapper QA','phone','11900000000')),'fill_missing',false);
+    raise exception 'Go customer import wrapper accepted missing legal basis confirmation';
+  exception when invalid_parameter_value then null; end;
+  v_result:=public.go_store_api_import_customers(v_key_id,repeat('9',64),'test','go-customer-wrapper-import',
+    jsonb_build_array(jsonb_build_object('cpf',v_customer_cpf,'full_name','Go customer wrapper QA','phone','11900000000')),'fill_missing',true);
+  if v_result->'auth'->>'result' is distinct from 'ok' or v_result->'import'->>'status' is distinct from 'completed'
+    or v_result->'import'->'result' ? 'cpf' then
+    raise exception 'Go customer import wrapper failed or exposed customer data: %',v_result;
   end if;
   reset role;
 end $$;

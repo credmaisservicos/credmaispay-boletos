@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import * as zod from "zod";
 import * as contract from "../src/lib/store/api-contract.ts";
@@ -11,7 +11,7 @@ const auth = { kind: "ok", storeId, keyId };
 const apiHttp = loadTs("src/lib/store/api-http.ts", { "server-only": {}, "@/lib/store/api-contract": contract });
 
 function fixture({ authorization = auth, response = { data: product }, proxyStoreApiList = (_request, _resource, fallback) => fallback(),
-  proxyStoreApiProductImport = (_request, fallback) => fallback() } = {}) {
+  proxyStoreApiImport = (_request, _resource, fallback) => fallback() } = {}) {
   const calls = [];
   const mocks = {
     zod,
@@ -19,13 +19,13 @@ function fixture({ authorization = auth, response = { data: product }, proxyStor
     "@/lib/http/bounded-body": loadTs("src/lib/http/bounded-body.ts"),
     "@/lib/store/api-auth": { authorizeStoreApi: async (_request, scope) => { calls.push(["auth", scope]); return authorization; } },
     "@/lib/store/api-http": apiHttp,
-    "@/lib/store/api-go-proxy": { proxyStoreApiList, proxyStoreApiProductImport },
+    "@/lib/store/api-go-proxy": { proxyStoreApiList, proxyStoreApiImport },
     "@/lib/store/api-contract": contract,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return response; } }) },
   };
   const write = loadTs("src/lib/store/api-write.ts", mocks);
   const { GET, POST } = loadTs("src/app/api/v1/produtos/route.ts", { ...mocks, "@/lib/store/api-write": write });
-  const { POST: postCustomer } = loadTs("src/app/api/v1/clientes/route.ts", { "@/lib/store/api-write": write });
+  const { POST: postCustomer } = loadTs("src/app/api/v1/clientes/route.ts", { ...mocks, "@/lib/store/api-write": write });
   return { calls, get: query => GET(new Request(`https://example.invalid/api/v1/produtos?${query}`)),
     post: (body, key, query = "") => POST(new Request(`https://example.invalid/api/v1/produtos?${query}`, { method: "POST",
       body: JSON.stringify(body), headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) } })),

@@ -12,7 +12,7 @@ export async function proxyStoreApiLookup(request: Request, fallback: () => Prom
   return proxyStoreApiRequest(request, new URL(request.url).pathname, fallback);
 }
 
-export async function proxyStoreApiProductImport(request: Request, fallback: () => Promise<Response>) {
+export async function proxyStoreApiImport(request: Request, resource: "produtos" | "clientes", fallback: () => Promise<Response>) {
   const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
   if (!backendURL) return fallback();
   try {
@@ -26,6 +26,9 @@ export async function proxyStoreApiProductImport(request: Request, fallback: () 
         "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "",
         "content-type": request.headers.get("content-type") ?? "",
         "idempotency-key": request.headers.get("idempotency-key") ?? "",
+        ...(resource === "clientes"
+          ? { "x-legal-basis-confirmed": request.headers.get("x-legal-basis-confirmed") ?? "" }
+          : {}),
       },
       body: request.body,
       duplex: "half",

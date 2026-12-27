@@ -57,14 +57,14 @@ type LookupService interface {
 	Lookup(context.Context, LookupInput) (json.RawMessage, error)
 }
 
-type ProductImportInput struct {
-	KeyID, KeyHash, Environment string
-	IdempotencyKey, Mode        string
-	Rows                        json.RawMessage
+type StoreAPIImportInput struct {
+	Resource, KeyID, KeyHash, Environment string
+	IdempotencyKey, Mode                  string
+	Rows                                  json.RawMessage
 }
 
-type ProductImportAuthorizationInput struct {
-	KeyHash, OriginHash, Environment string
+type StoreAPIImportAuthorizationInput struct {
+	Resource, KeyHash, OriginHash, Environment string
 }
 
 type ProductImportAuthorization struct {
@@ -73,9 +73,9 @@ type ProductImportAuthorization struct {
 	KeyID      string `json:"key_id"`
 }
 
-type ProductImportService interface {
-	AuthorizeProductImport(context.Context, ProductImportAuthorizationInput) (ProductImportAuthorization, error)
-	ImportProducts(context.Context, ProductImportInput) (json.RawMessage, error)
+type StoreAPIImportService interface {
+	AuthorizeImport(context.Context, StoreAPIImportAuthorizationInput) (ProductImportAuthorization, error)
+	ImportRows(context.Context, StoreAPIImportInput) (json.RawMessage, error)
 }
 
 type PostgreSQLStoreAPI struct{ pool *pgxpool.Pool }
@@ -159,7 +159,7 @@ func (s *PostgreSQLStoreAPI) Lookup(ctx context.Context, input LookupInput) (jso
 	return result, nil
 }
 
-func (s *PostgreSQLStoreAPI) ImportProducts(ctx context.Context, input ProductImportInput) (json.RawMessage, error) {
+func (s *PostgreSQLStoreAPI) ImportRows(ctx context.Context, input StoreAPIImportInput) (json.RawMessage, error) {
 	if s == nil || s.pool == nil {
 		return nil, errors.New("store API PostgreSQL pool is unavailable")
 	}
@@ -171,9 +171,18 @@ func (s *PostgreSQLStoreAPI) ImportProducts(ctx context.Context, input ProductIm
 	if _, err := tx.Exec(ctx, "SET LOCAL ROLE credmais_go_partner_api"); err != nil {
 		return nil, errors.New("database login cannot assume Go partner API role")
 	}
-	const query = `select public.go_store_api_import_products($1,$2,$3,$4,$5,$6)`
+	query := ""
+	args := []any{input.KeyID, input.KeyHash, input.Environment, input.IdempotencyKey, input.Rows, input.Mode}
+	switch input.Resource {
+	case "produtos":
+		query = `select public.go_store_api_import_products($1,$2,$3,$4,$5,$6)`
+	case "clientes":
+		query = `select public.go_store_api_import_customers($1,$2,$3,$4,$5,$6,true)`
+	default:
+		return nil, ErrInvalidQuery
+	}
 	var result json.RawMessage
-	err = tx.QueryRow(ctx, query, input.KeyID, input.KeyHash, input.Environment, input.IdempotencyKey, input.Rows, input.Mode).Scan(&result)
+	err = tx.QueryRow(ctx, query, args...).Scan(&result)
 	if err != nil {
 		var pgError *pgconn.PgError
 		if errors.As(err, &pgError) {
@@ -194,7 +203,7 @@ func (s *PostgreSQLStoreAPI) ImportProducts(ctx context.Context, input ProductIm
 	return result, nil
 }
 
-func (s *PostgreSQLStoreAPI) AuthorizeProductImport(ctx context.Context, input ProductImportAuthorizationInput) (ProductImportAuthorization, error) {
+func (s *PostgreSQLStoreAPI) AuthorizeImport(ctx context.Context, input StoreAPIImportAuthorizationInput) (ProductImportAuthorization, error) {
 	if s == nil || s.pool == nil {
 		return ProductImportAuthorization{}, errors.New("store API PostgreSQL pool is unavailable")
 	}
@@ -206,7 +215,15 @@ func (s *PostgreSQLStoreAPI) AuthorizeProductImport(ctx context.Context, input P
 	if _, err := tx.Exec(ctx, "SET LOCAL ROLE credmais_go_partner_api"); err != nil {
 		return ProductImportAuthorization{}, errors.New("database login cannot assume Go partner API role")
 	}
-	const query = `select public.go_store_api_authorize_product_import($1,$2,$3)`
+	query := ""
+	switch input.Resource {
+	case "produtos":
+		query = `select public.go_store_api_authorize_product_import($1,$2,$3)`
+	case "clientes":
+		query = `select public.go_store_api_authorize_customer_import($1,$2,$3)`
+	default:
+		return ProductImportAuthorization{}, ErrInvalidQuery
+	}
 	var raw json.RawMessage
 	if err := tx.QueryRow(ctx, query, input.KeyHash, input.OriginHash, input.Environment).Scan(&raw); err != nil {
 		return ProductImportAuthorization{}, errors.New("Go partner API product import authorization failed")

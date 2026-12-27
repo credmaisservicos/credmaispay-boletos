@@ -531,6 +531,8 @@ func problemTitle(code string) string {
 		return "Registro n\u00e3o encontrado"
 	case "idempotency_key_required":
 		return "Informe um Idempotency-Key v\u00e1lido"
+	case "legal_basis_required":
+		return "Confirme a base legal da importação de clientes"
 	case "idempotency_conflict":
 		return "A chave de idempot\u00eancia j\u00e1 foi usada para outro conte\u00fado"
 	case "import_outdated":

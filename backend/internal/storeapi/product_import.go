@@ -27,7 +27,15 @@ type productImportResult struct {
 }
 
 func (h *Handler) ImportProducts(w http.ResponseWriter, r *http.Request) {
-	service, ok := h.service.(ProductImportService)
+	h.importRows(w, r, "produtos")
+}
+
+func (h *Handler) ImportCustomers(w http.ResponseWriter, r *http.Request) {
+	h.importRows(w, r, "clientes")
+}
+
+func (h *Handler) importRows(w http.ResponseWriter, r *http.Request, resource string) {
+	service, ok := h.service.(StoreAPIImportService)
 	if !ok || service == nil {
 		problem(w, 503, "api_unavailable")
 		return
@@ -37,8 +45,8 @@ func (h *Handler) ImportProducts(w http.ResponseWriter, r *http.Request) {
 		h.authProblem(w, authResult, retry)
 		return
 	}
-	authorization, err := service.AuthorizeProductImport(r.Context(), ProductImportAuthorizationInput{
-		KeyHash: keyHash, OriginHash: originHash, Environment: h.config.Environment,
+	authorization, err := service.AuthorizeImport(r.Context(), StoreAPIImportAuthorizationInput{
+		Resource: resource, KeyHash: keyHash, OriginHash: originHash, Environment: h.config.Environment,
 	})
 	if err != nil {
 		problem(w, 503, "api_unavailable")
@@ -52,13 +60,13 @@ func (h *Handler) ImportProducts(w http.ResponseWriter, r *http.Request) {
 		problem(w, 503, "api_unavailable")
 		return
 	}
-	input := ProductImportInput{KeyID: authorization.KeyID, KeyHash: keyHash, Environment: h.config.Environment}
-	if problemCode := productImportValidationProblem(w, r, &input); problemCode != "" {
+	input := StoreAPIImportInput{Resource: resource, KeyID: authorization.KeyID, KeyHash: keyHash, Environment: h.config.Environment}
+	if problemCode := storeAPIImportValidationProblem(w, r, &input); problemCode != "" {
 		status, _ := productImportProblemStatus(problemCode)
 		problem(w, status, problemCode)
 		return
 	}
-	raw, err := service.ImportProducts(r.Context(), input)
+	raw, err := service.ImportRows(r.Context(), input)
 	if errors.Is(err, ErrInsufficientScope) {
 		problem(w, 403, "insufficient_scope")
 		return
@@ -137,10 +145,13 @@ func (h *Handler) ImportProducts(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-func productImportValidationProblem(w http.ResponseWriter, r *http.Request, input *ProductImportInput) string {
+func storeAPIImportValidationProblem(w http.ResponseWriter, r *http.Request, input *StoreAPIImportInput) string {
 	input.IdempotencyKey = r.Header.Get("idempotency-key")
 	if !idempotencyKeyPattern.MatchString(input.IdempotencyKey) {
 		return "idempotency_key_required"
+	}
+	if input.Resource == "clientes" && r.Header.Get("x-legal-basis-confirmed") != "true" {
+		return "legal_basis_required"
 	}
 	if mediaType := strings.TrimSpace(strings.SplitN(r.Header.Get("content-type"), ";", 2)[0]); !strings.EqualFold(mediaType, "application/json") {
 		return "media_type"
@@ -260,7 +271,7 @@ func validImportCount(value int) bool { return value >= 0 && value <= 500 }
 
 func productImportProblemStatus(code string) (int, bool) {
 	switch code {
-	case "idempotency_key_required", "invalid_query", "invalid_body":
+	case "idempotency_key_required", "invalid_query", "invalid_body", "legal_basis_required":
 		return 400, true
 	case "idempotency_conflict", "import_outdated":
 		return 409, true
