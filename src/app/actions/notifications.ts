@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getAccessContext } from "@/lib/auth/access";
 import { storeListPage } from "@/lib/store/list-filters";
 import { notificationTypeFilter } from "@/lib/ui/notifications";
+import { requestUnitSelection } from "@/lib/store/active-unit";
 
 /** Marks every notification of the signed-in user as read (RLS limits the update to own rows). */
 export async function markAllNotificationsRead(data: FormData) {
@@ -17,8 +18,37 @@ export async function markAllNotificationsRead(data: FormData) {
   if (type) search.set("tipo", type.key);
   const page = storeListPage(String(data.get("pagina") ?? ""));
   if (page > 1) search.set("pagina", String(page));
-  const { error } = await context.client.from("user_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", context.user.id).is("read_at", null).is("archived_at", null);
+
+  const markWithNext = async () => {
+    const { error } = await context.client.from("user_notifications").update({ read_at: new Date().toISOString() })
+      .eq("user_id", context.user.id).is("read_at", null).is("archived_at", null);
+    return Boolean(error);
+  };
+  let failed: boolean;
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  const sessionResult = await context.client.auth?.getSession?.();
+  const token = sessionResult?.data?.session?.access_token;
+  if (!backendURL || !token) {
+    failed = await markWithNext();
+  } else {
+    try {
+      const base = new URL(backendURL);
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+        failed = await markWithNext();
+      } else {
+        const { requested, explicit } = await requestUnitSelection();
+        const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+        if (requested && (explicit || context.unit.multi)) headers["x-active-store"] = requested;
+        const response = await fetch(new URL("/api/actions/notifications/read-all", base), {
+          method: "POST", headers, cache: "no-store", signal: AbortSignal.timeout(5_000),
+        });
+        failed = response.status >= 500 ? await markWithNext() : !response.ok;
+      }
+    } catch {
+      failed = await markWithNext();
+    }
+  }
   revalidatePath(`${area}/notificacoes`);
-  search.set(error ? "erro" : "atualizadas", "1");
+  search.set(failed ? "erro" : "atualizadas", "1");
   redirect(`${area}/notificacoes?${search}`);
 }
