@@ -103,3 +103,10 @@ Na migração gradual das escritas da API parceira, `POST /api/v1/clientes` segu
 - Período de 7 ou 30 dias, calendário `America/Sao_Paulo`, valores inteiros em centavos, falhas parciais, corte das leituras paginadas em 20.000 linhas e visibilidade da fila de antecipações são preservados. O Go chama as RPCs atuais; nenhuma regra financeira SQL ou migration foi alterada.
 - Validações no sandbox: Go unitário e integração pgx com PostgreSQL 16 descartável, `go test -race ./...`, `go vet ./...`, `go build ./cmd/api`, lint, typecheck e 1.951 testes Node passaram. A revisão independente não encontrou regressão concreta; a lacuna do fixture de autorização foi corrigida para cobrir membership ativa, MFA AAL2, MFA insuficiente e membership inativa, com o teste pgx retestado em PostgreSQL 16 descartável.
 - A rota segue desativada sem a configuração JWT do Go e o consumidor Next continua disponível. Nenhum tráfego ou dado de produção foi alterado.
+
+## Leitura da lista de recebimentos do operador (27/12/2026)
+
+- `GET /api/operador/financeiro/recebimentos` lê a página de parcelas pela RPC `operator_billing_installment_page`, mantendo os filtros, período, busca e paginação de 50 itens existentes.
+- O Server Component mantém `requireOperator()` e encaminha o JWT ao Go apenas com `GO_BACKEND_INTERNAL_URL`; sem a variável, usa a RPC diretamente pelo caminho Next. Membership ativa e MFA continuam validados por `private.is_operator()` na transação com role `authenticated`.
+- A seleção de lojas e contextos de venda continua no Next. A exportação CSV também permanece no fluxo Next porque lê páginas sucessivas; não foi movida nesta fatia.
+- Testes unitários e de integração cobrem normalização de filtros, resposta sem cache, operador autorizado, MFA insuficiente, membership inativa e usuário sem papel de operador. Nenhuma migration ou regra SQL foi alterada; nenhum tráfego de produção foi ativado.

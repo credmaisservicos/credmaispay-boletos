@@ -26,7 +26,6 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal("open disposable admin connection")
 	}
-	defer adminPool.Close()
 
 	const operatorID = "123e4567-e89b-12d3-a456-426614174001"
 	setup := []string{
@@ -43,6 +42,11 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 		`create function public.operator_receivable_calendar(date,date) returns table(due_on date,installment_count bigint,amount_cents bigint) language sql stable as $$ select $1, 3::bigint, 2000::bigint $$`,
 		`create function public.payout_status_summary() returns table(status text,item_count bigint,amount_cents bigint) language sql stable as $$ values ('awaiting_approval',4::bigint,6500::bigint),('pending',1::bigint,1000::bigint),('processing',3::bigint,3000::bigint) $$`,
 		`create function public.operator_treasury_summary(date) returns jsonb language sql stable as $$ select '{"fees_cents":250,"expenses_paid_cents":100,"expenses_planned_cents":900}'::jsonb $$`,
+		`create function public.operator_billing_installment_page(date,uuid,date,text,text,integer,date,date) returns jsonb language plpgsql stable as $$
+		begin
+		  if not (select private.is_operator()) then raise exception 'operator access required' using errcode = '42501'; end if;
+		  return jsonb_build_object('page',$6,'total',1,'summary',jsonb_build_array(jsonb_build_object('store_id','223e4567-e89b-12d3-a456-426614174001','view','pagos','installment_count',1,'amount_cents',900)),'rows',jsonb_build_array(jsonb_build_object('id','323e4567-e89b-12d3-a456-426614174001','store_id','223e4567-e89b-12d3-a456-426614174001','sale_id','423e4567-e89b-12d3-a456-426614174001','installment_number',1,'due_on','2026-12-01','amount_cents',900,'status','paid','paid_method','pix','kind','installment','view','pagos','period_day','2026-12-26')));
+		end $$`,
 		`create function public.operator_advance_queue(integer,integer) returns jsonb language sql stable as $$ select '{"page":1,"count":1,"amount_cents":1000,"gross_cents":1100,"commission_cents":100,"rows":[{"id":"323e4567-e89b-12d3-a456-426614174001","store_name":"Loja QA","amount_cents":1000}]}'::jsonb $$`,
 		`create table public.reconciliation_reviews(reviewed_by uuid,kind text,ref text,created_at timestamptz)`,
 		`create table public.store_fees(reference_month date,status text,amount_cents bigint)`,
@@ -57,7 +61,7 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 		`insert into public.agreement_installments values ('paid',false,'2026-12-26T13:00:00-03:00',600,700)`,
 		`insert into public.sales values ('paid','2026-12-26T14:00:00-03:00',400)`,
 		`grant usage on schema private to authenticated`,
-		`grant execute on function private.is_operator(), public.operator_receivables_summary(uuid,date,date), public.operator_receivable_calendar(date,date), public.payout_status_summary(), public.operator_treasury_summary(date), public.operator_advance_queue(integer,integer) to authenticated`,
+		`grant execute on function private.is_operator(), public.operator_receivables_summary(uuid,date,date), public.operator_receivable_calendar(date,date), public.payout_status_summary(), public.operator_treasury_summary(date), public.operator_advance_queue(integer,integer), public.operator_billing_installment_page(date,uuid,date,text,text,integer,date,date) to authenticated`,
 		`grant select on public.reconciliation_reviews,public.store_fees,public.store_payouts,public.installments,public.agreement_installments,public.sales to authenticated`,
 	}
 	tx, err := adminPool.Begin(ctx)
@@ -76,7 +80,7 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 	t.Cleanup(func() {
 		for _, statement := range []string{
 			`drop table public.reconciliation_reviews,public.store_fees,public.store_payouts,public.installments,public.agreement_installments,public.sales`,
-			`drop function public.operator_advance_queue(integer,integer)`,
+			`drop function public.operator_billing_installment_page(date,uuid,date,text,text,integer,date,date), public.operator_advance_queue(integer,integer)`,
 			`drop function public.operator_treasury_summary(date)`,
 			`drop function public.payout_status_summary()`,
 			`drop function public.operator_receivable_calendar(date,date)`,
@@ -87,8 +91,11 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 			`drop role go_operator_finance_test`,
 			`drop role authenticated`,
 		} {
-			_, _ = adminPool.Exec(context.Background(), statement)
+			if _, err := adminPool.Exec(context.Background(), statement); err != nil {
+				t.Errorf("clean up disposable finance fixture: %v", err)
+			}
 		}
+		adminPool.Close()
 	})
 
 	appConfig, err := pgxpool.ParseConfig(adminURL)
@@ -133,6 +140,29 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 		t.Fatalf("unexpected finance response: %+v", got)
 	}
 
+	request = httptest.NewRequest(http.MethodGet, "/api/operador/financeiro/recebimentos?today=2026-12-26&filter=recebimentos%3Apagos&page=2&from=2026-12-01&to=2026-12-26&q=Ana", nil)
+	request.Header.Set("Authorization", "Bearer "+token)
+	recorder = httptest.NewRecorder()
+	auth.RequireUser(verifier)(http.HandlerFunc(handler.Receivables)).ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("receivables status/cache = %d/%q, body = %s", recorder.Code, recorder.Header().Get("Cache-Control"), recorder.Body.String())
+	}
+	var gotPage struct {
+		Page    int               `json:"page"`
+		Total   int               `json:"total"`
+		Summary []json.RawMessage `json:"summary"`
+		Rows    []struct {
+			ID          string `json:"id"`
+			AmountCents int    `json:"amount_cents"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &gotPage); err != nil {
+		t.Fatalf("decode receivables page: %v", err)
+	}
+	if gotPage.Page != 2 || gotPage.Total != 1 || len(gotPage.Summary) != 1 || len(gotPage.Rows) != 1 || gotPage.Rows[0].ID != "323e4567-e89b-12d3-a456-426614174001" || gotPage.Rows[0].AmountCents != 900 {
+		t.Fatalf("unexpected receivables page: %+v", gotPage)
+	}
+
 	for _, test := range []struct {
 		name, subject, aal string
 	}{
@@ -153,7 +183,14 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			auth.RequireUser(verifier)(http.HandlerFunc(handler.Get)).ServeHTTP(recorder, request)
 			if recorder.Code != http.StatusForbidden {
-				t.Fatalf("%s status = %d, want 403", test.name, recorder.Code)
+				t.Fatalf("%s summary status = %d, want 403", test.name, recorder.Code)
+			}
+			request = httptest.NewRequest(http.MethodGet, "/api/operador/financeiro/recebimentos?today=2026-12-26&filter=recebimentos%3Apagos", nil)
+			request.Header.Set("Authorization", "Bearer "+deniedToken)
+			recorder = httptest.NewRecorder()
+			auth.RequireUser(verifier)(http.HandlerFunc(handler.Receivables)).ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusForbidden {
+				t.Fatalf("%s receivables status = %d, want 403", test.name, recorder.Code)
 			}
 		})
 	}

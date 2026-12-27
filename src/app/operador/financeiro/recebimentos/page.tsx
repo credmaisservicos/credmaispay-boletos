@@ -30,6 +30,33 @@ type Installment = {
   paid_method: string | null;
 };
 type InstallmentPage = { rows?: Installment[]; summary?: ReceivableSummaryRow[]; total?: number; page?: number } | null;
+type OperatorClient = Awaited<ReturnType<typeof requireOperator>>["client"];
+
+async function loadGoReceivablesPage(
+  client: OperatorClient,
+  backendURL: string,
+  input: { today: string; store: string; filter: string; query: string; page: number; from: string; to: string },
+): Promise<{ data: InstallmentPage; error: unknown }> {
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return { data: null, error: new Error("Invalid Go backend URL") };
+    const { data: { session } } = await client.auth.getSession();
+    if (!session?.access_token) return { data: null, error: new Error("Operator session unavailable") };
+    const target = new URL("/api/operador/financeiro/recebimentos", base);
+    for (const [key, value] of Object.entries({ today: input.today, store: input.store, filter: input.filter, q: input.query, page: String(input.page), from: input.from, to: input.to })) {
+      if (value) target.searchParams.set(key, value);
+    }
+    const result = await fetch(target, { headers: { authorization: `Bearer ${session.access_token}` }, cache: "no-store", redirect: "manual" });
+    if (!result.ok) return { data: null, error: new Error("Go backend request failed") };
+    const value = await result.json() as InstallmentPage;
+    if (!value || !Array.isArray(value.rows) || !Array.isArray(value.summary) || !Number.isSafeInteger(value.total) || !Number.isSafeInteger(value.page)) {
+      return { data: null, error: new Error("Invalid Go receivables response") };
+    }
+    return { data: value, error: null };
+  } catch {
+    return { data: null, error: new Error("Go backend unavailable") };
+  }
+}
 
 export default async function OperatorReceivablesPage({
   searchParams,
@@ -52,17 +79,20 @@ export default async function OperatorReceivablesPage({
   const period = receivablePeriod(params.de, params.ate);
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const pageNo = Math.max(1, Number(params.pagina) || 1);
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
   const [{ data: rawPage, error: listError }, { data: stores, error: storeError }] = await Promise.all([
-    client.rpc("operator_billing_installment_page", {
-      p_today: today,
-      p_store_id: store || null,
-      p_day: null,
-      p_filter: `recebimentos:${view.key}`,
-      p_query: search,
-      p_page: pageNo,
-      p_from: period.from || null,
-      p_to: period.to || null,
-    }),
+    backendURL
+      ? loadGoReceivablesPage(client, backendURL, { today, store, filter: `recebimentos:${view.key}`, query: search, page: pageNo, from: period.from, to: period.to })
+      : client.rpc("operator_billing_installment_page", {
+          p_today: today,
+          p_store_id: store || null,
+          p_day: null,
+          p_filter: `recebimentos:${view.key}`,
+          p_query: search,
+          p_page: pageNo,
+          p_from: period.from || null,
+          p_to: period.to || null,
+        }),
     loadOperatorStoreOptions(client),
   ]);
   const page = rawPage as InstallmentPage;
@@ -177,13 +207,13 @@ export default async function OperatorReceivablesPage({
                 </button>
               </form>
             </AdminBar>
-            {(!summary || listError) && (
+            {(!summary || Boolean(listError)) && (
               <div className="card-pad">
                 <p className="muted">Não foi possível carregar as parcelas. Atualize para tentar novamente.</p>
               </div>
             )}
             {(saleError || storeError) && <p role="alert">Dados da venda ou da loja indisponíveis. Tente novamente.</p>}
-            {!summary || listError ? null : rows.length ? (
+            {!summary || Boolean(listError) ? null : rows.length ? (
               <>
                 <AdminTable label="Parcelas recebidas" scroll>
                   <thead>
