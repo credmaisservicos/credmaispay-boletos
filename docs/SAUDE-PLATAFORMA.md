@@ -427,3 +427,9 @@ Pendências e decisões de produto:
 - `GET /api/cliente/contrato/[saleId]` tem implementação Go condicional com fallback Next. A consulta autorizadora existente roda sob `authenticated`; a auditoria existente com `service_role` ocorre antes de baixar o PDF privado `sale-contracts`.
 - PDFs aceitos preservam os bytes originais e exigem correspondência SHA-256. Sem PDF imutável, Go gera o contrato com layout, aceite e horário de São Paulo. Mantidos `application/pdf`, nome do anexo, cabeçalho de integridade e `private, no-store`.
 - Validação: `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, build Next e suíte Node (1.964/1.964) passaram. Os testes SQL `contract-experience` e `contract-pdf-path-privacy` passaram (2/2) em PostgreSQL 16 descartável. O teste pgx da rota só roda quando `GO_CUSTOMER_CONTRACTS_TEST_ADMIN_URL` aponta para banco descartável; não foi executado nesta rodada. Nenhuma migration, grant, dado ou configuração de produção mudou.
+
+## Anexo de atendimento do cliente no Go (27/12/2026)
+
+- `GET /api/cliente/anexo/[id]` agora pode encaminhar ao Go com fallback Next. A RPC auditada existente decide o acesso e retenção antes da assinatura; o bucket permanece privado e a URL assinada expira em 60 segundos.
+- O proxy valida que o redirect assinado pertence ao host Supabase configurado. Uma falha de assinatura depois da auditoria não repete o evento via fallback.
+- Validação: `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, build Next e suíte Node (1.967/1.967) passaram. A suíte SQL completa passou 301/301 em PostgreSQL 16 descartável. Nenhuma migration, grant, dado ou configuração de produção mudou.
