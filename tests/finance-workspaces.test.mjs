@@ -11,7 +11,7 @@ const { financePeriod } = loadTs("src/lib/store/daily-cash.ts", {
   "@/lib/store/list-filters": loadTs("src/lib/store/list-filters.ts"),
 });
 
-function loadPage(area, authorization, queueError = null) {
+function loadPage(area, authorization, queueError = null, runtime = {}) {
   const path = new URL(`../src/app/${area}/financeiro/page.tsx`, import.meta.url);
   const output = ts.transpileModule(readFileSync(path, "utf8"), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -39,10 +39,10 @@ function loadPage(area, authorization, queueError = null) {
     "@/lib/queries/store-overdue": { readStoreOverdueFilters: () => ({ valid: true }), loadStoreOverdue: async () => ({ data: { count: 3 }, error: null }) },
   };
   const module = { exports: {} };
-  new Function("require", "module", "exports", output)((id) => {
+  new Function("require", "module", "exports", "process", "fetch", output)((id) => {
     assert.ok(Object.hasOwn(imports, id), `Unexpected import ${id}`);
     return imports[id];
-  }, module, module.exports);
+  }, module, module.exports, { env: runtime.env ?? {} }, runtime.fetch ?? globalThis.fetch);
   return module.exports.default;
 }
 
@@ -102,6 +102,41 @@ test("an authorized operator can return to their most recent financial review", 
   const links = find(await page({ searchParams: Promise.resolve({}) }), "Link").map(({ href }) => href);
   assert.deepEqual(calls, [["reviewed_by", "operator-qa"]]);
   assert.ok(links.some(href => href.includes("/operador/conciliacao?historico=1")));
+});
+
+test("the operator finance page forwards its session to Go and uses its read-only snapshot", async () => {
+  const calls = [];
+  const snapshot = {
+    today: "2026-11-25", days: 7,
+    paidRows: [{ store_id: "store-a", view: "pagos", installment_count: 2, amount_cents: 900 }],
+    dueRows: [{ store_id: "store-a", view: "atrasados", installment_count: 1, amount_cents: 300 }],
+    forecastRows: [{ due_on: "2026-11-25", installment_count: 5, amount_cents: 2000 }],
+    payoutRows: [
+      { status: "awaiting_approval", item_count: 4, amount_cents: 6500 },
+      { status: "pending", item_count: 1, amount_cents: 1000 },
+      { status: "processing", item_count: 3, amount_cents: 3000 },
+    ],
+    lastReview: null, treasury: { fees_cents: 200, expenses_paid_cents: 100 },
+    monthlyFeesCents: 500, completedTransfersCents: 700,
+    advanceQueue: { rows: [{ id: "advance-a", store_name: "Loja QA", amount_cents: 1000 }], error: false },
+    installmentsCents: 10_000, agreementsCents: 5_000, entriesCents: 2_000,
+  };
+  const page = loadPage("operador", async () => ({
+    membership: { operator_role: "finance" },
+    client: { auth: { getSession: async () => ({ data: { session: { access_token: "operator-token" } } }) } },
+  }), null, {
+    env: { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" },
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return { ok: true, json: async () => snapshot };
+    },
+  });
+  const tree = await page({ searchParams: Promise.resolve({}) });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "http://go-backend.internal:8080/api/operador/financeiro/resumo?periodo=7");
+  assert.equal(calls[0].init.headers.authorization, "Bearer operator-token");
+  assert.equal(calls[0].init.cache, "no-store");
+  assert.deepEqual(find(tree, "AdminMetric").map(metric => metric.value), ["BRL 900", "BRL 2000", "BRL 300", "BRL 10500"]);
 });
 
 test("the store workspace reads only the authorized unit and does not show zero after a failed read", async () => {
