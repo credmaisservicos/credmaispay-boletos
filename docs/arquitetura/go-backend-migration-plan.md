@@ -123,3 +123,9 @@ Na migração gradual das escritas da API parceira, `POST /api/v1/clientes` segu
 - `GET /api/ready` encaminha a probe ao endpoint Go com timeout curto somente quando `GO_BACKEND_INTERNAL_URL` existe; resposta não pronta/inválida, timeout ou falha de transporte volta à consulta Next em `stores`.
 - O Go retorna os mesmos contratos `200 {"ready":true}` e `503 {"ready":false}`, sem cache; `/readyz` mantém seu contrato independente para a infraestrutura Go.
 - Testes cobrem estados Go pronto/não pronto, proxy, timeout configurado e fallback. A rota fica sem ativação enquanto a URL Go não for configurada.
+
+## Exportação dos dados do cliente (27/12/2026)
+
+- `GET /api/cliente/meus-dados` encaminha a sessão customizada ao Go por Bearer interno e chama a RPC existente `customer_self_export` sob `SET LOCAL ROLE authenticated`. A RPC continua responsável por validar o token e auditar `lgpd.self_export`.
+- Go retorna apenas JSON válido, formatado e anexado com o nome atual, `no-store` e 401 para sessão ausente/inválida; falha de banco, timeout ou conteúdo incompatível volta à RPC Next existente.
+- Testes cobrem sessão ausente/duplicada, RPC com role no PostgreSQL descartável, payload sintético, cabeçalhos, fallback e contrato do download. Nenhuma migration ou grant é alterado; não há configuração de tráfego Go.

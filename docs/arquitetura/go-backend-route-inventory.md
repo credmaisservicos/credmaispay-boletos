@@ -206,6 +206,8 @@ O Server Component `/operador/financeiro/recebimentos` também pode encaminhar s
 
 `GET /api/ready` pode encaminhar a verificação ao ping PostgreSQL do Go; mantém `{ "ready": boolean }`, status 200/503 e `no-store`. Se o Go estiver indisponível ou não pronto, a rota continua usando a consulta Next existente à tabela `stores`.
 
+`GET /api/cliente/meus-dados` pode encaminhar o token customizado do cookie ao Go somente como Bearer interno. O Go chama a RPC `customer_self_export` sob a role `authenticated`; sem sessão, erro de serviço ou resposta incompatível, Next conserva a RPC atual. A exportação segue JSON anexado e `no-store`.
+
 ## Rotas migradas em paralelo (26/12/2026)
 
 - `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes`, `/parcelas`, `GET /api/v1/produtos?sku=...`, `/api/v1/clientes/{cpf}` e `/api/v1/solicitacoes/{protocolo}`: implementação Go/pgx direto via `STORE_API_DATABASE_URL` e wrappers SQL `credmais_go_partner_api`, com autenticação de chave, rate limit, escopo por recurso, isolamento por unidade e projeções explícitas. O adaptador Next conserva fallback. `POST /api/v1/produtos` também usa Go condicional e delega a importação idempotente ao RPC SQL existente; `POST /api/v1/clientes` usa Go condicional com fallback Next. Provisionamento do login restrito/ativação permanecem pendentes.
