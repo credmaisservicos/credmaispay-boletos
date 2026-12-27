@@ -54,7 +54,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/loja/home-insights` | GET (Go condicional; fallback Next) | requireStore + x-active-store do servidor | rpc:store_benchmarks,store_customer_list,store_repurchase_candidates | resposta sem detalhes de cliente |
 | `/api/operador/anexo/[id]` | GET (Go condicional; fallback Next) | getAccessContext, JWT Supabase e gate SQL operador | rpc:operator_customer_attachment_access | Storage privado `customer-attachments` |
 | `/api/operador/atendimentos/anexo` | POST (Go implementado; fallback Next ativo) | operator_attachment_access_allowed + RLS | customer_requests; rpc:register_operator_request_attachment | Storage privado; audita; remove objeto em falha |
-| `/api/operador/auditoria/documento/[id]` | GET | getAccessContext | application-documents; rpc:authorize_operator_function_audit_document | storage |
+| `/api/operador/auditoria/documento/[id]` | GET (Go condicional; fallback Next) | operatorFunction auditor + JWT Supabase | rpc:authorize_operator_function_audit_document | Storage privado `application-documents` |
 | `/api/operador/cadastros/[id]/cartao-cnpj` | GET (Go condicional; fallback Next) | operator admin + JWT Supabase | rpc:audit_store_signup_document_access | Storage privado `store-registration-documents` |
 | `/api/operador/identidade/[id]/[artifact]` | GET | getAccessContext | rpc:open_contract_identity_review_artifact | storage |
 | `/api/operador/identidade-aplicacao/[id]` | GET | getAccessContext | application_identity_artifacts,audit_events,identity-evidence | storage |
@@ -234,6 +234,8 @@ Verificações: Go race/vet/build, lint, typecheck, build Next e Node (1.964/1.9
 `POST /api/cliente/anexo` também pode encaminhar ao Go. O Next conserva o limite de corpo de 10 MiB + 64 KiB e o redirect da jornada; Go valida o token customizado, o tipo real do arquivo, os limites, o pedido e a versão anterior pela RPC existente, envia ao mesmo bucket privado e registra o anexo. Sem `GO_BACKEND_INTERNAL_URL`, o helper Next continua atendendo. Depois de enviar o corpo ao Go, uma falha de transporte não repete a escrita pelo Next, pois a resposta pode ter sido perdida após o registro; a tela mostra o erro para que a pessoa tente novamente. Sem migration, grant, dados, mudança na rota `/api/cliente/pedido` ou ativação de tráfego.
 
 `GET /api/operador/cadastros/{id}/cartao-cnpj` pode encaminhar a leitura ao Go quando `GO_BACKEND_INTERNAL_URL` está configurada. A rota Next mantém o gate `operatorCan(..., "admin")`; Go valida o JWT, e `audit_store_signup_document_access` repete a autorização e registra auditoria antes de devolver o caminho. Go só assina uma URL de 60 segundos no bucket privado `store-registration-documents`. Sem a variável, a implementação Next existente continua atendendo. Não há migration, grant, alteração de dados nem ativação de tráfego.
+
+`GET /api/operador/auditoria/documento/{id}` também pode usar Go condicionalmente. Next mantém o gate da função `auditor`; sob a role PostgreSQL `authenticated`, a RPC existente `authorize_operator_function_audit_document` revalida `credit_document_read`, elegibilidade/retenção e grava auditoria antes de retornar o caminho. Go assina somente no bucket privado `application-documents` por 60 segundos. Sem Go configurado, o fluxo Next segue ativo; não há mudança de schema ou grants.
 
 ## Encerramento de sessão do cliente no Go (27/12/2026)
 

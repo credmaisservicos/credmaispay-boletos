@@ -450,3 +450,8 @@ Pendências e decisões de produto:
 
 - `GET /api/operador/cadastros/[id]/cartao-cnpj` encaminha condicionalmente ao Go após o gate Next de operador administrador. A RPC existente repete a autorização e grava auditoria antes de fornecer o caminho; Go assina por 60 segundos exclusivamente no bucket privado `store-registration-documents`. Sem configuração Go, Next mantém seu fluxo atual.
 - Validação: Go 1.27.5 (`go test -race ./...`, `go vet ./...`, `go build ./...`), lint, typecheck, build Next (334 rotas) e suíte Node completa (1.974/1.974) passaram. Nenhuma migration, grant, dado ou configuração de produção mudou.
+
+## Documento da função de auditoria no Go (27/12/2026)
+
+- `GET /api/operador/auditoria/documento/[id]` encaminha condicionalmente ao Go depois do gate Next da função `auditor`. A RPC existente revalida `credit_document_read`, estado/retenção do documento e grava auditoria antes de retornar o caminho; Go assina por 60 segundos no bucket privado `application-documents`. O fallback Next permanece ativo sem `GO_BACKEND_INTERNAL_URL`.
+- Validação: Go 1.27.5 (`go test -race ./...`, `go vet ./...`, `go build ./...`), lint, typecheck, build Next (334 rotas) e suíte Node completa (1.977/1.977) passaram. Revisão independente: sem achados. Nenhuma migration, grant, dado ou configuração de produção mudou.
