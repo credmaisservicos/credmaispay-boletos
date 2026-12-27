@@ -50,6 +50,14 @@ func run(logger *slog.Logger) error {
 		return errors.New("could not connect to PostgreSQL")
 	}
 
+	storeAPIDB, err := loadStoreAPIPool(startupCtx)
+	if err != nil {
+		return err
+	}
+	if storeAPIDB != nil {
+		defer storeAPIDB.Close()
+	}
+
 	address := os.Getenv("LISTEN_ADDR")
 	if address == "" {
 		address = ":8080"
@@ -63,7 +71,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	router := newRouter(db, verifier, storageClient)
+	router := newRouter(db, storeAPIDB, verifier, storageClient)
 
 	server := &http.Server{
 		Addr:              address,
@@ -99,7 +107,23 @@ func run(logger *slog.Logger) error {
 	}
 }
 
-func newRouter(db *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase) *chi.Mux {
+func loadStoreAPIPool(ctx context.Context) (*pgxpool.Pool, error) {
+	databaseURL := strings.TrimSpace(os.Getenv("STORE_API_DATABASE_URL"))
+	if databaseURL == "" {
+		return nil, nil
+	}
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, errors.New("could not configure store API PostgreSQL pool")
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, errors.New("could not connect to store API PostgreSQL")
+	}
+	return pool, nil
+}
+
+func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
@@ -115,29 +139,23 @@ func newRouter(db *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/anexo/{id}", attachments.Get)
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Post("/api/operador/atendimentos/anexo", attachments.PostUpload)
 	}
-	storeAPI := loadStoreAPIRPC()
-	router.Get("/api/v1/catalogo", storeAPI.Catalog)
-	router.Mount("/", health.Routes(db))
-	return router
-}
-
-func loadStoreAPIRPC() *storeapi.Handler {
 	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
 	if baseURL == "" {
 		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
 	}
-	secretKey := strings.TrimSpace(os.Getenv("SUPABASE_SECRET_KEY"))
-	var rpc storeapi.RPC
-	if baseURL != "" && secretKey != "" {
-		configured, err := storeapi.NewSupabaseRPC(baseURL, secretKey, nil)
-		if err == nil {
-			rpc = configured
-		}
-	}
-	return storeapi.NewHandler(rpc, storeapi.Config{
-		SupabaseURL: baseURL, SecretKey: secretKey, Environment: os.Getenv("STORE_API_ENVIRONMENT"),
+	storeAPI := storeapi.NewHandler(storeapi.NewPostgreSQLStoreAPI(storeAPIDB), storeapi.Config{
+		SupabaseURL: baseURL, SecretKey: os.Getenv("SUPABASE_SECRET_KEY"), Environment: os.Getenv("STORE_API_ENVIRONMENT"),
 		AppURL: os.Getenv("APP_URL"), StoreHost: os.Getenv("STORE_HOST"), StoreHostAliases: os.Getenv("STORE_HOST_ALIASES"),
 	})
+	router.Get("/api/v1/catalogo", storeAPI.Catalog)
+	for _, resource := range []string{"vendas", "antecipacoes", "clientes", "parcelas"} {
+		resource := resource
+		router.Get("/api/v1/"+resource, func(w http.ResponseWriter, request *http.Request) {
+			storeAPI.List(w, request, resource)
+		})
+	}
+	router.Mount("/", health.Routes(db))
+	return router
 }
 
 func loadStorageClient() (*storage.Supabase, error) {

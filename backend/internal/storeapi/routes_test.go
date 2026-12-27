@@ -2,64 +2,71 @@ package storeapi
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-type fakeRPC struct {
-	calls  []string
-	args   []map[string]any
-	auth   map[string]any
-	page   any
-	err    error
-	failOn string
+type fakeService struct {
+	calls []ListInput
+	auth  map[string]any
+	page  any
+	err   error
 }
 
-func (f *fakeRPC) Call(_ context.Context, name string, args, result any) error {
-	f.calls = append(f.calls, name)
-	if values, ok := args.(map[string]any); ok {
-		f.args = append(f.args, values)
+func (f *fakeService) List(_ context.Context, input ListInput) (json.RawMessage, error) {
+	f.calls = append(f.calls, input)
+	if f.err != nil {
+		return nil, f.err
 	}
-	if f.err != nil && (f.failOn == "" || f.failOn == name) {
-		return f.err
+	result := map[string]any{"auth": f.auth}
+	if f.auth["result"] != "ok" {
+		encoded, _ := json.Marshal(result)
+		return encoded, nil
 	}
-	value := f.page
-	if name == "authorize_store_api_request" {
-		value = f.auth
+	if !input.QueryValid {
+		result["query_invalid"] = true
+	} else {
+		result["page"] = f.page
 	}
-	encoded, _ := json.Marshal(value)
-	return json.Unmarshal(encoded, result)
+	encoded, _ := json.Marshal(result)
+	return encoded, nil
 }
 
-func catalogHandler(rpc *fakeRPC) *Handler {
-	return NewHandler(rpc, Config{SupabaseURL: "http://127.0.0.1:54321", SecretKey: "test-secret", Environment: "test", AppURL: "http://localhost:3100", StoreHost: "localhost"})
+func catalogHandler(service *fakeService) *Handler {
+	return NewHandler(service, Config{SupabaseURL: "http://127.0.0.1:54321", SecretKey: "test-secret", Environment: "test", AppURL: "http://localhost:3100", StoreHost: "localhost"})
 }
+
 func serveCatalog(h *Handler, path string) *httptest.ResponseRecorder {
+	return serveResource(h, "produtos", path)
+}
+
+func serveResource(h *Handler, resource, path string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest("GET", path, nil)
 	req.Header.Set("Authorization", "Bearer cmp_test_"+strings.Repeat("a", 43))
 	req.Header.Set("cf-connecting-ip", "192.0.2.10")
 	response := httptest.NewRecorder()
-	h.Catalog(response, req)
+	h.List(response, req, resource)
 	return response
 }
 
-func TestCatalogPreservesScopeAndCursorRPCContract(t *testing.T) {
-	rpc := &fakeRPC{auth: map[string]any{"result": "ok", "key_id": "10000000-0000-4000-8000-000000000020"}, page: map[string]any{
-		"data":          []any{map[string]any{"id": "10000000-0000-4000-8000-000000000030", "name": "QA", "sku": nil, "brand": nil, "barcode": nil, "price_cents": int64(1299), "kind": "product", "stock_qty": nil, "active": true, "created_at": "2026-11-03T20:12:08.123456Z", "updated_at": "2026-11-03T20:12:08.123456Z", "private_field": "must-not-leak"}},
+func TestCatalogPreservesQueryAndCursorContract(t *testing.T) {
+	service := &fakeService{auth: map[string]any{"result": "ok"}, page: map[string]any{
+		"data":          []any{map[string]any{"id": "10000000-0000-4000-8000-000000000030", "name": "QA", "sku": nil, "brand": nil, "barcode": nil, "price_cents": 1299, "kind": "product", "stock_qty": nil, "active": true, "created_at": "2026-11-03T20:12:08.123456Z", "updated_at": "2026-11-03T20:12:08.123456Z", "private_field": "must-not-leak"}},
 		"next_position": map[string]any{"created_at": "2026-11-03T20:12:08.123456Z", "id": "10000000-0000-4000-8000-000000000030"},
 	}}
-	h := catalogHandler(rpc)
+	h := catalogHandler(service)
 	response := serveCatalog(h, "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00&limite=1")
 	if response.Code != 200 {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
-	if len(rpc.calls) != 2 || rpc.calls[0] != "authorize_store_api_request" || rpc.calls[1] != "list_store_api_resources" {
-		t.Fatalf("unexpected RPC calls: %#v", rpc.calls)
+	if len(service.calls) != 1 || !service.calls[0].QueryValid || service.calls[0].Resource != "produtos" || service.calls[0].Limit != 1 {
+		t.Fatalf("unexpected list call: %#v", service.calls)
 	}
-	if rpc.args[0]["p_scope"] != "produtos:ler" || rpc.args[1]["p_resource"] != "produtos" || rpc.args[1]["p_limit"] != 1 {
-		t.Fatalf("unexpected args: %#v", rpc.args)
+	if service.calls[0].KeyHash != "a356e73622c1dfb783fd8107558e2ead8e5655f567dee1b5f1c535eb79beb8a4" || service.calls[0].OriginHash == "" {
+		t.Fatalf("credential hashes were not prepared: %#v", service.calls[0])
 	}
 	var body map[string]any
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
@@ -67,21 +74,21 @@ func TestCatalogPreservesScopeAndCursorRPCContract(t *testing.T) {
 	}
 	item := body["data"].([]any)[0].(map[string]any)
 	if _, leaked := item["private_field"]; leaked {
-		t.Fatal("unexpected RPC field was returned")
+		t.Fatal("unexpected SQL field was returned")
 	}
 	cursor := body["next_cursor"].(string)
 	second := serveCatalog(h, "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00&limite=1&cursor="+cursor)
-	if second.Code != 200 || rpc.args[3]["p_before_id"] != "10000000-0000-4000-8000-000000000030" {
-		t.Fatalf("cursor was not forwarded: %d %#v", second.Code, rpc.args)
+	if second.Code != 200 || service.calls[1].BeforeID == nil || *service.calls[1].BeforeID != "10000000-0000-4000-8000-000000000030" {
+		t.Fatalf("cursor was not forwarded: %d %#v", second.Code, service.calls)
 	}
 }
 
 func TestCatalogChangeFeedKeepsCursorAndRejectsMixedMode(t *testing.T) {
-	rpc := &fakeRPC{auth: map[string]any{"result": "ok", "key_id": "10000000-0000-4000-8000-000000000020"}, page: map[string]any{"data": []any{}, "next_position": nil, "has_more": false}}
-	h := catalogHandler(rpc)
+	service := &fakeService{auth: map[string]any{"result": "ok"}, page: map[string]any{"data": []any{}, "next_position": nil, "has_more": false}}
+	h := catalogHandler(service)
 	response := serveCatalog(h, "/api/v1/catalogo?alterados_desde=2026-11-01T00%3A00%3A00-03%3A00")
-	if response.Code != 200 || rpc.args[1]["p_after_id"] != nil {
-		t.Fatalf("unexpected first change page: %d %#v", response.Code, rpc.args)
+	if response.Code != 200 || !service.calls[0].Changes || service.calls[0].AfterID != nil {
+		t.Fatalf("unexpected first change page: %d %#v", response.Code, service.calls)
 	}
 	var body map[string]any
 	_ = json.Unmarshal(response.Body.Bytes(), &body)
@@ -89,41 +96,122 @@ func TestCatalogChangeFeedKeepsCursorAndRejectsMixedMode(t *testing.T) {
 		t.Fatalf("unexpected change-feed response: %s", response.Body.String())
 	}
 	bad := serveCatalog(h, "/api/v1/catalogo?alterados_desde=2026-11-01T00%3A00%3A00-03%3A00&desde=2026-11-01T00%3A00%3A00-03%3A00")
-	if bad.Code != 400 {
-		t.Fatalf("mixed query mode status=%d", bad.Code)
+	if bad.Code != 400 || service.calls[1].QueryValid {
+		t.Fatalf("mixed query mode was not rejected after auth: %d %#v", bad.Code, service.calls)
 	}
 }
 
-func TestCatalogAuthenticationAndValidationErrors(t *testing.T) {
-	rpc := &fakeRPC{auth: map[string]any{"result": "limited", "retry_after": 30}}
-	h := catalogHandler(rpc)
-	limited := serveCatalog(h, "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00")
-	if limited.Code != 429 || limited.Header().Get("Retry-After") != "30" {
-		t.Fatalf("rate response=%d %v", limited.Code, limited.Header())
+func TestPartnerListScopesAndResponseSchemas(t *testing.T) {
+	position := map[string]any{"id": "10000000-0000-4000-8000-000000000030", "created_at": "2026-11-03T20:12:08.123456Z", "private_field": "must-not-leak"}
+	fixtures := map[string]map[string]any{
+		"vendas":       {"status": "active", "sale_amount_cents": 5000, "protocol": "CMP-2026-0001"},
+		"antecipacoes": {"sale_id": "10000000-0000-4000-8000-000000000040", "status": "completed", "completed_at": nil, "amount_cents": 4000, "commission_cents": 100, "gross_cents": 4100},
+		"clientes":     {"cpf": "19100000191", "full_name": "QA", "phone": "", "email": nil, "updated_at": "2026-11-03T20:12:08.123456Z", "archived": false},
+		"parcelas":     {"sale_id": "10000000-0000-4000-8000-000000000040", "number": 1, "due_on": "2026-12-20", "amount_cents": 2500, "status": "pending", "paid_at": nil, "overdue": false, "boleto_url": nil, "digitable_line": nil},
+		"produtos":     {"name": "QA", "sku": nil, "brand": nil, "barcode": nil, "price_cents": 1200, "kind": "product", "stock_qty": nil, "active": true, "updated_at": "2026-11-03T20:12:08.123456Z"},
 	}
-	rpc.auth = map[string]any{"result": "ok", "key_id": "10000000-0000-4000-8000-000000000020"}
-	for _, query := range []string{"?desde=bad", "?desde=2026-11-01T00%3A00%3A00-03%3A00&limite=0", "?desde=2026-11-01T00%3A00%3A00-03%3A00&limite="} {
-		if response := serveCatalog(h, "/api/v1/catalogo"+query); response.Code != 400 {
-			t.Errorf("%s status=%d", query, response.Code)
+	for resource, fields := range fixtures {
+		item := make(map[string]any, len(position)+len(fields))
+		for key, value := range position {
+			item[key] = value
+		}
+		for key, value := range fields {
+			item[key] = value
+		}
+		service := &fakeService{auth: map[string]any{"result": "ok"}, page: map[string]any{"data": []any{item}, "next_position": nil}}
+		response := serveResource(catalogHandler(service), resource, "/api/v1/"+resource+"?desde=2026-11-01T00%3A00%3A00-03%3A00")
+		if response.Code != 200 {
+			t.Errorf("%s status=%d body=%s", resource, response.Code, response.Body.String())
+			continue
+		}
+		if service.calls[0].Resource != resource {
+			t.Errorf("%s resource argument=%s", resource, service.calls[0].Resource)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		returned := body["data"].([]any)[0].(map[string]any)
+		if _, exists := returned["private_field"]; exists {
+			t.Errorf("%s returned uncontracted field", resource)
 		}
 	}
 }
 
-func TestCatalogDatabaseScopeFailureIsForbidden(t *testing.T) {
-	rpc := &fakeRPC{auth: map[string]any{"result": "ok", "key_id": "10000000-0000-4000-8000-000000000020"}, err: &RPCFailure{Code: "42501"}, failOn: "list_store_api_resources"}
-	response := serveCatalog(catalogHandler(rpc), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00")
-	if response.Code != 403 {
-		t.Fatalf("status=%d", response.Code)
+func TestPartnerListRejectsInvalidAndIncompleteData(t *testing.T) {
+	service := &fakeService{auth: map[string]any{"result": "ok"}, page: map[string]any{"data": []any{map[string]any{
+		"id": "10000000-0000-4000-8000-000000000030", "name": "QA", "sku": nil, "brand": nil, "barcode": nil,
+		"price_cents": 9007199254740992, "kind": "product", "stock_qty": nil, "active": true,
+		"created_at": "2026-11-03T20:12:08.123456Z", "updated_at": "2026-11-03T20:12:08.123456Z",
+	}}, "next_position": nil}}
+	response := serveCatalog(catalogHandler(service), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00")
+	if response.Code != 503 {
+		t.Fatalf("invalid money status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	for _, page := range []any{
+		map[string]any{"data": []any{}},
+		map[string]any{"data": []any{}, "next_position": nil, "has_more": nil},
+	} {
+		service := &fakeService{auth: map[string]any{"result": "ok"}, page: page}
+		path := "/api/v1/clientes?alterados_desde=2026-11-01T00%3A00%3A00-03%3A00"
+		if serveResource(catalogHandler(service), "clientes", path).Code != 503 {
+			t.Errorf("incomplete change page was accepted: %#v", page)
+		}
 	}
 }
 
-func TestCatalogWithoutSupabaseRPCIsUnavailable(t *testing.T) {
+func TestPartnerListAuthorizationAndInputContract(t *testing.T) {
+	limited := &fakeService{auth: map[string]any{"result": "limited", "retry_after": 30}}
+	response := serveCatalog(catalogHandler(limited), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00")
+	if response.Code != 429 || response.Header().Get("Retry-After") != "30" {
+		t.Fatalf("rate response=%d %v", response.Code, response.Header())
+	}
+	for _, query := range []string{
+		"?desde=bad", "?desde=2026-11-01T00%3A00%3A00-03%3A00&limite=0", "?desde=2026-11-01T00%3A00%3A00-03%3A00&limite=",
+	} {
+		service := &fakeService{auth: map[string]any{"result": "ok"}}
+		if serveCatalog(catalogHandler(service), "/api/v1/catalogo"+query).Code != 400 || len(service.calls) != 1 || service.calls[0].QueryValid {
+			t.Errorf("%s did not preserve auth-before-query validation", query)
+		}
+	}
+	unauthorized := &fakeService{auth: map[string]any{"result": "unauthorized"}}
+	if serveCatalog(catalogHandler(unauthorized), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00").Code != 401 {
+		t.Fatal("invalid key was not rejected")
+	}
+}
+
+func TestPartnerListRejectsContractInvalidUUIDModesAndInstants(t *testing.T) {
+	for _, value := range []string{
+		`{"created_at":"2026-11-03T20:12:08.123456Z","id":"10000000-0000-0000-0000-000000000030"}`,
+		`{"created_at":"2026-11-03T20:12:08.123456Z","id":"10000000-0000-4000-8000-000000000030","m":null}`,
+		`{"created_at":"2026-11-03T20:12:08.123456Z","id":"10000000-0000-4000-8000-000000000030","m":""}`,
+	} {
+		cursor := base64.RawURLEncoding.EncodeToString([]byte(value))
+		service := &fakeService{auth: map[string]any{"result": "ok"}}
+		response := serveCatalog(catalogHandler(service), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00&cursor="+cursor)
+		if response.Code != 400 {
+			t.Errorf("invalid cursor %s status=%d", value, response.Code)
+		}
+	}
+	for _, value := range []string{"2026-11-01T00:00:00,5Z", "2026-11-01t00:00:00Z", "2026-11-01T00:00:00z"} {
+		if validInstant(value) {
+			t.Errorf("invalid ISO timestamp was accepted: %s", value)
+		}
+	}
+}
+
+func TestPartnerListWithoutServiceIsUnavailable(t *testing.T) {
 	response := serveCatalog(NewHandler(nil, Config{}), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00-03%3A00")
 	if response.Code != 503 {
 		t.Fatalf("status=%d", response.Code)
 	}
-	var body map[string]any
-	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body["code"] != "api_unavailable" {
-		t.Fatalf("unexpected problem response: %s", response.Body.String())
+}
+
+func TestPartnerListMapsDatabaseCursorValidationToInvalidQuery(t *testing.T) {
+	service := &fakeService{err: ErrInvalidQuery}
+	response := serveCatalog(catalogHandler(service), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00Z")
+	if response.Code != 400 || !strings.Contains(response.Body.String(), "invalid_query") {
+		t.Fatalf("status=%d body=%s, want 400 invalid_query", response.Code, response.Body.String())
 	}
 }

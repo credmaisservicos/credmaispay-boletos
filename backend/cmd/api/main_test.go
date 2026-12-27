@@ -10,6 +10,20 @@ import (
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
 )
 
+func TestLoadStoreAPIPoolIsOptionalButRejectsMalformedConfiguration(t *testing.T) {
+	t.Setenv("STORE_API_DATABASE_URL", "")
+	pool, err := loadStoreAPIPool(context.Background())
+	if err != nil || pool != nil {
+		t.Fatalf("unset store API pool = (%v, %v), want (nil, nil)", pool, err)
+	}
+
+	t.Setenv("STORE_API_DATABASE_URL", "not a postgres URL")
+	pool, err = loadStoreAPIPool(context.Background())
+	if err == nil || pool != nil {
+		t.Fatalf("malformed store API URL = (%v, %v), want (nil, error)", pool, err)
+	}
+}
+
 func TestLoadAuthVerifierFailsClosedWhenJWTConfigurationIsPartial(t *testing.T) {
 	for _, name := range []string{
 		"SUPABASE_JWT_MODE", "SUPABASE_JWT_ISSUER", "SUPABASE_JWT_AUDIENCE",
@@ -44,6 +58,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "health route", path: "/healthz", wantStatus: http.StatusOK},
+		{name: "partner API remains mounted and reports unavailable without its pool", path: "/api/v1/catalogo", wantStatus: http.StatusServiceUnavailable},
 		{name: "insights disabled without JWT configuration", path: "/api/loja/home-insights", wantStatus: http.StatusNotFound},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
@@ -53,7 +68,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, test.path, nil)
 			response := httptest.NewRecorder()
-			newRouter(nil, test.verifier, nil).ServeHTTP(response, request)
+			newRouter(nil, nil, test.verifier, nil).ServeHTTP(response, request)
 			if response.Code != test.wantStatus {
 				t.Fatalf("status = %d, want %d", response.Code, test.wantStatus)
 			}
