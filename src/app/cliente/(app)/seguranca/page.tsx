@@ -3,7 +3,7 @@ import { logoutOtherDevices } from "@/app/actions/wave2";
 import { removePasskey, setContactPreference } from "@/app/actions/wave5";
 import { EnablePasskey } from "./passkeys";
 import { requestLgpd, revokeSession } from "./actions";
-import { customerRpc, customerToken } from "@/lib/customer/session";
+import { customerRpc, customerSessions, customerToken } from "@/lib/customer/session";
 import { dayLong, localDay } from "../format";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push/send";
@@ -35,7 +35,7 @@ const device = (agent: string | null) => !agent ? "Aparelho" : /iphone|ipad/i.te
 export default async function CustomerSecurityPage({ searchParams }: { searchParams: Promise<{ saiu?: string; preferencia?: string; biometria?: string; lgpd?: string; erro?: string; transferencia?: string; recompra?: string }> }) {
   const token = await customerToken();
   const [sessionRows, passkeyRows, prefs, pushPrefs, lgpdRows, query, contactInfo, transfers, repurchaseConsents] = await Promise.all([
-    customerRpc<Session[]>("customer_sessions_list", { p_token: token }),
+    token ? customerSessions(token) : customerRpc<Session[]>("customer_sessions_list", { p_token: token }),
     customerRpc<{ id: string; device_name: string | null; created_at: string; last_used_at: string | null }[]>("customer_passkeys_list", { p_token: token }),
     customerRpc<{ whatsapp: boolean; email: boolean; blocked_all: boolean }>("customer_contact_prefs", { p_token: token }),
     token ? customerRpc<{ days_before: number; blocked_all: boolean }>("customer_push_prefs", { p_token: token }) : null,

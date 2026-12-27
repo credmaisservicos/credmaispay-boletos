@@ -93,6 +93,8 @@ Fatia migrada em `feature/go-backend-domain-28`: a página `/cliente/avisos` pod
 
 Fatia migrada em `feature/go-backend-domain-29`: `revokeSession` pode chamar `POST /api/actions/customer/revoke-session`; a RPC `customer_session_revoke` continua verificando o token e a titularidade da sessão. Next conserva a validação de UUID, a limpeza dos cookies quando a sessão atual termina, o redirect e o fallback seguro após indisponibilidade do Go. Nenhuma migration, grant ou configuração de tráfego foi alterada.
 
+Fatia migrada em `feature/go-backend-domain-30`: a página `/cliente/seguranca` pode ler aparelhos conectados por `POST /api/actions/customer/session-list`. Go chama `customer_sessions_list` sob `SET LOCAL ROLE authenticated`; a RPC existente mantém a validação do token e retorna somente sessões ativas do mesmo CPF. Next conserva a lista e usa a RPC atual como fallback. Nenhuma migration, grant ou configuração de tráfego foi alterada.
+
 - `src/app/actions/access-review.ts`
 - `src/app/actions/account-security.ts`
 - `src/app/actions/admin-management.ts`

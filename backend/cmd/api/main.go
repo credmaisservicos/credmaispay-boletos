@@ -200,6 +200,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	router.Post("/api/actions/customer/activity-feed", activityFeed.Post)
 	revokeCustomerSession := customersession.NewRevokeSessionHandler(customersession.NewPostgreSQLSessionRevoker(db))
 	router.Post("/api/actions/customer/revoke-session", revokeCustomerSession.Post)
+	sessionList := customersession.NewSessionListHandler(customersession.NewPostgreSQLSessionListStore(db))
+	router.Post("/api/actions/customer/session-list", sessionList.Post)
 	documents := customerdocuments.NewHandler(db)
 	router.Get("/api/cliente/documento", documents.Get)
 	contracts := customercontracts.NewHandler(customercontracts.NewPostgreSQLStore(db), contractAuditor, storageClient)
