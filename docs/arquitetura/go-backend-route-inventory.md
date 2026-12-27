@@ -13,7 +13,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/cliente/aceite/identidade` | GET, POST | helper/import ou publico | application-documents,audit_events; rpc:customer_contract_face_capture_info,submit_customer_contract_face_capture | storage |
 | `/api/cliente/aceite` | POST | helper/import ou publico | sale-contracts; rpc:customer_accept_contract_with_evidence,customer_contract | storage |
 | `/api/cliente/anexo/[id]` | GET (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_attachment_access | Storage privado `customer-attachments` |
-| `/api/cliente/anexo` | POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/anexo` | POST (Go condicional; Next quando Go não está configurado) | cookie customizado encaminhado como Bearer | rpc:register_customer_attachment_version (preflight e registro) | Storage privado `customer-attachments` |
 | `/api/cliente/biometria/registro` | GET, POST | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/biometria` | GET, POST | helper/import ou publico | rpc:passkey_login,passkey_login_challenge,passkey_lookup | ver fluxo |
 | `/api/cliente/cadastro` | POST | helper/import ou publico | rpc:confirm_customer_registration,start_customer_registration_with_document | ver fluxo |
@@ -230,6 +230,8 @@ Verificações: Go race/vet/build, lint, typecheck, build Next e Node (1.964/1.9
 ## Anexos de atendimento do cliente no Go (27/12/2026)
 
 `GET /api/cliente/anexo/[id]` agora tem implementação Go condicional. A função existente `customer_attachment_access` valida o token, vínculo do cliente, registra auditoria e devolve somente o caminho autorizado ou o marcador de retenção; Go usa `service_role` apenas para essa RPC e só então solicita URL assinada por 60 segundos ao bucket privado `customer-attachments`. Mantém `401`, `400`, `404`, `410`, `503`, os cabeçalhos `no-store`, `no-referrer` e `noindex`, e o redirect `302`. Sem URL Go ou falha anterior à auditoria, o Next mantém o fluxo atual; após auditoria, o proxy não repete a RPC em falha de assinatura. Sem migration, grant, dados ou ativação de tráfego.
+
+`POST /api/cliente/anexo` também pode encaminhar ao Go. O Next conserva o limite de corpo de 10 MiB + 64 KiB e o redirect da jornada; Go valida o token customizado, o tipo real do arquivo, os limites, o pedido e a versão anterior pela RPC existente, envia ao mesmo bucket privado e registra o anexo. Sem `GO_BACKEND_INTERNAL_URL`, o helper Next continua atendendo. Depois de enviar o corpo ao Go, uma falha de transporte não repete a escrita pelo Next, pois a resposta pode ter sido perdida após o registro; a tela mostra o erro para que a pessoa tente novamente. Sem migration, grant, dados, mudança na rota `/api/cliente/pedido` ou ativação de tráfego.
 
 ## Encerramento de sessão do cliente no Go (27/12/2026)
 
