@@ -15,7 +15,7 @@ Este plano não autoriza remoção de serviços, alteração destrutiva de dados
 - Leituras de páginas ainda usam cliente Supabase com a sessão e RLS; escritas passam por Server Actions e RPCs. Exemplos: `src/lib/supabase/server.ts`, `src/lib/auth/access.ts` e `src/app/actions/applications.ts`.
 - O banco guarda invariantes importantes em funções SQL. O documento de backend exige que autorização, unidade ativa e regras financeiras continuem verificadas no banco.
 - O serviço Go expõe liveness/readiness e a primeira leitura protegida do painel da loja. O consumidor Next segue ativo; a branch Astro contém trabalho local separado e foi preservada.
-- A base usa Go 1.27, Chi 5.5 e pgx 5.14. `GET /healthz` e `GET /readyz` estão implementados em `backend/internal/health/routes.go`; a readiness faz ping com limite de um segundo.
+- A base usa Go 1.27, Chi 5.5 e pgx 5.14. `GET /healthz` e `GET /readyz` estão implementados em `credmais-backend/internal/health/routes.go`; a readiness faz ping com limite de um segundo.
 - Na VPS de sandbox, `go test -race ./...`, `go vet ./...` e `go build` passaram no contêiner Go 1.27.5. O serviço também respondeu `ready` contra um PostgreSQL 17 descartável em rede Docker isolada; containers e rede do teste foram removidos.
 
 ## Limites a preservar
@@ -80,8 +80,8 @@ A página `/cliente/avisos` também pode buscar avisos, anúncios e preferência
 
 ## Atualizacao da fase 2 (26/12/2026)
 
-- Criado `backend/internal/auth`: valida claims de usuario Supabase, algoritmo permitido, issuer, audience e expiracao. A camada suporta JWKS assinados de forma assimetrica e um construtor separado para HS256 legado; o segredo nao e carregado nem provisionado nesta etapa.
-- Criado `backend/internal/database`: instala `SET LOCAL ROLE authenticated`, claims completas verificadas e `x-active-store` em uma transacao. MFA e autorizacao continuam nas funcoes SQL/RLS atuais.
+- Criado `credmais-backend/internal/auth`: valida claims de usuario Supabase, algoritmo permitido, issuer, audience e expiracao. A camada suporta JWKS assinados de forma assimetrica e um construtor separado para HS256 legado; o segredo nao e carregado nem provisionado nesta etapa.
+- Criado `credmais-backend/internal/database`: instala `SET LOCAL ROLE authenticated`, claims completas verificadas e `x-active-store` em uma transacao. MFA e autorizacao continuam nas funcoes SQL/RLS atuais.
 - Teste de integracao em PostgreSQL 17 descartavel confirmou duas identidades isoladas em uma conexao reutilizada e sem vazamento do header de unidade.
 - O middleware esta montado somente na rota da fase 3 e apenas quando a configuracao JWT estiver completa. A role/login dedicado do servico, issuer efetivo, algoritmo/secret ativo de producao e adaptadores Next continuam pendentes.
 
@@ -97,11 +97,11 @@ Fase 3 inclui as leituras descritas abaixo. `GET /api/loja/home-insights` tem ad
 - A fatia ainda nao tem equivalencia validada contra o PostgREST com dados de teste do produto. O adaptador preserva `requireStore()` e envia a unidade resolvida no servidor; sem `GO_BACKEND_INTERNAL_URL`, a implementação Next segue como fallback. Nenhuma configuração de ambiente foi alterada.
 - Implementada `GET /api/operador/anexo/{id}` com JWT Supabase, membership operador ativa, MFA AAL2, `operator_role` valido, termos aceitos, RLS, leitura privada de metadados, auditoria e Storage Supabase. O Route Handler Next encaminha a sessao validada ao Go apenas quando `GO_BACKEND_INTERNAL_URL` estiver definida; sem a variavel, conserva o fluxo atual. A configuração e a ativação em ambiente seguem pendentes.
 - As funções de autorização e leitura do caminho privado ficam em `private`, restringem `object_path` à chamada autenticada e gravam `customer_attachment.accessed`; grants diretos da tabela não foram ampliados. A migration, o teste SQL específico e a integração HTTP passaram em bancos descartáveis PostgreSQL 16/17. A suíte SQL completa teve 259/300 arquivos aprovados; falhas de pagamentos e relatórios também reproduziram no commit base limpo.
-- `backend/internal/storeinsights/schema.sql` e um arquivo de assinaturas para analise sqlc, nao uma migration nem uma fonte de schema para aplicar no banco.
+- `credmais-backend/internal/storeinsights/schema.sql` e um arquivo de assinaturas para analise sqlc, nao uma migration nem uma fonte de schema para aplicar no banco.
 
 ## Imagem de runtime Go (27/12/2026)
 
-- `backend/Dockerfile` monta um binario Linux estatico com Go 1.27.5 e o executa em `gcr.io/distroless/static-debian12:nonroot`, na porta 8080.
+- `credmais-backend/Dockerfile` monta um binario Linux estatico com Go 1.27.5 e o executa em `gcr.io/distroless/static-debian12:nonroot`, na porta 8080.
 - Build candidato no sandbox passou. A inspeção confirmou usuário 65532, entrypoint `/app/credmais-backend`, porta 8080 e falha explícita sem `DATABASE_URL`.
 - A imagem não configura credenciais, não foi publicada e não ativou tráfego. Deploy/Coolify, login restrito, configuração privada, saúde com PostgreSQL e rollback do serviço Go continuam pendentes.
 
