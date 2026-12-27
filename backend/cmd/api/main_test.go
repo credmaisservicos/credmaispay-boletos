@@ -56,6 +56,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		verifier   *auth.Verifier
 		method     string
 		path       string
+		bearer     bool
 		wantStatus int
 	}{
 		{name: "health route", path: "/healthz", wantStatus: http.StatusOK},
@@ -71,6 +72,8 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "customer calendar uses its own session token without JWT configuration", path: "/api/cliente/calendario", wantStatus: http.StatusUnauthorized},
 		{name: "customer self export uses its own session token without JWT configuration", path: "/api/cliente/meus-dados", wantStatus: http.StatusUnauthorized},
 		{name: "customer self export uses its own session token without JWT configuration", path: "/api/cliente/meus-dados", wantStatus: http.StatusUnauthorized},
+		{name: "customer contract rejects missing custom session", path: "/api/cliente/contrato/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusUnauthorized},
+		{name: "customer contract is mounted and reports unavailable without PostgreSQL", path: "/api/cliente/contrato/123e4567-e89b-12d3-a456-426614174000", bearer: true, wantStatus: http.StatusServiceUnavailable},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
 		{name: "operator finance summary rejects missing bearer", verifier: verifier, path: "/api/operador/financeiro/resumo", wantStatus: http.StatusUnauthorized},
@@ -84,8 +87,11 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 				method = http.MethodGet
 			}
 			request := httptest.NewRequest(method, test.path, nil)
+			if test.bearer {
+				request.Header.Set("Authorization", "Bearer "+strings.Repeat("A", 43))
+			}
 			response := httptest.NewRecorder()
-			newRouter(nil, nil, test.verifier, nil).ServeHTTP(response, request)
+			newRouter(nil, nil, test.verifier, nil, nil).ServeHTTP(response, request)
 			if response.Code != test.wantStatus {
 				t.Fatalf("status = %d, want %d", response.Code, test.wantStatus)
 			}

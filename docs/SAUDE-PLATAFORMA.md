@@ -421,3 +421,9 @@ Pendências e decisões de produto:
 - `GET /api/cliente/documento` pode gerar os PDFs pelo Go, mantendo o encaminhamento Next condicional e seu fallback. O Go valida o token customizado pela RPC existente `customer_overview` sob `authenticated`; migration, grants e dados permanecem sem mudanças.
 - Os seis tipos de documento preservam elegibilidade, centavos, fuso de Brasília, nomes de arquivo, WinAnsi e `no-store`. Testes de rota e fallback, teste pgx contra PostgreSQL 16 descartável, `go test -race ./...`, `go vet ./...`, build Go, lint e typecheck passaram; Node completo passou 1.963/1.963.
 - A URL Go continua sem configuração de produção. Nenhum tráfego, banco ou serviço de produção foi alterado.
+
+## Contrato PDF do cliente no Go (27/12/2026)
+
+- `GET /api/cliente/contrato/[saleId]` tem implementação Go condicional com fallback Next. A consulta autorizadora existente roda sob `authenticated`; a auditoria existente com `service_role` ocorre antes de baixar o PDF privado `sale-contracts`.
+- PDFs aceitos preservam os bytes originais e exigem correspondência SHA-256. Sem PDF imutável, Go gera o contrato com layout, aceite e horário de São Paulo. Mantidos `application/pdf`, nome do anexo, cabeçalho de integridade e `private, no-store`.
+- Validação: `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, build Next e suíte Node (1.964/1.964) passaram. Os testes SQL `contract-experience` e `contract-pdf-path-privacy` passaram (2/2) em PostgreSQL 16 descartável. O teste pgx da rota só roda quando `GO_CUSTOMER_CONTRACTS_TEST_ADMIN_URL` aponta para banco descartável; não foi executado nesta rodada. Nenhuma migration, grant, dado ou configuração de produção mudou.

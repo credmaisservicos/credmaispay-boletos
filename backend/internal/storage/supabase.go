@@ -78,7 +78,16 @@ func (s *Supabase) CreateSignedURL(ctx context.Context, objectPath string, expir
 }
 
 func (s *Supabase) Download(ctx context.Context, objectPath string) (io.ReadCloser, error) {
-	endpoint, err := s.objectURL("authenticated", objectPath)
+	return s.downloadFromBucket(ctx, attachmentBucket, objectPath)
+}
+
+// DownloadSaleContract reads an object only from the private contract bucket.
+func (s *Supabase) DownloadSaleContract(ctx context.Context, objectPath string) (io.ReadCloser, error) {
+	return s.downloadFromBucket(ctx, "sale-contracts", objectPath)
+}
+
+func (s *Supabase) downloadFromBucket(ctx context.Context, bucket, objectPath string) (io.ReadCloser, error) {
+	endpoint, err := s.objectURLInBucket("authenticated", bucket, objectPath)
 	if err != nil {
 		return nil, err
 	}
@@ -155,8 +164,18 @@ func (s *Supabase) authorize(request *http.Request) {
 }
 
 func (s *Supabase) objectURL(action, objectPath string) (string, error) {
+	return s.objectURLInBucket(action, attachmentBucket, objectPath)
+}
+
+func (s *Supabase) objectURLInBucket(action, bucket, objectPath string) (string, error) {
 	if action != "sign" && action != "authenticated" && action != "upload" {
 		return "", errors.New("unsupported storage operation")
+	}
+	if bucket != attachmentBucket && bucket != "sale-contracts" {
+		return "", errors.New("unsupported private storage bucket")
+	}
+	if bucket == "sale-contracts" && action != "authenticated" {
+		return "", errors.New("sale contracts support download only")
 	}
 	segments := strings.Split(objectPath, "/")
 	if len(segments) == 0 {
@@ -174,7 +193,7 @@ func (s *Supabase) objectURL(action, objectPath string) (string, error) {
 	if action != "upload" {
 		rawPath += action + "/"
 	}
-	rawPath += attachmentBucket + "/" + strings.Join(escaped, "/")
+	rawPath += bucket + "/" + strings.Join(escaped, "/")
 	decodedPath, err := url.PathUnescape(rawPath)
 	if err != nil {
 		return "", errors.New("invalid storage object path")

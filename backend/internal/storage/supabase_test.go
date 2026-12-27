@@ -29,6 +29,8 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 			_, _ = io.WriteString(w, `{"signedURL":"/object/sign/customer-attachments/requests/request-id/file%20name.pdf?token=test"}`)
 		case "GET /storage/v1/object/authenticated/customer-attachments/12345678901/file.pdf":
 			_, _ = io.WriteString(w, "synthetic attachment")
+		case "GET /storage/v1/object/authenticated/sale-contracts/sales/contract.pdf":
+			_, _ = io.WriteString(w, "%PDF-private contract")
 		case "POST /storage/v1/object/customer-attachments/requests/request-id/file.pdf":
 			if request.Header.Get("Content-Type") != "application/pdf" || request.Header.Get("x-upsert") != "false" {
 				t.Errorf("upload headers = %v", request.Header)
@@ -72,6 +74,15 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 	if err != nil || string(contents) != "synthetic attachment" {
 		t.Fatalf("download = %q, %v", contents, err)
 	}
+	contract, err := client.DownloadSaleContract(context.Background(), "sales/contract.pdf")
+	if err != nil {
+		t.Fatalf("DownloadSaleContract() error = %v", err)
+	}
+	contractBytes, err := io.ReadAll(contract)
+	_ = contract.Close()
+	if err != nil || string(contractBytes) != "%PDF-private contract" {
+		t.Fatalf("contract download = %q, %v", contractBytes, err)
+	}
 	if err := client.Upload(context.Background(), "requests/request-id/file.pdf", "application/pdf", strings.NewReader("%PDF-test")); err != nil {
 		t.Fatalf("Upload() error = %v", err)
 	}
@@ -87,6 +98,9 @@ func TestSupabaseStorageRejectsUnsafePathsAndForeignSignedURL(t *testing.T) {
 	}
 	if _, err := client.objectURL("sign", "requests/../private.pdf"); err == nil {
 		t.Fatal("object path traversal was accepted")
+	}
+	if _, err := client.objectURLInBucket("upload", "sale-contracts", "sales/contract.pdf"); err == nil {
+		t.Fatal("contract bucket upload was accepted")
 	}
 	expected := "https://storage.example.test/storage/v1/object/sign/customer-attachments/file.pdf"
 	if _, err := client.resolveSignedURL("https://attacker.example.test/storage/v1/object/sign/customer-attachments/file.pdf?token=x", expected); err == nil {
