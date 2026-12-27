@@ -19,8 +19,18 @@ do $$declare
   notice_id uuid:=current_setting('qa.customer_activity.notice_id')::uuid;
   event_key text:='n-'||current_setting('qa.customer_activity.notice_id');
   event_at timestamptz:=current_setting('qa.customer_activity.event_at')::timestamptz;
-  preferences jsonb;
+  preferences jsonb; notices jsonb;
 begin
+  if jsonb_array_length(public.customer_announcements_list(token))<>0 then
+    raise exception 'customer announcement read exposed unexpected rows';
+  end if;
+  notices:=public.customer_notices_list(token);
+  if not exists(select from jsonb_array_elements(notices) item where item->>'id'=notice_id::text) then
+    raise exception 'customer notice read omitted the session-owned row';
+  end if;
+  if jsonb_array_length(public.customer_notices_list(foreign_token))<>0 then
+    raise exception 'customer notice read exposed another customer row';
+  end if;
   if public.customer_manage_activity(token,event_key,'read',event_at)<>'ok' then
     raise exception 'customer could not mark own activity read';
   end if;
