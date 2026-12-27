@@ -93,3 +93,5 @@ Fase 3 inclui as leituras descritas abaixo. `GET /api/loja/home-insights` tem ad
 - `backend/Dockerfile` monta um binario Linux estatico com Go 1.27.5 e o executa em `gcr.io/distroless/static-debian12:nonroot`, na porta 8080.
 - Build candidato no sandbox passou. A inspeção confirmou usuário 65532, entrypoint `/app/credmais-backend`, porta 8080 e falha explícita sem `DATABASE_URL`.
 - A imagem não configura credenciais, não foi publicada e não ativou tráfego. Deploy/Coolify, login restrito, configuração privada, saúde com PostgreSQL e rollback do serviço Go continuam pendentes.
+
+Na migração gradual das escritas da API parceira, `POST /api/v1/clientes` segue o fallback condicional e usa wrappers próprios para preservar `clientes:gravar`, confirmação de base legal, rate limit, isolamento, idempotência e projeção sem dados pessoais. A ativação depende da migration 202612270579 e da configuração do pool/role restrita no ambiente de destino.

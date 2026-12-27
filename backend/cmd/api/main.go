@@ -156,6 +156,7 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 		storeAPI.Lookup(w, request, "solicitacoes", chi.URLParam(request, "protocolo"))
 	})
 	router.Post("/api/v1/produtos", storeAPI.ImportProducts)
+	router.Post("/api/v1/clientes", storeAPI.ImportCustomers)
 	for _, resource := range []string{"vendas", "antecipacoes", "clientes", "parcelas"} {
 		resource := resource
 		router.Get("/api/v1/"+resource, func(w http.ResponseWriter, request *http.Request) {

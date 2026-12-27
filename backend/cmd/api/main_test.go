@@ -62,6 +62,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "partner API remains mounted and reports unavailable without its pool", path: "/api/v1/catalogo", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner SKU lookup remains mounted and reports unavailable without its pool", path: "/api/v1/produtos?sku=QA", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner product import remains mounted and reports unavailable without its pool", method: http.MethodPost, path: "/api/v1/produtos", wantStatus: http.StatusServiceUnavailable},
+		{name: "partner customer import remains mounted and reports unavailable without its pool", method: http.MethodPost, path: "/api/v1/clientes", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner customer lookup remains mounted and reports unavailable without its pool", path: "/api/v1/clientes/19100000191", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner request lookup remains mounted and reports unavailable without its pool", path: "/api/v1/solicitacoes/CMP-2026-0001", wantStatus: http.StatusServiceUnavailable},
 		{name: "insights disabled without JWT configuration", path: "/api/loja/home-insights", wantStatus: http.StatusNotFound},

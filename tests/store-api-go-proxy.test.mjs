@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./_ts-module.mjs";
 
@@ -69,7 +69,7 @@ test("store API lookup proxy preserves the customer CPF and request protocol pat
 test("product import proxy forwards only the partner write contract and response headers", async () => {
   const calls = [];
   const env = { GO_BACKEND_INTERNAL_URL: "http://go-backend:8080" };
-  const { proxyStoreApiProductImport } = loadTs("src/lib/store/api-go-proxy.ts", {
+  const { proxyStoreApiImport } = loadTs("src/lib/store/api-go-proxy.ts", {
     "server-only": {},
     fetch: async (...args) => {
     calls.push(args);
@@ -82,7 +82,7 @@ test("product import proxy forwards only the partner write contract and response
       "idempotency-key": "job-qa", cookie: "session=private", origin: "https://attacker.invalid",
     },
   });
-  const response = await proxyStoreApiProductImport(request, async () => { throw new Error("unexpected fallback"); });
+  const response = await proxyStoreApiImport(request, "produtos", async () => { throw new Error("unexpected fallback"); });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("idempotency-replayed"), "true");
   assert.equal(calls.length, 1);
@@ -94,4 +94,17 @@ test("product import proxy forwards only the partner write contract and response
   assert.equal(calls[0][1].headers.cookie, undefined);
   assert.equal(calls[0][1].headers.origin, undefined);
   assert.equal(await new Response(calls[0][1].body).text(), JSON.stringify({ name: "Pneu QA" }));
+});
+
+test("customer import proxy forwards the legal basis confirmation", async () => {
+  const calls = [];
+  const { proxyStoreApiImport } = loadTs("src/lib/store/api-go-proxy.ts", {
+    "server-only": {},
+    fetch: async (...args) => { calls.push(args); return new Response("{}", { headers: { "cache-control": "no-store" } }); },
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend:8080" });
+  const request = new Request("https://qa-api.credcompras.com/api/v1/clientes", { method: "POST", body: "{}", headers: {
+    "content-type": "application/json", "idempotency-key": "customer-qa", "x-legal-basis-confirmed": "true",
+  } });
+  await proxyStoreApiImport(request, "clientes", async () => { throw new Error("unexpected fallback"); });
+  assert.equal(calls[0][1].headers["x-legal-basis-confirmed"], "true");
 });

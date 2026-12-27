@@ -57,6 +57,17 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 			return jsonb_build_object('key_id',$1::text,'key_hash',$2,'environment',$3,'idempotency_key',$4,'rows',$5,'mode',$6);
 		end $$`,
 		`grant execute on function public.go_store_api_import_products(uuid,text,text,text,jsonb,text) to credmais_go_partner_api`,
+		`create function public.go_store_api_authorize_customer_import(text,text,text) returns jsonb language plpgsql as $$ begin
+			if current_user <> 'credmais_go_partner_api' then raise exception 'role not applied' using errcode='42501'; end if;
+			return jsonb_build_object('auth',jsonb_build_object('result','ok','key_id','10000000-0000-4000-8000-000000000030'));
+		end $$`,
+		`grant execute on function public.go_store_api_authorize_customer_import(text,text,text) to credmais_go_partner_api`,
+		`create function public.go_store_api_import_customers(uuid,text,text,text,jsonb,text,boolean) returns jsonb language plpgsql as $$ begin
+			if current_user <> 'credmais_go_partner_api' then raise exception 'role not applied' using errcode='42501'; end if;
+			if $7 is distinct from true then raise exception 'legal basis required' using errcode='22023'; end if;
+			return jsonb_build_object('key_id',$1::text,'key_hash',$2,'environment',$3,'idempotency_key',$4,'rows',$5,'mode',$6,'basis_confirmed',$7);
+		end $$`,
+		`grant execute on function public.go_store_api_import_customers(uuid,text,text,text,jsonb,text,boolean) to credmais_go_partner_api`,
 	}
 	setupTx, err := adminPool.Begin(ctx)
 	if err != nil {
@@ -74,7 +85,9 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 	t.Cleanup(func() {
 		cleanup := []string{
 			`drop function public.go_store_api_import_products(uuid,text,text,text,jsonb,text)`,
+			`drop function public.go_store_api_import_customers(uuid,text,text,text,jsonb,text,boolean)`,
 			`drop function public.go_store_api_authorize_product_import(text,text,text)`,
+			`drop function public.go_store_api_authorize_customer_import(text,text,text)`,
 			`drop function public.go_store_api_lookup(text,text,text,text,text)`,
 			`drop function public.go_store_api_product(text,text,text,boolean,text)`,
 			`drop owned by go_store_api_product_test`,
@@ -139,8 +152,8 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 		t.Fatalf("lookup SQLSTATE 22023 was not mapped to invalid query: %v", err)
 	}
 
-	authorization, err := service.AuthorizeProductImport(ctx, ProductImportAuthorizationInput{
-		KeyHash: input.KeyHash, OriginHash: input.OriginHash, Environment: input.Environment,
+	authorization, err := service.AuthorizeImport(ctx, StoreAPIImportAuthorizationInput{
+		Resource: "produtos", KeyHash: input.KeyHash, OriginHash: input.OriginHash, Environment: input.Environment,
 	})
 	if err != nil {
 		t.Fatalf("product import authorization query failed: %v", err)
@@ -149,13 +162,14 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 		t.Fatalf("product import authorization fields were not decoded: %#v", authorization)
 	}
 
-	importInput := ProductImportInput{
+	importInput := StoreAPIImportInput{
+		Resource:       "produtos",
 		KeyID:          authorization.KeyID,
 		KeyHash:        input.KeyHash,
 		Environment:    input.Environment,
 		IdempotencyKey: "job-qa", Rows: json.RawMessage(`[{"name":"Pneu QA","price_cents":9900}]`), Mode: "overwrite",
 	}
-	raw, err = service.ImportProducts(ctx, importInput)
+	raw, err = service.ImportRows(ctx, importInput)
 	if err != nil {
 		t.Fatalf("product import query failed: %v", err)
 	}
@@ -167,15 +181,34 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 		t.Fatalf("product import arguments were not passed in contract order: %#v", importResult)
 	}
 	importInput.IdempotencyKey = "forbidden"
-	if _, err := service.ImportProducts(ctx, importInput); !errors.Is(err, ErrInsufficientScope) {
+	if _, err := service.ImportRows(ctx, importInput); !errors.Is(err, ErrInsufficientScope) {
 		t.Fatalf("SQLSTATE 42501 was not mapped to insufficient scope: %v", err)
 	}
 	importInput.IdempotencyKey = "invalid-body"
-	if _, err := service.ImportProducts(ctx, importInput); !errors.Is(err, ErrInvalidBody) {
+	if _, err := service.ImportRows(ctx, importInput); !errors.Is(err, ErrInvalidBody) {
 		t.Fatalf("SQLSTATE 22023 was not mapped to invalid import body: %v", err)
 	}
 	importInput.IdempotencyKey = "outdated"
-	if _, err := service.ImportProducts(ctx, importInput); !errors.Is(err, ErrImportOutdated) {
+	if _, err := service.ImportRows(ctx, importInput); !errors.Is(err, ErrImportOutdated) {
 		t.Fatalf("SQLSTATE P0D05 was not mapped to outdated import: %v", err)
+	}
+
+	customerAuthorization, err := service.AuthorizeImport(ctx, StoreAPIImportAuthorizationInput{
+		Resource: "clientes", KeyHash: input.KeyHash, OriginHash: input.OriginHash, Environment: input.Environment,
+	})
+	if err != nil || customerAuthorization.Result != "ok" {
+		t.Fatalf("customer import authorization wrapper failed: auth=%#v err=%v", customerAuthorization, err)
+	}
+	customerInput := StoreAPIImportInput{
+		Resource: "clientes", KeyID: customerAuthorization.KeyID, KeyHash: input.KeyHash, Environment: input.Environment,
+		IdempotencyKey: "customer-qa", Rows: json.RawMessage(`[{"full_name":"Customer QA"}]`), Mode: "fill_missing",
+	}
+	raw, err = service.ImportRows(ctx, customerInput)
+	if err != nil {
+		t.Fatalf("customer import query failed: %v", err)
+	}
+	var customerResult map[string]any
+	if err := json.Unmarshal(raw, &customerResult); err != nil || customerResult["key_id"] != customerInput.KeyID || customerResult["key_hash"] != customerInput.KeyHash || customerResult["environment"] != customerInput.Environment || customerResult["idempotency_key"] != customerInput.IdempotencyKey || customerResult["basis_confirmed"] != true {
+		t.Fatalf("customer import arguments were not passed in contract order: %#v err=%v", customerResult, err)
 	}
 }
