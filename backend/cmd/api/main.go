@@ -17,6 +17,7 @@ import (
 
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercalendar"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerdocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerselfexport"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
@@ -149,6 +150,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	router.Get("/api/cliente/calendario", calendar.Get)
 	customerData := customerselfexport.NewHandler(db)
 	router.Get("/api/cliente/meus-dados", customerData.Get)
+	documents := customerdocuments.NewHandler(db)
+	router.Get("/api/cliente/documento", documents.Get)
 	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
 	if baseURL == "" {
 		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
