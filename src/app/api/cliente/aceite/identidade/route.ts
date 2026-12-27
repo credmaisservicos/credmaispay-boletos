@@ -23,6 +23,27 @@ export async function GET(request: Request) {
   if (!token) return reply(401, "invalid_session");
   const saleId = new URL(request.url).searchParams.get("sale_id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(saleId)) return reply(400, "invalid");
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (backendURL) {
+    try {
+      const base = new URL(backendURL);
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return reply(503, "unavailable");
+      const target = new URL("/api/cliente/aceite/identidade", base);
+      target.searchParams.set("sale_id", saleId);
+      const result = await fetch(target, {
+        headers: { authorization: `Bearer ${token}` }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5_000),
+      });
+      if (result.status === 401) return reply(401, "invalid_session");
+      if (result.status === 409) return reply(409, "closed");
+      if (result.status !== 200 || !(result.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return reply(503, "unavailable");
+      const info = await result.json() as { state?: unknown };
+      if (typeof info.state !== "string" || !info.state) return reply(503, "unavailable");
+      if (!contractIdentityCaptureEnabled() && info.state !== "not_required") return reply(503, "unavailable");
+      return NextResponse.json({ state: info.state }, { headers: noStore });
+    } catch {
+      return reply(503, "unavailable");
+    }
+  }
   const admin = createSupabaseAdminClient();
   if (!admin) return reply(503, "unavailable");
   const info = await context(admin, token, saleId);

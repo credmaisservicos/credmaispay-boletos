@@ -23,6 +23,11 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - Validação no sandbox isolado: `go test -race ./...`, `go vet ./...`, `go build ./...`; lint, typecheck, build Next e 1.971/1.971 testes Node. O fixture `customer-attachment-preflight.sql` passou em PostgreSQL descartável (1/1).
 - Essa fatia não conclui a migração do backend e não ativou tráfego Go em produção.
 
+## Migração incremental do backend Go — 27/12/2026 (continuação)
+
+- `GET /api/cliente/aceite/identidade` encaminha ao Go quando `GO_BACKEND_INTERNAL_URL` está configurado, mantendo o RPC existente e expondo somente o estado; sem essa configuração, o GET Next continua como fallback. O POST multipart e a captura permanecem no Next.
+- A fatia passou em `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, 1.980 testes Node e build Next de 334 rotas, tudo no sandbox isolado. Nenhuma migration ou ativação de produção foi feita.
+
 ## Critério de saúde
 
 Antes de novas features, o ciclo abaixo precisa continuar funcionando para uma loja de qualquer segmento:

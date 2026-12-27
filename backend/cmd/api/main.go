@@ -20,6 +20,7 @@ import (
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercalendar"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercontracts"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerdocuments"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customeridentity"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerselfexport"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customersession"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
@@ -88,11 +89,15 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	identityAccess, err := loadCustomerIdentityAccess()
+	if err != nil {
+		return err
+	}
 	attachmentRegistrar, err := loadCustomerAttachmentRegistrar()
 	if err != nil {
 		return err
 	}
-	router := newRouter(db, storeAPIDB, verifier, storageClient, contractAuditor, attachmentAccess, attachmentRegistrar)
+	router := newRouter(db, storeAPIDB, verifier, storageClient, contractAuditor, attachmentAccess, attachmentRegistrar, identityAccess)
 
 	server := &http.Server{
 		Addr:              address,
@@ -144,7 +149,7 @@ func loadStoreAPIPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase, contractAuditor customercontracts.Auditor, attachmentAccess customerattachments.Access, attachmentRegistrar customerattachments.Registrar) *chi.Mux {
+func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase, contractAuditor customercontracts.Auditor, attachmentAccess customerattachments.Access, attachmentRegistrar customerattachments.Registrar, identityAccess customeridentity.Access) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
@@ -179,6 +184,7 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	router.Get("/api/cliente/contrato/{saleId}", contracts.Get)
 	attachments := customerattachments.NewHandler(attachmentAccess, storageClient)
 	router.Get("/api/cliente/anexo/{id}", attachments.Get)
+	router.Get("/api/cliente/aceite/identidade", customeridentity.NewHandler(identityAccess).Get)
 	var customerUploadStorage customerattachments.UploadStorage
 	if storageClient != nil {
 		customerUploadStorage = storageClient
@@ -210,6 +216,22 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	}
 	router.Mount("/", health.Routes(db))
 	return router
+}
+
+func loadCustomerIdentityAccess() (customeridentity.Access, error) {
+	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
+	if baseURL == "" {
+		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
+	}
+	serviceKey := os.Getenv("SUPABASE_SECRET_KEY")
+	if baseURL == "" || strings.TrimSpace(serviceKey) == "" {
+		return nil, nil
+	}
+	access, err := customeridentity.NewRESTAccess(baseURL, serviceKey, nil)
+	if err != nil {
+		return nil, errors.New("could not configure customer identity status")
+	}
+	return access, nil
 }
 
 func loadCustomerContractAuditor() (customercontracts.Auditor, error) {

@@ -10,7 +10,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 
 | Path | Metodos | Sinais de auth no arquivo | Tabelas/RPC diretos | Integracao/sinal externo |
 |---|---|---|---|---|
-| `/api/cliente/aceite/identidade` | GET, POST | helper/import ou publico | application-documents,audit_events; rpc:customer_contract_face_capture_info,submit_customer_contract_face_capture | storage |
+| `/api/cliente/aceite/identidade` | GET (Go condicional; fallback Next), POST (Next) | cookie de sessão customizada do cliente | rpc:customer_contract_face_capture_info; submit_customer_contract_face_capture permanece no Next | bucket privado de captura permanece no Next |
 | `/api/cliente/aceite` | POST | helper/import ou publico | sale-contracts; rpc:customer_accept_contract_with_evidence,customer_contract | storage |
 | `/api/cliente/anexo/[id]` | GET (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_attachment_access | Storage privado `customer-attachments` |
 | `/api/cliente/anexo` | POST (Go condicional; Next quando Go não está configurado) | cookie customizado encaminhado como Bearer | rpc:register_customer_attachment_version (preflight e registro) | Storage privado `customer-attachments` |

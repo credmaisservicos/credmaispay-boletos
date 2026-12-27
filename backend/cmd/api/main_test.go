@@ -78,6 +78,8 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "customer contract is mounted and reports unavailable without PostgreSQL", path: "/api/cliente/contrato/123e4567-e89b-12d3-a456-426614174000", bearer: true, wantStatus: http.StatusServiceUnavailable},
 		{name: "customer attachment rejects missing custom session", path: "/api/cliente/anexo/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusUnauthorized},
 		{name: "customer attachment is mounted and reports unavailable without Supabase access", path: "/api/cliente/anexo/123e4567-e89b-12d3-a456-426614174000", bearer: true, wantStatus: http.StatusServiceUnavailable},
+		{name: "customer identity status rejects missing custom session", path: "/api/cliente/aceite/identidade?sale_id=a0000000-0000-4000-8000-000000000001", wantStatus: http.StatusUnauthorized},
+		{name: "customer identity status is mounted and reports unavailable without Supabase access", path: "/api/cliente/aceite/identidade?sale_id=a0000000-0000-4000-8000-000000000001", bearer: true, wantStatus: http.StatusServiceUnavailable},
 		{name: "customer attachment upload remains mounted with Next-compatible redirect", method: http.MethodPost, path: "/api/cliente/anexo", bearer: true, wantStatus: http.StatusSeeOther},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "store signup document disabled without JWT configuration", path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusNotFound},
@@ -100,7 +102,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 				request.Header.Set("Authorization", "Bearer "+strings.Repeat("A", 43))
 			}
 			response := httptest.NewRecorder()
-			newRouter(nil, nil, test.verifier, nil, nil, nil, nil).ServeHTTP(response, request)
+			newRouter(nil, nil, test.verifier, nil, nil, nil, nil, nil).ServeHTTP(response, request)
 			if response.Code != test.wantStatus {
 				t.Fatalf("status = %d, want %d", response.Code, test.wantStatus)
 			}
