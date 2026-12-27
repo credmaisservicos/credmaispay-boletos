@@ -20,6 +20,16 @@ go test ./...
 go vet ./...
 ```
 
+## Container Go
+
+The production image uses a static Go build and a non-root distroless runtime. Build it from the repository root:
+
+```sh
+docker build -f backend/Dockerfile -t credmais-go-backend:dev backend
+```
+
+The image listens on `:8080`. Supply `DATABASE_URL` and any route-specific credentials through the target environment's private configuration; never bake them into the image. The image build does not deploy or enable Go traffic.
+
 Next.js continua atendendo o frontend. A rota de anexo pode encaminhar a sessão verificada ao Go quando `GO_BACKEND_INTERNAL_URL` estiver configurada; sem essa variável, o handler Next mantém o comportamento atual. A implantação Go e a ativação dessa configuração continuam pendentes.
 
 
