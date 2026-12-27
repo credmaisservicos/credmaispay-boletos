@@ -63,7 +63,7 @@ Todos os contratos previstos no inventário têm implementação Go e consumidor
 
 - Fase 1 (base Go): concluida, com health/readiness e acesso pgx testados no PostgreSQL isolado.
 - Fase 0 (inventario): indice estatico inicial em [`go-backend-route-inventory.md`](go-backend-route-inventory.md), com os 66 Route Handlers de `src/app/api` e 106 modulos de Server Actions. A revisao de contratos, consumidores, autorizacao e efeitos ainda nao terminou.
-- Fase 4 (escritas): primeira Server Action fatiada em `markAllNotificationsRead`, com proxy condicional, fallback Next idempotente e gate Go sobre papel, MFA, termos e notificacoes do proprio usuario. A configuracao de Go e a ativacao de trafego continuam pendentes.
+- Fase 4 (escritas): fatias de notificacao `markAllNotificationsRead` e `manageNotifications` migradas para endpoints Go condicionais, com fallback Next idempotente e gate sobre papel, MFA, termos, unidade e ownership preservado pelo RPC. A configuracao de Go e a ativacao de trafego continuam pendentes.
 - Fase 2: middleware JWT e contexto transacional implementados; configuração de produção e login DB dedicado pendentes. Fase 3: leitura de insights com adaptador Next condicional; equivalência de dados ainda pendente. Fase 4: primeiro upload migrado com fallback; demais escritas pendentes. Fases 5 e 6 pendentes; Next.js continua servindo a aplicação.
 - Sandboxing: a role `authenticated` consultada no banco de sandbox nao tem `BYPASSRLS`; o JWKS publica atual anuncia ES256. Esses dados nao confirmam a configuracao de producao.
 

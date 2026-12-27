@@ -26,8 +26,12 @@ export async function markAllNotificationsRead(data: FormData) {
   };
   let failed: boolean;
   const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
-  const sessionResult = await context.client.auth?.getSession?.();
-  const token = sessionResult?.data?.session?.access_token;
+  let token: string | undefined;
+  try {
+    token = (await context.client.auth?.getSession?.())?.data?.session?.access_token;
+  } catch {
+    token = undefined;
+  }
   if (!backendURL || !token) {
     failed = await markWithNext();
   } else {

@@ -7,6 +7,7 @@ import { getAccessContext } from "@/lib/auth/access";
 import { customerRpc, customerToken } from "@/lib/customer/session";
 import { parseReportDefinition } from "@/lib/operator/report-presets";
 import { storeListPage } from "@/lib/store/list-filters";
+import { requestUnitSelection } from "@/lib/store/active-unit";
 import { notificationTypeFilter } from "@/lib/ui/notifications";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
@@ -26,8 +27,38 @@ export async function manageNotifications(data: FormData) {
   const action = z.enum(["read", "unread", "archive", "restore"]).safeParse(field(data, "operation"));
   let failed = !ids.success || !action.success;
   if (ids.success && action.success) {
-    const { error } = await context.client.rpc("manage_own_notifications", { p_ids: ids.data, p_action: action.data });
-    failed = Boolean(error);
+    const manageWithNext = async () => {
+      const { error } = await context.client.rpc("manage_own_notifications", { p_ids: ids.data, p_action: action.data });
+      return Boolean(error);
+    };
+    const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+    let token: string | undefined;
+    try {
+      token = (await context.client.auth?.getSession?.())?.data?.session?.access_token;
+    } catch {
+      token = undefined;
+    }
+    if (!backendURL || !token) {
+      failed = await manageWithNext();
+    } else {
+      try {
+        const base = new URL(backendURL);
+        if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+          failed = await manageWithNext();
+        } else {
+          const { requested, explicit } = await requestUnitSelection();
+          const headers: Record<string, string> = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+          if (requested && (explicit || context.unit.multi)) headers["x-active-store"] = requested;
+          const response = await fetch(new URL("/api/actions/notifications/manage-selection", base), {
+            method: "POST", headers, body: JSON.stringify({ ids: ids.data, operation: action.data }),
+            cache: "no-store", signal: AbortSignal.timeout(5_000),
+          });
+          failed = response.status >= 500 ? await manageWithNext() : !response.ok;
+        }
+      } catch {
+        failed = await manageWithNext();
+      }
+    }
   }
   search.set(failed ? "erro" : "atualizadas", "1");
   revalidatePath(path);
