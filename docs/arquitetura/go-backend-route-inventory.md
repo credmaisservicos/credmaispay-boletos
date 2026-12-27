@@ -85,6 +85,8 @@ Fatia migrada em `feature/go-backend-domain-24`: `markAllNotificationsRead` em `
 
 Fatia migrada em `feature/go-backend-domain-25`: `manageNotifications` encaminha condicionalmente `POST /api/actions/notifications/manage-selection` ao Go, preservando validacao dos IDs, operacao, filtros/paginacao, revalidacao e fallback. Go confere papel ativo, MFA, termos, encaminha a unidade ativa e chama `manage_own_notifications`, que continua validando a propriedade e aplicando `read`, `unread`, `archive` ou `restore` atomicamente. O rollout permanece desligado ate `GO_BACKEND_INTERNAL_URL` estar configurado.
 
+Fatia migrada em `feature/go-backend-domain-26`: `saveReportPreset` e `manageReportPreset` encaminham `save`, `rename`, `duplicate` e `delete` para `POST /api/actions/operator/report-presets`. Next conserva o gate de membership operador, a validação de `ReportDefinition`, os destinos de sucesso/erro e o fallback RPC quando a chamada Go ainda não começou. Go usa a sessão Supabase e chama `manage_report_preset`; o banco continua validando `private.is_operator()`, ownership, limite de 100 modelos e escrita serializada. Falha de transporte depois do envio não repete `save` ou `duplicate`, pois a confirmação pode ter se perdido após o commit. O rollout continua desligado até `GO_BACKEND_INTERNAL_URL` estar configurado.
+
 - `src/app/actions/access-review.ts`
 - `src/app/actions/account-security.ts`
 - `src/app/actions/admin-management.ts`

@@ -12,6 +12,34 @@ import { notificationTypeFilter } from "@/lib/ui/notifications";
 
 const field = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 
+async function manageReportPresetWithGo(backendURL: string, token: string, input: { operation: string; id?: string; title?: string; definition?: unknown }) {
+  let target: URL;
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return { attempted: false, ok: false };
+    target = new URL("/api/actions/operator/report-presets", base);
+  } catch {
+    return { attempted: false, ok: false };
+  }
+  try {
+    const response = await fetch(target, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(input),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (input.operation === "delete") return { attempted: true, ok: response.status === 204 };
+    if (!response.ok) return { attempted: true, ok: false };
+    const result: unknown = await response.json();
+    const id = result && typeof result === "object" && "id" in result ? z.uuid().safeParse(result.id) : null;
+    return id?.success ? { attempted: true, ok: true, id: id.data } : { attempted: true, ok: false };
+  } catch {
+    // The write may have committed before a transport failure; never replay it through Next.
+    return { attempted: true, ok: false };
+  }
+}
+
 export async function manageNotifications(data: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || !["operator", "store_admin", "store_staff"].includes(context.membership.role)) redirect("/acesso-negado");
@@ -89,8 +117,21 @@ export async function saveReportPreset(data: FormData) {
     for (const column of definition.c) recovery.append("c", column);
   }
   if (!title.success || !definition) redirect(`/operador/relatorios/montar?${recovery}`);
-  const { data: id, error } = await context.client.rpc("manage_report_preset", { p_action: "save", p_title: title.data, p_definition: definition });
-  if (error || !id) redirect(`/operador/relatorios/montar?${recovery}`);
+  let id: string | null = null;
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  let token: string | undefined;
+  try {
+    token = (await context.client.auth?.getSession?.())?.data?.session?.access_token;
+  } catch {
+    token = undefined;
+  }
+  const go = backendURL && token ? await manageReportPresetWithGo(backendURL, token, { operation: "save", title: title.data, definition }) : { attempted: false, ok: false };
+  if (go.attempted) id = go.ok ? go.id ?? null : null;
+  else {
+    const result = await context.client.rpc("manage_report_preset", { p_action: "save", p_title: title.data, p_definition: definition });
+    id = result.error || typeof result.data !== "string" ? null : result.data;
+  }
+  if (!id) redirect(`/operador/relatorios/montar?${recovery}`);
   revalidatePath("/operador/relatorios/montar");
   redirect(`/operador/relatorios/montar?modelo=${id}&salvo=1`);
 }
@@ -102,8 +143,26 @@ export async function manageReportPreset(data: FormData) {
   const action = z.enum(["rename", "duplicate", "delete"]).safeParse(field(data, "operation"));
   const title = field(data, "title");
   if (!id.success || !action.success || (action.data !== "delete" && (title.length < 2 || title.length > 80))) redirect("/operador/relatorios/montar?erro=modelo");
-  const { data: result, error } = await context.client.rpc("manage_report_preset", { p_action: action.data, p_id: id.data, p_title: title || null });
-  if (error) redirect("/operador/relatorios/montar?erro=modelo");
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  let token: string | undefined;
+  try {
+    token = (await context.client.auth?.getSession?.())?.data?.session?.access_token;
+  } catch {
+    token = undefined;
+  }
+  const input = { operation: action.data, id: id.data, ...(action.data === "delete" ? {} : { title }) };
+  const go = backendURL && token ? await manageReportPresetWithGo(backendURL, token, input) : { attempted: false, ok: false };
+  let resultID: string | null = null;
+  if (go.attempted) {
+    if (!go.ok) redirect("/operador/relatorios/montar?erro=modelo");
+    resultID = go.id ?? null;
+  } else {
+    const result = await context.client.rpc("manage_report_preset", { p_action: action.data, p_id: id.data, p_title: title || null });
+    if (result.error) redirect("/operador/relatorios/montar?erro=modelo");
+    resultID = typeof result.data === "string" ? result.data : null;
+  }
   revalidatePath("/operador/relatorios/montar");
-  redirect(action.data === "delete" ? "/operador/relatorios/montar?excluido=1" : `/operador/relatorios/montar?modelo=${result}&salvo=1`);
+  if (action.data === "delete") redirect("/operador/relatorios/montar?excluido=1");
+  if (!resultID) redirect("/operador/relatorios/montar?erro=modelo");
+  redirect(`/operador/relatorios/montar?modelo=${resultID}&salvo=1`);
 }

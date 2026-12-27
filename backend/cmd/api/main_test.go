@@ -89,6 +89,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "application document disabled without JWT configuration", path: "/api/documentos/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusNotFound},
 		{name: "notification action disabled without JWT configuration", method: http.MethodPost, path: "/api/actions/notifications/read-all", wantStatus: http.StatusNotFound},
 		{name: "notification selection action disabled without JWT configuration", method: http.MethodPost, path: "/api/actions/notifications/manage-selection", wantStatus: http.StatusNotFound},
+		{name: "report preset action disabled without JWT configuration", method: http.MethodPost, path: "/api/actions/operator/report-presets", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
 		{name: "operator finance summary rejects missing bearer", verifier: verifier, path: "/api/operador/financeiro/resumo", wantStatus: http.StatusUnauthorized},
 		{name: "operator receivables reject missing bearer", verifier: verifier, path: "/api/operador/financeiro/recebimentos", wantStatus: http.StatusUnauthorized},
@@ -101,6 +102,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "application document rejects an invalid bearer", verifier: verifier, path: "/api/documentos/123e4567-e89b-12d3-a456-426614174000", bearer: true, wantStatus: http.StatusForbidden},
 		{name: "notification action rejects a missing bearer", verifier: verifier, method: http.MethodPost, path: "/api/actions/notifications/read-all", wantStatus: http.StatusUnauthorized},
 		{name: "notification selection action rejects a missing bearer", verifier: verifier, method: http.MethodPost, path: "/api/actions/notifications/manage-selection", wantStatus: http.StatusUnauthorized},
+		{name: "report preset action rejects a missing bearer", verifier: verifier, method: http.MethodPost, path: "/api/actions/operator/report-presets", wantStatus: http.StatusUnauthorized},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
