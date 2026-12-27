@@ -51,9 +51,9 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/ficha/[slug]` | POST | helper/import ou publico | rpc:record_referral,set_pre_application_extras,submit_pre_application | ver fluxo |
 | `/api/identidade/[token]` | POST | helper/import ou publico | application_identity_artifacts,audit_events; rpc:claim_identity_capture,finish_identity_capture,identity_capture_info,release_identity_capture | storage |
 | `/api/identidade/contrato/[token]` | POST | helper/import ou publico | rpc:contract_identity_portal_state,submit_contract_identity_capture | storage |
-| `/api/loja/home-insights` | GET | requireStore | rpc:store_benchmarks,store_customer_list,store_repurchase_candidates | ver fluxo |
+| `/api/loja/home-insights` | GET (Go condicional; fallback Next) | requireStore + x-active-store do servidor | rpc:store_benchmarks,store_customer_list,store_repurchase_candidates | resposta sem detalhes de cliente |
 | `/api/operador/anexo/[id]` | GET | getAccessContext | audit_events,customer-attachments,customer_request_attachments | storage |
-| `/api/operador/atendimentos/anexo` | POST | getAccessContext | customer_requests; rpc:register_operator_request_attachment | ver fluxo |
+| `/api/operador/atendimentos/anexo` | POST (Go implementado; fallback Next ativo) | operator_attachment_access_allowed + RLS | customer_requests; rpc:register_operator_request_attachment | Storage privado; audita; remove objeto em falha |
 | `/api/operador/auditoria/documento/[id]` | GET | getAccessContext | application-documents; rpc:authorize_operator_function_audit_document | storage |
 | `/api/operador/cadastros/[id]/cartao-cnpj` | GET | getAccessContext | rpc:audit_store_signup_document_access | storage |
 | `/api/operador/identidade/[id]/[artifact]` | GET | getAccessContext | rpc:open_contract_identity_review_artifact | storage |

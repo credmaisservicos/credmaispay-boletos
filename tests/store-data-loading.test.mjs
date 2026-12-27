@@ -392,6 +392,36 @@ test("home insights use the active store and do not return customer details", as
   assert.equal(JSON.stringify(calls).includes("Private Customer"), false);
 });
 
+test("home insights forward only the server-resolved unit to Go when configured", async () => {
+  const previousURL = process.env.GO_BACKEND_INTERNAL_URL;
+  const previousFetch = globalThis.fetch;
+  process.env.GO_BACKEND_INTERNAL_URL = "http://go-backend:8080";
+  let forwarded;
+  const client = { auth: { getSession: async () => ({ data: { session: { access_token: "verified-session-token" } } }) } };
+  globalThis.fetch = async (url, options) => {
+    forwarded = { url: String(url), options };
+    return new Response(JSON.stringify({ canSell: true, monthToDateCents: 20, lastMonthSameDayCents: 30, birthdayCount: null, repurchaseCount: null }), {
+      headers: { "content-type": "application/json", "cache-control": "private, no-store" },
+    });
+  };
+  try {
+    const route = loadModule("../src/app/api/loja/home-insights/route.ts", {
+      "@/lib/store/context": { requireStore: async () => ({ client, storeId: "active-store-from-server", membership: { role: "store_admin" } }) },
+      "@/lib/store/permissions": { storeCan: () => true },
+    });
+    const response = await route.GET(new Request("http://next.test/api/loja/home-insights"));
+    assert.equal(response.status, 200);
+    assert.equal(forwarded.url, "http://go-backend:8080/api/loja/home-insights");
+    assert.equal(forwarded.options.headers.authorization, "Bearer verified-session-token");
+    assert.equal(forwarded.options.headers["x-active-store"], "active-store-from-server");
+    assert.equal(forwarded.options.redirect, "manual");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousURL === undefined) delete process.env.GO_BACKEND_INTERNAL_URL;
+    else process.env.GO_BACKEND_INTERNAL_URL = previousURL;
+  }
+});
+
 test("store greeting reuses the current membership display name", async () => {
   let loadedAccessContext = false;
   const context = loadModule("../src/lib/store/context.ts", {

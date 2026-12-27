@@ -63,7 +63,7 @@ Todos os contratos previstos no inventário têm implementação Go e consumidor
 
 - Fase 1 (base Go): concluida, com health/readiness e acesso pgx testados no PostgreSQL isolado.
 - Fase 0 (inventario): indice estatico inicial em [`go-backend-route-inventory.md`](go-backend-route-inventory.md), com os 66 Route Handlers de `src/app/api` e 106 modulos de Server Actions. A revisao de contratos, consumidores, autorizacao e efeitos ainda nao terminou.
-- Fase 2: middleware JWT e contexto transacional implementados; configuração de produção e login DB dedicado pendentes. Fase 3: uma leitura está implementada, mas ainda sem consumidor Next. Fases 4 a 6: pendentes; Next.js continua servindo a aplicação.
+- Fase 2: middleware JWT e contexto transacional implementados; configuração de produção e login DB dedicado pendentes. Fase 3: leitura de insights com adaptador Next condicional; equivalência de dados ainda pendente. Fase 4: primeiro upload migrado com fallback; demais escritas pendentes. Fases 5 e 6 pendentes; Next.js continua servindo a aplicação.
 - Sandboxing: a role `authenticated` consultada no banco de sandbox nao tem `BYPASSRLS`; o JWKS publica atual anuncia ES256. Esses dados nao confirmam a configuracao de producao.
 
 
@@ -75,13 +75,15 @@ Todos os contratos previstos no inventário têm implementação Go e consumidor
 - O middleware esta montado somente na rota da fase 3 e apenas quando a configuracao JWT estiver completa. A role/login dedicado do servico, issuer efetivo, algoritmo/secret ativo de producao e adaptadores Next continuam pendentes.
 
 
-## Inicio da fase 3 (26/12/2026)
+## Implementacao incremental das rotas (26/12/2026)
 
-- Implementada em Go a leitura equivalente de `GET /api/loja/home-insights`, ainda sem encaminhar o consumidor Next para o servico.
+Fase 3 inclui as leituras descritas abaixo. `GET /api/loja/home-insights` agora tem adaptador Next que mantém `requireStore()` e encaminha ao Go somente a unidade resolvida no servidor; fallback Next permanece disponível. A primeira escrita da fase 4 está documentada em [`go-backend-operator-upload.md`](go-backend-operator-upload.md): `POST /api/operador/atendimentos/anexo` implementada em Go, com fallback Next condicional, RLS, autorização SQL existente, Storage privado e registro/auditoria pela RPC atual. PostgreSQL 17 descartável e testes Go passaram; nenhuma configuração de produção foi alterada.
+
+- Implementada em Go a leitura equivalente de `GET /api/loja/home-insights`; o consumidor segue pela rota Next, que encaminha ao Go quando configurada.
 - Consultas sqlc 1.32.0/pgx v5 chamam `store_benchmarks`, `store_customer_list` e `store_repurchase_candidates`; as permissoes `clientes_ler` e `vender`, o bloqueio por mensalidade e o aceite obrigatorio dos termos sao avaliados por funcoes SQL existentes.
 - Cada consulta usa sua propria transacao com claims verificadas, unidade ativa e `SET LOCAL ROLE authenticated`, preservando falhas independentes por bloco de informacao.
 - O endpoint retorna 403 sem unidade ativa, com bloqueio de mensalidade ou com aceite pendente dos termos, 503 quando a verificacao das permissoes falha, e `private, no-store` quando autorizado.
-- A fatia ainda nao tem equivalencia validada contra o PostgREST com dados de teste do produto e nao preserva o redirecionamento de tela da camada `requireStore`; portanto o consumidor Next continua sendo o unico caminho ativo. O adaptador precisa manter o gate de loja antes de encaminhar.
+- A fatia ainda nao tem equivalencia validada contra o PostgREST com dados de teste do produto. O adaptador preserva `requireStore()` e envia a unidade resolvida no servidor; sem `GO_BACKEND_INTERNAL_URL`, a implementação Next segue como fallback. Nenhuma configuração de ambiente foi alterada.
 - Implementada `GET /api/operador/anexo/{id}` com JWT Supabase, membership operador ativa, MFA AAL2, `operator_role` valido, termos aceitos, RLS, leitura privada de metadados, auditoria e Storage Supabase. O Route Handler Next encaminha a sessao validada ao Go apenas quando `GO_BACKEND_INTERNAL_URL` estiver definida; sem a variavel, conserva o fluxo atual. A configuração e a ativação em ambiente seguem pendentes.
 - As funções de autorização e leitura do caminho privado ficam em `private`, restringem `object_path` à chamada autenticada e gravam `customer_attachment.accessed`; grants diretos da tabela não foram ampliados. A migration, o teste SQL específico e a integração HTTP passaram em bancos descartáveis PostgreSQL 16/17. A suíte SQL completa teve 259/300 arquivos aprovados; falhas de pagamentos e relatórios também reproduziram no commit base limpo.
 - `backend/internal/storeinsights/schema.sql` e um arquivo de assinaturas para analise sqlc, nao uma migration nem uma fonte de schema para aplicar no banco.

@@ -19,13 +19,13 @@ test('upload validation: real type, size and empty files', async () => {
   assert.deepEqual(await inspectUpload('not a file'), { error: 'erro' });
 });
 
-function route(path, { context, formData }) {
+function route(path, { context, formData, env = {}, fetchImpl = fetch }) {
   const imports = {
     'server-only': {},
     'next/server': { NextResponse: { redirect: (url) => ({ redirected: String(url) }) } },
     '@/lib/auth/access': { getAccessContext: async () => context },
     '@/lib/supabase/admin': { createSupabaseAdminClient: () => { throw new Error('admin must not be reached'); } },
-    '@/lib/http/bounded-body': { BodyTooLargeError: class extends Error {}, readBoundedFormData: async () => formData },
+    '@/lib/http/bounded-body': { BodyTooLargeError: class extends Error {}, readBoundedBody: async () => new Uint8Array(), readBoundedFormData: async () => formData },
     '@/lib/attachment-file.mjs': { MAX_UPLOAD_REQUEST_BYTES: 1 },
     '@/lib/attachment-upload': { uploadAttachment: async () => { throw new Error('upload must not be reached'); }, removeUpload: async () => {} },
   };
@@ -39,7 +39,7 @@ function route(path, { context, formData }) {
     const source = readFileSync(new URL(sourcePath, import.meta.url), "utf8"); // raw: compiled
     const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const module = { exports: {} };
-    vm.runInNewContext(output, { module, exports: module.exports, Response, URL, URLSearchParams, require: (name) => {
+    vm.runInNewContext(output, { module, exports: module.exports, Response, Headers, URL, URLSearchParams, process: { env }, fetch: fetchImpl, require: (name) => {
       if (name in imports) return imports[name];
       if (name in paths) return load(paths[name]);
       throw new Error(`Unexpected dependency ${name}`);
@@ -58,6 +58,33 @@ test('request upload route: only operators, valid id, request must be visible', 
   assert.equal((await route(path, { context: null, formData: form({}) }).POST(new Request('http://x', { method: 'POST' }))).status, 403);
   assert.equal((await route(path, { context: member('operator'), formData: form({ request_id: 'zzz' }) }).POST(new Request('http://x', { method: 'POST' }))).status, 400);
   assert.equal((await route(path, { context: member('operator'), formData: form({ request_id: ID }) }).POST(new Request('http://x', { method: 'POST' }))).status, 404);
+});
+
+test('request upload route forwards the verified operator session to Go when configured', async () => {
+  const path = '../src/app/api/operador/atendimentos/anexo/route.ts';
+  const ID = '11111111-1111-4111-8111-111111111111';
+  let forwarded;
+  const context = member('operator');
+  context.client.auth = { getSession: async () => ({ data: { session: { access_token: 'verified-session-token' } } }) };
+  const response = await route(path, {
+    context,
+    formData: form({}),
+    env: { GO_BACKEND_INTERNAL_URL: 'http://go-backend:8080' },
+    fetchImpl: async (url, options) => {
+      forwarded = { url: String(url), options };
+      return new Response(null, { status: 303, headers: { Location: `/operador/atendimentos?pedido=${ID}&anexo=1#detalhe` } });
+    },
+  }).POST(new Request(`http://next.test/api/operador/atendimentos/anexo?request_id=${ID}&back=status`, {
+    method: 'POST',
+    headers: { 'content-type': 'multipart/form-data; boundary=test' },
+    body: 'multipart bytes',
+  }));
+  assert.ok(forwarded, 'the Go backend must receive the request');
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get('location'), `/operador/atendimentos?pedido=${ID}&anexo=1#detalhe`);
+  assert.equal(forwarded.url, `http://go-backend:8080/api/operador/atendimentos/anexo?request_id=${ID}&back=status`);
+  assert.equal(forwarded.options.headers.authorization, 'Bearer verified-session-token');
+  assert.equal(forwarded.options.redirect, 'manual');
 });
 
 test('support upload route: customers denied, ticket of another store is invisible', async () => {

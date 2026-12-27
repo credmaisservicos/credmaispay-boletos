@@ -31,7 +31,7 @@ Next.js continua atendendo o frontend. A rota de anexo pode encaminhar a sessão
 
 ## Primeira rota de leitura Go
 
-`GET /api/loja/home-insights` reutiliza as RPCs, as permissões SQL, o bloqueio de mensalidade e o aceite obrigatório de termos existentes. Ela só é registrada quando `SUPABASE_JWT_MODE`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE`, `SUPABASE_JWT_ALGORITHMS` e, conforme o modo, `SUPABASE_JWKS_URL` ou `SUPABASE_JWT_SECRET` estiverem configurados. Ela ainda não recebe tráfego do frontend: a rota Next continua ativa enquanto o contrato e o adaptador não forem comparados.
+`GET /api/loja/home-insights` reutiliza as RPCs, as permissões SQL, o bloqueio de mensalidade e o aceite obrigatório de termos existentes. Ela só é registrada quando `SUPABASE_JWT_MODE`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_AUDIENCE`, `SUPABASE_JWT_ALGORITHMS` e, conforme o modo, `SUPABASE_JWKS_URL` ou `SUPABASE_JWT_SECRET` estiverem configurados. O adaptador Next preserva `requireStore()` e a unidade ativa; encaminha ao Go quando `GO_BACKEND_INTERNAL_URL` está configurada e mantém a implementação Next como fallback. O ambiente ainda não tem essa configuração.
 
 As consultas são geradas com sqlc 1.32.0 e `pgx/v5`:
 
@@ -43,8 +43,10 @@ docker run --rm -v "$PWD":/src -w /src sqlc/sqlc:1.32.0 generate
 
 O login do pool deve ser dedicado, `NOINHERIT`, sem `SUPERUSER`/`BYPASSRLS` e membro apenas da role `authenticated` para executar `SET ROLE`. Não use `postgres`, `service_role` nem `authenticator` como credencial da aplicação Go. A role/credencial do serviço e a configuração de produção ainda não foram provisionadas.
 
-O router monta a rota de insights somente se a validação JWT estiver configurada. Nenhum consumidor Next a chama ainda. O JWKS público de produção consultado em 26/12/2026 retornou lista vazia; issuer e o modo legado precisam ser confirmados na configuração privada antes de ativar a validação em produção.
+O router monta a rota de insights somente se a validação JWT estiver configurada. A tela continua chamando o Route Handler Next, que pode encaminhar ao Go após o gate da unidade. O JWKS público de produção consultado em 26/12/2026 retornou lista vazia; issuer e o modo legado precisam ser confirmados na configuração privada antes de ativar a validação em produção.
 
 ## Arquivo de atendimento do operador
+
+Detalhes da rota de upload incremental, seus limites e prova em PostgreSQL descartável: [`docs/arquitetura/go-backend-operator-upload.md`](../docs/arquitetura/go-backend-operator-upload.md).
 
 `GET /api/operador/anexo/{id}` valida token Supabase e, no PostgreSQL, membership operador ativa, MFA AAL2, papel conhecido e aceite de termos. O registro é consultado sob RLS; `object_path` é revelado somente pela função privada auditada. Arquivos legados são transmitidos pelo Go; os demais recebem redirect para URL assinada de 120 segundos. O Route Handler Next valida a sessão e faz o encaminhamento server-to-server quando `GO_BACKEND_INTERNAL_URL` está configurada; sem ela, conserva o fluxo Next atual.

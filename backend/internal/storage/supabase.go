@@ -16,7 +16,7 @@ import (
 const attachmentBucket = "customer-attachments"
 
 type Supabase struct {
-	baseURL   *url.URL
+	baseURL    *url.URL
 	serviceKey string
 	client     *http.Client
 }
@@ -98,13 +98,64 @@ func (s *Supabase) Download(ctx context.Context, objectPath string) (io.ReadClos
 	return response.Body, nil
 }
 
+func (s *Supabase) Upload(ctx context.Context, objectPath, mime string, body io.Reader) error {
+	endpoint, err := s.objectURL("upload", objectPath)
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, body)
+	if err != nil {
+		return errors.New("could not create storage upload request")
+	}
+	s.authorize(request)
+	request.Header.Set("Content-Type", mime)
+	request.Header.Set("x-upsert", "false")
+	response, err := s.client.Do(request)
+	if err != nil {
+		return errors.New("storage upload request failed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return errors.New("storage upload request was rejected")
+	}
+	return nil
+}
+
+func (s *Supabase) Remove(ctx context.Context, objectPath string) error {
+	endpoint, err := s.bucketURL()
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(struct {
+		Prefixes []string `json:"prefixes"`
+	}{Prefixes: []string{objectPath}})
+	if err != nil {
+		return errors.New("could not encode storage removal request")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return errors.New("could not create storage removal request")
+	}
+	s.authorize(request)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := s.client.Do(request)
+	if err != nil {
+		return errors.New("storage removal request failed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return errors.New("storage removal request was rejected")
+	}
+	return nil
+}
+
 func (s *Supabase) authorize(request *http.Request) {
 	request.Header.Set("apikey", s.serviceKey)
 	request.Header.Set("Authorization", "Bearer "+s.serviceKey)
 }
 
 func (s *Supabase) objectURL(action, objectPath string) (string, error) {
-	if action != "sign" && action != "authenticated" {
+	if action != "sign" && action != "authenticated" && action != "upload" {
 		return "", errors.New("unsupported storage operation")
 	}
 	segments := strings.Split(objectPath, "/")
@@ -119,10 +170,25 @@ func (s *Supabase) objectURL(action, objectPath string) (string, error) {
 		escaped = append(escaped, url.PathEscape(segment))
 	}
 	basePath := strings.TrimRight(s.baseURL.EscapedPath(), "/")
-	rawPath := basePath + "/storage/v1/object/" + action + "/" + attachmentBucket + "/" + strings.Join(escaped, "/")
+	rawPath := basePath + "/storage/v1/object/"
+	if action != "upload" {
+		rawPath += action + "/"
+	}
+	rawPath += attachmentBucket + "/" + strings.Join(escaped, "/")
 	decodedPath, err := url.PathUnescape(rawPath)
 	if err != nil {
 		return "", errors.New("invalid storage object path")
+	}
+	endpoint := &url.URL{Scheme: s.baseURL.Scheme, Host: s.baseURL.Host, Path: decodedPath, RawPath: rawPath}
+	return endpoint.String(), nil
+}
+
+func (s *Supabase) bucketURL() (string, error) {
+	basePath := strings.TrimRight(s.baseURL.EscapedPath(), "/")
+	rawPath := basePath + "/storage/v1/object/" + attachmentBucket
+	decodedPath, err := url.PathUnescape(rawPath)
+	if err != nil {
+		return "", errors.New("invalid storage bucket path")
 	}
 	endpoint := &url.URL{Scheme: s.baseURL.Scheme, Host: s.baseURL.Host, Path: decodedPath, RawPath: rawPath}
 	return endpoint.String(), nil

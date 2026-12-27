@@ -2,10 +2,34 @@ import { requireStore } from "@/lib/store/context";
 import { storeCan } from "@/lib/store/permissions";
 
 /** Optional dashboard analysis, loaded after the main store page has rendered. */
-export async function GET() {
+export async function GET(request: Request) {
   const { client, membership, storeId } = await requireStore();
   const canReadCustomers = storeCan(membership, "clientes_ler");
   const canSell = storeCan(membership, "vender");
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (backendURL) {
+    const { data: { session } } = await client.auth.getSession();
+    if (!session?.access_token) return new Response("Acesso negado.", { status: 403 });
+    try {
+      const base = new URL(backendURL);
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("invalid internal Go backend URL");
+      const upstream = await fetch(new URL("/api/loja/home-insights", base), {
+        method: "GET",
+        headers: { authorization: `Bearer ${session.access_token}`, "x-active-store": storeId },
+        cache: "no-store",
+        redirect: "manual",
+        signal: request.signal,
+      });
+      const headers = new Headers();
+      for (const name of ["cache-control", "content-type"]) {
+        const value = upstream.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      return new Response(upstream.body, { status: upstream.status, headers });
+    } catch {
+      return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   const [benchmarks, birthdays, repurchase] = await Promise.all([
     client.rpc("store_benchmarks"),
     canReadCustomers
