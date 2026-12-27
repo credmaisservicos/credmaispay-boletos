@@ -117,3 +117,9 @@ Na migração gradual das escritas da API parceira, `POST /api/v1/clientes` segu
 - O Go assume `authenticated` dentro de uma transação e chama a RPC existente `customer_overview`, que valida o token de 43 caracteres contra o hash persistido e atualiza `last_seen_at`. O handler retorna somente o arquivo ICS; não registra o token nem o JSON da visão geral.
 - Sessões de cadastro e a prévia fictícia continuam no Next, pois não usam a sessão de cliente. Nome do arquivo, identificadores de evento, valores, lembrete, links e `no-store` são preservados.
 - Testes Go cobrem elegibilidade e formato; a integração pgx valida role, sessão válida e sessão desconhecida em PostgreSQL 16 descartável. Testes Node cobrem encaminhamento, fallback e contrato do arquivo. Nenhuma migration, role ou grant foi alterado e produção permanece sem tráfego Go.
+
+## Readiness da aplicação (27/12/2026)
+
+- `GET /api/ready` encaminha a probe ao endpoint Go com timeout curto somente quando `GO_BACKEND_INTERNAL_URL` existe; resposta não pronta/inválida, timeout ou falha de transporte volta à consulta Next em `stores`.
+- O Go retorna os mesmos contratos `200 {"ready":true}` e `503 {"ready":false}`, sem cache; `/readyz` mantém seu contrato independente para a infraestrutura Go.
+- Testes cobrem estados Go pronto/não pronto, proxy, timeout configurado e fallback. A rota fica sem ativação enquanto a URL Go não for configurada.

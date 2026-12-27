@@ -204,6 +204,8 @@ O Server Component `/operador/financeiro/recebimentos` também pode encaminhar s
 
 `GET /api/cliente/calendario` também pode ser encaminhada ao Go pelo Route Handler Next quando há cookie de sessão do cliente e `GO_BACKEND_INTERNAL_URL`. O Go valida o token customizado na RPC `customer_overview` sob `SET LOCAL ROLE authenticated` e gera o mesmo ICS sem expor a visão financeira no corpo. Sem configuração, indisponibilidade do Go ou sessão de cadastro/prévia, a implementação Next permanece disponível. A sessão usa token customizado por hash, não JWT Supabase; o handler Go não usa o middleware JWT.
 
+`GET /api/ready` pode encaminhar a verificação ao ping PostgreSQL do Go; mantém `{ "ready": boolean }`, status 200/503 e `no-store`. Se o Go estiver indisponível ou não pronto, a rota continua usando a consulta Next existente à tabela `stores`.
+
 ## Rotas migradas em paralelo (26/12/2026)
 
 - `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes`, `/parcelas`, `GET /api/v1/produtos?sku=...`, `/api/v1/clientes/{cpf}` e `/api/v1/solicitacoes/{protocolo}`: implementação Go/pgx direto via `STORE_API_DATABASE_URL` e wrappers SQL `credmais_go_partner_api`, com autenticação de chave, rate limit, escopo por recurso, isolamento por unidade e projeções explícitas. O adaptador Next conserva fallback. `POST /api/v1/produtos` também usa Go condicional e delega a importação idempotente ao RPC SQL existente; `POST /api/v1/clientes` usa Go condicional com fallback Next. Provisionamento do login restrito/ativação permanecem pendentes.

@@ -25,6 +25,9 @@ func TestHealthRoutes(t *testing.T) {
 		{name: "ready", path: "/readyz", db: fakePinger{}, wantStatus: http.StatusOK, wantBody: `{"status":"ready"}`},
 		{name: "database unavailable", path: "/readyz", db: fakePinger{err: errors.New("offline")}, wantStatus: http.StatusServiceUnavailable, wantBody: `{"status":"not_ready"}`},
 		{name: "database missing", path: "/readyz", wantStatus: http.StatusServiceUnavailable, wantBody: `{"status":"not_ready"}`},
+		{name: "app ready", path: "/api/ready", db: fakePinger{}, wantStatus: http.StatusOK, wantBody: `{"ready":true}`},
+		{name: "app database unavailable", path: "/api/ready", db: fakePinger{err: errors.New("offline")}, wantStatus: http.StatusServiceUnavailable, wantBody: `{"ready":false}`},
+		{name: "app database missing", path: "/api/ready", wantStatus: http.StatusServiceUnavailable, wantBody: `{"ready":false}`},
 	}
 
 	for _, test := range tests {
