@@ -110,3 +110,10 @@ Na migração gradual das escritas da API parceira, `POST /api/v1/clientes` segu
 - O Server Component mantém `requireOperator()` e encaminha o JWT ao Go apenas com `GO_BACKEND_INTERNAL_URL`; sem a variável, usa a RPC diretamente pelo caminho Next. Membership ativa e MFA continuam validados por `private.is_operator()` na transação com role `authenticated`.
 - A seleção de lojas e contextos de venda continua no Next. A exportação CSV também permanece no fluxo Next porque lê páginas sucessivas; não foi movida nesta fatia.
 - Testes unitários e de integração cobrem normalização de filtros, resposta sem cache, operador autorizado, MFA insuficiente, membership inativa e usuário sem papel de operador. Nenhuma migration ou regra SQL foi alterada; nenhum tráfego de produção foi ativado.
+
+## Calendário do cliente (27/12/2026)
+
+- `GET /api/cliente/calendario` pode gerar o ICS pelo Go. O adaptador Next encaminha o token de sessão do cookie somente em Bearer interno; sem configuração Go, falha de transporte ou serviço indisponível, mantém a implementação Next.
+- O Go assume `authenticated` dentro de uma transação e chama a RPC existente `customer_overview`, que valida o token de 43 caracteres contra o hash persistido e atualiza `last_seen_at`. O handler retorna somente o arquivo ICS; não registra o token nem o JSON da visão geral.
+- Sessões de cadastro e a prévia fictícia continuam no Next, pois não usam a sessão de cliente. Nome do arquivo, identificadores de evento, valores, lembrete, links e `no-store` são preservados.
+- Testes Go cobrem elegibilidade e formato; a integração pgx valida role, sessão válida e sessão desconhecida em PostgreSQL 16 descartável. Testes Node cobrem encaminhamento, fallback e contrato do arquivo. Nenhuma migration, role ou grant foi alterado e produção permanece sem tráfego Go.

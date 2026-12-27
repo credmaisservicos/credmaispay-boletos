@@ -68,6 +68,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "insights disabled without JWT configuration", path: "/api/loja/home-insights", wantStatus: http.StatusNotFound},
 		{name: "operator finance summary disabled without JWT configuration", path: "/api/operador/financeiro/resumo", wantStatus: http.StatusNotFound},
 		{name: "operator receivables disabled without JWT configuration", path: "/api/operador/financeiro/recebimentos", wantStatus: http.StatusNotFound},
+		{name: "customer calendar uses its own session token without JWT configuration", path: "/api/cliente/calendario", wantStatus: http.StatusUnauthorized},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
 		{name: "operator finance summary rejects missing bearer", verifier: verifier, path: "/api/operador/financeiro/resumo", wantStatus: http.StatusUnauthorized},
