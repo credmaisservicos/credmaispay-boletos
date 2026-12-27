@@ -1,30 +1,6 @@
 import { listStoreApiResources } from "@/lib/store/api-read";
+import { proxyStoreApiList } from "@/lib/store/api-go-proxy";
 
-export async function GET(request: Request) {
-  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
-  if (backendURL) {
-    try {
-      const base = new URL(backendURL);
-      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("invalid internal Go backend URL");
-      const upstream = await fetch(new URL(`/api/v1/catalogo${new URL(request.url).search}`, base), {
-        method: "GET",
-        headers: {
-          authorization: request.headers.get("authorization") ?? "",
-          "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "",
-        },
-        cache: "no-store",
-        redirect: "manual",
-        signal: request.signal,
-      });
-      const headers = new Headers();
-      for (const name of ["cache-control", "content-type", "retry-after", "www-authenticate"]) {
-        const value = upstream.headers.get(name);
-        if (value) headers.set(name, value);
-      }
-      return new Response(upstream.body, { status: upstream.status, headers });
-    } catch {
-      return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
-    }
-  }
-  return listStoreApiResources(request, "produtos");
+export function GET(request: Request) {
+  return proxyStoreApiList(request, "produtos", () => listStoreApiResources(request, "produtos"));
 }

@@ -407,6 +407,6 @@ Pendências e decisões de produto:
 
 ## Migração incremental do backend para Go — 26/12/2026
 
-- `GET /api/v1/catalogo` agora tem implementação Go e encaminhamento Next condicional, com fallback atual, escopo `produtos:ler`, rate limit, listagem e feed de alterações via RPCs existentes. Nenhum grant SQL ou configuração de produção foi alterado.
+- `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes` e `/parcelas` têm implementação Go e encaminhamento Next condicional. As rotas usam `STORE_API_DATABASE_URL` separado e um papel `NOINHERIT` restrito ao wrapper SQL; `DATABASE_URL` continua dedicado a `authenticated`. Nenhum login/segredo foi provisionado nem configuração de produção alterada.
 - Verificações desta fatia: `go test -race ./...`, `go vet ./...`, build Go, TypeScript completo no checkout temporário, ESLint do Route Handler, 2 testes do adaptador Next e o teste `store-api-product-list.sql` em PostgreSQL 16 descartável passaram.
 - A migração geral continua parcial: os outros handlers e Server Actions ainda não migraram, e o serviço Go ainda não tem configuração/ativação em produção.

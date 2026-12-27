@@ -18,24 +18,38 @@ import (
 
 var (
 	credentialPattern = regexp.MustCompile(`(?i)^Bearer (cmp_(live|test)_[A-Za-z0-9_-]{43})$`)
-	uuidPattern       = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	uuidPattern       = regexp.MustCompile(`(?i)^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
 	cursorPattern     = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}$`)
+	protocolPattern   = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	instantPattern    = regexp.MustCompile(`^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$`)
+	resourceScopes    = map[string]string{"vendas": "vendas:ler", "antecipacoes": "antecipacoes:ler", "produtos": "produtos:ler", "clientes": "clientes:ler", "parcelas": "parcelas:ler"}
 )
 
 type Config struct{ SupabaseURL, SecretKey, Environment, AppURL, StoreHost, StoreHostAliases string }
 type Handler struct {
-	rpc    RPC
-	config Config
+	service ListService
+	config  Config
 }
 
-func NewHandler(rpc RPC, config Config) *Handler { return &Handler{rpc: rpc, config: config} }
+func NewHandler(service ListService, config Config) *Handler {
+	return &Handler{service: service, config: config}
+}
 
 func (h *Handler) Catalog(w http.ResponseWriter, r *http.Request) {
-	if h.rpc == nil {
+	h.List(w, r, "produtos")
+}
+
+func (h *Handler) List(w http.ResponseWriter, r *http.Request, resource string) {
+	if h.service == nil {
 		problem(w, 503, "api_unavailable")
 		return
 	}
-	keyID, authResult, retry := h.authorize(r, "produtos:ler")
+	_, supported := resourceScopes[resource]
+	if !supported {
+		problem(w, 404, "resource_not_found")
+		return
+	}
+	keyHash, originHash, authResult, retry := h.requestCredentials(r)
 	if authResult != "ok" {
 		h.authProblem(w, authResult, retry)
 		return
@@ -57,53 +71,70 @@ func (h *Handler) Catalog(w http.ResponseWriter, r *http.Request) {
 	if q.Has("cursor") {
 		position = decodeCursor(cursorRaw)
 	}
-	if !validInstant(since) || err != nil || limit < 1 || limit > 100 || strconv.Itoa(limit) != limitText ||
-		(q.Has("cursor") && (position == nil || position.Change != changes)) || (changes && q.Has("desde")) ||
+	queryValid := validInstant(since) && err == nil && limit >= 1 && limit <= 100 && strconv.Itoa(limit) == limitText
+	if q.Has("cursor") && (position == nil || position.Change != changes) || (changes && q.Has("desde")) ||
 		duplicateQuery(q, "desde", "alterados_desde", "limite", "cursor") {
-		problem(w, 400, "invalid_query")
-		return
+		queryValid = false
 	}
-	args := map[string]any{"p_key_id": keyID, "p_resource": "produtos", "p_since": since, "p_limit": limit}
-	function := "list_store_api_resources"
-	if changes {
-		function = "list_store_api_changes"
-		args["p_after_at"], args["p_after_id"] = nil, nil
-		if position != nil {
-			args["p_after_at"], args["p_after_id"] = position.CreatedAt, position.ID
-		}
-	} else {
-		args["p_before_at"], args["p_before_id"] = nil, nil
-		if position != nil {
-			args["p_before_at"], args["p_before_id"] = position.CreatedAt, position.ID
+	input := ListInput{KeyHash: keyHash, OriginHash: originHash, Environment: h.config.Environment, Resource: resource, QueryValid: queryValid, Changes: changes}
+	if queryValid {
+		parsedSince, parseErr := time.Parse(time.RFC3339Nano, since)
+		if parseErr != nil {
+			input.QueryValid = false
+		} else {
+			input.Since = &parsedSince
+			input.Limit = limit
+			if position != nil {
+				parsedCursorAt, cursorErr := time.Parse(time.RFC3339Nano, position.CreatedAt)
+				if cursorErr != nil {
+					input.QueryValid = false
+				} else if changes {
+					input.AfterAt, input.AfterID = &parsedCursorAt, &position.ID
+				} else {
+					input.BeforeAt, input.BeforeID = &parsedCursorAt, &position.ID
+				}
+			}
 		}
 	}
-	var result struct {
-		Data []struct {
-			ID         string  `json:"id"`
-			Name       string  `json:"name"`
-			SKU        *string `json:"sku"`
-			Brand      *string `json:"brand"`
-			Barcode    *string `json:"barcode"`
-			PriceCents int64   `json:"price_cents"`
-			Kind       string  `json:"kind"`
-			StockQty   *int64  `json:"stock_qty"`
-			Active     bool    `json:"active"`
-			CreatedAt  string  `json:"created_at"`
-			UpdatedAt  string  `json:"updated_at"`
-		} `json:"data"`
-		NextPosition *cursor `json:"next_position"`
-		HasMore      bool    `json:"has_more"`
-	}
-	if err := h.rpc.Call(r.Context(), function, args, &result); err != nil {
-		var failure *RPCFailure
-		if errors.As(err, &failure) && failure.Code == "42501" {
-			problem(w, 403, "insufficient_scope")
-			return
-		}
-		if errors.As(err, &failure) && failure.Code == "22023" {
+	raw, err := h.service.List(r.Context(), input)
+	if err != nil {
+		if errors.Is(err, ErrInvalidQuery) {
 			problem(w, 400, "invalid_query")
 			return
 		}
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	var response struct {
+		Auth struct {
+			Result     string `json:"result"`
+			RetryAfter int    `json:"retry_after"`
+		} `json:"auth"`
+		QueryInvalid *bool           `json:"query_invalid"`
+		Page         json.RawMessage `json:"page"`
+	}
+	if json.Unmarshal(raw, &response) != nil || response.Auth.Result == "" {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	if response.Auth.Result != "ok" {
+		h.authProblem(w, response.Auth.Result, response.Auth.RetryAfter)
+		return
+	}
+	if response.QueryInvalid != nil && *response.QueryInvalid {
+		problem(w, 400, "invalid_query")
+		return
+	}
+	if len(response.Page) == 0 || string(response.Page) == "null" {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	var result struct {
+		Data         []json.RawMessage `json:"data"`
+		NextPosition json.RawMessage   `json:"next_position"`
+		HasMore      *bool             `json:"has_more"`
+	}
+	if json.Unmarshal(response.Page, &result) != nil {
 		problem(w, 503, "api_unavailable")
 		return
 	}
@@ -111,44 +142,159 @@ func (h *Handler) Catalog(w http.ResponseWriter, r *http.Request) {
 		problem(w, 503, "api_unavailable")
 		return
 	}
-	for _, item := range result.Data {
-		if !uuidPattern.MatchString(item.ID) || !validInstant(item.CreatedAt) || !validInstant(item.UpdatedAt) || item.PriceCents < 0 || item.PriceCents > 9007199254740991 || (item.Kind != "product" && item.Kind != "service") || (item.StockQty != nil && *item.StockQty < 0) {
-			problem(w, 503, "api_unavailable")
-			return
-		}
+	if len(result.NextPosition) == 0 || (changes && result.HasMore == nil) {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	var nextPosition *cursor
+	if err := json.Unmarshal(result.NextPosition, &nextPosition); err != nil {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	data, err := sanitizeItems(resource, result.Data)
+	if err != nil {
+		problem(w, 503, "api_unavailable")
+		return
 	}
 	next := ""
-	if result.NextPosition != nil {
-		if !uuidPattern.MatchString(result.NextPosition.ID) || !validInstant(result.NextPosition.CreatedAt) {
+	if nextPosition != nil {
+		if !uuidPattern.MatchString(nextPosition.ID) || !validInstant(nextPosition.CreatedAt) {
 			problem(w, 503, "api_unavailable")
 			return
 		}
-		encoded, _ := json.Marshal(result.NextPosition)
+		encoded, _ := json.Marshal(nextPosition)
 		if changes {
 			encoded, _ = json.Marshal(struct {
 				CreatedAt string `json:"created_at"`
 				ID        string `json:"id"`
 				Mode      string `json:"m"`
-			}{result.NextPosition.CreatedAt, result.NextPosition.ID, "c"})
+			}{nextPosition.CreatedAt, nextPosition.ID, "c"})
 		}
 		next = base64.RawURLEncoding.EncodeToString(encoded)
 	} else if changes && position != nil {
 		next = cursorRaw
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Type", "application/json")
 	if changes {
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": result.Data, "next_cursor": nullIfEmpty(next), "has_more": result.HasMore})
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": data, "next_cursor": nullIfEmpty(next), "has_more": *result.HasMore})
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"data": result.Data, "next_cursor": nullIfEmpty(next)})
+	_ = json.NewEncoder(w).Encode(map[string]any{"data": data, "next_cursor": nullIfEmpty(next)})
 }
 
 type cursor struct {
 	CreatedAt string `json:"created_at"`
 	ID        string `json:"id"`
 	Change    bool   `json:"-"`
-	Mode      string `json:"m,omitempty"`
+}
+
+type fieldRule struct {
+	name, kind string
+	optional   bool
+}
+
+var resourceFields = map[string][]fieldRule{
+	"vendas": {
+		{name: "id", kind: "uuid"}, {name: "status", kind: "string"}, {name: "created_at", kind: "instant"},
+		{name: "sale_amount_cents", kind: "money"}, {name: "protocol", kind: "protocol"}, {name: "updated_at", kind: "instant", optional: true},
+	},
+	"antecipacoes": {
+		{name: "id", kind: "uuid"}, {name: "sale_id", kind: "uuid"}, {name: "status", kind: "string"}, {name: "created_at", kind: "instant"},
+		{name: "completed_at", kind: "nullable_instant"}, {name: "amount_cents", kind: "money"}, {name: "commission_cents", kind: "money"},
+		{name: "gross_cents", kind: "money"}, {name: "updated_at", kind: "instant", optional: true},
+	},
+	"produtos": {
+		{name: "id", kind: "uuid"}, {name: "name", kind: "string"}, {name: "sku", kind: "nullable_string"}, {name: "brand", kind: "nullable_string"},
+		{name: "barcode", kind: "nullable_string"}, {name: "price_cents", kind: "money"}, {name: "kind", kind: "product_kind"},
+		{name: "stock_qty", kind: "nullable_integer"}, {name: "active", kind: "boolean"}, {name: "created_at", kind: "instant"}, {name: "updated_at", kind: "instant"},
+	},
+	"clientes": {
+		{name: "id", kind: "uuid"}, {name: "cpf", kind: "string"}, {name: "full_name", kind: "string"}, {name: "phone", kind: "string"},
+		{name: "email", kind: "nullable_string"}, {name: "created_at", kind: "instant"}, {name: "updated_at", kind: "instant"}, {name: "archived", kind: "boolean", optional: true},
+	},
+	"parcelas": {
+		{name: "id", kind: "uuid"}, {name: "sale_id", kind: "uuid"}, {name: "number", kind: "positive_integer"}, {name: "due_on", kind: "date"},
+		{name: "amount_cents", kind: "money"}, {name: "status", kind: "string"}, {name: "paid_at", kind: "nullable_instant"}, {name: "overdue", kind: "boolean"},
+		{name: "boleto_url", kind: "nullable_string"}, {name: "digitable_line", kind: "nullable_string"}, {name: "created_at", kind: "instant"},
+		{name: "updated_at", kind: "instant", optional: true},
+	},
+}
+
+func sanitizeItems(resource string, items []json.RawMessage) ([]json.RawMessage, error) {
+	rules, ok := resourceFields[resource]
+	if !ok {
+		return nil, errors.New("unsupported store API resource")
+	}
+	clean := make([]json.RawMessage, 0, len(items))
+	for _, item := range items {
+		var object map[string]json.RawMessage
+		if err := json.Unmarshal(item, &object); err != nil || object == nil {
+			return nil, errors.New("invalid store API record")
+		}
+		filtered := make(map[string]json.RawMessage, len(rules))
+		for _, rule := range rules {
+			raw, exists := object[rule.name]
+			if !exists {
+				if rule.optional {
+					continue
+				}
+				return nil, errors.New("store API record field is missing")
+			}
+			if !validField(raw, rule.kind) {
+				return nil, errors.New("store API record field has invalid type")
+			}
+			filtered[rule.name] = raw
+		}
+		encoded, err := json.Marshal(filtered)
+		if err != nil {
+			return nil, errors.New("could not encode store API record")
+		}
+		clean = append(clean, encoded)
+	}
+	return clean, nil
+}
+
+func validField(raw json.RawMessage, kind string) bool {
+	if string(raw) == "null" {
+		return kind == "nullable_string" || kind == "nullable_instant" || kind == "nullable_integer"
+	}
+	var text string
+	switch kind {
+	case "string", "nullable_string":
+		return json.Unmarshal(raw, &text) == nil
+	case "uuid":
+		return json.Unmarshal(raw, &text) == nil && uuidPattern.MatchString(text)
+	case "instant":
+		return json.Unmarshal(raw, &text) == nil && validInstant(text)
+	case "nullable_instant":
+		return json.Unmarshal(raw, &text) == nil && validInstant(text)
+	case "protocol":
+		return json.Unmarshal(raw, &text) == nil && protocolPattern.MatchString(text)
+	case "date":
+		if json.Unmarshal(raw, &text) != nil {
+			return false
+		}
+		parsed, err := time.Parse("2006-01-02", text)
+		return err == nil && parsed.Format("2006-01-02") == text
+	case "product_kind":
+		return json.Unmarshal(raw, &text) == nil && (text == "product" || text == "service")
+	case "boolean":
+		var value bool
+		return json.Unmarshal(raw, &value) == nil
+	case "money", "integer", "positive_integer", "nullable_integer":
+		var number json.Number
+		if json.Unmarshal(raw, &number) != nil {
+			return false
+		}
+		value, err := strconv.ParseInt(number.String(), 10, 64)
+		if err != nil || (kind == "money" && (value < 0 || value > 9007199254740991)) || (kind == "positive_integer" && value < 1) {
+			return false
+		}
+		return kind == "money" || kind == "nullable_integer" || strconv.FormatInt(value, 10) == number.String()
+	default:
+		return false
+	}
 }
 
 func decodeCursor(raw string) *cursor {
@@ -159,44 +305,43 @@ func decodeCursor(raw string) *cursor {
 	if err != nil {
 		return nil
 	}
-	var value cursor
-	if json.Unmarshal(data, &value) != nil || !validInstant(value.CreatedAt) || !uuidPattern.MatchString(value.ID) || (value.Mode != "" && value.Mode != "c") {
+	var payload struct {
+		CreatedAt string          `json:"created_at"`
+		ID        string          `json:"id"`
+		Mode      json.RawMessage `json:"m"`
+	}
+	if json.Unmarshal(data, &payload) != nil || !validInstant(payload.CreatedAt) || !uuidPattern.MatchString(payload.ID) {
 		return nil
 	}
-	value.Change = value.Mode == "c"
-	return &value
+	change := false
+	if len(payload.Mode) > 0 {
+		var mode string
+		if json.Unmarshal(payload.Mode, &mode) != nil || mode != "c" {
+			return nil
+		}
+		change = true
+	}
+	return &cursor{CreatedAt: payload.CreatedAt, ID: payload.ID, Change: change}
 }
 
-func (h *Handler) authorize(r *http.Request, scope string) (string, string, int) {
-	if !h.environmentAllowed() {
-		return "", "unavailable", 0
+func (h *Handler) requestCredentials(r *http.Request) (string, string, string, int) {
+	if !h.environmentAllowed() || strings.TrimSpace(h.config.SecretKey) == "" {
+		return "", "", "unavailable", 0
 	}
 	match := credentialPattern.FindStringSubmatch(r.Header.Get("Authorization"))
 	if len(match) != 3 || match[2] != h.config.Environment {
-		return "", "unauthorized", 0
+		return "", "", "unauthorized", 0
 	}
 	address := strings.TrimSpace(r.Header.Get("cf-connecting-ip"))
 	ip := net.ParseIP(address)
 	if ip == nil || strings.Contains(address, "%") {
-		return "", "unavailable", 0
+		return "", "", "unavailable", 0
 	}
 	secret := []byte(h.config.SecretKey)
 	keyHash := sha256.Sum256([]byte(match[1]))
 	originMAC := hmac.New(sha256.New, secret)
 	_, _ = originMAC.Write([]byte("store-api-origin:" + ip.String()))
-	args := map[string]any{"p_key_hash": hex.EncodeToString(keyHash[:]), "p_origin_hash": hex.EncodeToString(originMAC.Sum(nil)), "p_environment": h.config.Environment, "p_scope": scope}
-	var result struct {
-		Result     string `json:"result"`
-		KeyID      string `json:"key_id"`
-		RetryAfter int    `json:"retry_after"`
-	}
-	if h.rpc.Call(r.Context(), "authorize_store_api_request", args, &result) != nil {
-		return "", "unavailable", 0
-	}
-	if result.Result == "ok" && uuidPattern.MatchString(result.KeyID) {
-		return result.KeyID, "ok", 0
-	}
-	return "", result.Result, result.RetryAfter
+	return hex.EncodeToString(keyHash[:]), hex.EncodeToString(originMAC.Sum(nil)), "ok", 0
 }
 
 func (h *Handler) environmentAllowed() bool {
@@ -265,8 +410,11 @@ func problemTitle(code string) string {
 	}
 }
 func validInstant(value string) bool {
+	if !instantPattern.MatchString(value) {
+		return false
+	}
 	_, err := time.Parse(time.RFC3339Nano, value)
-	return err == nil && strings.ContainsAny(value, "+-Z")
+	return err == nil
 }
 func duplicateQuery(q url.Values, names ...string) bool {
 	for _, name := range names {

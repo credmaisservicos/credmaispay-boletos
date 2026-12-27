@@ -1,5 +1,6 @@
 import { listStoreApiResources } from "@/lib/store/api-read";
+import { proxyStoreApiList } from "@/lib/store/api-go-proxy";
 
 export function GET(request: Request) {
-  return listStoreApiResources(request, "parcelas");
+  return proxyStoreApiList(request, "parcelas", () => listStoreApiResources(request, "parcelas"));
 }
