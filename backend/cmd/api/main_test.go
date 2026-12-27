@@ -85,6 +85,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "store signup document disabled without JWT configuration", path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusNotFound},
 		{name: "operator function audit document disabled without JWT configuration", path: "/api/operador/auditoria/documento/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusNotFound},
 		{name: "store powers document disabled without JWT configuration", path: "/api/operador/lojas/poderes/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusNotFound},
+		{name: "contract identity evidence disabled without JWT configuration", path: "/api/operador/identidade/123e4567-e89b-12d3-a456-426614174000/document", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
 		{name: "operator finance summary rejects missing bearer", verifier: verifier, path: "/api/operador/financeiro/resumo", wantStatus: http.StatusUnauthorized},
 		{name: "operator receivables reject missing bearer", verifier: verifier, path: "/api/operador/financeiro/recebimentos", wantStatus: http.StatusUnauthorized},
@@ -92,6 +93,8 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "store signup document preserves forbidden response", verifier: verifier, path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusForbidden},
 		{name: "operator function audit document preserves forbidden response", verifier: verifier, path: "/api/operador/auditoria/documento/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusForbidden},
 		{name: "store powers document preserves forbidden response", verifier: verifier, path: "/api/operador/lojas/poderes/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusForbidden},
+		{name: "contract identity evidence preserves forbidden response", verifier: verifier, path: "/api/operador/identidade/123e4567-e89b-12d3-a456-426614174000/document", wantStatus: http.StatusForbidden},
+		{name: "contract identity evidence rejects an invalid operator bearer", verifier: verifier, path: "/api/operador/identidade/123e4567-e89b-12d3-a456-426614174000/document", bearer: true, wantStatus: http.StatusForbidden},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
