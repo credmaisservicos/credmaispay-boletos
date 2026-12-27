@@ -21,7 +21,7 @@ mesmo processo e a mesma imagem:
 | Loja, rede e rua | `/loja/**`, `/unidades/**`, `/rua/**` | `src/app/loja/**`, `src/app/unidades/**`, `src/app/rua/**` | `loja.credcompras.com` |
 | Cliente e links privados | `/cliente/**`, `/c/**`, `/pagar/**`, `/identidade/**`, `/enviar/**`, `/recibo/**` | diretórios correspondentes em `src/app/` | `cliente.credcompras.com` |
 | Público e entrada | `/`, `/crediario-digital`, `/entrar/**`, `/cadastro-loja/**`, `/termos`, `/privacidade`, `/desenvolvedores` | diretórios correspondentes em `src/app/` | `credcompras.com` |
-| API Go | `/api/**` interno e `/api/v1/**` | `backend/**` + adaptadores em `src/**` | rede interna / `api.credcompras.com` |
+| API Go | `/api/**` interno e `/api/v1/**` | `credmais-backend/**` + adaptadores em `src/**` | rede interna / `api.credcompras.com` |
 | Visão | OCR e comparação facial | `services/vision/**` + cliente em `src/lib/vision/**` | rede interna |
 | Banco e operação | migrations, RLS, funções, release e testes SQL | `supabase/**`, `deploy/**`, `tests/db/**` | projeto Crediario |
 

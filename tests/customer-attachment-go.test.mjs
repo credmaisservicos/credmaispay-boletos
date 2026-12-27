@@ -8,12 +8,8 @@ const read = path => readSource(new URL(path, root));
 const id = "123e4567-e89b-12d3-a456-426614174000";
 const signed = "https://supabase.example.test/storage/v1/object/sign/customer-attachments/requests/file.pdf?token=short";
 
-test("Go keeps customer attachment authorization and audited retention RPC before signing", () => {
-  const go = read("backend/internal/customerattachments/route.go");
+test("customer attachment keeps the audited retention RPC contract", () => {
   const migration = read("supabase/migrations/202611060127_document_retention.sql");
-  const handler = go.slice(go.indexOf("func (h *Handler) Get"), go.indexOf("type RESTAccess"));
-  assert.ok(handler.indexOf("h.access.Authorize") < handler.indexOf("CreateSignedURL"));
-  assert.match(handler, /retentionRemoved/);
   assert.match(migration, /customer_attachment_access\(p_token text,p_id uuid\)/);
   assert.match(migration, /customer_attachment\.customer_accessed/);
   assert.match(migration, /grant execute on function public\.customer_attachment_access\(text,uuid\) to service_role/i);

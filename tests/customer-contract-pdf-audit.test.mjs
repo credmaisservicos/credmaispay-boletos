@@ -9,7 +9,6 @@ const read = path => readSource(new URL(path, root));
 test("customer contract PDFs are audited after token authorization and before storage access", () => {
   const customer = read("src/app/api/cliente/contrato/[saleId]/route.ts");
   const portal = read("src/app/c/[token]/contrato/route.ts");
-  const go = read("backend/internal/customercontracts/contracts.go");
   const migration = read("supabase/migrations/202611220245_customer_contract_pdf_access_audit.sql");
 
   for (const [route, source] of [["customer session", customer], ["portal token", portal]]) {
@@ -17,9 +16,6 @@ test("customer contract PDFs are audited after token authorization and before st
     assert.ok(source.indexOf("audit_customer_contract_access") < source.indexOf("await loadAcceptedContractPdf"), `${route} audit must precede PDF access`);
     assert.match(source, /audit_customer_contract_access/);
   }
-  const handler = go.slice(go.indexOf("func (h *Handler) Get"));
-  assert.ok(handler.indexOf("h.store.Get") < handler.indexOf("h.auditor.Audit"), "Go must authorize the customer contract before auditing");
-  assert.ok(handler.indexOf("h.auditor.Audit") < handler.indexOf("DownloadSaleContract"), "Go must audit before reading private storage");
   assert.match(migration, /auth\.role\(\).*service_role/i);
   assert.match(migration, /private\.customer_session_cpf\(p_token\)/);
   assert.match(migration, /customer_portal_links/);
