@@ -66,12 +66,12 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/suporte/anexo` | POST | getAccessContext | helper/import | ver fluxo |
 | `/api/v1/antecipacoes` | GET | helper/import ou publico | helper/import | ver fluxo |
 | `/api/v1/catalogo` | GET | helper/import ou publico | helper/import | ver fluxo |
-| `/api/v1/clientes/[cpf]` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/clientes/[cpf]` | GET (Go condicional) | helper/import ou publico | rpc:lookup_store_api_resource | ver fluxo |
 | `/api/v1/clientes` | GET, POST | helper/import ou publico | helper/import | ver fluxo |
 | `/api/v1/openapi.json` | GET | helper/import ou publico | helper/import | ver fluxo |
 | `/api/v1/parcelas` | GET | helper/import ou publico | helper/import | ver fluxo |
 | `/api/v1/produtos` | GET (Go condicional), POST (Next) | helper/import ou publico | rpc:read_store_api_product | ver fluxo |
-| `/api/v1/solicitacoes/[protocolo]` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/solicitacoes/[protocolo]` | GET (Go condicional) | helper/import ou publico | rpc:lookup_store_api_resource | ver fluxo |
 | `/api/v1/vendas` | GET | helper/import ou publico | helper/import | ver fluxo |
 | `/api/webhooks/asaas` | POST | helper/import ou publico | asaas_webhook_log; rpc:enqueue_asaas_webhook | asaas, webhook, queue |
 | `/api/webhooks/auth-sms` | POST | helper/import ou publico | rpc:mfa_message_target | ver fluxo |
@@ -198,7 +198,7 @@ Encontrados 106 modulos `.ts` diretamente em `src/app/actions`. Esta lista e por
 
 ## Rotas migradas em paralelo (26/12/2026)
 
-- `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes`, `/parcelas` e `GET /api/v1/produtos?sku=...`: implementação Go/pgx direto via `STORE_API_DATABASE_URL` e wrappers SQL `credmais_go_partner_api`, com autenticação de chave, rate limit, escopo por recurso, isolamento por unidade e contratos de leitura. O adaptador Next conserva fallback. `POST /api/v1/clientes` e `POST /api/v1/produtos` ainda permanecem em Next. Provisionamento do login restrito/ativação permanecem pendentes.
+- `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes`, `/parcelas`, `GET /api/v1/produtos?sku=...`, `/api/v1/clientes/{cpf}` e `/api/v1/solicitacoes/{protocolo}`: implementação Go/pgx direto via `STORE_API_DATABASE_URL` e wrappers SQL `credmais_go_partner_api`, com autenticação de chave, rate limit, escopo por recurso, isolamento por unidade e projeções explícitas. O adaptador Next conserva fallback. `POST /api/v1/clientes` e `POST /api/v1/produtos` ainda permanecem em Next. Provisionamento do login restrito/ativação permanecem pendentes.
 - `GET /api/loja/home-insights`: implementacao Go adicionada; consumidor Next ainda ativo. Validacao e limites estao em `go-backend-migration-plan.md`.
 - `GET /api/operador/anexo/{id}`: Go valida JWT, membership operador ativa, MFA AAL2, papel `admin|analyst|finance`, termos aceitos e RLS; a função privada registra `customer_attachment.accessed` antes de liberar metadados do Storage. O Route Handler Next encaminha a sessão por Bearer JWT somente quando `GO_BACKEND_INTERNAL_URL` está configurada, preserva redirects de MFA/termos e mantém o caminho Next como fallback sem a variável. A migration e as funções ficam em `private`, sem grant direto de `object_path` na tabela. Teste da rota e teste SQL específico passaram em PostgreSQL descartável; a suíte completa passou 259/300, com casos representativos das falhas reproduzidos no commit base.
 - A ativação de tráfego exige configurar e implantar o serviço Go com JWT e login PostgreSQL restrito, além de configurar `GO_BACKEND_INTERNAL_URL`; nenhuma configuração ou deploy de produção foi feita nesta fatia.

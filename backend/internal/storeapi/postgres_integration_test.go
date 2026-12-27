@@ -38,6 +38,12 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 			return jsonb_build_object('key_hash',$1,'origin_hash',$2,'environment',$3,'sku',$5);
 		end $$`,
 		`grant execute on function public.go_store_api_product(text,text,text,boolean,text) to credmais_go_partner_api`,
+		`create function public.go_store_api_lookup(text,text,text,text,text) returns jsonb language plpgsql as $$ begin
+			if current_user <> 'credmais_go_partner_api' then raise exception 'role not applied' using errcode='42501'; end if;
+			if $5 = 'invalid' then raise exception 'invalid query' using errcode='22023'; end if;
+			return jsonb_build_object('key_hash',$1,'origin_hash',$2,'environment',$3,'resource',$4,'lookup',$5);
+		end $$`,
+		`grant execute on function public.go_store_api_lookup(text,text,text,text,text) to credmais_go_partner_api`,
 	}
 	setupTx, err := adminPool.Begin(ctx)
 	if err != nil {
@@ -54,6 +60,7 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		cleanup := []string{
+			`drop function public.go_store_api_lookup(text,text,text,text,text)`,
 			`drop function public.go_store_api_product(text,text,text,boolean,text)`,
 			`drop owned by go_store_api_product_test`,
 			`drop role go_store_api_product_test`,
@@ -93,8 +100,27 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 		t.Fatalf("product arguments were not passed in contract order: %#v", result)
 	}
 
+	lookupInput := LookupInput{
+		KeyHash: input.KeyHash, OriginHash: input.OriginHash, Environment: input.Environment, Resource: "clientes", Value: "19100000191",
+	}
+	raw, err = service.Lookup(ctx, lookupInput)
+	if err != nil {
+		t.Fatalf("lookup query failed: %v", err)
+	}
+	result = nil
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatal("decode lookup query result")
+	}
+	if result["key_hash"] != lookupInput.KeyHash || result["origin_hash"] != lookupInput.OriginHash || result["environment"] != lookupInput.Environment || result["resource"] != lookupInput.Resource || result["lookup"] != lookupInput.Value {
+		t.Fatalf("lookup arguments were not passed in contract order: %#v", result)
+	}
+
 	input.QueryValid = false
 	if _, err := service.Product(ctx, input); !errors.Is(err, ErrInvalidQuery) {
 		t.Fatalf("SQLSTATE 22023 was not mapped to invalid query: %v", err)
+	}
+	lookupInput.Value = "invalid"
+	if _, err := service.Lookup(ctx, lookupInput); !errors.Is(err, ErrInvalidQuery) {
+		t.Fatalf("lookup SQLSTATE 22023 was not mapped to invalid query: %v", err)
 	}
 }

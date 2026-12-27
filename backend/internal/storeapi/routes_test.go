@@ -12,9 +12,11 @@ import (
 type fakeService struct {
 	calls         []ListInput
 	productCalls  []ProductInput
+	lookupCalls   []LookupInput
 	auth          map[string]any
 	page          any
 	productResult json.RawMessage
+	lookupResult  json.RawMessage
 	err           error
 }
 
@@ -53,6 +55,18 @@ func (f *fakeService) Product(_ context.Context, input ProductInput) (json.RawMe
 	return encoded, nil
 }
 
+func (f *fakeService) Lookup(_ context.Context, input LookupInput) (json.RawMessage, error) {
+	f.lookupCalls = append(f.lookupCalls, input)
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.lookupResult != nil {
+		return f.lookupResult, nil
+	}
+	encoded, _ := json.Marshal(map[string]any{"auth": f.auth, "resource": f.page})
+	return encoded, nil
+}
+
 func catalogHandler(service *fakeService) *Handler {
 	return NewHandler(service, Config{SupabaseURL: "http://127.0.0.1:54321", SecretKey: "test-secret", Environment: "test", AppURL: "http://localhost:3100", StoreHost: "localhost"})
 }
@@ -67,6 +81,15 @@ func serveProduct(h *Handler, path string) *httptest.ResponseRecorder {
 	req.Header.Set("cf-connecting-ip", "192.0.2.10")
 	response := httptest.NewRecorder()
 	h.Product(response, req)
+	return response
+}
+
+func serveLookup(h *Handler, resource, value string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("GET", "/api/v1/"+resource+"/"+value, nil)
+	req.Header.Set("Authorization", "Bearer cmp_test_"+strings.Repeat("a", 43))
+	req.Header.Set("cf-connecting-ip", "192.0.2.10")
+	response := httptest.NewRecorder()
+	h.Lookup(response, req, resource, value)
 	return response
 }
 
@@ -293,5 +316,70 @@ func TestProductLookupUsesECMAScriptTrimWhitespace(t *testing.T) {
 	response = serveProduct(catalogHandler(invalid), "/api/v1/produtos?sku=%C2%85QA")
 	if response.Code != 400 || len(invalid.productCalls) != 1 || invalid.productCalls[0].QueryValid {
 		t.Fatalf("non-ECMAScript C1 whitespace was trimmed: status=%d calls=%#v body=%s", response.Code, invalid.productCalls, response.Body.String())
+	}
+}
+
+func TestPartnerLookupsKeepSafeProjectionAndCacheContract(t *testing.T) {
+	customer := &fakeService{auth: map[string]any{"result": "ok"}, lookupResult: json.RawMessage(`{"auth":{"result":"ok"},"resource":{"id":"10000000-0000-4000-8000-000000000030","full_name":"QA","phone":"","email":null,"updated_at":"2026-11-03T20:12:08.123456Z","cpf":"19100000191","monthly_income_cents":500000}}`)}
+	response := serveLookup(catalogHandler(customer), "clientes", "19100000191")
+	if response.Code != 200 || response.Header().Get("Cache-Control") != "no-store" || len(customer.lookupCalls) != 1 || customer.lookupCalls[0].Resource != "clientes" || customer.lookupCalls[0].Value != "19100000191" {
+		t.Fatalf("customer lookup changed: status=%d calls=%#v body=%s", response.Code, customer.lookupCalls, response.Body.String())
+	}
+	var customerBody map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &customerBody); err != nil {
+		t.Fatal(err)
+	}
+	if _, leaked := customerBody["cpf"]; leaked {
+		t.Fatalf("customer lookup leaked fields outside its projection: %s", response.Body.String())
+	}
+
+	request := &fakeService{auth: map[string]any{"result": "ok"}, lookupResult: json.RawMessage(`{"auth":{"result":"ok"},"resource":{"protocol":"CMP-2026-0001","status":"submitted","submitted_at":"2026-11-03T20:12:08.123456Z","updated_at":"2026-11-03T20:12:08.123456Z","customer_id":"10000000-0000-4000-8000-000000000031"}}`)}
+	response = serveLookup(catalogHandler(request), "solicitacoes", "cmp-2026-0001")
+	if response.Code != 200 || response.Header().Get("Cache-Control") != "no-store" || len(request.lookupCalls) != 1 || request.lookupCalls[0].Resource != "solicitacoes" {
+		t.Fatalf("request lookup changed: status=%d calls=%#v body=%s", response.Code, request.lookupCalls, response.Body.String())
+	}
+	var requestBody map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &requestBody); err != nil {
+		t.Fatal(err)
+	}
+	if _, leaked := requestBody["customer_id"]; leaked {
+		t.Fatalf("request lookup leaked fields outside its projection: %s", response.Body.String())
+	}
+}
+
+func TestPartnerLookupMapsInvalidQueryAndMissingResource(t *testing.T) {
+	invalid := &fakeService{err: ErrInvalidQuery}
+	response := serveLookup(catalogHandler(invalid), "clientes", "not-a-cpf")
+	if response.Code != 400 || len(invalid.lookupCalls) != 1 {
+		t.Fatalf("invalid lookup did not map to invalid_query: status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	notFound := &fakeService{auth: map[string]any{"result": "ok"}, lookupResult: json.RawMessage(`{"auth":{"result":"ok"},"resource":null}`)}
+	response = serveLookup(catalogHandler(notFound), "solicitacoes", "CMP-2026-0001")
+	if response.Code != 404 || !strings.Contains(response.Body.String(), "resource_not_found") {
+		t.Fatalf("missing lookup changed its problem shape: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestPartnerLookupPreservesAuthorizationResponses(t *testing.T) {
+	tests := []struct {
+		name       string
+		auth       map[string]any
+		status     int
+		code       string
+		retryAfter string
+	}{
+		{name: "unauthorized", auth: map[string]any{"result": "unauthorized"}, status: 401, code: "invalid_key"},
+		{name: "forbidden", auth: map[string]any{"result": "forbidden"}, status: 403, code: "insufficient_scope"},
+		{name: "limited", auth: map[string]any{"result": "limited", "retry_after": 30}, status: 429, code: "rate_limit", retryAfter: "30"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &fakeService{auth: tt.auth}
+			response := serveLookup(catalogHandler(service), "clientes", "19100000191")
+			if response.Code != tt.status || !strings.Contains(response.Body.String(), `"code":"`+tt.code+`"`) || response.Header().Get("Retry-After") != tt.retryAfter {
+				t.Fatalf("lookup authorization response changed: status=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
+			}
+		})
 	}
 }
