@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -28,6 +29,21 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 			_, _ = io.WriteString(w, `{"signedURL":"/object/sign/customer-attachments/requests/request-id/file%20name.pdf?token=test"}`)
 		case "GET /storage/v1/object/authenticated/customer-attachments/12345678901/file.pdf":
 			_, _ = io.WriteString(w, "synthetic attachment")
+		case "POST /storage/v1/object/customer-attachments/requests/request-id/file.pdf":
+			if request.Header.Get("Content-Type") != "application/pdf" || request.Header.Get("x-upsert") != "false" {
+				t.Errorf("upload headers = %v", request.Header)
+			}
+			contents, err := io.ReadAll(request.Body)
+			if err != nil || string(contents) != "%PDF-test" {
+				t.Errorf("upload body = %q, %v", contents, err)
+			}
+			w.WriteHeader(http.StatusCreated)
+		case "DELETE /storage/v1/object/customer-attachments":
+			contents, err := io.ReadAll(request.Body)
+			if err != nil || string(contents) != `{"prefixes":["requests/request-id/file.pdf"]}` {
+				t.Errorf("remove body = %q, %v", contents, err)
+			}
+			w.WriteHeader(http.StatusOK)
 		default:
 			t.Errorf("unexpected Storage request: %s %s", request.Method, request.URL.Path)
 			http.NotFound(w, request)
@@ -55,6 +71,12 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 	contents, err := io.ReadAll(body)
 	if err != nil || string(contents) != "synthetic attachment" {
 		t.Fatalf("download = %q, %v", contents, err)
+	}
+	if err := client.Upload(context.Background(), "requests/request-id/file.pdf", "application/pdf", strings.NewReader("%PDF-test")); err != nil {
+		t.Fatalf("Upload() error = %v", err)
+	}
+	if err := client.Remove(context.Background(), "requests/request-id/file.pdf"); err != nil {
+		t.Fatalf("Remove() error = %v", err)
 	}
 }
 

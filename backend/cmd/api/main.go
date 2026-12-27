@@ -112,6 +112,7 @@ func newRouter(db *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage
 		}
 		attachments := operatorattachments.NewHandler(db, attachmentStorage)
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/anexo/{id}", attachments.Get)
+		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Post("/api/operador/atendimentos/anexo", attachments.PostUpload)
 	}
 	router.Mount("/", health.Routes(db))
 	return router

@@ -1,6 +1,6 @@
 import { getAccessContext } from "@/lib/auth/access";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { BodyTooLargeError, readBoundedFormData } from "@/lib/http/bounded-body";
+import { BodyTooLargeError, readBoundedBody, readBoundedFormData } from "@/lib/http/bounded-body";
 import { MAX_UPLOAD_REQUEST_BYTES } from "@/lib/attachment-file.mjs";
 import { removeUpload, uploadAttachment } from "@/lib/attachment-upload";
 
@@ -11,6 +11,41 @@ const back = (id: string, flag: string) => new Response(null, { status: 303, hea
 export async function POST(request: Request) {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (backendURL) {
+    const { data: { session } } = await context.client.auth.getSession();
+    if (!session?.access_token) return new Response("Acesso negado.", { status: 403 });
+    let body: Uint8Array;
+    try { body = await readBoundedBody(request, MAX_UPLOAD_REQUEST_BYTES); }
+    catch (error) {
+      const flag = error instanceof BodyTooLargeError ? "tamanho" : "erro";
+      const requestId = new URL(request.url).searchParams.get("request_id") ?? "";
+      return /^[0-9a-f-]{36}$/i.test(requestId) ? back(requestId, flag) : new Response(null, { status: 303, headers: { Location: `/operador/atendimentos?anexo=${flag}` } });
+    }
+    const bodyBuffer = new ArrayBuffer(body.byteLength);
+    new Uint8Array(bodyBuffer).set(body);
+    try {
+      const base = new URL(backendURL);
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("invalid internal Go backend URL");
+      const incoming = new URL(request.url);
+      const upstream = await fetch(new URL(`/api/operador/atendimentos/anexo${incoming.search}`, base), {
+        method: "POST",
+        headers: { authorization: `Bearer ${session.access_token}`, "content-type": request.headers.get("content-type") ?? "" },
+        body: bodyBuffer,
+        cache: "no-store",
+        redirect: "manual",
+        signal: request.signal,
+      });
+      const headers = new Headers();
+      for (const name of ["cache-control", "content-type", "location"]) {
+        const value = upstream.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      return new Response(upstream.body, { status: upstream.status, headers });
+    } catch {
+      return new Response("Não foi possível anexar o arquivo.", { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   let form: FormData;
   try { form = await readBoundedFormData(request, MAX_UPLOAD_REQUEST_BYTES); }
   catch (error) {
