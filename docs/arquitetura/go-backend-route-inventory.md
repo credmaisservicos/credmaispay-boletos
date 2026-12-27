@@ -196,6 +196,10 @@ Encontrados 106 modulos `.ts` diretamente em `src/app/actions`. Esta lista e por
 4. Escolher uma leitura sem dados sensiveis e comparar a resposta Go com o contrato atual antes de migrar gravacoes.
 5. Nao habilitar trafego Go nem remover handlers Next enquanto houver consumidor sem prova de equivalencia.
 
+## Progresso posterior do serviço Go (27/12/2026)
+
+O serviço também expõe `GET /api/operador/financeiro/resumo`, chamado diretamente pelo Server Component `/operador/financeiro` quando `GO_BACKEND_INTERNAL_URL` está configurada. O endpoint autentica o JWT Supabase, exige membership de operador ativa com MFA AAL2 via `private.is_operator()`, reutiliza as RPCs existentes de recebimentos, calendário, repasses, tesouraria e fila de antecipações, e lê as mesmas tabelas sob `SET LOCAL ROLE authenticated`. Sem a URL Go, o Server Component conserva as leituras Next anteriores. O endpoint tem teste pgx em PostgreSQL descartável; não adiciona rota em `src/app/api` nem remove consumidor Next.
+
 ## Rotas migradas em paralelo (26/12/2026)
 
 - `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes`, `/parcelas`, `GET /api/v1/produtos?sku=...`, `/api/v1/clientes/{cpf}` e `/api/v1/solicitacoes/{protocolo}`: implementação Go/pgx direto via `STORE_API_DATABASE_URL` e wrappers SQL `credmais_go_partner_api`, com autenticação de chave, rate limit, escopo por recurso, isolamento por unidade e projeções explícitas. O adaptador Next conserva fallback. `POST /api/v1/produtos` também usa Go condicional e delega a importação idempotente ao RPC SQL existente; `POST /api/v1/clientes` usa Go condicional com fallback Next. Provisionamento do login restrito/ativação permanecem pendentes.

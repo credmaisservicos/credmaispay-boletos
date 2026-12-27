@@ -66,8 +66,10 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "partner customer lookup remains mounted and reports unavailable without its pool", path: "/api/v1/clientes/19100000191", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner request lookup remains mounted and reports unavailable without its pool", path: "/api/v1/solicitacoes/CMP-2026-0001", wantStatus: http.StatusServiceUnavailable},
 		{name: "insights disabled without JWT configuration", path: "/api/loja/home-insights", wantStatus: http.StatusNotFound},
+		{name: "operator finance summary disabled without JWT configuration", path: "/api/operador/financeiro/resumo", wantStatus: http.StatusNotFound},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
+		{name: "operator finance summary rejects missing bearer", verifier: verifier, path: "/api/operador/financeiro/resumo", wantStatus: http.StatusUnauthorized},
 		{name: "operator attachment preserves forbidden response", verifier: verifier, path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusForbidden},
 	}
 	for _, test := range tests {

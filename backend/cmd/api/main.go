@@ -18,6 +18,7 @@ import (
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfinance"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storage"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeapi"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeinsights"
@@ -131,6 +132,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	if verifier != nil {
 		insights := storeinsights.NewHandler(db)
 		router.With(auth.RequireUser(verifier)).Get("/api/loja/home-insights", insights.Get)
+		finance := operatorfinance.NewHandler(db)
+		router.With(auth.RequireUser(verifier)).Get("/api/operador/financeiro/resumo", finance.Get)
 		var attachmentStorage operatorattachments.Storage
 		if storageClient != nil {
 			attachmentStorage = storageClient

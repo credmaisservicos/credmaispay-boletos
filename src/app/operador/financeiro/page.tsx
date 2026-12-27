@@ -28,6 +28,88 @@ async function readAllRows<Row>(page: (from: number, to: number) => PromiseLike<
 }
 
 type OperatorClient = Awaited<ReturnType<typeof requireOperator>>["client"];
+type FinanceSnapshot = {
+  today: string;
+  days: number;
+  paidRows: ReceivableSummaryRow[] | null;
+  dueRows: ReceivableSummaryRow[] | null;
+  forecastRows: { due_on: string; installment_count: number; amount_cents: number }[] | null;
+  payoutRows: { status: string; item_count: number; amount_cents: number }[] | null;
+  lastReview: { kind: string; ref: string } | null;
+  treasury: { fees_cents?: number; expenses_paid_cents?: number; expenses_planned_cents?: number } | null;
+  monthlyFeesCents: number | null;
+  completedTransfersCents: number | null;
+  advanceQueue: { rows: { id: string; store_name: string | null; amount_cents: number }[]; error: boolean };
+  installmentsCents: number | null;
+  agreementsCents: number | null;
+  entriesCents: number | null;
+};
+
+async function loadNextFinanceSnapshot(client: OperatorClient, userId: string | undefined, today: string, days: number, monthStart: string, period: { from: string; to: string }): Promise<FinanceSnapshot> {
+  const [paidResult, dueResult, forecastResult, payoutResult, reviewResult, treasuryResult, monthlyFeesResult, completedTransfers, advanceQueue, composition] = await Promise.all([
+    client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }),
+    client.rpc("operator_receivables_summary", { p_to: today }),
+    client.rpc("operator_receivable_calendar", { p_from: period.from, p_to: period.to }),
+    client.rpc("payout_status_summary"),
+    userId
+      ? client.from("reconciliation_reviews").select("kind,ref").eq("reviewed_by", userId).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    client.rpc("operator_treasury_summary", { p_month: `${today.slice(0, 7)}-01` }),
+    readAllRows<{ amount_cents: number; status: string }>((from, to) => client.from("store_fees").select("amount_cents,status").eq("reference_month", `${today.slice(0, 7)}-01`).order("id").range(from, to)),
+    readAllRows<{ amount_cents: number }>((from, to) => client.from("store_payouts").select("amount_cents").eq("source", "advance").eq("status", "completed").gte("completed_at", `${monthStart}T00:00:00-03:00`).lte("completed_at", `${today}T23:59:59.999-03:00`).order("id").range(from, to)),
+    loadAdvanceQueue(client, 1),
+    readFinanceComposition(client, monthStart, today),
+  ]);
+  const sum = (result: Awaited<ReturnType<typeof readAllRows<{ amount_cents: number; status: string }>>>, filter?: (row: { amount_cents: number; status: string }) => boolean) =>
+    result.error || result.truncated ? null : result.data.filter(filter ?? (() => true)).reduce((total, row) => total + Number(row.amount_cents), 0);
+  return {
+    today, days,
+    paidRows: paidResult.error || !Array.isArray(paidResult.data) ? null : paidResult.data as ReceivableSummaryRow[],
+    dueRows: dueResult.error || !Array.isArray(dueResult.data) ? null : dueResult.data as ReceivableSummaryRow[],
+    forecastRows: forecastResult.error || !Array.isArray(forecastResult.data) ? null : forecastResult.data as FinanceSnapshot["forecastRows"],
+    payoutRows: payoutResult.error || !Array.isArray(payoutResult.data) ? null : payoutResult.data as FinanceSnapshot["payoutRows"],
+    lastReview: reviewResult?.error ? null : reviewResult?.data ?? null,
+    treasury: treasuryResult.error || !treasuryResult.data ? null : treasuryResult.data as FinanceSnapshot["treasury"],
+    monthlyFeesCents: sum(monthlyFeesResult, row => row.status === "paid"),
+    completedTransfersCents: completedTransfers.error || completedTransfers.truncated ? null : completedTransfers.data.reduce((total, row) => total + Number(row.amount_cents), 0),
+    advanceQueue: { rows: advanceQueue.rows.slice(0, 3), error: Boolean(advanceQueue.error) },
+    installmentsCents: composition.items[0].cents,
+    agreementsCents: composition.items[1].cents,
+    entriesCents: composition.items[2].cents,
+  };
+}
+
+async function loadGoFinanceSnapshot(client: OperatorClient, backendURL: string, days: number): Promise<FinanceSnapshot | null> {
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return null;
+    const { data: { session } } = await client.auth.getSession();
+    if (!session?.access_token) return null;
+    const target = new URL("/api/operador/financeiro/resumo", base);
+    target.searchParams.set("periodo", String(days));
+    const result = await fetch(target, { headers: { authorization: `Bearer ${session.access_token}` }, cache: "no-store", redirect: "manual" });
+    if (!result.ok) return null;
+    const value = await result.json() as FinanceSnapshot;
+    const safeMoney = (item: unknown) => item === null || (typeof item === "number" && Number.isSafeInteger(item) && item >= 0);
+    const rowsOrNull = (item: unknown): item is unknown[] | null => item === null || Array.isArray(item);
+    if (!value || typeof value.today !== "string" || value.days !== days || !/^\d{4}-\d{2}-\d{2}$/.test(value.today)
+      || !rowsOrNull(value.paidRows) || !rowsOrNull(value.dueRows) || !rowsOrNull(value.forecastRows) || !rowsOrNull(value.payoutRows)
+      || !safeMoney(value.monthlyFeesCents) || !safeMoney(value.completedTransfersCents) || !safeMoney(value.installmentsCents)
+      || !safeMoney(value.agreementsCents) || !safeMoney(value.entriesCents) || !value.advanceQueue
+      || !Array.isArray(value.advanceQueue.rows) || typeof value.advanceQueue.error !== "boolean"
+      || (value.lastReview !== null && (!value.lastReview || typeof value.lastReview.kind !== "string" || typeof value.lastReview.ref !== "string"))
+      || (value.treasury !== null && (!value.treasury || typeof value.treasury !== "object"))) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function unavailableFinanceSnapshot(today: string, days: number): FinanceSnapshot {
+  return { today, days, paidRows: null, dueRows: null, forecastRows: null, payoutRows: null, lastReview: null, treasury: null,
+    monthlyFeesCents: null, completedTransfersCents: null, advanceQueue: { rows: [], error: true }, installmentsCents: null, agreementsCents: null, entriesCents: null };
+}
+
 async function readFinanceComposition(client: OperatorClient, from: string, to: string) {
   const start = `${from}T00:00:00-03:00`;
   const end = `${to}T23:59:59.999-03:00`;
@@ -83,88 +165,36 @@ export default async function OperatorFinancePage(
   const canFinance = operatorCan(membership.operator_role, "finance");
   const params = await searchParams;
   const days = params.periodo === "30" ? 30 : 7;
-  const today = todayInBrazil();
+  const localToday = todayInBrazil();
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  const snapshot = backendURL
+    ? await loadGoFinanceSnapshot(client, backendURL, days) ?? unavailableFinanceSnapshot(localToday, days)
+    : await loadNextFinanceSnapshot(client, user?.id, localToday, days, `${localToday.slice(0, 8)}01`, forecastWindow(localToday, days));
+  const today = snapshot.today;
   const period = forecastWindow(today, days);
   const periodEnd = period.to;
   const monthStart = `${today.slice(0, 8)}01`;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(
     new Date(`${today.slice(0, 7)}-15T12:00:00-03:00`),
   );
-  const [
-    paidResult,
-    dueResult,
-    forecastResult,
-    payoutResult,
-    reviewResult,
-    treasuryResult,
-    monthlyFeesResult,
-    completedTransfers,
-    advanceQueue,
-    composition,
-  ] = await Promise.all([
-    client.rpc("operator_receivables_summary", { p_from: monthStart, p_to: today }),
-    client.rpc("operator_receivables_summary", { p_to: today }),
-    client.rpc("operator_receivable_calendar", { p_from: period.from, p_to: period.to }),
-    client.rpc("payout_status_summary"),
-    user
-      ? client
-          .from("reconciliation_reviews")
-          .select("kind,ref")
-          .eq("reviewed_by", user.id)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    client.rpc("operator_treasury_summary", { p_month: `${today.slice(0, 7)}-01` }),
-    readAllRows<{ amount_cents: number; status: string }>((from, to) =>
-      client
-        .from("store_fees")
-        .select("amount_cents,status")
-        .eq("reference_month", `${today.slice(0, 7)}-01`)
-        .order("id")
-        .range(from, to),
-    ),
-    readAllRows<{ amount_cents: number }>((from, to) =>
-      client
-        .from("store_payouts")
-        .select("amount_cents")
-        .eq("source", "advance")
-        .eq("status", "completed")
-        .gte("completed_at", `${monthStart}T00:00:00-03:00`)
-        .lte("completed_at", `${today}T23:59:59.999-03:00`)
-        .order("id")
-        .range(from, to),
-    ),
-    loadAdvanceQueue(client, 1),
-    readFinanceComposition(client, monthStart, today),
-  ]);
-  const summary = (result: { data: unknown; error: unknown }) =>
-    result.error || !Array.isArray(result.data) ? null : receivableTotals(result.data as ReceivableSummaryRow[]).network;
-  const paid = summary(paidResult);
-  const due = summary(dueResult);
-  const payoutRows = payoutResult.error ? null : (payoutResult.data as { status: string; item_count: number; amount_cents: number }[]);
+  const paid = snapshot.paidRows ? receivableTotals(snapshot.paidRows).network : null;
+  const due = snapshot.dueRows ? receivableTotals(snapshot.dueRows).network : null;
+  const payoutRows = snapshot.payoutRows;
   const byStatus = new Map((payoutRows ?? []).map((row) => [row.status, row]));
   const toStores = payoutRows
     ? ["awaiting_approval", "pending", "processing"].reduce((sum, key) => sum + Number(byStatus.get(key)?.amount_cents ?? 0), 0)
     : null;
-  const completed =
-    completedTransfers.error || completedTransfers.truncated
-      ? null
-      : completedTransfers.data.reduce((sum, row) => sum + Number(row.amount_cents), 0);
-  const treasury =
-    treasuryResult.error || !treasuryResult.data
-      ? null
-      : (treasuryResult.data as { fees_cents?: number; expenses_paid_cents?: number; expenses_planned_cents?: number });
-  const monthlyFees =
-    monthlyFeesResult.error || monthlyFeesResult.truncated
-      ? null
-      : monthlyFeesResult.data.filter((row) => row.status === "paid").reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const completed = snapshot.completedTransfersCents;
+  const treasury = snapshot.treasury;
+  const monthlyFees = snapshot.monthlyFeesCents;
   const balance =
     paid && treasury && monthlyFees != null && completed != null && treasury.fees_cents != null && treasury.expenses_paid_cents != null
       ? paid.pagos.cents + monthlyFees - completed - Number(treasury.fees_cents) - Number(treasury.expenses_paid_cents)
       : null;
-  const forecast = forecastSeries(forecastResult, period);
-  const lastReview = reviewResult?.error ? null : reviewResult?.data;
+  const forecast = snapshot.forecastRows ? forecastSeries({ data: snapshot.forecastRows, error: null }, period) : null;
+  const lastReview = snapshot.lastReview;
+  const advanceQueue = snapshot.advanceQueue;
+  const composition = financeComposition({ installmentsCents: snapshot.installmentsCents, agreementsCents: snapshot.agreementsCents, entriesCents: snapshot.entriesCents });
   return (
     <>
       <AdminHeading

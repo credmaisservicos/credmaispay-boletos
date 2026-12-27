@@ -95,3 +95,11 @@ Fase 3 inclui as leituras descritas abaixo. `GET /api/loja/home-insights` tem ad
 - A imagem não configura credenciais, não foi publicada e não ativou tráfego. Deploy/Coolify, login restrito, configuração privada, saúde com PostgreSQL e rollback do serviço Go continuam pendentes.
 
 Na migração gradual das escritas da API parceira, `POST /api/v1/clientes` segue o fallback condicional e usa wrappers próprios para preservar `clientes:gravar`, confirmação de base legal, rate limit, isolamento, idempotência e projeção sem dados pessoais. A ativação depende da migration 202612270579 e da configuração do pool/role restrita no ambiente de destino.
+
+## Leitura do resumo financeiro do operador (27/12/2026)
+
+- `GET /api/operador/financeiro/resumo` lê as RPCs financeiras e os mesmos conjuntos de tabelas usados por `/operador/financeiro`. O Go usa transações pgx com claims Supabase, `SET LOCAL ROLE authenticated` e uma checagem `private.is_operator()` antes de qualquer leitura direta.
+- A página mantém `requireOperator()` e usa o endpoint Go apenas quando `GO_BACKEND_INTERNAL_URL` está configurada; sem essa variável, conserva as consultas Next existentes. A sessão vai ao Go somente por Bearer interno, e a resposta usa `private, no-store`.
+- Período de 7 ou 30 dias, calendário `America/Sao_Paulo`, valores inteiros em centavos, falhas parciais, corte das leituras paginadas em 20.000 linhas e visibilidade da fila de antecipações são preservados. O Go chama as RPCs atuais; nenhuma regra financeira SQL ou migration foi alterada.
+- Validações no sandbox: Go unitário e integração pgx com PostgreSQL 16 descartável, `go test -race ./...`, `go vet ./...`, `go build ./cmd/api`, lint, typecheck e 1.951 testes Node passaram. A revisão independente não encontrou regressão concreta; a lacuna do fixture de autorização foi corrigida para cobrir membership ativa, MFA AAL2, MFA insuficiente e membership inativa, com o teste pgx retestado em PostgreSQL 16 descartável.
+- A rota segue desativada sem a configuração JWT do Go e o consumidor Next continua disponível. Nenhum tráfego ou dado de produção foi alterado.
