@@ -65,3 +65,33 @@ test("store API lookup proxy preserves the customer CPF and request protocol pat
   assert.equal(calls[0][0], "http://go-backend:8080/api/v1/clientes/19100000191");
   assert.equal(calls[1][0], "http://go-backend:8080/api/v1/solicitacoes/CMP-2026-0001");
 });
+
+test("product import proxy forwards only the partner write contract and response headers", async () => {
+  const calls = [];
+  const env = { GO_BACKEND_INTERNAL_URL: "http://go-backend:8080" };
+  const { proxyStoreApiProductImport } = loadTs("src/lib/store/api-go-proxy.ts", {
+    "server-only": {},
+    fetch: async (...args) => {
+    calls.push(args);
+    return new Response(JSON.stringify({ created: 1 }), { headers: { "cache-control": "no-store", "content-type": "application/json", "idempotency-replayed": "true" } });
+  },
+  }, env);
+  const request = new Request("https://qa-api.credcompras.com/api/v1/produtos?modo=overwrite", {
+    method: "POST", body: JSON.stringify({ name: "Pneu QA" }), headers: {
+      authorization: "Bearer cmp_test_qa", "cf-connecting-ip": "192.0.2.10", "content-type": "application/json",
+      "idempotency-key": "job-qa", cookie: "session=private", origin: "https://attacker.invalid",
+    },
+  });
+  const response = await proxyStoreApiProductImport(request, async () => { throw new Error("unexpected fallback"); });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("idempotency-replayed"), "true");
+  assert.equal(calls.length, 1);
+  assert.equal(String(calls[0][0]), "http://go-backend:8080/api/v1/produtos?modo=overwrite");
+  assert.equal(calls[0][1].method, "POST");
+  assert.equal(calls[0][1].duplex, "half");
+  assert.equal(calls[0][1].headers.authorization, "Bearer cmp_test_qa");
+  assert.equal(calls[0][1].headers["idempotency-key"], "job-qa");
+  assert.equal(calls[0][1].headers.cookie, undefined);
+  assert.equal(calls[0][1].headers.origin, undefined);
+  assert.equal(await new Response(calls[0][1].body).text(), JSON.stringify({ name: "Pneu QA" }));
+});

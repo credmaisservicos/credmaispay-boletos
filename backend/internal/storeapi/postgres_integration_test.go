@@ -44,6 +44,19 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 			return jsonb_build_object('key_hash',$1,'origin_hash',$2,'environment',$3,'resource',$4,'lookup',$5);
 		end $$`,
 		`grant execute on function public.go_store_api_lookup(text,text,text,text,text) to credmais_go_partner_api`,
+		`create function public.go_store_api_authorize_product_import(text,text,text) returns jsonb language plpgsql as $$ begin
+			if current_user <> 'credmais_go_partner_api' then raise exception 'role not applied' using errcode='42501'; end if;
+			return jsonb_build_object('auth',jsonb_build_object('result','ok','key_id','10000000-0000-4000-8000-000000000030'));
+		end $$`,
+		`grant execute on function public.go_store_api_authorize_product_import(text,text,text) to credmais_go_partner_api`,
+		`create function public.go_store_api_import_products(uuid,text,text,text,jsonb,text) returns jsonb language plpgsql as $$ begin
+			if current_user <> 'credmais_go_partner_api' then raise exception 'role not applied' using errcode='42501'; end if;
+			if $4 = 'forbidden' then raise exception 'insufficient import scope' using errcode='42501'; end if;
+			if $4 = 'invalid-body' then raise exception 'invalid import' using errcode='22023'; end if;
+			if $4 = 'outdated' then raise exception 'outdated import' using errcode='P0D05'; end if;
+			return jsonb_build_object('key_id',$1::text,'key_hash',$2,'environment',$3,'idempotency_key',$4,'rows',$5,'mode',$6);
+		end $$`,
+		`grant execute on function public.go_store_api_import_products(uuid,text,text,text,jsonb,text) to credmais_go_partner_api`,
 	}
 	setupTx, err := adminPool.Begin(ctx)
 	if err != nil {
@@ -60,6 +73,8 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		cleanup := []string{
+			`drop function public.go_store_api_import_products(uuid,text,text,text,jsonb,text)`,
+			`drop function public.go_store_api_authorize_product_import(text,text,text)`,
 			`drop function public.go_store_api_lookup(text,text,text,text,text)`,
 			`drop function public.go_store_api_product(text,text,text,boolean,text)`,
 			`drop owned by go_store_api_product_test`,
@@ -122,5 +137,45 @@ func TestPostgreSQLStoreAPIProductAgainstDisposablePostgres(t *testing.T) {
 	lookupInput.Value = "invalid"
 	if _, err := service.Lookup(ctx, lookupInput); !errors.Is(err, ErrInvalidQuery) {
 		t.Fatalf("lookup SQLSTATE 22023 was not mapped to invalid query: %v", err)
+	}
+
+	authorization, err := service.AuthorizeProductImport(ctx, ProductImportAuthorizationInput{
+		KeyHash: input.KeyHash, OriginHash: input.OriginHash, Environment: input.Environment,
+	})
+	if err != nil {
+		t.Fatalf("product import authorization query failed: %v", err)
+	}
+	if authorization.Result != "ok" || authorization.KeyID != "10000000-0000-4000-8000-000000000030" {
+		t.Fatalf("product import authorization fields were not decoded: %#v", authorization)
+	}
+
+	importInput := ProductImportInput{
+		KeyID:          authorization.KeyID,
+		KeyHash:        input.KeyHash,
+		Environment:    input.Environment,
+		IdempotencyKey: "job-qa", Rows: json.RawMessage(`[{"name":"Pneu QA","price_cents":9900}]`), Mode: "overwrite",
+	}
+	raw, err = service.ImportProducts(ctx, importInput)
+	if err != nil {
+		t.Fatalf("product import query failed: %v", err)
+	}
+	var importResult map[string]any
+	if err := json.Unmarshal(raw, &importResult); err != nil {
+		t.Fatal("decode product import query result")
+	}
+	if importResult["key_id"] != importInput.KeyID || importResult["key_hash"] != importInput.KeyHash || importResult["environment"] != importInput.Environment || importResult["idempotency_key"] != importInput.IdempotencyKey || importResult["mode"] != importInput.Mode {
+		t.Fatalf("product import arguments were not passed in contract order: %#v", importResult)
+	}
+	importInput.IdempotencyKey = "forbidden"
+	if _, err := service.ImportProducts(ctx, importInput); !errors.Is(err, ErrInsufficientScope) {
+		t.Fatalf("SQLSTATE 42501 was not mapped to insufficient scope: %v", err)
+	}
+	importInput.IdempotencyKey = "invalid-body"
+	if _, err := service.ImportProducts(ctx, importInput); !errors.Is(err, ErrInvalidBody) {
+		t.Fatalf("SQLSTATE 22023 was not mapped to invalid import body: %v", err)
+	}
+	importInput.IdempotencyKey = "outdated"
+	if _, err := service.ImportProducts(ctx, importInput); !errors.Is(err, ErrImportOutdated) {
+		t.Fatalf("SQLSTATE P0D05 was not mapped to outdated import: %v", err)
 	}
 }

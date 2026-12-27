@@ -527,6 +527,20 @@ func problem(w http.ResponseWriter, status int, code string) {
 }
 func problemTitle(code string) string {
 	switch code {
+	case "resource_not_found":
+		return "Registro n\u00e3o encontrado"
+	case "idempotency_key_required":
+		return "Informe um Idempotency-Key v\u00e1lido"
+	case "idempotency_conflict":
+		return "A chave de idempot\u00eancia j\u00e1 foi usada para outro conte\u00fado"
+	case "import_outdated":
+		return "Os registros mudaram durante a importa\u00e7\u00e3o"
+	case "invalid_body":
+		return "Dados de importa\u00e7\u00e3o inv\u00e1lidos"
+	case "body_too_large":
+		return "Arquivo de importa\u00e7\u00e3o excede o limite"
+	case "media_type":
+		return "Envie os dados como application/json"
 	case "invalid_key":
 		return "Chave de API ausente ou inválida"
 	case "insufficient_scope":

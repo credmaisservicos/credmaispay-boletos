@@ -1,6 +1,7 @@
 package storeapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -10,14 +11,18 @@ import (
 )
 
 type fakeService struct {
-	calls         []ListInput
-	productCalls  []ProductInput
-	lookupCalls   []LookupInput
-	auth          map[string]any
-	page          any
-	productResult json.RawMessage
-	lookupResult  json.RawMessage
-	err           error
+	calls          []ListInput
+	productCalls   []ProductInput
+	lookupCalls    []LookupInput
+	importCalls    []ProductImportInput
+	authorizeCalls []ProductImportAuthorizationInput
+	auth           map[string]any
+	page           any
+	productResult  json.RawMessage
+	lookupResult   json.RawMessage
+	importResult   json.RawMessage
+	importErr      error
+	err            error
 }
 
 func (f *fakeService) List(_ context.Context, input ListInput) (json.RawMessage, error) {
@@ -67,6 +72,33 @@ func (f *fakeService) Lookup(_ context.Context, input LookupInput) (json.RawMess
 	return encoded, nil
 }
 
+func (f *fakeService) ImportProducts(_ context.Context, input ProductImportInput) (json.RawMessage, error) {
+	f.importCalls = append(f.importCalls, input)
+	if f.importErr != nil {
+		return nil, f.importErr
+	}
+	if f.err != nil {
+		return nil, f.err
+	}
+	result := map[string]any{"auth": map[string]any{"result": "ok"}, "import": json.RawMessage(f.importResult)}
+	encoded, _ := json.Marshal(result)
+	return encoded, nil
+}
+
+func (f *fakeService) AuthorizeProductImport(_ context.Context, input ProductImportAuthorizationInput) (ProductImportAuthorization, error) {
+	f.authorizeCalls = append(f.authorizeCalls, input)
+	if f.err != nil {
+		return ProductImportAuthorization{}, f.err
+	}
+	result, _ := f.auth["result"].(string)
+	retry, _ := f.auth["retry_after"].(int)
+	keyID, _ := f.auth["key_id"].(string)
+	if keyID == "" && result == "ok" {
+		keyID = "10000000-0000-4000-8000-000000000030"
+	}
+	return ProductImportAuthorization{Result: result, RetryAfter: retry, KeyID: keyID}, nil
+}
+
 func catalogHandler(service *fakeService) *Handler {
 	return NewHandler(service, Config{SupabaseURL: "http://127.0.0.1:54321", SecretKey: "test-secret", Environment: "test", AppURL: "http://localhost:3100", StoreHost: "localhost"})
 }
@@ -90,6 +122,19 @@ func serveLookup(h *Handler, resource, value string) *httptest.ResponseRecorder 
 	req.Header.Set("cf-connecting-ip", "192.0.2.10")
 	response := httptest.NewRecorder()
 	h.Lookup(response, req, resource, value)
+	return response
+}
+
+func serveProductImport(h *Handler, body, key, query, contentType string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "/api/v1/produtos?"+query, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer cmp_test_"+strings.Repeat("a", 43))
+	req.Header.Set("cf-connecting-ip", "192.0.2.10")
+	req.Header.Set("content-type", contentType)
+	if key != "" {
+		req.Header.Set("idempotency-key", key)
+	}
+	response := httptest.NewRecorder()
+	h.ImportProducts(response, req)
 	return response
 }
 
@@ -381,5 +426,115 @@ func TestPartnerLookupPreservesAuthorizationResponses(t *testing.T) {
 				t.Fatalf("lookup authorization response changed: status=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
 			}
 		})
+	}
+}
+
+func TestPartnerProductImportPreservesBodyContractAndReplay(t *testing.T) {
+	result := json.RawMessage(`{"import_id":"10000000-0000-4000-8000-000000000030","created":1,"updated":0,"skipped":0,"rejected":0,"errors":[]}`)
+	service := &fakeService{auth: map[string]any{"result": "ok"}, importResult: json.RawMessage(`{"status":"completed","replayed":true,"result":` + string(result) + `}`)}
+	response := serveProductImport(catalogHandler(service), `{"name":"Pneu QA","price_cents":9900}`, "job-qa", "modo=overwrite", "Application/JSON; charset=utf-8")
+	if response.Code != 200 || response.Header().Get("Idempotency-Replayed") != "true" || response.Header().Get("Cache-Control") != "no-store" || string(response.Body.Bytes()) != string(result) {
+		t.Fatalf("product import response changed: status=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
+	}
+	if len(service.authorizeCalls) != 1 || len(service.importCalls) != 1 || service.importCalls[0].KeyID != "10000000-0000-4000-8000-000000000030" || service.importCalls[0].Mode != "overwrite" || service.importCalls[0].IdempotencyKey != "job-qa" || string(service.importCalls[0].Rows) != `[{"name":"Pneu QA","price_cents":9900}]` {
+		t.Fatalf("product import input changed: %#v", service.importCalls)
+	}
+}
+
+func TestPartnerProductImportValidationAndAuthorizationOrder(t *testing.T) {
+	for _, tt := range []struct {
+		name, body, key, query, contentType, code string
+		status                                    int
+	}{
+		{name: "missing idempotency key", body: `{}`, contentType: "application/json", code: "idempotency_key_required", status: 400},
+		{name: "media type", body: `{}`, key: "job-qa", contentType: "text/plain", code: "media_type", status: 415},
+		{name: "invalid mode", body: `{}`, key: "job-qa", query: "modo=merge", contentType: "application/json", code: "invalid_query", status: 400},
+		{name: "duplicate mode", body: `{}`, key: "job-qa", query: "modo=overwrite&modo=fill_missing", contentType: "application/json", code: "invalid_query", status: 400},
+		{name: "invalid JSON", body: `{`, key: "job-qa", contentType: "application/json", code: "invalid_body", status: 400},
+		{name: "empty rows", body: `[]`, key: "job-qa", contentType: "application/json", code: "invalid_body", status: 400},
+		{name: "non object row", body: `[null]`, key: "job-qa", contentType: "application/json", code: "invalid_body", status: 400},
+		{name: "too many rows", body: `[` + strings.TrimRight(strings.Repeat(`{},`, 501), ",") + `]`, key: "job-qa", contentType: "application/json", code: "invalid_body", status: 400},
+		{name: "body too large", body: `{"x":"` + strings.Repeat("a", maxProductImportBytes) + `"}`, key: "job-qa", contentType: "application/json", code: "body_too_large", status: 413},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &fakeService{auth: map[string]any{"result": "ok"}}
+			response := serveProductImport(catalogHandler(service), tt.body, tt.key, tt.query, tt.contentType)
+			if response.Code != tt.status || !strings.Contains(response.Body.String(), `"code":"`+tt.code+`"`) || len(service.authorizeCalls) != 1 || len(service.importCalls) != 0 {
+				t.Fatalf("product import validation changed: status=%d calls=%#v body=%s", response.Code, service.importCalls, response.Body.String())
+			}
+		})
+	}
+	unauthorized := &fakeService{auth: map[string]any{"result": "unauthorized"}}
+	body := &countingBody{Reader: bytes.NewReader([]byte(`{`))}
+	req := httptest.NewRequest("POST", "/api/v1/produtos", nil)
+	req.Body = body
+	req.Header.Set("Authorization", "Bearer cmp_test_"+strings.Repeat("a", 43))
+	req.Header.Set("cf-connecting-ip", "192.0.2.10")
+	response := httptest.NewRecorder()
+	catalogHandler(unauthorized).ImportProducts(response, req)
+	if response.Code != 401 || body.read || len(unauthorized.authorizeCalls) != 1 || len(unauthorized.importCalls) != 0 {
+		t.Fatalf("authorization did not precede body reads: status=%d read=%v calls=%#v body=%s", response.Code, body.read, unauthorized.importCalls, response.Body.String())
+	}
+}
+
+type countingBody struct {
+	*bytes.Reader
+	read bool
+}
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	b.read = true
+	return b.Reader.Read(p)
+}
+
+func (b *countingBody) Close() error { return nil }
+
+func TestPartnerProductImportMapsConflictAndDatabaseErrors(t *testing.T) {
+	conflict := &fakeService{auth: map[string]any{"result": "ok"}, importResult: json.RawMessage(`{"status":"conflict"}`)}
+	response := serveProductImport(catalogHandler(conflict), `{}`, "job-qa", "", "application/json")
+	if response.Code != 409 || !strings.Contains(response.Body.String(), `"code":"idempotency_conflict"`) || !strings.Contains(response.Body.String(), "A chave de idempotência já foi usada para outro conteúdo") {
+		t.Fatalf("idempotency conflict changed: status=%d body=%s", response.Code, response.Body.String())
+	}
+	outdated := &fakeService{auth: map[string]any{"result": "ok"}, importErr: ErrImportOutdated}
+	response = serveProductImport(catalogHandler(outdated), `{}`, "job-qa", "", "application/json")
+	if response.Code != 409 || !strings.Contains(response.Body.String(), `"code":"import_outdated"`) {
+		t.Fatalf("outdated import mapping changed: status=%d body=%s", response.Code, response.Body.String())
+	}
+	revoked := &fakeService{auth: map[string]any{"result": "ok"}, importErr: ErrInsufficientScope}
+	response = serveProductImport(catalogHandler(revoked), `{}`, "job-qa", "", "application/json")
+	if response.Code != 403 || !strings.Contains(response.Body.String(), `"code":"insufficient_scope"`) {
+		t.Fatalf("scope revocation after preflight changed: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestPartnerProductImportRejectsIncompleteDatabaseResults(t *testing.T) {
+	complete := `{"import_id":"10000000-0000-4000-8000-000000000030","created":1,"updated":0,"skipped":0,"rejected":0,"errors":[]}`
+	for _, raw := range []string{
+		`{"status":"completed","result":` + complete + `}`,
+		`{"status":"completed","replayed":null,"result":` + complete + `}`,
+		`{"status":"completed","replayed":false,"result":{"import_id":"10000000-0000-4000-8000-000000000030","updated":0,"skipped":0,"rejected":0,"errors":[]}}`,
+		`{"status":"completed","replayed":false,"result":{"import_id":"10000000-0000-4000-8000-000000000030","created":null,"updated":0,"skipped":0,"rejected":0,"errors":[]}}`,
+		`{"status":"completed","replayed":false,"result":{"import_id":"10000000-0000-4000-8000-000000000030","created":1,"updated":0,"skipped":0,"rejected":0,"errors":null}}`,
+	} {
+		service := &fakeService{auth: map[string]any{"result": "ok"}, importResult: json.RawMessage(raw)}
+		response := serveProductImport(catalogHandler(service), `{}`, "job-qa", "", "application/json")
+		if response.Code != 503 || !strings.Contains(response.Body.String(), `"code":"api_unavailable"`) {
+			t.Fatalf("incomplete database result was accepted: status=%d body=%s raw=%s", response.Code, response.Body.String(), raw)
+		}
+	}
+}
+
+func TestPartnerProductImportProblemTitlesMatchNextContract(t *testing.T) {
+	for _, tt := range []struct{ code, title string }{
+		{"idempotency_key_required", "Informe um Idempotency-Key válido"},
+		{"idempotency_conflict", "A chave de idempotência já foi usada para outro conteúdo"},
+		{"import_outdated", "Os registros mudaram durante a importação"},
+		{"invalid_body", "Dados de importação inválidos"},
+		{"body_too_large", "Arquivo de importação excede o limite"},
+		{"media_type", "Envie os dados como application/json"},
+	} {
+		if got := problemTitle(tt.code); got != tt.title {
+			t.Errorf("problem title for %s = %q, want %q", tt.code, got, tt.title)
+		}
 	}
 }

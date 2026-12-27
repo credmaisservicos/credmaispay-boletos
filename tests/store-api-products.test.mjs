@@ -10,7 +10,8 @@ const product = { id: "10000000-0000-4000-8000-000000000030", name: "Pneu QA", s
 const auth = { kind: "ok", storeId, keyId };
 const apiHttp = loadTs("src/lib/store/api-http.ts", { "server-only": {}, "@/lib/store/api-contract": contract });
 
-function fixture({ authorization = auth, response = { data: product }, proxyStoreApiList = (_request, _resource, fallback) => fallback() } = {}) {
+function fixture({ authorization = auth, response = { data: product }, proxyStoreApiList = (_request, _resource, fallback) => fallback(),
+  proxyStoreApiProductImport = (_request, fallback) => fallback() } = {}) {
   const calls = [];
   const mocks = {
     zod,
@@ -18,7 +19,7 @@ function fixture({ authorization = auth, response = { data: product }, proxyStor
     "@/lib/http/bounded-body": loadTs("src/lib/http/bounded-body.ts"),
     "@/lib/store/api-auth": { authorizeStoreApi: async (_request, scope) => { calls.push(["auth", scope]); return authorization; } },
     "@/lib/store/api-http": apiHttp,
-    "@/lib/store/api-go-proxy": { proxyStoreApiList },
+    "@/lib/store/api-go-proxy": { proxyStoreApiList, proxyStoreApiProductImport },
     "@/lib/store/api-contract": contract,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return response; } }) },
   };
@@ -41,7 +42,7 @@ test("catalog read uses the authenticated key and does not serialize unapproved 
   assert.deepEqual(qa.calls, [["auth", "produtos:ler"], ["read_store_api_product", { p_key_id: keyId, p_sku: "00123" }]]);
 });
 
-test("GET SKU lookup may proxy to Go while POST remains the Next write", async () => {
+test("GET SKU lookup may proxy to Go while product import keeps its Next fallback", async () => {
   let proxied = false;
   const result = { import_id: product.id, created: 1, updated: 0, skipped: 0, rejected: 0, errors: [] };
   const qa = fixture({
