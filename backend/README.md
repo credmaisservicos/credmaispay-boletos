@@ -50,3 +50,9 @@ O router monta a rota de insights somente se a validação JWT estiver configura
 Detalhes da rota de upload incremental, seus limites e prova em PostgreSQL descartável: [`docs/arquitetura/go-backend-operator-upload.md`](../docs/arquitetura/go-backend-operator-upload.md).
 
 `GET /api/operador/anexo/{id}` valida token Supabase e, no PostgreSQL, membership operador ativa, MFA AAL2, papel conhecido e aceite de termos. O registro é consultado sob RLS; `object_path` é revelado somente pela função privada auditada. Arquivos legados são transmitidos pelo Go; os demais recebem redirect para URL assinada de 120 segundos. O Route Handler Next valida a sessão e faz o encaminhamento server-to-server quando `GO_BACKEND_INTERNAL_URL` está configurada; sem ela, conserva o fluxo Next atual.
+
+## Catálogo da API de parceiros
+
+`GET /api/v1/catalogo` é atendido pelo Go quando `SUPABASE_URL` (ou `NEXT_PUBLIC_SUPABASE_URL`), `SUPABASE_SECRET_KEY`, `STORE_API_ENVIRONMENT`, `APP_URL` e os hosts correspondentes estão configurados. O Go chama as RPCs restritas já existentes para validar hash da chave, escopo `produtos:ler`, limite por chave/origem/unidade e leitura paginada/feed de alterações. Nenhuma role ou grant PostgreSQL foi ampliada: essas RPCs exigem `service_role`, enquanto a conexão pgx continua restrita a `authenticated`. A chamada administrativa fica limitada a três nomes de RPC em `internal/storeapi` e só usa valores derivados ou validados pelo handler. O adaptador Next encaminha somente Authorization, IP observado pelo Cloudflare e query string; sem URL interna, o fluxo atual permanece ativo.
+
+Os parâmetros `desde`, `alterados_desde`, `limite` e `cursor`, o formato de erro e os campos do catálogo são mantidos. O contrato tem testes HTTP Go; a função SQL do catálogo já possui teste em PostgreSQL descartável (`tests/db/store-api-product-list.sql`). A ativação por ambiente segue pendente.
