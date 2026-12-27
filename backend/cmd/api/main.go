@@ -19,6 +19,7 @@ import (
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storage"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeapi"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeinsights"
 )
 
@@ -114,8 +115,29 @@ func newRouter(db *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/anexo/{id}", attachments.Get)
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Post("/api/operador/atendimentos/anexo", attachments.PostUpload)
 	}
+	storeAPI := loadStoreAPIRPC()
+	router.Get("/api/v1/catalogo", storeAPI.Catalog)
 	router.Mount("/", health.Routes(db))
 	return router
+}
+
+func loadStoreAPIRPC() *storeapi.Handler {
+	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
+	if baseURL == "" {
+		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
+	}
+	secretKey := strings.TrimSpace(os.Getenv("SUPABASE_SECRET_KEY"))
+	var rpc storeapi.RPC
+	if baseURL != "" && secretKey != "" {
+		configured, err := storeapi.NewSupabaseRPC(baseURL, secretKey, nil)
+		if err == nil {
+			rpc = configured
+		}
+	}
+	return storeapi.NewHandler(rpc, storeapi.Config{
+		SupabaseURL: baseURL, SecretKey: secretKey, Environment: os.Getenv("STORE_API_ENVIRONMENT"),
+		AppURL: os.Getenv("APP_URL"), StoreHost: os.Getenv("STORE_HOST"), StoreHostAliases: os.Getenv("STORE_HOST_ALIASES"),
+	})
 }
 
 func loadStorageClient() (*storage.Supabase, error) {

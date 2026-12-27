@@ -198,6 +198,7 @@ Encontrados 106 modulos `.ts` diretamente em `src/app/actions`. Esta lista e por
 
 ## Rotas migradas em paralelo (26/12/2026)
 
+- `GET /api/v1/catalogo`: implementação Go com autenticação de chave, rate limit, escopo `produtos:ler`, listagem e feed de alterações; o adaptador Next conserva fallback. Usa RPCs Supabase existentes sem ampliar grants; testes HTTP Go e a função SQL do catálogo cobrem os contratos. Provisionamento/ativação permanecem pendentes.
 - `GET /api/loja/home-insights`: implementacao Go adicionada; consumidor Next ainda ativo. Validacao e limites estao em `go-backend-migration-plan.md`.
 - `GET /api/operador/anexo/{id}`: Go valida JWT, membership operador ativa, MFA AAL2, papel `admin|analyst|finance`, termos aceitos e RLS; a função privada registra `customer_attachment.accessed` antes de liberar metadados do Storage. O Route Handler Next encaminha a sessão por Bearer JWT somente quando `GO_BACKEND_INTERNAL_URL` está configurada, preserva redirects de MFA/termos e mantém o caminho Next como fallback sem a variável. A migration e as funções ficam em `private`, sem grant direto de `object_path` na tabela. Teste da rota e teste SQL específico passaram em PostgreSQL descartável; a suíte completa passou 259/300, com casos representativos das falhas reproduzidos no commit base.
 - A ativação de tráfego exige configurar e implantar o serviço Go com JWT e login PostgreSQL restrito, além de configurar `GO_BACKEND_INTERNAL_URL`; nenhuma configuração ou deploy de produção foi feita nesta fatia.
