@@ -27,6 +27,9 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"signedURL":"/object/sign/customer-attachments/requests/request-id/file%20name.pdf?token=test"}`)
+		case "POST /storage/v1/object/sign/store-registration-documents/signup/123e4567-e89b-12d3-a456-426614174001.pdf":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"signedURL":"/object/sign/store-registration-documents/signup/123e4567-e89b-12d3-a456-426614174001.pdf?token=private"}`)
 		case "GET /storage/v1/object/authenticated/customer-attachments/12345678901/file.pdf":
 			_, _ = io.WriteString(w, "synthetic attachment")
 		case "GET /storage/v1/object/authenticated/sale-contracts/sales/contract.pdf":
@@ -63,6 +66,10 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 	}
 	if signed != server.URL+"/storage/v1/object/sign/customer-attachments/requests/request-id/file%20name.pdf?token=test" {
 		t.Fatalf("signed URL = %q", signed)
+	}
+	storeRegistrationURL, err := client.CreateStoreRegistrationSignedURL(context.Background(), "signup/123e4567-e89b-12d3-a456-426614174001.pdf", 60)
+	if err != nil || storeRegistrationURL != server.URL+"/storage/v1/object/sign/store-registration-documents/signup/123e4567-e89b-12d3-a456-426614174001.pdf?token=private" {
+		t.Fatalf("store registration signed URL = %q, %v", storeRegistrationURL, err)
 	}
 
 	body, err := client.Download(context.Background(), "12345678901/file.pdf")
@@ -101,6 +108,9 @@ func TestSupabaseStorageRejectsUnsafePathsAndForeignSignedURL(t *testing.T) {
 	}
 	if _, err := client.objectURLInBucket("upload", "sale-contracts", "sales/contract.pdf"); err == nil {
 		t.Fatal("contract bucket upload was accepted")
+	}
+	if _, err := client.objectURLInBucket("upload", "store-registration-documents", "signup/contract.pdf"); err == nil {
+		t.Fatal("store registration bucket upload was accepted")
 	}
 	expected := "https://storage.example.test/storage/v1/object/sign/customer-attachments/file.pdf"
 	if _, err := client.resolveSignedURL("https://attacker.example.test/storage/v1/object/sign/customer-attachments/file.pdf?token=x", expected); err == nil {

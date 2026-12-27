@@ -80,10 +80,12 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "customer attachment is mounted and reports unavailable without Supabase access", path: "/api/cliente/anexo/123e4567-e89b-12d3-a456-426614174000", bearer: true, wantStatus: http.StatusServiceUnavailable},
 		{name: "customer attachment upload remains mounted with Next-compatible redirect", method: http.MethodPost, path: "/api/cliente/anexo", bearer: true, wantStatus: http.StatusSeeOther},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
+		{name: "store signup document disabled without JWT configuration", path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
 		{name: "operator finance summary rejects missing bearer", verifier: verifier, path: "/api/operador/financeiro/resumo", wantStatus: http.StatusUnauthorized},
 		{name: "operator receivables reject missing bearer", verifier: verifier, path: "/api/operador/financeiro/recebimentos", wantStatus: http.StatusUnauthorized},
 		{name: "operator attachment preserves forbidden response", verifier: verifier, path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusForbidden},
+		{name: "store signup document preserves forbidden response", verifier: verifier, path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusForbidden},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
