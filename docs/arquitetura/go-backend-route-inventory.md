@@ -46,7 +46,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/cron/retencao` | POST | helper/import ou publico | rpc:capture_operator_portfolio_months,capture_product_draft_abandonments,capture_store_portfolio_months,maintain_product_event_partitions | ver fluxo |
 | `/api/cron/saude` | POST | helper/import ou publico | asaas_webhook_log,system_heartbeat_failures,system_heartbeats,user_memberships; rpc:operator_alert_phones,record_heartbeat,refresh_customer_similarity_signals,system_health | asaas, webhook, storage, queue |
 | `/api/cron/webhooks-lojas` | POST | helper/import ou publico | rpc:claim_store_webhooks,enqueue_overdue_store_webhooks,finish_store_webhook,record_heartbeat | webhook, queue |
-| `/api/documentos/[id]` | GET | getAccessContext | application_documents; rpc:audit_document_access | storage |
+| `/api/documentos/[id]` | GET (Go condicional; fallback Next) | role operator com crédito, store_admin ou store_staff + JWT Supabase | application_documents; rpc:audit_document_access | Storage privado `application-documents`, assinatura curta; respeita retenção e oculta prescription |
 | `/api/enviar/[token]` | POST | helper/import ou publico | application-documents; rpc:register_upload_session_file,upload_session_info | storage |
 | `/api/ficha/[slug]` | POST | helper/import ou publico | rpc:record_referral,set_pre_application_extras,submit_pre_application | ver fluxo |
 | `/api/identidade/[token]` | POST | helper/import ou publico | application_identity_artifacts,audit_events; rpc:claim_identity_capture,finish_identity_capture,identity_capture_info,release_identity_capture | storage |
