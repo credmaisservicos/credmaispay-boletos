@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { BadgeCheck, Bell, CheckCircle2, FileSignature, Gift, Headset, Megaphone, ShoppingBag } from "lucide-react";
-import { customerAnnouncements, customerNotices, customerToken, requireCustomerOverview } from "@/lib/customer/session";
+import { customerActivityFeed, customerToken, requireCustomerOverview } from "@/lib/customer/session";
 import { noticeText } from "@/lib/customer/notices";
 import { dayLong, localDay, money } from "../format";
 import { MarkNoticesSeen } from "../notice-dot";
 import { SensitiveText } from "../sensitive-text";
-import { customerRpc } from "@/lib/customer/session";
 import { ActionMenu } from "@/components/action-menu";
 import { manageCustomerActivity } from "@/app/actions/personal-organization";
 import { BackToAccount } from "../back-to-account";
@@ -23,12 +22,11 @@ export default async function CustomerNoticesPage({ searchParams }: { searchPara
   const params = await searchParams;
   const filter = params.filtro === "arquivadas" ? "arquivadas" : params.filtro === "nao-lidas" ? "nao-lidas" : "";
   const token = await customerToken();
-  const [overview, announcementRows, noticeRows, preferences] = await Promise.all([
+  const [overview, activityFeed] = await Promise.all([
     requireCustomerOverview(),
-    token ? customerAnnouncements(token) : null,
-    token ? customerNotices(token) : null,
-    token ? customerRpc<Preference[]>("customer_activity_preferences", { p_token: token }) : [],
+    token ? customerActivityFeed(token) : { announcements: null, notices: null, preferences: [] },
   ]);
+  const { announcements: announcementRows, notices: noticeRows, preferences } = activityFeed;
   const byKey = new Map((preferences ?? []).map((item) => [item.event_key, item]));
   const preferenceFor = (key: string, at: string) => {
     const preference = byKey.get(key);

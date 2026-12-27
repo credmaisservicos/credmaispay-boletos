@@ -80,10 +80,52 @@ export async function customerRpc<T>(name: string, args: Record<string, unknown>
 }
 
 export type CustomerAnnouncement = { id: string; title: string; body: string; tone: "info" | "aviso" | "promo"; visible_from: string };
+export type CustomerActivityPreference = { event_key: string; event_at: string; read_at: string | null; archived_at: string | null };
 
 /** Shared reads are deduplicated only within this server render, never across customer sessions. */
 export const customerAnnouncements = cache((token: string) => customerRpc<CustomerAnnouncement[]>("customer_announcements_list", { p_token: token }));
 export const customerNotices = cache((token: string) => customerRpc<CustomerNotice[]>("customer_notices_list", { p_token: token }));
+
+export async function customerActivityFeed(token: string): Promise<{
+  announcements: CustomerAnnouncement[] | null;
+  notices: CustomerNotice[] | null;
+  preferences: CustomerActivityPreference[] | null;
+}> {
+  const fallback = async () => {
+    const [announcements, notices, preferences] = await Promise.all([
+      customerAnnouncements(token),
+      customerNotices(token),
+      customerRpc<CustomerActivityPreference[]>("customer_activity_preferences", { p_token: token }),
+    ]);
+    return { announcements, notices, preferences };
+  };
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (!backendURL) return fallback();
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return fallback();
+    const response = await serverFetch(new URL("/api/actions/customer/activity-feed", base), {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (response.status === 401) return { announcements: null, notices: null, preferences: null };
+    if (!response.ok) return fallback();
+    const data: unknown = await response.json();
+    if (!data || typeof data !== "object") return fallback();
+    const feed = data as Record<string, unknown>;
+    const isListOrNull = (value: unknown) => value === null || Array.isArray(value);
+    if (!isListOrNull(feed.announcements) || !isListOrNull(feed.notices) || !isListOrNull(feed.preferences)) return fallback();
+    return {
+      announcements: feed.announcements as CustomerAnnouncement[] | null,
+      notices: feed.notices as CustomerNotice[] | null,
+      preferences: feed.preferences as CustomerActivityPreference[] | null,
+    };
+  } catch {
+    return fallback();
+  }
+}
 
 export type CustomerInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; renegotiated: boolean; boleto_url: string | null; digitable_line: string | null; has_boleto_charge?: boolean; updated_cents: number | null };
 export type CustomerPurchase = {

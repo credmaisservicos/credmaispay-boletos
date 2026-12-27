@@ -89,6 +89,8 @@ Fatia migrada em `feature/go-backend-domain-26`: `saveReportPreset` e `manageRep
 
 Fatia migrada em `feature/go-backend-domain-27`: `manageCustomerActivity` encaminha `read`, `unread`, `archive` e `restore` para `POST /api/actions/customer/manage-activity`. O token opaco do cookie segue somente no Bearer interno; Go chama `customer_manage_activity` sob `SET LOCAL ROLE authenticated`, e a RPC preserva a validação da sessão, vínculo CPF/evento, timestamp e upsert idempotente. Next mantém o redirect, filtros, revalidação e fallback à RPC em indisponibilidade; sem `GO_BACKEND_INTERNAL_URL`, o caminho atual continua ativo.
 
+Fatia migrada em `feature/go-backend-domain-28`: a página `/cliente/avisos` pode carregar avisos, anúncios e preferências por `POST /api/actions/customer/activity-feed`. Go chama as três RPCs token-scoped existentes em uma transação como `authenticated`; o token do cookie segue somente no Bearer interno. Se Go estiver indisponível ou a resposta for incompatível, Next volta às três RPCs independentes para manter seus estados parciais. Nenhuma migration, grant ou configuração de tráfego foi alterada.
+
 - `src/app/actions/access-review.ts`
 - `src/app/actions/account-security.ts`
 - `src/app/actions/admin-management.ts`

@@ -74,6 +74,8 @@ Todos os contratos previstos no inventário têm implementação Go e consumidor
 
 `manageCustomerActivity` agora usa `POST /api/actions/customer/manage-activity` condicionalmente. O token customizado do cliente é validado pela RPC existente sob a role `authenticated`; a ação preserva filtros, redirects e fallback ao Supabase em indisponibilidade. A mudança não adiciona persistência nem grants.
 
+A página `/cliente/avisos` também pode buscar avisos, anúncios e preferências por `POST /api/actions/customer/activity-feed`, que chama as RPCs token-scoped existentes sob a role `authenticated`. O adaptador preserva o fallback às três leituras independentes quando Go falha ou devolve conteúdo incompatível, mantendo os resultados parciais. Nenhuma migration, grant ou configuração de tráfego foi alterada.
+
 ## Atualizacao da fase 2 (26/12/2026)
 
 - Criado `backend/internal/auth`: valida claims de usuario Supabase, algoritmo permitido, issuer, audience e expiracao. A camada suporta JWKS assinados de forma assimetrica e um construtor separado para HS256 legado; o segredo nao e carregado nem provisionado nesta etapa.
