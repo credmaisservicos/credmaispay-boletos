@@ -16,6 +16,13 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
 
+## Migração incremental do backend Go — 27/12/2026
+
+- `POST /api/cliente/anexo` ganhou implementação Go condicional, reaproveitando a RPC existente de sessão, propriedade, limites e registro e o bucket privado atual. O Next encaminha o multipart apenas quando `GO_BACKEND_INTERNAL_URL` está configurado; sem essa configuração, o helper Next segue atendendo. Nenhuma migration, grant, dado ou configuração de produção mudou.
+- A rota mantém limite de corpo de 10 MiB + 64 KiB, limite de arquivo de 10 MiB, validação pelo conteúdo real, substituição versionada e redirect da jornada. Resposta de transporte ambígua não repete a gravação automaticamente pelo Next.
+- Validação no sandbox isolado: `go test -race ./...`, `go vet ./...`, `go build ./...`; lint, typecheck, build Next e 1.971/1.971 testes Node. O fixture `customer-attachment-preflight.sql` passou em PostgreSQL descartável (1/1).
+- Essa fatia não conclui a migração do backend e não ativou tráfego Go em produção.
+
 ## Critério de saúde
 
 Antes de novas features, o ciclo abaixo precisa continuar funcionando para uma loja de qualquer segmento:

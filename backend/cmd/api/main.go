@@ -86,7 +86,11 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	router := newRouter(db, storeAPIDB, verifier, storageClient, contractAuditor, attachmentAccess)
+	attachmentRegistrar, err := loadCustomerAttachmentRegistrar()
+	if err != nil {
+		return err
+	}
+	router := newRouter(db, storeAPIDB, verifier, storageClient, contractAuditor, attachmentAccess, attachmentRegistrar)
 
 	server := &http.Server{
 		Addr:              address,
@@ -138,7 +142,7 @@ func loadStoreAPIPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase, contractAuditor customercontracts.Auditor, attachmentAccess customerattachments.Access) *chi.Mux {
+func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase, contractAuditor customercontracts.Auditor, attachmentAccess customerattachments.Access, attachmentRegistrar customerattachments.Registrar) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
@@ -169,6 +173,11 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	router.Get("/api/cliente/contrato/{saleId}", contracts.Get)
 	attachments := customerattachments.NewHandler(attachmentAccess, storageClient)
 	router.Get("/api/cliente/anexo/{id}", attachments.Get)
+	var customerUploadStorage customerattachments.UploadStorage
+	if storageClient != nil {
+		customerUploadStorage = storageClient
+	}
+	router.Post("/api/cliente/anexo", customerattachments.NewUploadHandler(attachmentRegistrar, customerUploadStorage).Post)
 	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
 	if baseURL == "" {
 		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
@@ -227,6 +236,22 @@ func loadCustomerAttachmentAccess() (customerattachments.Access, error) {
 		return nil, errors.New("could not configure customer attachment access")
 	}
 	return access, nil
+}
+
+func loadCustomerAttachmentRegistrar() (customerattachments.Registrar, error) {
+	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
+	if baseURL == "" {
+		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
+	}
+	serviceKey := os.Getenv("SUPABASE_SECRET_KEY")
+	if baseURL == "" || strings.TrimSpace(serviceKey) == "" {
+		return nil, nil
+	}
+	registrar, err := customerattachments.NewRESTRegistrar(baseURL, serviceKey, nil)
+	if err != nil {
+		return nil, errors.New("could not configure customer attachment registration")
+	}
+	return registrar, nil
 }
 
 func loadStorageClient() (*storage.Supabase, error) {
