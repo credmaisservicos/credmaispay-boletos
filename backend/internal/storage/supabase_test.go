@@ -30,6 +30,9 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 		case "POST /storage/v1/object/sign/store-registration-documents/signup/123e4567-e89b-12d3-a456-426614174001.pdf":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"signedURL":"/object/sign/store-registration-documents/signup/123e4567-e89b-12d3-a456-426614174001.pdf?token=private"}`)
+		case "POST /storage/v1/object/sign/application-documents/applications/app/document.pdf":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"signedURL":"/object/sign/application-documents/applications/app/document.pdf?token=audit"}`)
 		case "GET /storage/v1/object/authenticated/customer-attachments/12345678901/file.pdf":
 			_, _ = io.WriteString(w, "synthetic attachment")
 		case "GET /storage/v1/object/authenticated/sale-contracts/sales/contract.pdf":
@@ -71,6 +74,10 @@ func TestSupabaseStorageSigningAndDownload(t *testing.T) {
 	if err != nil || storeRegistrationURL != server.URL+"/storage/v1/object/sign/store-registration-documents/signup/123e4567-e89b-12d3-a456-426614174001.pdf?token=private" {
 		t.Fatalf("store registration signed URL = %q, %v", storeRegistrationURL, err)
 	}
+	applicationDocumentURL, err := client.CreateApplicationDocumentSignedURL(context.Background(), "applications/app/document.pdf", 60)
+	if err != nil || applicationDocumentURL != server.URL+"/storage/v1/object/sign/application-documents/applications/app/document.pdf?token=audit" {
+		t.Fatalf("application document signed URL = %q, %v", applicationDocumentURL, err)
+	}
 
 	body, err := client.Download(context.Background(), "12345678901/file.pdf")
 	if err != nil {
@@ -111,6 +118,9 @@ func TestSupabaseStorageRejectsUnsafePathsAndForeignSignedURL(t *testing.T) {
 	}
 	if _, err := client.objectURLInBucket("upload", "store-registration-documents", "signup/contract.pdf"); err == nil {
 		t.Fatal("store registration bucket upload was accepted")
+	}
+	if _, err := client.objectURLInBucket("upload", "application-documents", "applications/app/document.pdf"); err == nil {
+		t.Fatal("application document bucket upload was accepted")
 	}
 	expected := "https://storage.example.test/storage/v1/object/sign/customer-attachments/file.pdf"
 	if _, err := client.resolveSignedURL("https://attacker.example.test/storage/v1/object/sign/customer-attachments/file.pdf?token=x", expected); err == nil {
