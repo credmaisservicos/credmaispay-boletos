@@ -96,6 +96,7 @@ test("notification actions preserve validated folder, type and page without chan
       "next/navigation": { redirect: url => { throw new Error(url); } }, "next/cache": { revalidatePath() {} },
       "@/lib/auth/access": { getAccessContext: async () => ({ membership: { active: true, role: area }, user: { id: "own-user" }, client: { rpc: async () => ({ error: null }), from: () => chain({ error: null }, calls) } }) },
       "@/lib/customer/session": {}, "@/lib/operator/report-presets": {},
+      "@/lib/store/active-unit": { requestUnitSelection: async () => ({ requested: null, explicit: false }) },
       "@/lib/store/list-filters": { storeListPage }, "@/lib/ui/notifications": notifications,
     };
     const manage = load("../src/app/actions/personal-organization.ts", overrides).manageNotifications;
