@@ -183,6 +183,7 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/documentos/{id}", documents.Get)
 		notifications := notificationactions.NewHandler(notificationactions.NewPostgreSQLStore(db))
 		router.With(auth.RequireUser(verifier)).Post("/api/actions/notifications/read-all", notifications.Post)
+		router.With(auth.RequireUser(verifier)).Post("/api/actions/notifications/manage-selection", notifications.ManageSelected)
 	}
 	calendar := customercalendar.NewHandler(db, os.Getenv("STORE_HOST"))
 	router.Get("/api/cliente/calendario", calendar.Get)

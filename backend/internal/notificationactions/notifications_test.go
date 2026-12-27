@@ -15,13 +15,24 @@ import (
 )
 
 type fakeStore struct {
-	err   error
-	calls int
+	err          error
+	calls        int
+	manageErr    error
+	manageCalls  int
+	ids          []string
+	operation    string
 }
 
 func (s *fakeStore) MarkAllRead(context.Context, auth.AccessToken, http.Header) error {
 	s.calls++
 	return s.err
+}
+
+func (s *fakeStore) ManageSelected(_ context.Context, _ auth.AccessToken, _ http.Header, ids []string, operation string) error {
+	s.manageCalls++
+	s.ids = append([]string(nil), ids...)
+	s.operation = operation
+	return s.manageErr
 }
 
 func TestPostMarksNotificationsReadAndMapsFailures(t *testing.T) {
@@ -67,6 +78,46 @@ func TestPostRejectsMissingPrincipal(t *testing.T) {
 	NewHandler(&fakeStore{}).Post(response, httptest.NewRequest(http.MethodPost, "/api/actions/notifications/read-all", nil))
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("response = %d, want %d", response.Code, http.StatusForbidden)
+	}
+}
+
+func TestManageSelectedValidatesAndMapsResults(t *testing.T) {
+	verifier, token := testVerifierAndToken(t)
+	for _, test := range []struct {
+		name string
+		body string
+		err  error
+		want int
+		calls int
+		}{{"success", `{"ids":["123e4567-e89b-12d3-a456-426614174000","123e4567-e89b-12d3-a456-426614174000"],"operation":"archive"}`, nil, http.StatusNoContent, 1},
+		{"invalid operation", `{"ids":["123e4567-e89b-12d3-a456-426614174000"],"operation":"delete"}`, nil, http.StatusBadRequest, 0},
+		{"forbidden", `{"ids":["123e4567-e89b-12d3-a456-426614174000"],"operation":"read"}`, ErrForbidden, http.StatusForbidden, 1},
+		{"database unavailable", `{"ids":["123e4567-e89b-12d3-a456-426614174000"],"operation":"read"}`, errors.New("database unavailable"), http.StatusServiceUnavailable, 1}} {
+		t.Run(test.name, func(t *testing.T) {
+			store := &fakeStore{manageErr: test.err}
+			router := chi.NewRouter()
+			router.With(auth.RequireUser(verifier)).Post("/api/actions/notifications/manage-selection", NewHandler(store).ManageSelected)
+			request := httptest.NewRequest(http.MethodPost, "/api/actions/notifications/manage-selection", strings.NewReader(test.body))
+			request.Header.Set("Authorization", "Bearer "+token)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			if response.Code != test.want || store.manageCalls != test.calls {
+				t.Fatalf("response = %d, calls = %d; want %d, %d", response.Code, store.manageCalls, test.want, test.calls)
+			}
+			if test.name == "success" && (store.operation != "archive" || len(store.ids) != 1 || store.ids[0] != "123e4567-e89b-12d3-a456-426614174000") {
+				t.Fatalf("normalized selection = %#v, %q", store.ids, store.operation)
+			}
+		})
+	}
+}
+
+func TestNormalizeSelectionDeduplicatesUUIDCaseVariantsLikePostgres(t *testing.T) {
+	ids, ok := normalizeSelection([]string{
+		"123e4567-e89b-12d3-a456-426614174000",
+		"123E4567-E89B-12D3-A456-426614174000",
+	}, "read")
+	if !ok || len(ids) != 1 || ids[0] != "123e4567-e89b-12d3-a456-426614174000" {
+		t.Fatalf("normalizeSelection() = %#v, %v; want one canonical UUID", ids, ok)
 	}
 }
 

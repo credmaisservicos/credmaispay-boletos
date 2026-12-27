@@ -81,7 +81,9 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 
 Encontrados 106 modulos `.ts` diretamente em `src/app/actions`. Esta lista e por modulo; cada exportacao precisa ser mapeada para chamadores e RPCs antes da migracao.
 
-Fatia migrada nesta branch: `markAllNotificationsRead` em `src/app/actions/notifications.ts` encaminha condicionalmente `POST /api/actions/notifications/read-all` ao Go; Next mantem autorizacao de entrada, estado dos filtros/paginacao, revalidacao e fallback. Go confere papel ativo, nivel MFA, termos de acesso e atualiza somente notificacoes nao lidas e nao arquivadas do proprio usuario. O rollout permanece desligado ate `GO_BACKEND_INTERNAL_URL` estar configurado.
+Fatia migrada em `feature/go-backend-domain-24`: `markAllNotificationsRead` em `src/app/actions/notifications.ts` encaminha condicionalmente `POST /api/actions/notifications/read-all` ao Go; Next mantem autorizacao de entrada, estado dos filtros/paginacao, revalidacao e fallback.
+
+Fatia migrada em `feature/go-backend-domain-25`: `manageNotifications` encaminha condicionalmente `POST /api/actions/notifications/manage-selection` ao Go, preservando validacao dos IDs, operacao, filtros/paginacao, revalidacao e fallback. Go confere papel ativo, MFA, termos, encaminha a unidade ativa e chama `manage_own_notifications`, que continua validando a propriedade e aplicando `read`, `unread`, `archive` ou `restore` atomicamente. O rollout permanece desligado ate `GO_BACKEND_INTERNAL_URL` estar configurado.
 
 - `src/app/actions/access-review.ts`
 - `src/app/actions/account-security.ts`
