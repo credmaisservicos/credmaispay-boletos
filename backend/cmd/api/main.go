@@ -134,6 +134,7 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 		router.With(auth.RequireUser(verifier)).Get("/api/loja/home-insights", insights.Get)
 		finance := operatorfinance.NewHandler(db)
 		router.With(auth.RequireUser(verifier)).Get("/api/operador/financeiro/resumo", finance.Get)
+		router.With(auth.RequireUser(verifier)).Get("/api/operador/financeiro/recebimentos", finance.Receivables)
 		var attachmentStorage operatorattachments.Storage
 		if storageClient != nil {
 			attachmentStorage = storageClient
