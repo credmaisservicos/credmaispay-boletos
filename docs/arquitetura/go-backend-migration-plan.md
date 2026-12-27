@@ -87,3 +87,9 @@ Fase 3 inclui as leituras descritas abaixo. `GET /api/loja/home-insights` tem ad
 - Implementada `GET /api/operador/anexo/{id}` com JWT Supabase, membership operador ativa, MFA AAL2, `operator_role` valido, termos aceitos, RLS, leitura privada de metadados, auditoria e Storage Supabase. O Route Handler Next encaminha a sessao validada ao Go apenas quando `GO_BACKEND_INTERNAL_URL` estiver definida; sem a variavel, conserva o fluxo atual. A configuração e a ativação em ambiente seguem pendentes.
 - As funções de autorização e leitura do caminho privado ficam em `private`, restringem `object_path` à chamada autenticada e gravam `customer_attachment.accessed`; grants diretos da tabela não foram ampliados. A migration, o teste SQL específico e a integração HTTP passaram em bancos descartáveis PostgreSQL 16/17. A suíte SQL completa teve 259/300 arquivos aprovados; falhas de pagamentos e relatórios também reproduziram no commit base limpo.
 - `backend/internal/storeinsights/schema.sql` e um arquivo de assinaturas para analise sqlc, nao uma migration nem uma fonte de schema para aplicar no banco.
+
+## Imagem de runtime Go (27/12/2026)
+
+- `backend/Dockerfile` monta um binario Linux estatico com Go 1.27.5 e o executa em `gcr.io/distroless/static-debian12:nonroot`, na porta 8080.
+- Build candidato no sandbox passou. A inspeção confirmou usuário 65532, entrypoint `/app/credmais-backend`, porta 8080 e falha explícita sem `DATABASE_URL`.
+- A imagem não configura credenciais, não foi publicada e não ativou tráfego. Deploy/Coolify, login restrito, configuração privada, saúde com PostgreSQL e rollback do serviço Go continuam pendentes.
