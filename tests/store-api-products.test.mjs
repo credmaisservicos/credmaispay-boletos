@@ -10,7 +10,7 @@ const product = { id: "10000000-0000-4000-8000-000000000030", name: "Pneu QA", s
 const auth = { kind: "ok", storeId, keyId };
 const apiHttp = loadTs("src/lib/store/api-http.ts", { "server-only": {}, "@/lib/store/api-contract": contract });
 
-function fixture({ authorization = auth, response = { data: product } } = {}) {
+function fixture({ authorization = auth, response = { data: product }, proxyStoreApiList = (_request, _resource, fallback) => fallback() } = {}) {
   const calls = [];
   const mocks = {
     zod,
@@ -18,6 +18,7 @@ function fixture({ authorization = auth, response = { data: product } } = {}) {
     "@/lib/http/bounded-body": loadTs("src/lib/http/bounded-body.ts"),
     "@/lib/store/api-auth": { authorizeStoreApi: async (_request, scope) => { calls.push(["auth", scope]); return authorization; } },
     "@/lib/store/api-http": apiHttp,
+    "@/lib/store/api-go-proxy": { proxyStoreApiList },
     "@/lib/store/api-contract": contract,
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => ({ rpc: async (...args) => { calls.push(args); return response; } }) },
   };
@@ -38,6 +39,24 @@ test("catalog read uses the authenticated key and does not serialize unapproved 
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await response.json(), product);
   assert.deepEqual(qa.calls, [["auth", "produtos:ler"], ["read_store_api_product", { p_key_id: keyId, p_sku: "00123" }]]);
+});
+
+test("GET SKU lookup may proxy to Go while POST remains the Next write", async () => {
+  let proxied = false;
+  const result = { import_id: product.id, created: 1, updated: 0, skipped: 0, rejected: 0, errors: [] };
+  const qa = fixture({
+    response: { data: { status: "completed", replayed: false, result } },
+    proxyStoreApiList: async () => { proxied = true; return Response.json(product, { headers: { "Cache-Control": "no-store" } }); },
+  });
+  const response = await qa.get("sku=00123");
+  assert.equal(proxied, true);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), product);
+  assert.deepEqual(qa.calls, []);
+
+  const post = await qa.post({ sku: "00123", name: "Pneu QA", price_cents: 9900 }, "job-qa");
+  assert.equal(post.status, 200);
+  assert.equal(qa.calls.at(-1)[0], "import_store_api_products");
 });
 
 test("authentication and configured limits gate data access and use problem details", async () => {

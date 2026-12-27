@@ -35,3 +35,18 @@ test("store API list proxy retains the Next implementation when Go is not config
   assert.equal(called, true);
   assert.deepEqual(await response.json(), { data: [] });
 });
+
+test("store API proxy keeps catalog listing and SKU lookup paths distinct", async () => {
+  const calls = [];
+  const { proxyStoreApiList } = loadTs("src/lib/store/api-go-proxy.ts", {
+    "server-only": {},
+    fetch: async (url, init) => {
+      calls.push([String(url), init]);
+      return new Response("{}", { status: 200 });
+    },
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend:8080" });
+  await proxyStoreApiList(new Request("https://qa-api.credcompras.com/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00Z"), "produtos", async () => Response.json({}));
+  await proxyStoreApiList(new Request("https://qa-api.credcompras.com/api/v1/produtos?sku=00123"), "produtos", async () => Response.json({}));
+  assert.equal(calls[0][0], "http://go-backend:8080/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00Z");
+  assert.equal(calls[1][0], "http://go-backend:8080/api/v1/produtos?sku=00123");
+});

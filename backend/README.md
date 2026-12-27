@@ -20,6 +20,8 @@ go test ./...
 go vet ./...
 ```
 
+`internal/storeapi` also has an adapter integration test that runs only when `GO_STORE_API_TEST_ADMIN_URL` points to a disposable PostgreSQL cluster. It creates and removes a temporary role and function; never point it at a persistent or production database.
+
 ## Container Go
 
 The production image uses a static Go build and a non-root distroless runtime. Build it from the repository root:
@@ -63,6 +65,6 @@ Detalhes da rota de upload incremental, seus limites e prova em PostgreSQL desca
 
 ## Catálogo da API de parceiros
 
-As rotas `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes` e `/parcelas` têm implementação Go e adaptador Next condicional. A conexão `DATABASE_URL` permanece dedicada a `authenticated`; essas rotas usam o pool opcional `STORE_API_DATABASE_URL`, cujo login dedicado deve ser `NOINHERIT`, sem `SUPERUSER`/`BYPASSRLS` e membro apenas de `credmais_go_partner_api`. Essa role só recebe `EXECUTE` em `public.go_store_api_list`; a função chama as regras existentes de autenticação, escopo, rate limit, unidade e listagem/feed. Nenhum login ou credencial dessa role foi provisionado em produção. Sem o pool ou `GO_BACKEND_INTERNAL_URL`, o Go responde indisponível e Next mantém o fluxo atual. O adaptador encaminha somente Authorization, IP observado pelo Cloudflare e query string. O `POST /api/v1/clientes` continua no handler Next.
+As rotas `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes` e `/parcelas`, além de `GET /api/v1/produtos?sku=...`, têm implementação Go/pgx e adaptador Next condicional. A conexão `DATABASE_URL` permanece dedicada a `authenticated`; essas rotas usam o pool opcional `STORE_API_DATABASE_URL`, cujo login dedicado deve ser `NOINHERIT`, sem `SUPERUSER`/`BYPASSRLS` e membro apenas de `credmais_go_partner_api`. Essa role só recebe `EXECUTE` nos wrappers `public.go_store_api_list` e `public.go_store_api_product`; eles chamam as regras existentes de autenticação, escopo, rate limit, unidade e leitura. Nenhum login ou credencial dessa role foi provisionado em produção. Sem o pool ou `GO_BACKEND_INTERNAL_URL`, o Go responde indisponível e Next mantém o fluxo atual. O adaptador encaminha somente Authorization, IP observado pelo Cloudflare e query string. Os `POST /api/v1/clientes` e `/api/v1/produtos` continuam no handler Next.
 
 Os parâmetros `desde`, `alterados_desde`, `limite` e `cursor`, o formato de erro e os campos públicos são mantidos. A migration `202612260575_go_store_api_partner_reads.sql` e `tests/db/go-store-api-wrapper.sql` cobrem o limite de privilégios do wrapper em PostgreSQL descartável. A ativação por ambiente segue pendente.

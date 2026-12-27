@@ -8,7 +8,9 @@ export async function proxyStoreApiList(request: Request, resource: StoreApiList
   try {
     const base = new URL(backendURL);
     if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("invalid internal Go backend URL");
-    const upstream = await fetch(new URL(`/api/v1/${resource}${new URL(request.url).search}`, base), {
+    const incoming = new URL(request.url);
+    const path = incoming.pathname === "/api/v1/catalogo" ? incoming.pathname : `/api/v1/${resource}`;
+    const upstream = await fetch(new URL(`${path}${incoming.search}`, base), {
       method: "GET",
       headers: {
         authorization: request.headers.get("authorization") ?? "",

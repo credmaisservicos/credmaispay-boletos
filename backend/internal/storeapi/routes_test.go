@@ -10,10 +10,12 @@ import (
 )
 
 type fakeService struct {
-	calls []ListInput
-	auth  map[string]any
-	page  any
-	err   error
+	calls         []ListInput
+	productCalls  []ProductInput
+	auth          map[string]any
+	page          any
+	productResult json.RawMessage
+	err           error
 }
 
 func (f *fakeService) List(_ context.Context, input ListInput) (json.RawMessage, error) {
@@ -35,12 +37,37 @@ func (f *fakeService) List(_ context.Context, input ListInput) (json.RawMessage,
 	return encoded, nil
 }
 
+func (f *fakeService) Product(_ context.Context, input ProductInput) (json.RawMessage, error) {
+	f.productCalls = append(f.productCalls, input)
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.productResult != nil {
+		return f.productResult, nil
+	}
+	result := map[string]any{"auth": f.auth, "product": f.page}
+	if !input.QueryValid {
+		result["query_invalid"] = true
+	}
+	encoded, _ := json.Marshal(result)
+	return encoded, nil
+}
+
 func catalogHandler(service *fakeService) *Handler {
 	return NewHandler(service, Config{SupabaseURL: "http://127.0.0.1:54321", SecretKey: "test-secret", Environment: "test", AppURL: "http://localhost:3100", StoreHost: "localhost"})
 }
 
 func serveCatalog(h *Handler, path string) *httptest.ResponseRecorder {
 	return serveResource(h, "produtos", path)
+}
+
+func serveProduct(h *Handler, path string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("GET", path, nil)
+	req.Header.Set("Authorization", "Bearer cmp_test_"+strings.Repeat("a", 43))
+	req.Header.Set("cf-connecting-ip", "192.0.2.10")
+	response := httptest.NewRecorder()
+	h.Product(response, req)
+	return response
 }
 
 func serveResource(h *Handler, resource, path string) *httptest.ResponseRecorder {
@@ -213,5 +240,58 @@ func TestPartnerListMapsDatabaseCursorValidationToInvalidQuery(t *testing.T) {
 	response := serveCatalog(catalogHandler(service), "/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00Z")
 	if response.Code != 400 || !strings.Contains(response.Body.String(), "invalid_query") {
 		t.Fatalf("status=%d body=%s, want 400 invalid_query", response.Code, response.Body.String())
+	}
+}
+
+func TestProductLookupPreservesContractAndAuthorizationInput(t *testing.T) {
+	service := &fakeService{auth: map[string]any{"result": "ok"}, productResult: json.RawMessage(`{"auth":{"result":"ok"},"product":{"id":"10000000-0000-4000-8000-000000000030","name":"QA","sku":"00123","brand":null,"barcode":"000202","price_cents":9900,"active":true,"cost_cents":5000}}`)}
+	response := serveProduct(catalogHandler(service), "/api/v1/produtos?sku=%2000123%20")
+	if response.Code != 200 || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if _, leaked := body["cost_cents"]; leaked || body["sku"] != "00123" {
+		t.Fatalf("unexpected product projection: %s", response.Body.String())
+	}
+	if len(service.productCalls) != 1 || !service.productCalls[0].QueryValid || service.productCalls[0].SKU != "00123" || service.productCalls[0].KeyHash == "" || service.productCalls[0].OriginHash == "" {
+		t.Fatalf("unexpected product call: %#v", service.productCalls)
+	}
+}
+
+func TestProductLookupKeepsAuthBeforeInvalidQueryAndNotFoundShape(t *testing.T) {
+	invalid := &fakeService{auth: map[string]any{"result": "ok"}, productResult: json.RawMessage(`{"auth":{"result":"ok"},"query_invalid":true}`)}
+	response := serveProduct(catalogHandler(invalid), "/api/v1/produtos?sku=bad%00sku")
+	if response.Code != 400 || !strings.Contains(response.Body.String(), "invalid_query") || len(invalid.productCalls) != 1 || invalid.productCalls[0].QueryValid {
+		t.Fatalf("invalid SKU was not delegated after auth: status=%d calls=%#v body=%s", response.Code, invalid.productCalls, response.Body.String())
+	}
+	notFound := &fakeService{auth: map[string]any{"result": "ok"}, productResult: json.RawMessage(`{"auth":{"result":"ok"},"product":null}`)}
+	response = serveProduct(catalogHandler(notFound), "/api/v1/produtos?sku=missing")
+	if response.Code != 404 || !strings.Contains(response.Body.String(), "product_not_found") {
+		t.Fatalf("missing product shape changed: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestProductLookupUsesNextUTF16LengthLimit(t *testing.T) {
+	service := &fakeService{auth: map[string]any{"result": "ok"}, productResult: json.RawMessage(`{"auth":{"result":"ok"},"query_invalid":true}`)}
+	response := serveProduct(catalogHandler(service), "/api/v1/produtos?sku="+strings.Repeat("%F0%9F%98%80", 31))
+	if response.Code != 400 || len(service.productCalls) != 1 || service.productCalls[0].QueryValid {
+		t.Fatalf("SKU exceeding 60 UTF-16 code units was accepted: status=%d calls=%#v body=%s", response.Code, service.productCalls, response.Body.String())
+	}
+}
+
+func TestProductLookupUsesECMAScriptTrimWhitespace(t *testing.T) {
+	service := &fakeService{auth: map[string]any{"result": "ok"}, productResult: json.RawMessage(`{"auth":{"result":"ok"},"product":{"id":"10000000-0000-4000-8000-000000000030","name":"QA","sku":"QA-LIST-2","brand":null,"barcode":null,"price_cents":100,"active":true}}`)}
+	response := serveProduct(catalogHandler(service), "/api/v1/produtos?sku=%EF%BB%BFQA-LIST-2%EF%BB%BF")
+	if response.Code != 200 || len(service.productCalls) != 1 || service.productCalls[0].SKU != "QA-LIST-2" {
+		t.Fatalf("ECMAScript BOM trim changed: status=%d calls=%#v body=%s", response.Code, service.productCalls, response.Body.String())
+	}
+
+	invalid := &fakeService{auth: map[string]any{"result": "ok"}, productResult: json.RawMessage(`{"auth":{"result":"ok"},"query_invalid":true}`)}
+	response = serveProduct(catalogHandler(invalid), "/api/v1/produtos?sku=%C2%85QA")
+	if response.Code != 400 || len(invalid.productCalls) != 1 || invalid.productCalls[0].QueryValid {
+		t.Fatalf("non-ECMAScript C1 whitespace was trimmed: status=%d calls=%#v body=%s", response.Code, invalid.productCalls, response.Body.String())
 	}
 }
