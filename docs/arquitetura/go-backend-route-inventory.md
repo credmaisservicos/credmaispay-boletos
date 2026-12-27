@@ -58,7 +58,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/operador/cadastros/[id]/cartao-cnpj` | GET (Go condicional; fallback Next) | operator admin + JWT Supabase | rpc:audit_store_signup_document_access | Storage privado `store-registration-documents` |
 | `/api/operador/identidade/[id]/[artifact]` | GET | getAccessContext | rpc:open_contract_identity_review_artifact | storage |
 | `/api/operador/identidade-aplicacao/[id]` | GET | getAccessContext | application_identity_artifacts,audit_events,identity-evidence | storage |
-| `/api/operador/lojas/poderes/[id]` | GET | getAccessContext | store-terms-representation; rpc:access_store_terms_representation | storage |
+| `/api/operador/lojas/poderes/[id]` | GET (Go condicional; fallback Next) | operador admin + JWT Supabase | rpc:access_store_terms_representation (revalida `operator_can('admin')` e audita) | Storage privado `store-terms-representation`, download forçado |
 | `/api/ready` | GET (Go condicional; fallback Supabase) | pública | ping PostgreSQL / stores | readiness `no-store` |
 | `/api/solicitacoes/anexo/[id]` | GET | getAccessContext | application-chat,application_message_attachments,audit_events | storage |
 | `/api/solicitacoes/anexo` | POST | getAccessContext | applications; rpc:post_application_attachment | ver fluxo |

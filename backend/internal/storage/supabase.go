@@ -52,6 +52,21 @@ func (s *Supabase) CreateApplicationDocumentSignedURL(ctx context.Context, objec
 	return s.CreateSignedURLInBucket(ctx, "application-documents", objectPath, expiresIn)
 }
 
+func (s *Supabase) CreateStoreTermsRepresentationSignedURL(ctx context.Context, objectPath string, expiresIn int) (string, error) {
+	signedURL, err := s.CreateSignedURLInBucket(ctx, "store-terms-representation", objectPath, expiresIn)
+	if err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(signedURL)
+	if err != nil {
+		return "", errors.New("storage returned an invalid store terms URL")
+	}
+	query := parsed.Query()
+	query.Set("download", "")
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
+}
+
 func (s *Supabase) CreateSignedURLInBucket(ctx context.Context, bucket, objectPath string, expiresIn int) (string, error) {
 	if expiresIn < 1 || expiresIn > 120 {
 		return "", errors.New("invalid signed URL lifetime")
@@ -183,7 +198,7 @@ func (s *Supabase) objectURLInBucket(action, bucket, objectPath string) (string,
 	if action != "sign" && action != "authenticated" && action != "upload" {
 		return "", errors.New("unsupported storage operation")
 	}
-	if bucket != attachmentBucket && bucket != "sale-contracts" && bucket != "store-registration-documents" && bucket != "application-documents" {
+	if bucket != attachmentBucket && bucket != "sale-contracts" && bucket != "store-registration-documents" && bucket != "application-documents" && bucket != "store-terms-representation" {
 		return "", errors.New("unsupported private storage bucket")
 	}
 	if bucket == "sale-contracts" && action != "authenticated" {
@@ -194,6 +209,9 @@ func (s *Supabase) objectURLInBucket(action, bucket, objectPath string) (string,
 	}
 	if bucket == "application-documents" && action != "sign" {
 		return "", errors.New("application documents support signing only")
+	}
+	if bucket == "store-terms-representation" && action != "sign" {
+		return "", errors.New("store terms representations support signing only")
 	}
 	segments := strings.Split(objectPath, "/")
 	if len(segments) == 0 {

@@ -28,6 +28,7 @@ import (
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfinance"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfunctiondocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorstoredocuments"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorstoreterms"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storage"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeapi"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeinsights"
@@ -169,6 +170,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Post("/api/operador/atendimentos/anexo", attachments.PostUpload)
 		storeDocuments := operatorstoredocuments.NewHandler(operatorstoredocuments.NewPostgreSQLStore(db), storageClient)
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/cadastros/{id}/cartao-cnpj", storeDocuments.Get)
+		storeTerms := operatorstoreterms.NewHandler(operatorstoreterms.NewPostgreSQLStore(db), storageClient)
+		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/lojas/poderes/{id}", storeTerms.Get)
 		functionDocuments := operatorfunctiondocuments.NewHandler(operatorfunctiondocuments.NewPostgreSQLStore(db), storageClient)
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/auditoria/documento/{id}", functionDocuments.Get)
 	}
