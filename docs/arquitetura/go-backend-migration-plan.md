@@ -72,6 +72,8 @@ Todos os contratos previstos no inventário têm implementação Go e consumidor
 
 `saveReportPreset` e `manageReportPreset` agora usam `POST /api/actions/operator/report-presets` quando Go está configurado. A RPC SQL preserva autorização de operador, ownership e limite de registros. O adaptador Next só usa a RPC de fallback quando a chamada ao Go não começou; falha de transporte após enviar `save` ou `duplicate` não é repetida, para não criar duplicatas. Não houve mudança de schema, grants, dados ou configuração de tráfego.
 
+`manageCustomerActivity` agora usa `POST /api/actions/customer/manage-activity` condicionalmente. O token customizado do cliente é validado pela RPC existente sob a role `authenticated`; a ação preserva filtros, redirects e fallback ao Supabase em indisponibilidade. A mudança não adiciona persistência nem grants.
+
 ## Atualizacao da fase 2 (26/12/2026)
 
 - Criado `backend/internal/auth`: valida claims de usuario Supabase, algoritmo permitido, issuer, audience e expiracao. A camada suporta JWKS assinados de forma assimetrica e um construtor separado para HS256 legado; o segredo nao e carregado nem provisionado nesta etapa.

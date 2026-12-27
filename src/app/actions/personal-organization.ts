@@ -40,6 +40,33 @@ async function manageReportPresetWithGo(backendURL: string, token: string, input
   }
 }
 
+async function manageCustomerActivityWithGo(backendURL: string, token: string, input: { event_key: string; operation: string; event_at: string }): Promise<string | null> {
+  let target: URL;
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return null;
+    target = new URL("/api/actions/customer/manage-activity", base);
+  } catch {
+    return null;
+  }
+  try {
+    const response = await fetch(target, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(input),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (response.status === 401) return "invalid_session";
+    if (response.status >= 500) return null;
+    if (!response.ok) return "invalid";
+    const result: unknown = await response.json();
+    return result && typeof result === "object" && "result" in result && typeof result.result === "string" ? result.result : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function manageNotifications(data: FormData) {
   const context = await getAccessContext();
   if (!context?.membership?.active || !["operator", "store_admin", "store_staff"].includes(context.membership.role)) redirect("/acesso-negado");
@@ -99,7 +126,14 @@ export async function manageCustomerActivity(data: FormData) {
   const action = z.enum(["read", "unread", "archive", "restore"]).safeParse(field(data, "operation"));
   const key = field(data, "event_key");
   const at = field(data, "event_at");
-  const result = action.success && key.length <= 100 && Number.isFinite(Date.parse(at)) ? await customerRpc<string>("customer_manage_activity", { p_token: token, p_key: key, p_action: action.data, p_event_at: at }) : "invalid";
+  let result: string | null = "invalid";
+  if (action.success && key.length <= 100 && Number.isFinite(Date.parse(at))) {
+    const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+    result = backendURL
+      ? (await manageCustomerActivityWithGo(backendURL, token, { event_key: key, operation: action.data, event_at: at }))
+        ?? await customerRpc<string>("customer_manage_activity", { p_token: token, p_key: key, p_action: action.data, p_event_at: at })
+      : await customerRpc<string>("customer_manage_activity", { p_token: token, p_key: key, p_action: action.data, p_event_at: at });
+  }
   if (result === "invalid_session") redirect("/cliente");
   revalidatePath("/cliente/avisos");
   const filter = ["arquivadas", "nao-lidas"].includes(field(data, "filtro")) ? `filtro=${field(data, "filtro")}&` : "";
