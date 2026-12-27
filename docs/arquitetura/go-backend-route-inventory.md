@@ -1,0 +1,203 @@
+# Inventario inicial do backend Go
+
+Data da extracao: 2026-12-26. Origem: `origin/main` no commit base desta branch.
+
+Este indice foi gerado por leitura estatica. Ele registra os Route Handlers em `src/app/api` e os modulos de Server Actions em `src/app/actions`; nao prova, sozinho, o contrato efetivo de autenticacao, RLS ou efeitos colaterais. Antes de migrar cada fatia, conferir chamadores, helpers, SQL/RPC, idempotencia e testes.
+
+## Route Handlers
+
+Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao heuristicas do proprio arquivo; guards e operacoes podem estar em imports.
+
+| Path | Metodos | Sinais de auth no arquivo | Tabelas/RPC diretos | Integracao/sinal externo |
+|---|---|---|---|---|
+| `/api/cliente/aceite/identidade` | GET, POST | helper/import ou publico | application-documents,audit_events; rpc:customer_contract_face_capture_info,submit_customer_contract_face_capture | storage |
+| `/api/cliente/aceite` | POST | helper/import ou publico | sale-contracts; rpc:customer_accept_contract_with_evidence,customer_contract | storage |
+| `/api/cliente/anexo/[id]` | GET | helper/import ou publico | customer-attachments; rpc:customer_attachment_access | storage |
+| `/api/cliente/anexo` | POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/biometria/registro` | GET, POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/biometria` | GET, POST | helper/import ou publico | rpc:passkey_login,passkey_login_challenge,passkey_lookup | ver fluxo |
+| `/api/cliente/cadastro` | POST | helper/import ou publico | rpc:confirm_customer_registration,start_customer_registration_with_document | ver fluxo |
+| `/api/cliente/calendario` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/codigo` | POST | helper/import ou publico | rpc:customer_login_contacts,start_customer_login | ver fluxo |
+| `/api/cliente/contrato/[saleId]` | GET | helper/import ou publico | rpc:audit_customer_contract_access | ver fluxo |
+| `/api/cliente/documento` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/entrar` | POST | helper/import ou publico | rpc:customer_login_contacts,verify_customer_login | ver fluxo |
+| `/api/cliente/link` | POST | helper/import ou publico | rpc:customer_login_contacts,start_customer_login_link,verify_customer_login_link | ver fluxo |
+| `/api/cliente/meus-dados` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/pedido` | POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/pix` | POST | helper/import ou publico | helper/import | asaas |
+| `/api/cliente/pix-lote` | POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/quitacao` | POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/sair` | POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/consultas/[id]/pdf` | GET | getAccessContext | bureau_consultations | ver fluxo |
+| `/api/contratos/[saleId]` | GET | getAccessContext | rpc:read_audited_sale_contract | ver fluxo |
+| `/api/contratos/aceite` | POST | helper/import ou publico | sale-contracts; rpc:portal_contract | storage |
+| `/api/contratos-loja/[id]` | GET | getAccessContext | rpc:store_terms_evidence_for_pdf | ver fluxo |
+| `/api/cron/analise-ia` | POST | helper/import ou publico | application_ai_reviews,application_documents,audit_events; rpc:ai_review_identity,ai_review_input,ai_review_queue,auto_approve_application | storage, queue |
+| `/api/cron/asaas-webhooks` | POST | helper/import ou publico | rpc:claim_asaas_webhooks,finish_asaas_webhook,record_heartbeat | asaas, webhook |
+| `/api/cron/boletos` | POST | helper/import ou publico | rpc:record_heartbeat | asaas |
+| `/api/cron/bureau` | POST | helper/import ou publico | bureau_consultations; rpc:record_heartbeat | queue |
+| `/api/cron/importacoes` | POST | helper/import ou publico | rpc:process_store_bulk_import_batch,record_heartbeat | ver fluxo |
+| `/api/cron/notificacoes` | POST | helper/import ou publico | application-chat,application-documents,customer-attachments,message_templates,store_fees,...; rpc:cancel_due_channel_jobs,claim_contract_deliveries,claim_due_notification_jobs,claim_operator_alerts | asaas, storage, queue |
+| `/api/cron/pausa` | POST | helper/import ou publico | rpc:record_heartbeat | ver fluxo |
+| `/api/cron/pix-automatico` | POST | helper/import ou publico | rpc:record_heartbeat | ver fluxo |
+| `/api/cron/repasses` | POST | helper/import ou publico | platform_settings; rpc:claim_automatic_store_advances,claim_store_payout_batches,claim_store_payouts,finish_store_payout | asaas, webhook |
+| `/api/cron/resumos` | POST | helper/import ou publico | rpc:claim_monthly_report_batch,record_heartbeat,store_month_summary | queue |
+| `/api/cron/retencao` | POST | helper/import ou publico | rpc:capture_operator_portfolio_months,capture_product_draft_abandonments,capture_store_portfolio_months,maintain_product_event_partitions | ver fluxo |
+| `/api/cron/saude` | POST | helper/import ou publico | asaas_webhook_log,system_heartbeat_failures,system_heartbeats,user_memberships; rpc:operator_alert_phones,record_heartbeat,refresh_customer_similarity_signals,system_health | asaas, webhook, storage, queue |
+| `/api/cron/webhooks-lojas` | POST | helper/import ou publico | rpc:claim_store_webhooks,enqueue_overdue_store_webhooks,finish_store_webhook,record_heartbeat | webhook, queue |
+| `/api/documentos/[id]` | GET | getAccessContext | application_documents; rpc:audit_document_access | storage |
+| `/api/enviar/[token]` | POST | helper/import ou publico | application-documents; rpc:register_upload_session_file,upload_session_info | storage |
+| `/api/ficha/[slug]` | POST | helper/import ou publico | rpc:record_referral,set_pre_application_extras,submit_pre_application | ver fluxo |
+| `/api/identidade/[token]` | POST | helper/import ou publico | application_identity_artifacts,audit_events; rpc:claim_identity_capture,finish_identity_capture,identity_capture_info,release_identity_capture | storage |
+| `/api/identidade/contrato/[token]` | POST | helper/import ou publico | rpc:contract_identity_portal_state,submit_contract_identity_capture | storage |
+| `/api/loja/home-insights` | GET | requireStore | rpc:store_benchmarks,store_customer_list,store_repurchase_candidates | ver fluxo |
+| `/api/operador/anexo/[id]` | GET | getAccessContext | audit_events,customer-attachments,customer_request_attachments | storage |
+| `/api/operador/atendimentos/anexo` | POST | getAccessContext | customer_requests; rpc:register_operator_request_attachment | ver fluxo |
+| `/api/operador/auditoria/documento/[id]` | GET | getAccessContext | application-documents; rpc:authorize_operator_function_audit_document | storage |
+| `/api/operador/cadastros/[id]/cartao-cnpj` | GET | getAccessContext | rpc:audit_store_signup_document_access | storage |
+| `/api/operador/identidade/[id]/[artifact]` | GET | getAccessContext | rpc:open_contract_identity_review_artifact | storage |
+| `/api/operador/identidade-aplicacao/[id]` | GET | getAccessContext | application_identity_artifacts,audit_events,identity-evidence | storage |
+| `/api/operador/lojas/poderes/[id]` | GET | getAccessContext | store-terms-representation; rpc:access_store_terms_representation | storage |
+| `/api/ready` | GET | helper/import ou publico | stores | ver fluxo |
+| `/api/solicitacoes/anexo/[id]` | GET | getAccessContext | application-chat,application_message_attachments,audit_events | storage |
+| `/api/solicitacoes/anexo` | POST | getAccessContext | applications; rpc:post_application_attachment | ver fluxo |
+| `/api/suporte/anexo/[id]` | GET | getAccessContext | audit_events,support-attachments,support_attachments | storage |
+| `/api/suporte/anexo` | POST | getAccessContext | helper/import | ver fluxo |
+| `/api/v1/antecipacoes` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/catalogo` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/clientes/[cpf]` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/clientes` | GET, POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/openapi.json` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/parcelas` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/produtos` | GET, POST | helper/import ou publico | rpc:read_store_api_product | ver fluxo |
+| `/api/v1/solicitacoes/[protocolo]` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/v1/vendas` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/webhooks/asaas` | POST | helper/import ou publico | asaas_webhook_log; rpc:enqueue_asaas_webhook | asaas, webhook, queue |
+| `/api/webhooks/auth-sms` | POST | helper/import ou publico | rpc:mfa_message_target | ver fluxo |
+| `/api/webhooks/evolution` | POST | helper/import ou publico | rpc:process_evolution_collection_reply | ver fluxo |
+
+## Server Actions
+
+Encontrados 106 modulos `.ts` diretamente em `src/app/actions`. Esta lista e por modulo; cada exportacao precisa ser mapeada para chamadores e RPCs antes da migracao.
+
+- `src/app/actions/access-review.ts`
+- `src/app/actions/account-security.ts`
+- `src/app/actions/admin-management.ts`
+- `src/app/actions/advance-batch.ts`
+- `src/app/actions/agreements.ts`
+- `src/app/actions/application-detail.ts`
+- `src/app/actions/application-management.ts`
+- `src/app/actions/applications.ts`
+- `src/app/actions/asaas.ts`
+- `src/app/actions/auth.ts`
+- `src/app/actions/branch-team.ts`
+- `src/app/actions/bulk-import.ts`
+- `src/app/actions/bulk-product-prices.ts`
+- `src/app/actions/bureau.ts`
+- `src/app/actions/cancellations.ts`
+- `src/app/actions/capacity.ts`
+- `src/app/actions/case-followup.ts`
+- `src/app/actions/cash-register.ts`
+- `src/app/actions/catalog-management.ts`
+- `src/app/actions/collection-send.ts`
+- `src/app/actions/compliance.ts`
+- `src/app/actions/contracts.ts`
+- `src/app/actions/credit-lists.ts`
+- `src/app/actions/credit-queue.ts`
+- `src/app/actions/customer-contacts.ts`
+- `src/app/actions/customer-duplicate-review.ts`
+- `src/app/actions/customer-field-modules.ts`
+- `src/app/actions/customer-management.ts`
+- `src/app/actions/customer-network-transfer.ts`
+- `src/app/actions/customer-requests.ts`
+- `src/app/actions/delivery-recovery.ts`
+- `src/app/actions/demo.ts`
+- `src/app/actions/document-retention.ts`
+- `src/app/actions/feature-flags.ts`
+- `src/app/actions/fees.ts`
+- `src/app/actions/field.ts`
+- `src/app/actions/financial-management.ts`
+- `src/app/actions/flow.ts`
+- `src/app/actions/growth.ts`
+- `src/app/actions/identity.ts`
+- `src/app/actions/import-column-models.ts`
+- `src/app/actions/improvements.ts`
+- `src/app/actions/inbox.ts`
+- `src/app/actions/materials.ts`
+- `src/app/actions/message-test.ts`
+- `src/app/actions/network-catalog.ts`
+- `src/app/actions/network-contacts.ts`
+- `src/app/actions/network-notices.ts`
+- `src/app/actions/network-settings.ts`
+- `src/app/actions/network-stock.ts`
+- `src/app/actions/network-team.ts`
+- `src/app/actions/notifications.ts`
+- `src/app/actions/operations.ts`
+- `src/app/actions/operator-edits.ts`
+- `src/app/actions/operator-modules.ts`
+- `src/app/actions/operator-saved-filters.ts`
+- `src/app/actions/operator-store-network.ts`
+- `src/app/actions/operator-task-queue.ts`
+- `src/app/actions/operator-team.ts`
+- `src/app/actions/operator-tools.ts`
+- `src/app/actions/panel-completion.ts`
+- `src/app/actions/payment-reversal.ts`
+- `src/app/actions/payments.ts`
+- `src/app/actions/personal-organization.ts`
+- `src/app/actions/portal.ts`
+- `src/app/actions/preapprovals.ts`
+- `src/app/actions/products.ts`
+- `src/app/actions/provision.ts`
+- `src/app/actions/push.ts`
+- `src/app/actions/reconciliation-resolution.ts`
+- `src/app/actions/reconciliation.ts`
+- `src/app/actions/referrals.ts`
+- `src/app/actions/request-management.ts`
+- `src/app/actions/retail-sales.ts`
+- `src/app/actions/sales-customers.ts`
+- `src/app/actions/search.ts`
+- `src/app/actions/settings-installments.ts`
+- `src/app/actions/settings-revert.ts`
+- `src/app/actions/store-access-terms.ts`
+- `src/app/actions/store-announcements.ts`
+- `src/app/actions/store-assistant.ts`
+- `src/app/actions/store-edits.ts`
+- `src/app/actions/store-modules.ts`
+- `src/app/actions/store-pix-change.ts`
+- `src/app/actions/store-registration.ts`
+- `src/app/actions/store-saved-filters.ts`
+- `src/app/actions/store-signup.ts`
+- `src/app/actions/store-terms-branch.ts`
+- `src/app/actions/store-terms-closure.ts`
+- `src/app/actions/store-terms-publication.ts`
+- `src/app/actions/store-terms-representation.ts`
+- `src/app/actions/store-terms-signing.ts`
+- `src/app/actions/store-tools.ts`
+- `src/app/actions/stores.ts`
+- `src/app/actions/support-assistant.ts`
+- `src/app/actions/system-module.ts`
+- `src/app/actions/team.ts`
+- `src/app/actions/unit-goals.ts`
+- `src/app/actions/units.ts`
+- `src/app/actions/ux-payments.ts`
+- `src/app/actions/ux-wave.ts`
+- `src/app/actions/wave2.ts`
+- `src/app/actions/wave3.ts`
+- `src/app/actions/wave5.ts`
+- `src/app/actions/wave6.ts`
+- `src/app/actions/whatsapp.ts`
+
+## Proxima revisao de contrato
+
+1. Agrupar endpoints por dominio e marcar consumidor Next, cliente, webhook, cron ou parceiro.
+2. Para cada operacao, registrar autenticacao, MFA, permissao, unidade ativa, corpo/params, status e formato da resposta.
+3. Registrar tabelas/RPC/funcoes SQL e os efeitos externos, inclusive retry/idempotencia.
+4. Escolher uma leitura sem dados sensiveis e comparar a resposta Go com o contrato atual antes de migrar gravacoes.
+5. Nao habilitar trafego Go nem remover handlers Next enquanto houver consumidor sem prova de equivalencia.
+
+## Rotas migradas em paralelo (26/12/2026)
+
+- `GET /api/loja/home-insights`: implementacao Go adicionada; consumidor Next ainda ativo. Validacao e limites estao em `go-backend-migration-plan.md`.
+- `GET /api/operador/anexo/{id}`: Go valida JWT, membership operador ativa, MFA AAL2, papel `admin|analyst|finance`, termos aceitos e RLS; a função privada registra `customer_attachment.accessed` antes de liberar metadados do Storage. O Route Handler Next encaminha a sessão por Bearer JWT somente quando `GO_BACKEND_INTERNAL_URL` está configurada, preserva redirects de MFA/termos e mantém o caminho Next como fallback sem a variável. A migration e as funções ficam em `private`, sem grant direto de `object_path` na tabela. Teste da rota e teste SQL específico passaram em PostgreSQL descartável; a suíte completa passou 259/300, com casos representativos das falhas reproduzidos no commit base.
+- A ativação de tráfego exige configurar e implantar o serviço Go com JWT e login PostgreSQL restrito, além de configurar `GO_BACKEND_INTERNAL_URL`; nenhuma configuração ou deploy de produção foi feita nesta fatia.

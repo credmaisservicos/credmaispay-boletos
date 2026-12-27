@@ -8,6 +8,32 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!context?.membership?.active || context.membership.role !== "operator") return new Response("Acesso negado.", { status: 403 });
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Arquivo inválido.", { status: 400 });
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (backendURL) {
+    const { data: { session } } = await context.client.auth.getSession();
+    if (!session?.access_token) return new Response("Acesso negado.", { status: 403 });
+    try {
+      const base = new URL(backendURL);
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+        throw new Error("invalid internal Go backend URL");
+      }
+      const upstream = await fetch(new URL(`/api/operador/anexo/${encodeURIComponent(id)}`, base), {
+        method: "GET",
+        headers: { authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
+        redirect: "manual",
+        signal: _request.signal,
+      });
+      const headers = new Headers();
+      for (const name of ["cache-control", "content-type", "location", "x-content-type-options"]) {
+        const value = upstream.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      return new Response(upstream.body, { status: upstream.status, headers });
+    } catch {
+      return new Response("Arquivo indisponível.", { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   const { data: row } = await context.client.from("customer_request_attachments").select("request_id, storage_removed_at").eq("id", id).maybeSingle();
   if (!row) return new Response("Arquivo não encontrado.", { status: 404 });
   if (row.storage_removed_at) return new Response("Arquivo removido pela política de retenção. O histórico foi preservado.", { status: 410, headers: { "Cache-Control": "no-store, private" } });
