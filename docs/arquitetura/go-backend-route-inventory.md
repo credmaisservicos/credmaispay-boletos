@@ -87,6 +87,8 @@ Fatia migrada em `feature/go-backend-domain-25`: `manageNotifications` encaminha
 
 Fatia migrada em `feature/go-backend-domain-26`: `saveReportPreset` e `manageReportPreset` encaminham `save`, `rename`, `duplicate` e `delete` para `POST /api/actions/operator/report-presets`. Next conserva o gate de membership operador, a validação de `ReportDefinition`, os destinos de sucesso/erro e o fallback RPC quando a chamada Go ainda não começou. Go usa a sessão Supabase e chama `manage_report_preset`; o banco continua validando `private.is_operator()`, ownership, limite de 100 modelos e escrita serializada. Falha de transporte depois do envio não repete `save` ou `duplicate`, pois a confirmação pode ter se perdido após o commit. O rollout continua desligado até `GO_BACKEND_INTERNAL_URL` estar configurado.
 
+Fatia migrada em `feature/go-backend-domain-27`: `manageCustomerActivity` encaminha `read`, `unread`, `archive` e `restore` para `POST /api/actions/customer/manage-activity`. O token opaco do cookie segue somente no Bearer interno; Go chama `customer_manage_activity` sob `SET LOCAL ROLE authenticated`, e a RPC preserva a validação da sessão, vínculo CPF/evento, timestamp e upsert idempotente. Next mantém o redirect, filtros, revalidação e fallback à RPC em indisponibilidade; sem `GO_BACKEND_INTERNAL_URL`, o caminho atual continua ativo.
+
 - `src/app/actions/access-review.ts`
 - `src/app/actions/account-security.ts`
 - `src/app/actions/admin-management.ts`
