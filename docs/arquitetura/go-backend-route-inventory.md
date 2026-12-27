@@ -216,3 +216,7 @@ O Server Component `/operador/financeiro/recebimentos` também pode encaminhar s
 - A ativação de tráfego exige configurar e implantar o serviço Go com JWT e login PostgreSQL restrito, além de configurar `GO_BACKEND_INTERNAL_URL`; nenhuma configuração ou deploy de produção foi feita nesta fatia.
 
 `POST /api/v1/clientes` migrou para Go condicional, mantendo o fallback Next. Preserva `clientes:gravar`, confirmação explícita de base legal, limite de 256 KiB/500 linhas, idempotência e resposta sem dados pessoais. A migration `202612270579_go_store_api_customer_import.sql` cria wrappers restritos que delegam à importação SQL existente; deve ser aplicada antes de ativar tráfego Go no ambiente.
+
+## Documentos do cliente (27/12/2026)
+
+`GET /api/cliente/documento` agora tem implementação Go condicional e preserva o gerador Next como fallback. O token do cookie segue somente em Bearer interno; Go valida a sessão pela RPC existente `customer_overview` sob `SET LOCAL ROLE authenticated`. A rota cobre comprovante de compra, recibos de entrada/acordo/parcela/lote, quitação, nada-consta e extrato anual, preservando regras de elegibilidade, centavos, datas de Brasília, WinAnsi e `no-store`. Não há migration ou grant novo. A validação passou em PostgreSQL 16 descartável, Go race/vet/build, lint, typecheck e Node 1.963/1.963; nenhum tráfego Go ou produção foi ativado.

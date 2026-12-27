@@ -25,6 +25,7 @@ function documents(purchases, { realPdf = false } = {}) {
   const { GET } = loadTs("src/app/api/cliente/documento/route.ts", {
     "@/lib/customer/session": {
       ...session,
+      customerToken: async () => null,
       loadCustomerOverview: async () => ({ cpf: "00000000000", name: "Cliente de exemplo", today: "2026-11-25", purchases }),
     },
     "@/lib/pdf": realPdf ? loadTs("src/lib/pdf.ts") : { textPdf: (document) => { pdfs.push(document); return new Uint8Array([1]); } },
@@ -123,4 +124,32 @@ test("comprovante de compra privado gera um PDF legível com o protocolo e o tot
   assert.match(content, /Comprovante de compra/);
   assert.match(content, /EXEMPLO-1/);
   assert.match(content, /Total da compra com parcelamento: R\$\s*150,00/);
+});
+
+test("documentos encaminham a consulta e a sessão ao Go quando a resposta é um PDF válido", async () => {
+  const calls = [];
+  const { GET } = loadTs("src/app/api/cliente/documento/route.ts", {
+    "@/lib/customer/session": { customerToken: async () => "A".repeat(43), loadCustomerOverview: async () => { throw new Error("fallback inesperado"); }, purchaseOutstandingCents: () => 0, purchaseReceiptDate: () => "2026-11-01" },
+    "@/lib/pdf": { textPdf: () => new Uint8Array([1]) },
+    fetch: async (url, init) => { calls.push({ url: String(url), init }); return new Response("%PDF-1.4\n%%EOF", { headers: { "content-type": "application/pdf", "content-disposition": 'attachment; filename="nada-consta.pdf"', "cache-control": "no-store" } }); },
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+  const response = await GET(new Request("https://example.test/api/cliente/documento?tipo=nada-consta&origem=app"));
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0].url).pathname, "/api/cliente/documento");
+  assert.equal(new URL(calls[0].url).search, "?tipo=nada-consta&origem=app");
+  assert.equal(calls[0].init.headers.authorization, `Bearer ${"A".repeat(43)}`);
+  assert.equal(calls[0].init.cache, "no-store");
+  assert.equal(calls[0].init.redirect, "manual");
+  assert.equal(response.headers.get("content-disposition"), 'attachment; filename="nada-consta.pdf"');
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("documentos preservam o fallback Next quando Go não retorna PDF", async () => {
+  const { GET } = loadTs("src/app/api/cliente/documento/route.ts", {
+    "@/lib/customer/session": { customerToken: async () => "A".repeat(43), loadCustomerOverview: async () => ({ cpf: "00000000000", name: "Cliente de exemplo", today: "2026-11-25", purchases: [{ ...purchase, status: "cancelled" }] }), purchaseOutstandingCents: () => 0, purchaseReceiptDate: () => null },
+    "@/lib/pdf": { textPdf: () => new Uint8Array([1, 2, 3]) },
+    fetch: async () => new Response("Unavailable", { status: 503 }),
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+  const response = await GET(new Request(`https://example.test/api/cliente/documento?tipo=quitacao&compra=${saleId}`));
+  assert.equal(response.status, 409);
 });

@@ -1,4 +1,4 @@
-import { loadCustomerOverview, purchaseOutstandingCents, purchaseReceiptDate } from "@/lib/customer/session";
+import { customerToken, loadCustomerOverview, purchaseOutstandingCents, purchaseReceiptDate } from "@/lib/customer/session";
 import { textPdf } from "@/lib/pdf";
 
 const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(cents) / 100);
@@ -13,6 +13,30 @@ const cpfText = (cpf: string) => cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1
  * and the yearly statement.
  */
 export async function GET(request: Request) {
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  const token = await customerToken();
+  if (backendURL && token) {
+    try {
+      const base = new URL(backendURL);
+      if (["http:", "https:"].includes(base.protocol) && !base.username && !base.password && !base.search && !base.hash) {
+        const target = new URL("/api/cliente/documento", base);
+        target.search = new URL(request.url).search;
+        const result = await fetch(target, { headers: { authorization: `Bearer ${token}` }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5_000) });
+        const contentType = result.headers.get("content-type") ?? "";
+        const body = await result.arrayBuffer();
+        const pdf = new Uint8Array(body);
+        const validPdf = result.status === 200 && contentType.toLowerCase().startsWith("application/pdf") && new TextDecoder().decode(pdf.slice(0, 5)) === "%PDF-";
+        const validUnauthorized = result.status === 401 && contentType.toLowerCase().startsWith("text/plain");
+        if (validPdf || validUnauthorized) {
+          const headers = new Headers();
+          for (const name of ["content-type", "content-disposition", "cache-control"]) { const value = result.headers.get(name); if (value) headers.set(name, value); }
+          return new Response(body, { status: result.status, headers });
+        }
+      }
+    } catch {
+      // Keep the current Next document generator available while Go is being rolled out.
+    }
+  }
   const overview = await loadCustomerOverview();
   if (!overview) return new Response("Entre no app para baixar seus documentos.", { status: 401 });
   const url = new URL(request.url);

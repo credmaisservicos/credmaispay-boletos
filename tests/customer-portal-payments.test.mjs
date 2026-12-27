@@ -192,7 +192,7 @@ test('via pública gera PDF mínimo para o item exato e diferencia expiração e
 
 test('PDF completo continua sujeito à sessão nativa do cliente', async () => {
   const { GET } = loadTs('src/app/api/cliente/documento/route.ts', {
-    '@/lib/customer/session': { loadCustomerOverview: async () => null },
+    '@/lib/customer/session': { customerToken: async () => null, loadCustomerOverview: async () => null },
     '@/lib/pdf': { textPdf: () => { throw new Error('sem sessão'); } },
   });
   assert.equal((await GET(new Request(`https://portal.example.invalid/api/cliente/documento?tipo=recibo&compra=${ID}&parcela=1&token=${token}`))).status, 401);

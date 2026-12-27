@@ -415,3 +415,9 @@ Pendências e decisões de produto:
 
 - `POST /api/v1/clientes` agora encaminha condicionalmente ao Go, preservando fallback Next, `clientes:gravar`, confirmação de base legal, limite de 256 KiB/500 linhas e idempotência. Wrappers SQL restritos delegam à importação existente e mantêm a projeção sem PII. A migration ainda não foi aplicada em produção e não houve alteração de tráfego.
 - Validação da importação de clientes para Go: suíte Go com race, `go vet` e build passaram; lint e typecheck passaram; suíte Node completa passou (1.950/1.950); wrapper SQL direcionado passou (1/1). A suíte SQL completa passou 301/301: `tests/db/operator-scale.sql` foi ajustado para respeitar vencimento efetivo em fins de semana e feriados; nenhuma migration ou configuração de produção foi aplicada.
+
+## Documentos do cliente no Go (27/12/2026)
+
+- `GET /api/cliente/documento` pode gerar os PDFs pelo Go, mantendo o encaminhamento Next condicional e seu fallback. O Go valida o token customizado pela RPC existente `customer_overview` sob `authenticated`; migration, grants e dados permanecem sem mudanças.
+- Os seis tipos de documento preservam elegibilidade, centavos, fuso de Brasília, nomes de arquivo, WinAnsi e `no-store`. Testes de rota e fallback, teste pgx contra PostgreSQL 16 descartável, `go test -race ./...`, `go vet ./...`, build Go, lint e typecheck passaram; Node completo passou 1.963/1.963.
+- A URL Go continua sem configuração de produção. Nenhum tráfego, banco ou serviço de produção foi alterado.
