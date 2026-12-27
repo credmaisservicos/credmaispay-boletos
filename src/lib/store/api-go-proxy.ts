@@ -12,6 +12,34 @@ export async function proxyStoreApiLookup(request: Request, fallback: () => Prom
   return proxyStoreApiRequest(request, new URL(request.url).pathname, fallback);
 }
 
+export async function proxyStoreApiProductImport(request: Request, fallback: () => Promise<Response>) {
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (!backendURL) return fallback();
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("invalid internal Go backend URL");
+    const incoming = new URL(request.url);
+    const init: RequestInit & { duplex: "half" } = {
+      method: "POST",
+      headers: {
+        authorization: request.headers.get("authorization") ?? "",
+        "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "",
+        "content-type": request.headers.get("content-type") ?? "",
+        "idempotency-key": request.headers.get("idempotency-key") ?? "",
+      },
+      body: request.body,
+      duplex: "half",
+      cache: "no-store",
+      redirect: "manual",
+      signal: request.signal,
+    };
+    const upstream = await fetch(new URL(`${incoming.pathname}${incoming.search}`, base), init);
+    return proxyStoreApiResponse(upstream);
+  } catch {
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
 async function proxyStoreApiRequest(request: Request, path: string, fallback: () => Promise<Response>) {
   const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
   if (!backendURL) return fallback();
@@ -29,13 +57,17 @@ async function proxyStoreApiRequest(request: Request, path: string, fallback: ()
       redirect: "manual",
       signal: request.signal,
     });
-    const headers = new Headers();
-    for (const name of ["cache-control", "content-type", "retry-after", "www-authenticate"]) {
-      const value = upstream.headers.get(name);
-      if (value) headers.set(name, value);
-    }
-    return new Response(upstream.body, { status: upstream.status, headers });
+    return proxyStoreApiResponse(upstream);
   } catch {
     return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
+}
+
+function proxyStoreApiResponse(upstream: Response) {
+  const headers = new Headers();
+  for (const name of ["cache-control", "content-type", "retry-after", "www-authenticate", "idempotency-replayed"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers });
 }

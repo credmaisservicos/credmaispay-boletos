@@ -2,7 +2,7 @@ import { product, sku } from "@/lib/store/api-contract";
 import { writeStoreApiRows } from "@/lib/store/api-write";
 import { authorizeStoreApi } from "@/lib/store/api-auth";
 import { apiAuthProblem, apiProblem } from "@/lib/store/api-http";
-import { proxyStoreApiList } from "@/lib/store/api-go-proxy";
+import { proxyStoreApiList, proxyStoreApiProductImport } from "@/lib/store/api-go-proxy";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 async function getProductFromNext(request: Request) {
@@ -30,5 +30,5 @@ export function GET(request: Request) {
 }
 
 export function POST(request: Request) {
-  return writeStoreApiRows(request, "produtos");
+  return proxyStoreApiProductImport(request, () => writeStoreApiRows(request, "produtos"));
 }

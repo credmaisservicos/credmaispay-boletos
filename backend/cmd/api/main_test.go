@@ -54,12 +54,14 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 	tests := []struct {
 		name       string
 		verifier   *auth.Verifier
+		method     string
 		path       string
 		wantStatus int
 	}{
 		{name: "health route", path: "/healthz", wantStatus: http.StatusOK},
 		{name: "partner API remains mounted and reports unavailable without its pool", path: "/api/v1/catalogo", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner SKU lookup remains mounted and reports unavailable without its pool", path: "/api/v1/produtos?sku=QA", wantStatus: http.StatusServiceUnavailable},
+		{name: "partner product import remains mounted and reports unavailable without its pool", method: http.MethodPost, path: "/api/v1/produtos", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner customer lookup remains mounted and reports unavailable without its pool", path: "/api/v1/clientes/19100000191", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner request lookup remains mounted and reports unavailable without its pool", path: "/api/v1/solicitacoes/CMP-2026-0001", wantStatus: http.StatusServiceUnavailable},
 		{name: "insights disabled without JWT configuration", path: "/api/loja/home-insights", wantStatus: http.StatusNotFound},
@@ -69,7 +71,11 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, test.path, nil)
+			method := test.method
+			if method == "" {
+				method = http.MethodGet
+			}
+			request := httptest.NewRequest(method, test.path, nil)
 			response := httptest.NewRecorder()
 			newRouter(nil, nil, test.verifier, nil).ServeHTTP(response, request)
 			if response.Code != test.wantStatus {
