@@ -2,9 +2,10 @@ import { product, sku } from "@/lib/store/api-contract";
 import { writeStoreApiRows } from "@/lib/store/api-write";
 import { authorizeStoreApi } from "@/lib/store/api-auth";
 import { apiAuthProblem, apiProblem } from "@/lib/store/api-http";
+import { proxyStoreApiList } from "@/lib/store/api-go-proxy";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export async function GET(request: Request) {
+async function getProductFromNext(request: Request) {
   const auth = await authorizeStoreApi(request, "produtos:ler");
   if (auth.kind !== "ok") return apiAuthProblem(auth);
   const values = new URL(request.url).searchParams.getAll("sku");
@@ -22,6 +23,10 @@ export async function GET(request: Request) {
   } catch {
     return apiProblem("api_unavailable");
   }
+}
+
+export function GET(request: Request) {
+  return proxyStoreApiList(request, "produtos", () => getProductFromNext(request));
 }
 
 export function POST(request: Request) {

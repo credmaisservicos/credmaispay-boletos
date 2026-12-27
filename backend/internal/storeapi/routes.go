@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 var (
@@ -37,6 +39,67 @@ func NewHandler(service ListService, config Config) *Handler {
 
 func (h *Handler) Catalog(w http.ResponseWriter, r *http.Request) {
 	h.List(w, r, "produtos")
+}
+
+func (h *Handler) Product(w http.ResponseWriter, r *http.Request) {
+	service, ok := h.service.(ProductService)
+	if !ok || service == nil {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	keyHash, originHash, authResult, retry := h.requestCredentials(r)
+	if authResult != "ok" {
+		h.authProblem(w, authResult, retry)
+		return
+	}
+	sku, queryValid := parseSKU(r.URL.Query()["sku"])
+	raw, err := service.Product(r.Context(), ProductInput{
+		KeyHash: keyHash, OriginHash: originHash, Environment: h.config.Environment, SKU: sku, QueryValid: queryValid,
+	})
+	if err != nil {
+		if errors.Is(err, ErrInvalidQuery) {
+			problem(w, 400, "invalid_query")
+			return
+		}
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	var response struct {
+		Auth struct {
+			Result     string `json:"result"`
+			RetryAfter int    `json:"retry_after"`
+		} `json:"auth"`
+		QueryInvalid *bool           `json:"query_invalid"`
+		Product      json.RawMessage `json:"product"`
+	}
+	if json.Unmarshal(raw, &response) != nil || response.Auth.Result == "" {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	if response.Auth.Result != "ok" {
+		h.authProblem(w, response.Auth.Result, response.Auth.RetryAfter)
+		return
+	}
+	if response.QueryInvalid != nil && *response.QueryInvalid {
+		problem(w, 400, "invalid_query")
+		return
+	}
+	if len(response.Product) == 0 {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	if string(response.Product) == "null" {
+		problem(w, 404, "product_not_found")
+		return
+	}
+	data, err := sanitizeItems("produto", []json.RawMessage{response.Product})
+	if err != nil {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(data[0])
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request, resource string) {
@@ -208,6 +271,10 @@ var resourceFields = map[string][]fieldRule{
 		{name: "id", kind: "uuid"}, {name: "name", kind: "string"}, {name: "sku", kind: "nullable_string"}, {name: "brand", kind: "nullable_string"},
 		{name: "barcode", kind: "nullable_string"}, {name: "price_cents", kind: "money"}, {name: "kind", kind: "product_kind"},
 		{name: "stock_qty", kind: "nullable_integer"}, {name: "active", kind: "boolean"}, {name: "created_at", kind: "instant"}, {name: "updated_at", kind: "instant"},
+	},
+	"produto": {
+		{name: "id", kind: "uuid"}, {name: "name", kind: "string"}, {name: "sku", kind: "string"}, {name: "brand", kind: "nullable_string"},
+		{name: "barcode", kind: "nullable_string"}, {name: "price_cents", kind: "money"}, {name: "active", kind: "boolean"},
 	},
 	"clientes": {
 		{name: "id", kind: "uuid"}, {name: "cpf", kind: "string"}, {name: "full_name", kind: "string"}, {name: "phone", kind: "string"},
@@ -405,6 +472,8 @@ func problemTitle(code string) string {
 		return "Limite de requisições atingido"
 	case "invalid_query":
 		return "Parâmetros inválidos"
+	case "product_not_found":
+		return "Produto não encontrado"
 	default:
 		return "API indisponível"
 	}
@@ -416,6 +485,34 @@ func validInstant(value string) bool {
 	_, err := time.Parse(time.RFC3339Nano, value)
 	return err == nil
 }
+func parseSKU(values []string) (string, bool) {
+	if len(values) != 1 {
+		return "", false
+	}
+	value := trimECMAScriptWhitespace(values[0])
+	if value == "" || !utf8.ValidString(value) || len(utf16.Encode([]rune(value))) > 60 {
+		return "", false
+	}
+	for _, r := range value {
+		if r <= 0x1f || (r >= 0x7f && r <= 0x9f) {
+			return "", false
+		}
+	}
+	return value, true
+}
+
+func trimECMAScriptWhitespace(value string) string {
+	return strings.TrimFunc(value, func(r rune) bool {
+		switch r {
+		case '\u0009', '\u000a', '\u000b', '\u000c', '\u000d', '\u0020', '\u00a0', '\u1680',
+			'\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff':
+			return true
+		default:
+			return r >= '\u2000' && r <= '\u200a'
+		}
+	})
+}
+
 func duplicateQuery(q url.Values, names ...string) bool {
 	for _, name := range names {
 		if len(q[name]) > 1 {

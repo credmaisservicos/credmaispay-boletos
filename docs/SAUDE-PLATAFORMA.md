@@ -407,6 +407,6 @@ Pendências e decisões de produto:
 
 ## Migração incremental do backend para Go — 26/12/2026
 
-- `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes` e `/parcelas` têm implementação Go e encaminhamento Next condicional. As rotas usam `STORE_API_DATABASE_URL` separado e um papel `NOINHERIT` restrito ao wrapper SQL; `DATABASE_URL` continua dedicado a `authenticated`. Nenhum login/segredo foi provisionado nem configuração de produção alterada.
-- Verificações desta fatia: `go test -race ./...`, `go vet ./...`, build Go, TypeScript completo no checkout temporário, ESLint do Route Handler, 2 testes do adaptador Next e o teste `store-api-product-list.sql` em PostgreSQL 16 descartável passaram.
+- `GET /api/v1/catalogo`, `/vendas`, `/antecipacoes`, `/clientes`, `/parcelas` e `GET /api/v1/produtos?sku=...` têm implementação Go e encaminhamento Next condicional. As rotas usam `STORE_API_DATABASE_URL` separado e um papel `NOINHERIT` restrito aos wrappers SQL; `DATABASE_URL` continua dedicado a `authenticated`. Nenhum login/segredo foi provisionado nem configuração de produção alterada.
+- Verificações desta fatia: `go test -race ./...` com teste pgx contra PostgreSQL descartável, `go vet ./...`, build Go, typecheck, ESLint dos arquivos alterados, suíte Node completa (1.947/1.947) e 5 arquivos de teste SQL em PostgreSQL 16 descartável passaram.
 - A migração geral continua parcial: os outros handlers e Server Actions ainda não migraram, e o serviço Go ainda não tem configuração/ativação em produção.

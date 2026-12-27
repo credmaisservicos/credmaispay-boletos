@@ -17,6 +17,15 @@ begin
     or has_function_privilege('credmais_go_partner_api','public.list_store_api_changes(uuid,text,timestamptz,integer,timestamptz,uuid)','execute') then
     raise exception 'Go partner role is not restricted to its wrapper';
   end if;
+  if not has_function_privilege('credmais_go_partner_api',
+      'public.go_store_api_product(text,text,text,boolean,text)','execute')
+    or has_function_privilege('authenticated',
+      'public.go_store_api_product(text,text,text,boolean,text)','execute')
+    or has_function_privilege('service_role',
+      'public.go_store_api_product(text,text,text,boolean,text)','execute')
+    or has_function_privilege('credmais_go_partner_api','public.read_store_api_product(uuid,text)','execute') then
+    raise exception 'Go partner role is not restricted to the product wrapper';
+  end if;
 
   grant credmais_go_partner_api to postgres;
   set local role credmais_go_partner_api;
@@ -49,5 +58,22 @@ begin
     v_invalid_cursor_rejected:=true;
   end;
   if not v_invalid_cursor_rejected then raise exception 'cursor preceding since was not rejected as invalid_query'; end if;
+
+  v_result:=public.go_store_api_product(repeat('9',64),repeat('a',64),'test',true,' qa-list-2 ');
+  if v_result->'auth'->>'result' is distinct from 'ok'
+    or v_result->'product'->>'sku' is distinct from 'QA-LIST-2'
+    or v_result->'product' ?| array['cost_cents','store_id','created_by'] then
+    raise exception 'Go product wrapper did not preserve the safe SKU lookup: %', v_result;
+  end if;
+
+  v_result:=public.go_store_api_product(repeat('9',64),repeat('a',64),'test',false,null);
+  if v_result->'auth'->>'result' is distinct from 'ok' or v_result->>'query_invalid' is distinct from 'true' or v_result ? 'product' then
+    raise exception 'Go product wrapper did not preserve authorization-before-query validation: %', v_result;
+  end if;
+
+  v_result:=public.go_store_api_product(repeat('8',64),repeat('a',64),'test',true,'QA-LIST-2');
+  if v_result->'auth'->>'result' is distinct from 'unauthorized' or v_result ? 'product' then
+    raise exception 'Go product wrapper accepted an unknown API key: %', v_result;
+  end if;
   reset role;
 end $$;
