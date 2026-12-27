@@ -6,7 +6,7 @@ const saleId = "a0000000-0000-4000-8000-000000000001";
 const token = "A".repeat(43);
 const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0x01, 0x02]);
 
-function setup({ state = "collect" } = {}) {
+function setup({ state = "collect", goBackendURL, captureEnabled = true, fetchImpl } = {}) {
   const calls = [];
   const admin = {
     rpc: async (name, args) => {
@@ -27,16 +27,17 @@ function setup({ state = "collect" } = {}) {
     storage: { from(table) { return admin.from(table); } },
   };
   const { POST, GET } = loadTs("src/app/api/cliente/aceite/identidade/route.ts", {
+    fetch: fetchImpl,
     "next/server": { NextResponse: Response, after: (task) => calls.push({ after: task }) },
     "@/lib/customer/session": { customerToken: async () => token },
     "@/lib/customer/request-origin": { checkCustomerRequestOrigin: async () => "ok" },
     "@/lib/http/bounded-body": { readBoundedFormData: (request) => request.formData() },
     "@/lib/identity/capture": { CAPTURE_LIMITS: { maxFrameBytes: 2_500_000 }, captureImageMime: () => "image/jpeg", isCaptureImage: () => true },
-    "@/lib/identity/contract-capture": { CONTRACT_IDENTITY_BUCKET: "contract-identity", contractIdentityCaptureEnabled: () => true },
+    "@/lib/identity/contract-capture": { CONTRACT_IDENTITY_BUCKET: "contract-identity", contractIdentityCaptureEnabled: () => captureEnabled },
     "@/lib/supabase/admin": { createSupabaseAdminClient: () => admin },
     "@/lib/public-origin": { publicOrigin: () => "https://app.invalid" },
     "@/lib/identity/customer-contract-face-review": { reviewCustomerContractFace: async (_admin, id) => calls.push({ reviewed: id }) },
-  });
+  }, { GO_BACKEND_INTERNAL_URL: goBackendURL });
   const submit = (consent = true, frameCount = 3) => {
     const form = new FormData();
     form.set("sale_id", saleId);
@@ -46,7 +47,8 @@ function setup({ state = "collect" } = {}) {
       method: "POST", headers: { Origin: "https://app.invalid" }, body: form,
     }));
   };
-  return { calls, submit, GET };
+  const get = () => GET(new Request(`https://app.invalid/api/cliente/aceite/identidade?sale_id=${saleId}`));
+  return { calls, submit, GET: get };
 }
 
 test("face-only acceptance reuses the ficha document and responds before facial analysis finishes", async () => {
@@ -70,6 +72,45 @@ test("facial capture requires consent and exactly three frames before reading th
     assert.equal(response.status, 400);
     assert.ok(!s.calls.some((call) => call.download || call.table === "contract-identity"));
   }
+});
+
+test("identity status uses Go when configured and keeps the response private", async () => {
+  const calls = [];
+  const s = setup({ goBackendURL: "http://go.internal:8080", fetchImpl: async (url, options) => {
+    calls.push({ url: String(url), options });
+    return Response.json({ state: "expired" });
+  } });
+  const response = await s.GET();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { state: "expired" });
+  assert.equal(response.headers.get("cache-control"), "no-store, private");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /sale_id=a0000000-0000-4000-8000-000000000001/);
+  assert.equal(calls[0].options.headers.authorization, `Bearer ${token}`);
+  assert.equal(s.calls.some((call) => call.name === "customer_contract_face_capture_info"), false);
+});
+
+test("identity status preserves the feature switch and Next fallback", async () => {
+  const disabled = setup({ goBackendURL: "http://go.internal:8080", captureEnabled: false, fetchImpl: async () => Response.json({ state: "collect" }) });
+  const disabledResponse = await disabled.GET();
+  assert.equal(disabledResponse.status, 503);
+  assert.deepEqual(await disabledResponse.json(), { error: "unavailable" });
+  const notRequired = setup({ goBackendURL: "http://go.internal:8080", captureEnabled: false, fetchImpl: async () => Response.json({ state: "not_required" }) });
+  const allowed = await notRequired.GET();
+  assert.equal(allowed.status, 200);
+  assert.deepEqual(await allowed.json(), { state: "not_required" });
+  const fallback = setup({ state: "collect" });
+  const response = await fallback.GET();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { state: "collect" });
+  assert.equal(fallback.calls.filter((call) => call.name === "customer_contract_face_capture_info").length, 1);
+});
+
+test("identity capture POST stays on the Next implementation when Go is configured", async () => {
+  const s = setup({ goBackendURL: "http://go.internal:8080" });
+  const response = await s.submit();
+  assert.equal(response.status, 200);
+  assert.ok(s.calls.some((call) => call.name === "submit_customer_contract_face_capture"));
 });
 
 test("background facial review stores an inconclusive result for the human review queue", async () => {
