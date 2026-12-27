@@ -12,6 +12,7 @@ import (
 
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercalendar"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerselfexport"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -49,6 +50,12 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 		  if $1 <> repeat('A',43) then return null; end if;
 		  return '{"today":"2026-12-27","purchases":[{"sale_id":"523e4567-e89b-12d3-a456-426614174001","product":"Produto QA","status":"active","contract_payment_allowed":true,"installment_count":1,"installments":[{"number":1,"due_on":"2026-12-28","amount_cents":15000,"status":"open","renegotiated":false}]}]}'::jsonb;
 		end $$`,
+		`create function public.customer_self_export(text) returns jsonb language plpgsql as $$
+		begin
+		  if current_user <> 'authenticated' then raise exception 'authenticated database role required' using errcode = '42501'; end if;
+		  if $1 <> repeat('A',43) then return null; end if;
+		  return '{"cpf":"00000000000","cadastro":[]}'::jsonb;
+		end $$`,
 		`create function public.operator_billing_installment_page(date,uuid,date,text,text,integer,date,date) returns jsonb language plpgsql stable as $$
 		begin
 		  if not (select private.is_operator()) then raise exception 'operator access required' using errcode = '42501'; end if;
@@ -69,7 +76,8 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 		`insert into public.sales values ('paid','2026-12-26T14:00:00-03:00',400)`,
 		`grant usage on schema private to authenticated`,
 		`revoke all on function public.customer_overview(text) from public`,
-		`grant execute on function private.is_operator(), public.operator_receivables_summary(uuid,date,date), public.operator_receivable_calendar(date,date), public.payout_status_summary(), public.operator_treasury_summary(date), public.operator_advance_queue(integer,integer), public.operator_billing_installment_page(date,uuid,date,text,text,integer,date,date), public.customer_overview(text) to authenticated`,
+		`revoke all on function public.customer_self_export(text) from public`,
+		`grant execute on function private.is_operator(), public.operator_receivables_summary(uuid,date,date), public.operator_receivable_calendar(date,date), public.payout_status_summary(), public.operator_treasury_summary(date), public.operator_advance_queue(integer,integer), public.operator_billing_installment_page(date,uuid,date,text,text,integer,date,date), public.customer_overview(text), public.customer_self_export(text) to authenticated`,
 		`grant select on public.reconciliation_reviews,public.store_fees,public.store_payouts,public.installments,public.agreement_installments,public.sales to authenticated`,
 	}
 	tx, err := adminPool.Begin(ctx)
@@ -90,6 +98,7 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 			`drop table public.reconciliation_reviews,public.store_fees,public.store_payouts,public.installments,public.agreement_installments,public.sales`,
 			`drop function public.operator_billing_installment_page(date,uuid,date,text,text,integer,date,date), public.operator_advance_queue(integer,integer)`,
 			`drop function public.customer_overview(text)`,
+			`drop function public.customer_self_export(text)`,
 			`drop function public.operator_treasury_summary(date)`,
 			`drop function public.payout_status_summary()`,
 			`drop function public.operator_receivable_calendar(date,date)`,
@@ -186,6 +195,22 @@ func TestFinanceSummaryAgainstDisposablePostgres(t *testing.T) {
 	calendar.Get(calendarRecorder, calendarRequest)
 	if calendarRecorder.Code != http.StatusUnauthorized {
 		t.Fatalf("unknown customer session status = %d, want 401", calendarRecorder.Code)
+	}
+
+	selfExport := customerselfexport.NewHandler(appPool)
+	exportRequest := httptest.NewRequest(http.MethodGet, "/api/cliente/meus-dados", nil)
+	exportRequest.Header.Set("Authorization", "Bearer "+strings.Repeat("A", 43))
+	exportRecorder := httptest.NewRecorder()
+	selfExport.Get(exportRecorder, exportRequest)
+	if exportRecorder.Code != http.StatusOK || exportRecorder.Header().Get("Cache-Control") != "no-store" || exportRecorder.Header().Get("Content-Disposition") != `attachment; filename="meus-dados-credmaispay.json"` || !strings.Contains(exportRecorder.Body.String(), "\n  \"cpf\": \"00000000000\"") {
+		t.Fatalf("customer self export status/headers/body = %d/%v/%s", exportRecorder.Code, exportRecorder.Header(), exportRecorder.Body.String())
+	}
+	exportRequest = httptest.NewRequest(http.MethodGet, "/api/cliente/meus-dados", nil)
+	exportRequest.Header.Set("Authorization", "Bearer "+strings.Repeat("B", 43))
+	exportRecorder = httptest.NewRecorder()
+	selfExport.Get(exportRecorder, exportRequest)
+	if exportRecorder.Code != http.StatusUnauthorized || exportRecorder.Body.String() != "Sess\u00e3o expirada." {
+		t.Fatalf("unknown customer self export session status/body = %d/%q, want 401 and expired-session message", exportRecorder.Code, exportRecorder.Body.String())
 	}
 
 	for _, test := range []struct {
