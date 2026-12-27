@@ -13,6 +13,7 @@ test("security page starts independent reads together and retains the customer t
     "@/lib/customer/session": {
       customerToken: async () => "customer-token",
       customerRpc: rpc,
+      customerSessions: (token) => rpc("customer_sessions_list", { p_token: token }),
     },
     "@/app/actions/customer-contacts": { loadCustomerContacts: async () => rpc("customer_contact_info", { p_token: "customer-token" }) },
     "@/lib/push/send": { vapidPublicKey: () => null },

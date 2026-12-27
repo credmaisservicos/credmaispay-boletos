@@ -84,6 +84,7 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "customer activity action rejects missing custom session", method: http.MethodPost, path: "/api/actions/customer/manage-activity", wantStatus: http.StatusUnauthorized},
 		{name: "customer activity feed rejects missing custom session", method: http.MethodPost, path: "/api/actions/customer/activity-feed", wantStatus: http.StatusUnauthorized},
 		{name: "customer session revoke rejects missing custom session", method: http.MethodPost, path: "/api/actions/customer/revoke-session", wantStatus: http.StatusUnauthorized},
+		{name: "customer session list rejects missing custom session", method: http.MethodPost, path: "/api/actions/customer/session-list", wantStatus: http.StatusUnauthorized},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "store signup document disabled without JWT configuration", path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusNotFound},
 		{name: "operator function audit document disabled without JWT configuration", path: "/api/operador/auditoria/documento/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusNotFound},

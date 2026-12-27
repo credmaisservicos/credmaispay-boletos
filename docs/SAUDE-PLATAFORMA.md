@@ -36,6 +36,8 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - `GET /api/documentos/[id]` agora pode ser encaminhado ao Go após o gate de operador de crédito ou loja; a transação autenticada mantém RLS, registra `audit_document_access` antes da assinatura curta e preserva 404/410 para documento oculto ou removido. O Next continua como fallback.
 - A fatia passou em `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, 1.989 testes Node e build Next de 334 rotas. `operator-credit-file-boundary.sql` passou em PostgreSQL descartável (1/1); nenhuma migration ou ativação de produção ocorreu.
 
+- `POST /api/actions/customer/session-list` encaminha a lista de aparelhos da página `/cliente/seguranca` ao Go quando configurado. A RPC token-scoped existente preserva a validação da sessão e o isolamento por CPF; o Next mantém fallback. `go test -race ./...`, `go vet ./...`, `go build ./cmd/api`, lint, typecheck, 2.008 testes Node e build Next de 334 rotas passaram no sandbox; `customer-sessions-list.sql` passou em PostgreSQL descartável (1/1). Sem migration, mudança de dados ou ativação em produção.
+
 ## Critério de saúde
 
 Antes de novas features, o ciclo abaixo precisa continuar funcionando para uma loja de qualquer segmento:

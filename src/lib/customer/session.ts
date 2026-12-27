@@ -127,6 +127,29 @@ export async function customerActivityFeed(token: string): Promise<{
   }
 }
 
+export async function customerSessions(token: string): Promise<{
+  id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean;
+}[] | null> {
+  const fallback = () => customerRpc<{ id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean }[]>(
+    "customer_sessions_list", { p_token: token },
+  );
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (!backendURL) return fallback();
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return fallback();
+    const response = await serverFetch(new URL("/api/actions/customer/session-list", base), {
+      method: "POST", headers: { authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(5_000),
+    });
+    if (response.status === 401) return null;
+    if (!response.ok) return fallback();
+    const data: unknown = await response.json();
+    return data === null || Array.isArray(data) ? data as { id: string; user_agent: string | null; created_at: string; last_seen_at: string | null; current: boolean; expires_at?: string; remembered?: boolean }[] | null : fallback();
+  } catch {
+    return fallback();
+  }
+}
+
 export type CustomerInstallment = { number: number; due_on: string; amount_cents: number; status: string; paid_at: string | null; paid_amount_cents: number | null; renegotiated: boolean; boleto_url: string | null; digitable_line: string | null; has_boleto_charge?: boolean; updated_cents: number | null };
 export type CustomerPurchase = {
   sale_id: string; protocol: string; product: string; store: string; store_phone: string | null; created_at: string; status: string;
