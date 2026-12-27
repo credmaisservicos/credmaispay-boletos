@@ -147,3 +147,49 @@ test("offline payment code is only rendered for the current unexpired session ma
   callbacks.get("visibilitychange")();
   assert.equal(code.value, "");
 });
+
+test("customer logout revokes through Go when available and keeps the Next fallback", async () => {
+  const calls = [];
+  const cleared = [];
+  const session = { customerToken: async () => "A".repeat(43), customerRpc: async (...args) => calls.push(args) };
+  const registration = { registrationToken: async () => "R".repeat(43) };
+  const modules = {
+    "next/server": { NextResponse: { redirect: (url, status) => Object.assign(new Response(null, { status }), { location: String(url), cookies: { set: (...args) => cleared.push(args) } }) } },
+    "@/lib/customer/offline-code": { CUSTOMER_OFFLINE_COOKIE: "offline", CUSTOMER_OFFLINE_COOKIE_OPTIONS: { httpOnly: false, secure: true, sameSite: "lax", path: "/" } },
+    "@/lib/customer/session": { CUSTOMER_COOKIE: "customer", CUSTOMER_COOKIE_OPTIONS: { httpOnly: true, secure: true, sameSite: "lax", path: "/" }, LEGACY_CUSTOMER_COOKIE: "legacy", ...session, sha256: value => `hash:${value}` },
+    "@/lib/customer/registration": { REGISTRATION_COOKIE: "registration", REGISTRATION_COOKIE_OPTIONS: { httpOnly: true, secure: true, sameSite: "lax", path: "/" }, ...registration, registrationSessionRpc: async (...args) => calls.push(args) },
+    "@/lib/customer/demo": { CUSTOMER_DEMO_COOKIE: "demo" },
+    "@/lib/public-origin": { publicOrigin: () => origin },
+  };
+  const go = loadTs("src/app/api/cliente/sair/route.ts", { ...modules, fetch: async (url, init) => {
+      assert.equal(new URL(url).pathname, "/api/cliente/sair");
+      assert.equal(init.method, "POST");
+      assert.equal(init.headers.authorization, `Bearer ${"A".repeat(43)}`);
+      assert.equal(init.redirect, "manual");
+      return new Response(null, { status: 204 });
+    } }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+  await go.POST(new Request(origin + "/api/cliente/sair", { method: "POST" }));
+  assert.deepEqual(calls, [["end_customer_registration", "hash:" + "R".repeat(43)]]);
+  assert.deepEqual(cleared.map(([name]) => name), ["customer", "legacy", "offline", "demo", "registration"]);
+  assert.ok(cleared.every(([, value, options]) => value === "" && options.maxAge === 0));
+
+  calls.length = 0;
+  const fallback = loadTs("src/app/api/cliente/sair/route.ts", {
+    ...modules,
+    "@/lib/customer/registration": { ...modules["@/lib/customer/registration"], registrationToken: async () => null },
+    fetch: async () => { throw new Error("offline"); },
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+  await fallback.POST(new Request(origin + "/api/cliente/sair", { method: "POST" }));
+  assert.deepEqual(calls, [["customer_logout", { p_token: "A".repeat(43) }]]);
+
+  let cancelled = false;
+  calls.length = 0;
+  const rejectedResponse = loadTs("src/app/api/cliente/sair/route.ts", {
+    ...modules,
+    "@/lib/customer/registration": { ...modules["@/lib/customer/registration"], registrationToken: async () => null },
+    fetch: async () => new Response(new ReadableStream({ cancel: () => { cancelled = true; } }), { status: 503 }),
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+  await rejectedResponse.POST(new Request(origin + "/api/cliente/sair", { method: "POST" }));
+  assert.equal(cancelled, true);
+  assert.deepEqual(calls, [["customer_logout", { p_token: "A".repeat(43) }]]);
+});

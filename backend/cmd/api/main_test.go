@@ -71,6 +71,8 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "operator receivables disabled without JWT configuration", path: "/api/operador/financeiro/recebimentos", wantStatus: http.StatusNotFound},
 		{name: "customer calendar uses its own session token without JWT configuration", path: "/api/cliente/calendario", wantStatus: http.StatusUnauthorized},
 		{name: "customer self export uses its own session token without JWT configuration", path: "/api/cliente/meus-dados", wantStatus: http.StatusUnauthorized},
+		{name: "customer logout rejects missing custom session", method: http.MethodPost, path: "/api/cliente/sair", wantStatus: http.StatusUnauthorized},
+		{name: "customer logout is mounted and reports unavailable without PostgreSQL", method: http.MethodPost, path: "/api/cliente/sair", bearer: true, wantStatus: http.StatusServiceUnavailable},
 		{name: "customer self export uses its own session token without JWT configuration", path: "/api/cliente/meus-dados", wantStatus: http.StatusUnauthorized},
 		{name: "customer contract rejects missing custom session", path: "/api/cliente/contrato/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusUnauthorized},
 		{name: "customer contract is mounted and reports unavailable without PostgreSQL", path: "/api/cliente/contrato/123e4567-e89b-12d3-a456-426614174000", bearer: true, wantStatus: http.StatusServiceUnavailable},

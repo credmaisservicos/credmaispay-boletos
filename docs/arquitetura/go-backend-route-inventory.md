@@ -17,18 +17,18 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/cliente/biometria/registro` | GET, POST | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/biometria` | GET, POST | helper/import ou publico | rpc:passkey_login,passkey_login_challenge,passkey_lookup | ver fluxo |
 | `/api/cliente/cadastro` | POST | helper/import ou publico | rpc:confirm_customer_registration,start_customer_registration_with_document | ver fluxo |
-| `/api/cliente/calendario` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/calendario` | GET (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_overview | ICS `no-store` |
 | `/api/cliente/codigo` | POST | helper/import ou publico | rpc:customer_login_contacts,start_customer_login | ver fluxo |
 | `/api/cliente/contrato/[saleId]` | GET (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_contract,audit_customer_contract_access | Storage privado `sale-contracts` |
 | `/api/cliente/documento` | GET | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/entrar` | POST | helper/import ou publico | rpc:customer_login_contacts,verify_customer_login | ver fluxo |
 | `/api/cliente/link` | POST | helper/import ou publico | rpc:customer_login_contacts,start_customer_login_link,verify_customer_login_link | ver fluxo |
-| `/api/cliente/meus-dados` | GET | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/meus-dados` | GET (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_self_export | JSON anexado `no-store` |
 | `/api/cliente/pedido` | POST | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/pix` | POST | helper/import ou publico | helper/import | asaas |
 | `/api/cliente/pix-lote` | POST | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/quitacao` | POST | helper/import ou publico | helper/import | ver fluxo |
-| `/api/cliente/sair` | POST | helper/import ou publico | helper/import | ver fluxo |
+| `/api/cliente/sair` | POST (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_logout; end_customer_registration permanece no Next | cookies apagados pelo Next |
 | `/api/consultas/[id]/pdf` | GET | getAccessContext | bureau_consultations | ver fluxo |
 | `/api/contratos/[saleId]` | GET | getAccessContext | rpc:read_audited_sale_contract | ver fluxo |
 | `/api/contratos/aceite` | POST | helper/import ou publico | sale-contracts; rpc:portal_contract | storage |
@@ -52,14 +52,14 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/identidade/[token]` | POST | helper/import ou publico | application_identity_artifacts,audit_events; rpc:claim_identity_capture,finish_identity_capture,identity_capture_info,release_identity_capture | storage |
 | `/api/identidade/contrato/[token]` | POST | helper/import ou publico | rpc:contract_identity_portal_state,submit_contract_identity_capture | storage |
 | `/api/loja/home-insights` | GET (Go condicional; fallback Next) | requireStore + x-active-store do servidor | rpc:store_benchmarks,store_customer_list,store_repurchase_candidates | resposta sem detalhes de cliente |
-| `/api/operador/anexo/[id]` | GET | getAccessContext | audit_events,customer-attachments,customer_request_attachments | storage |
+| `/api/operador/anexo/[id]` | GET (Go condicional; fallback Next) | getAccessContext, JWT Supabase e gate SQL operador | rpc:operator_customer_attachment_access | Storage privado `customer-attachments` |
 | `/api/operador/atendimentos/anexo` | POST (Go implementado; fallback Next ativo) | operator_attachment_access_allowed + RLS | customer_requests; rpc:register_operator_request_attachment | Storage privado; audita; remove objeto em falha |
 | `/api/operador/auditoria/documento/[id]` | GET | getAccessContext | application-documents; rpc:authorize_operator_function_audit_document | storage |
 | `/api/operador/cadastros/[id]/cartao-cnpj` | GET | getAccessContext | rpc:audit_store_signup_document_access | storage |
 | `/api/operador/identidade/[id]/[artifact]` | GET | getAccessContext | rpc:open_contract_identity_review_artifact | storage |
 | `/api/operador/identidade-aplicacao/[id]` | GET | getAccessContext | application_identity_artifacts,audit_events,identity-evidence | storage |
 | `/api/operador/lojas/poderes/[id]` | GET | getAccessContext | store-terms-representation; rpc:access_store_terms_representation | storage |
-| `/api/ready` | GET | helper/import ou publico | stores | ver fluxo |
+| `/api/ready` | GET (Go condicional; fallback Supabase) | pública | ping PostgreSQL / stores | readiness `no-store` |
 | `/api/solicitacoes/anexo/[id]` | GET | getAccessContext | application-chat,application_message_attachments,audit_events | storage |
 | `/api/solicitacoes/anexo` | POST | getAccessContext | applications; rpc:post_application_attachment | ver fluxo |
 | `/api/suporte/anexo/[id]` | GET | getAccessContext | audit_events,support-attachments,support_attachments | storage |
@@ -230,3 +230,7 @@ Verificações: Go race/vet/build, lint, typecheck, build Next e Node (1.964/1.9
 ## Anexos de atendimento do cliente no Go (27/12/2026)
 
 `GET /api/cliente/anexo/[id]` agora tem implementação Go condicional. A função existente `customer_attachment_access` valida o token, vínculo do cliente, registra auditoria e devolve somente o caminho autorizado ou o marcador de retenção; Go usa `service_role` apenas para essa RPC e só então solicita URL assinada por 60 segundos ao bucket privado `customer-attachments`. Mantém `401`, `400`, `404`, `410`, `503`, os cabeçalhos `no-store`, `no-referrer` e `noindex`, e o redirect `302`. Sem URL Go ou falha anterior à auditoria, o Next mantém o fluxo atual; após auditoria, o proxy não repete a RPC em falha de assinatura. Sem migration, grant, dados ou ativação de tráfego.
+
+## Encerramento de sessão do cliente no Go (27/12/2026)
+
+`POST /api/cliente/sair` pode encaminhar a revogação do token customizado ao Go, que chama `customer_logout` sob `authenticated`. A resposta de sucesso permite ao Next continuar encerrando uma sessão de cadastro e apagar todos os cookies originais; se o Go falhar, o Next mantém a RPC atual como fallback. A RPC e seus grants já existiam; nenhuma migration ou configuração de produção foi alterada.
