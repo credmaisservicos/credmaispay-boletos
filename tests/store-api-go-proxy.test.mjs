@@ -50,3 +50,18 @@ test("store API proxy keeps catalog listing and SKU lookup paths distinct", asyn
   assert.equal(calls[0][0], "http://go-backend:8080/api/v1/catalogo?desde=2026-11-01T00%3A00%3A00Z");
   assert.equal(calls[1][0], "http://go-backend:8080/api/v1/produtos?sku=00123");
 });
+
+test("store API lookup proxy preserves the customer CPF and request protocol paths", async () => {
+  const calls = [];
+  const { proxyStoreApiLookup } = loadTs("src/lib/store/api-go-proxy.ts", {
+    "server-only": {},
+    fetch: async (url, init) => {
+      calls.push([String(url), init]);
+      return new Response("{}", { status: 200 });
+    },
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend:8080" });
+  await proxyStoreApiLookup(new Request("https://qa-api.credcompras.com/api/v1/clientes/19100000191"), async () => Response.json({}));
+  await proxyStoreApiLookup(new Request("https://qa-api.credcompras.com/api/v1/solicitacoes/CMP-2026-0001"), async () => Response.json({}));
+  assert.equal(calls[0][0], "http://go-backend:8080/api/v1/clientes/19100000191");
+  assert.equal(calls[1][0], "http://go-backend:8080/api/v1/solicitacoes/CMP-2026-0001");
+});

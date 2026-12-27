@@ -102,6 +102,61 @@ func (h *Handler) Product(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data[0])
 }
 
+func (h *Handler) Lookup(w http.ResponseWriter, r *http.Request, resource, value string) {
+	service, ok := h.service.(LookupService)
+	if !ok || service == nil {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	keyHash, originHash, authResult, retry := h.requestCredentials(r)
+	if authResult != "ok" {
+		h.authProblem(w, authResult, retry)
+		return
+	}
+	raw, err := service.Lookup(r.Context(), LookupInput{
+		KeyHash: keyHash, OriginHash: originHash, Environment: h.config.Environment, Resource: resource, Value: value,
+	})
+	if err != nil {
+		if errors.Is(err, ErrInvalidQuery) {
+			problem(w, 400, "invalid_query")
+			return
+		}
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	var response struct {
+		Auth struct {
+			Result     string `json:"result"`
+			RetryAfter int    `json:"retry_after"`
+		} `json:"auth"`
+		Resource json.RawMessage `json:"resource"`
+	}
+	if json.Unmarshal(raw, &response) != nil || response.Auth.Result == "" {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	if response.Auth.Result != "ok" {
+		h.authProblem(w, response.Auth.Result, response.Auth.RetryAfter)
+		return
+	}
+	if len(response.Resource) == 0 {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	if string(response.Resource) == "null" {
+		problem(w, 404, "resource_not_found")
+		return
+	}
+	data, err := sanitizeItems("lookup_"+resource, []json.RawMessage{response.Resource})
+	if err != nil {
+		problem(w, 503, "api_unavailable")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(data[0])
+}
+
 func (h *Handler) List(w http.ResponseWriter, r *http.Request, resource string) {
 	if h.service == nil {
 		problem(w, 503, "api_unavailable")
@@ -275,6 +330,14 @@ var resourceFields = map[string][]fieldRule{
 	"produto": {
 		{name: "id", kind: "uuid"}, {name: "name", kind: "string"}, {name: "sku", kind: "string"}, {name: "brand", kind: "nullable_string"},
 		{name: "barcode", kind: "nullable_string"}, {name: "price_cents", kind: "money"}, {name: "active", kind: "boolean"},
+	},
+	"lookup_clientes": {
+		{name: "id", kind: "uuid"}, {name: "full_name", kind: "string"}, {name: "phone", kind: "string"},
+		{name: "email", kind: "nullable_string"}, {name: "updated_at", kind: "instant"},
+	},
+	"lookup_solicitacoes": {
+		{name: "protocol", kind: "string"}, {name: "status", kind: "string"},
+		{name: "submitted_at", kind: "instant"}, {name: "updated_at", kind: "instant"},
 	},
 	"clientes": {
 		{name: "id", kind: "uuid"}, {name: "cpf", kind: "string"}, {name: "full_name", kind: "string"}, {name: "phone", kind: "string"},

@@ -60,6 +60,8 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "health route", path: "/healthz", wantStatus: http.StatusOK},
 		{name: "partner API remains mounted and reports unavailable without its pool", path: "/api/v1/catalogo", wantStatus: http.StatusServiceUnavailable},
 		{name: "partner SKU lookup remains mounted and reports unavailable without its pool", path: "/api/v1/produtos?sku=QA", wantStatus: http.StatusServiceUnavailable},
+		{name: "partner customer lookup remains mounted and reports unavailable without its pool", path: "/api/v1/clientes/19100000191", wantStatus: http.StatusServiceUnavailable},
+		{name: "partner request lookup remains mounted and reports unavailable without its pool", path: "/api/v1/solicitacoes/CMP-2026-0001", wantStatus: http.StatusServiceUnavailable},
 		{name: "insights disabled without JWT configuration", path: "/api/loja/home-insights", wantStatus: http.StatusNotFound},
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
