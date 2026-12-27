@@ -76,6 +76,8 @@ Todos os contratos previstos no inventário têm implementação Go e consumidor
 
 A página `/cliente/avisos` também pode buscar avisos, anúncios e preferências por `POST /api/actions/customer/activity-feed`, que chama as RPCs token-scoped existentes sob a role `authenticated`. O adaptador preserva o fallback às três leituras independentes quando Go falha ou devolve conteúdo incompatível, mantendo os resultados parciais. Nenhuma migration, grant ou configuração de tráfego foi alterada.
 
+`revokeSession` também pode chamar Go por `POST /api/actions/customer/revoke-session`. A RPC existente conserva a autorização por sessão e titularidade; a Server Action mantém validação, limpeza dos cookies da sessão atual, redirects e fallback em indisponibilidade. Nenhuma migration, grant ou configuração de tráfego foi alterada.
+
 ## Atualizacao da fase 2 (26/12/2026)
 
 - Criado `backend/internal/auth`: valida claims de usuario Supabase, algoritmo permitido, issuer, audience e expiracao. A camada suporta JWKS assinados de forma assimetrica e um construtor separado para HS256 legado; o segredo nao e carregado nem provisionado nesta etapa.

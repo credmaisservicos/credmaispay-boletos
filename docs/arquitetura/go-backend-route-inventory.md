@@ -91,6 +91,8 @@ Fatia migrada em `feature/go-backend-domain-27`: `manageCustomerActivity` encami
 
 Fatia migrada em `feature/go-backend-domain-28`: a página `/cliente/avisos` pode carregar avisos, anúncios e preferências por `POST /api/actions/customer/activity-feed`. Go chama as três RPCs token-scoped existentes em uma transação como `authenticated`; o token do cookie segue somente no Bearer interno. Se Go estiver indisponível ou a resposta for incompatível, Next volta às três RPCs independentes para manter seus estados parciais. Nenhuma migration, grant ou configuração de tráfego foi alterada.
 
+Fatia migrada em `feature/go-backend-domain-29`: `revokeSession` pode chamar `POST /api/actions/customer/revoke-session`; a RPC `customer_session_revoke` continua verificando o token e a titularidade da sessão. Next conserva a validação de UUID, a limpeza dos cookies quando a sessão atual termina, o redirect e o fallback seguro após indisponibilidade do Go. Nenhuma migration, grant ou configuração de tráfego foi alterada.
+
 - `src/app/actions/access-review.ts`
 - `src/app/actions/account-security.ts`
 - `src/app/actions/admin-management.ts`

@@ -9,6 +9,33 @@ import { CUSTOMER_OFFLINE_COOKIE, CUSTOMER_OFFLINE_COOKIE_OPTIONS } from "@/lib/
 import { vapidPublicKey } from "@/lib/push/send";
 import { TRANSFER_CONSENT_VERSION } from "@/lib/store/customer-network-transfer";
 
+async function revokeSessionWithGo(backendURL: string, token: string, id: string): Promise<string | null> {
+  let target: URL;
+  try {
+    const base = new URL(backendURL);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return null;
+    target = new URL("/api/actions/customer/revoke-session", base);
+  } catch {
+    return null;
+  }
+  try {
+    const response = await fetch(target, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ id }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (response.status === 401) return "invalid_session";
+    if (response.status >= 500) return null;
+    if (!response.ok) return "invalid";
+    const result: unknown = await response.json();
+    return result && typeof result === "object" && "result" in result && typeof result.result === "string" ? result.result : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Changes push timing only; the database derives the CPF from the validated customer session. */
 export async function setPushReminderPreference(_previousState: string | null, formData: FormData): Promise<string> {
   const token = await customerToken();
@@ -57,7 +84,10 @@ export async function revokeSession(formData: FormData) {
   if (!token) redirect("/cliente");
   const id = z.uuid().safeParse(String(formData.get("id") ?? ""));
   if (!id.success) redirect("/cliente/seguranca");
-  const result = await customerRpc<string>("customer_session_revoke", { p_token: token, p_id: id.data });
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  const result = backendURL
+    ? (await revokeSessionWithGo(backendURL, token, id.data)) ?? await customerRpc<string>("customer_session_revoke", { p_token: token, p_id: id.data })
+    : await customerRpc<string>("customer_session_revoke", { p_token: token, p_id: id.data });
   const gone = result === "ok" || result === "not_found";
   if (result === "invalid_session" || (gone && formData.get("current") === "1")) {
     const jar = await cookies();
