@@ -144,6 +144,7 @@ test("payment review honors both the server state and older open proof requests"
 test("the customer calendar uses the CredCompras name and keeps existing event identifiers", async () => {
   const { GET } = loadTs("src/app/api/cliente/calendario/route.ts", {
     "@/lib/customer/session": {
+      customerToken: async () => null,
       loadCustomerOverview: async () => ({}),
       openItems: () => [{
         key: "sale-1-1",
@@ -164,4 +165,48 @@ test("the customer calendar uses the CredCompras name and keeps existing event i
   assert.ok(lines.includes("UID:sale-1-1@credmaispay"));
   assert.ok(lines.some(line => line.startsWith("SUMMARY:Vencimento CredCompras:")));
   assert.ok(lines.some(line => line.endsWith("https://credcompras.com/cliente")));
+});
+
+test("the customer calendar forwards its HttpOnly session to Go without caching", async () => {
+  const calls = [];
+  const { GET } = loadTs("src/app/api/cliente/calendario/route.ts", {
+    "@/lib/customer/session": {
+      customerToken: async () => "A".repeat(43),
+      loadCustomerOverview: async () => { throw new Error("Next fallback should not run after a valid Go response"); },
+      openItems: () => [],
+    },
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return new Response("BEGIN:VCALENDAR\r\nEND:VCALENDAR", { status: 200, headers: {
+        "content-type": "text/calendar; charset=utf-8",
+        "content-disposition": 'attachment; filename="vencimentos-credcompras.ics"',
+        "cache-control": "no-store",
+      } });
+    },
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+  const response = await GET();
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0].url).pathname, "/api/cliente/calendario");
+  assert.equal(calls[0].init.headers.authorization, `Bearer ${"A".repeat(43)}`);
+  assert.equal(calls[0].init.cache, "no-store");
+  assert.equal(calls[0].init.redirect, "manual");
+  assert.ok(calls[0].init.signal instanceof AbortSignal);
+  assert.equal(calls[0].init.signal.aborted, false);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-disposition"), 'attachment; filename="vencimentos-credcompras.ics"');
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("the customer calendar returns to Next when Go is unavailable", async () => {
+  const { GET } = loadTs("src/app/api/cliente/calendario/route.ts", {
+    "@/lib/customer/session": {
+      customerToken: async () => "A".repeat(43),
+      loadCustomerOverview: async () => ({}),
+      openItems: () => [{ key: "sale-1-1", due_on: "2026-12-28", amount_cents: 15000, label: "Parcela 1/1", purchase: { product: "Produto QA" } }],
+    },
+    fetch: async () => new Response("Unavailable", { status: 503 }),
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+  const response = await GET();
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /UID:sale-1-1@credmaispay/);
 });

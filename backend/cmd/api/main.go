@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercalendar"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfinance"
@@ -143,6 +144,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/anexo/{id}", attachments.Get)
 		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Post("/api/operador/atendimentos/anexo", attachments.PostUpload)
 	}
+	calendar := customercalendar.NewHandler(db, os.Getenv("STORE_HOST"))
+	router.Get("/api/cliente/calendario", calendar.Get)
 	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
 	if baseURL == "" {
 		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
