@@ -16,11 +16,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
-	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercalendar"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerattachments"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercalendar"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercontracts"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerdocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerselfexport"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customersession"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorfinance"
@@ -160,6 +161,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	router.Get("/api/cliente/calendario", calendar.Get)
 	customerData := customerselfexport.NewHandler(db)
 	router.Get("/api/cliente/meus-dados", customerData.Get)
+	customerSession := customersession.NewHandler(db)
+	router.Post("/api/cliente/sair", customerSession.Logout)
 	documents := customerdocuments.NewHandler(db)
 	router.Get("/api/cliente/documento", documents.Get)
 	contracts := customercontracts.NewHandler(customercontracts.NewPostgreSQLStore(db), contractAuditor, storageClient)

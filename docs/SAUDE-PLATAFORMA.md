@@ -433,3 +433,8 @@ Pendências e decisões de produto:
 - `GET /api/cliente/anexo/[id]` agora pode encaminhar ao Go com fallback Next. A RPC auditada existente decide o acesso e retenção antes da assinatura; o bucket permanece privado e a URL assinada expira em 60 segundos.
 - O proxy valida que o redirect assinado pertence ao host Supabase configurado. Uma falha de assinatura depois da auditoria não repete o evento via fallback.
 - Validação: `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, build Next e suíte Node (1.967/1.967) passaram. A suíte SQL completa passou 301/301 em PostgreSQL 16 descartável. Nenhuma migration, grant, dado ou configuração de produção mudou.
+
+## Encerramento de sessão do cliente no Go (27/12/2026)
+
+- `POST /api/cliente/sair` encaminha a revogação do token customizado ao Go; Next segue responsável por finalizar sessão de cadastro e remover cookies. Em indisponibilidade Go, a RPC Next continua como fallback.
+- Validação: Go 1.27.5 com race/vet/build, lint, typecheck, suíte Node completa (1.968/1.968) e build Next passaram. Sem migration, grant, alteração de dados ou configuração de produção.
