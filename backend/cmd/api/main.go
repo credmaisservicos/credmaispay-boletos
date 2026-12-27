@@ -17,6 +17,7 @@ import (
 
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercalendar"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customercontracts"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerdocuments"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/customerselfexport"
 	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
@@ -75,7 +76,11 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	router := newRouter(db, storeAPIDB, verifier, storageClient)
+	contractAuditor, err := loadCustomerContractAuditor()
+	if err != nil {
+		return err
+	}
+	router := newRouter(db, storeAPIDB, verifier, storageClient, contractAuditor)
 
 	server := &http.Server{
 		Addr:              address,
@@ -127,7 +132,7 @@ func loadStoreAPIPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase) *chi.Mux {
+func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase, contractAuditor customercontracts.Auditor) *chi.Mux {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
@@ -152,6 +157,8 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	router.Get("/api/cliente/meus-dados", customerData.Get)
 	documents := customerdocuments.NewHandler(db)
 	router.Get("/api/cliente/documento", documents.Get)
+	contracts := customercontracts.NewHandler(customercontracts.NewPostgreSQLStore(db), contractAuditor, storageClient)
+	router.Get("/api/cliente/contrato/{saleId}", contracts.Get)
 	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
 	if baseURL == "" {
 		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
@@ -178,6 +185,22 @@ func newRouter(db, storeAPIDB *pgxpool.Pool, verifier *auth.Verifier, storageCli
 	}
 	router.Mount("/", health.Routes(db))
 	return router
+}
+
+func loadCustomerContractAuditor() (customercontracts.Auditor, error) {
+	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
+	if baseURL == "" {
+		baseURL = strings.TrimSpace(os.Getenv("NEXT_PUBLIC_SUPABASE_URL"))
+	}
+	serviceKey := os.Getenv("SUPABASE_SECRET_KEY")
+	if baseURL == "" || strings.TrimSpace(serviceKey) == "" {
+		return nil, nil
+	}
+	auditor, err := customercontracts.NewRESTAuditor(baseURL, serviceKey, nil)
+	if err != nil {
+		return nil, errors.New("could not configure customer contract audit")
+	}
+	return auditor, nil
 }
 
 func loadStorageClient() (*storage.Supabase, error) {

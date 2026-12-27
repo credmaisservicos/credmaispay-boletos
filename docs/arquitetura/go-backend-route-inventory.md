@@ -19,7 +19,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 | `/api/cliente/cadastro` | POST | helper/import ou publico | rpc:confirm_customer_registration,start_customer_registration_with_document | ver fluxo |
 | `/api/cliente/calendario` | GET | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/codigo` | POST | helper/import ou publico | rpc:customer_login_contacts,start_customer_login | ver fluxo |
-| `/api/cliente/contrato/[saleId]` | GET | helper/import ou publico | rpc:audit_customer_contract_access | ver fluxo |
+| `/api/cliente/contrato/[saleId]` | GET (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_contract,audit_customer_contract_access | Storage privado `sale-contracts` |
 | `/api/cliente/documento` | GET | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/entrar` | POST | helper/import ou publico | rpc:customer_login_contacts,verify_customer_login | ver fluxo |
 | `/api/cliente/link` | POST | helper/import ou publico | rpc:customer_login_contacts,start_customer_login_link,verify_customer_login_link | ver fluxo |
@@ -220,3 +220,9 @@ O Server Component `/operador/financeiro/recebimentos` também pode encaminhar s
 ## Documentos do cliente (27/12/2026)
 
 `GET /api/cliente/documento` agora tem implementação Go condicional e preserva o gerador Next como fallback. O token do cookie segue somente em Bearer interno; Go valida a sessão pela RPC existente `customer_overview` sob `SET LOCAL ROLE authenticated`. A rota cobre comprovante de compra, recibos de entrada/acordo/parcela/lote, quitação, nada-consta e extrato anual, preservando regras de elegibilidade, centavos, datas de Brasília, WinAnsi e `no-store`. Não há migration ou grant novo. A validação passou em PostgreSQL 16 descartável, Go race/vet/build, lint, typecheck e Node 1.963/1.963; nenhum tráfego Go ou produção foi ativado.
+
+## Contrato PDF do cliente no Go (27/12/2026)
+
+`GET /api/cliente/contrato/[saleId]` agora tem implementação Go condicional. Go consulta `customer_contract` sob `SET LOCAL ROLE authenticated`; somente após a autorização do cliente chama `audit_customer_contract_access` com a chave privada e canal `customer_session`, e só depois lê o objeto do bucket privado `sale-contracts`. PDF aceito retorna os bytes originais somente quando SHA-256 confere; contratos sem PDF imutável usam o gerador equivalente ao template Next. A rota mantém o nome de arquivo e `private, no-store`. Sem resposta válida do Go, o adaptador mantém o fluxo Next. Não houve migration, grant, mudança de dados ou ativação de tráfego.
+
+Verificações: Go race/vet/build, lint, typecheck, build Next e Node (1.964/1.964) passaram; os testes SQL de contrato passaram em PostgreSQL 16 descartável (2/2). O teste pgx dedicado requer `GO_CUSTOMER_CONTRACTS_TEST_ADMIN_URL` e ficou ignorado nesta rodada.
