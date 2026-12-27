@@ -12,7 +12,7 @@ Encontrados 66 arquivos `route.ts` em `src/app/api`. As colunas de sinais sao he
 |---|---|---|---|---|
 | `/api/cliente/aceite/identidade` | GET, POST | helper/import ou publico | application-documents,audit_events; rpc:customer_contract_face_capture_info,submit_customer_contract_face_capture | storage |
 | `/api/cliente/aceite` | POST | helper/import ou publico | sale-contracts; rpc:customer_accept_contract_with_evidence,customer_contract | storage |
-| `/api/cliente/anexo/[id]` | GET | helper/import ou publico | customer-attachments; rpc:customer_attachment_access | storage |
+| `/api/cliente/anexo/[id]` | GET (Go condicional; fallback Next) | cookie de sessão customizada do cliente | rpc:customer_attachment_access | Storage privado `customer-attachments` |
 | `/api/cliente/anexo` | POST | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/biometria/registro` | GET, POST | helper/import ou publico | helper/import | ver fluxo |
 | `/api/cliente/biometria` | GET, POST | helper/import ou publico | rpc:passkey_login,passkey_login_challenge,passkey_lookup | ver fluxo |
@@ -226,3 +226,7 @@ O Server Component `/operador/financeiro/recebimentos` também pode encaminhar s
 `GET /api/cliente/contrato/[saleId]` agora tem implementação Go condicional. Go consulta `customer_contract` sob `SET LOCAL ROLE authenticated`; somente após a autorização do cliente chama `audit_customer_contract_access` com a chave privada e canal `customer_session`, e só depois lê o objeto do bucket privado `sale-contracts`. PDF aceito retorna os bytes originais somente quando SHA-256 confere; contratos sem PDF imutável usam o gerador equivalente ao template Next. A rota mantém o nome de arquivo e `private, no-store`. Sem resposta válida do Go, o adaptador mantém o fluxo Next. Não houve migration, grant, mudança de dados ou ativação de tráfego.
 
 Verificações: Go race/vet/build, lint, typecheck, build Next e Node (1.964/1.964) passaram; os testes SQL de contrato passaram em PostgreSQL 16 descartável (2/2). O teste pgx dedicado requer `GO_CUSTOMER_CONTRACTS_TEST_ADMIN_URL` e ficou ignorado nesta rodada.
+
+## Anexos de atendimento do cliente no Go (27/12/2026)
+
+`GET /api/cliente/anexo/[id]` agora tem implementação Go condicional. A função existente `customer_attachment_access` valida o token, vínculo do cliente, registra auditoria e devolve somente o caminho autorizado ou o marcador de retenção; Go usa `service_role` apenas para essa RPC e só então solicita URL assinada por 60 segundos ao bucket privado `customer-attachments`. Mantém `401`, `400`, `404`, `410`, `503`, os cabeçalhos `no-store`, `no-referrer` e `noindex`, e o redirect `302`. Sem URL Go ou falha anterior à auditoria, o Next mantém o fluxo atual; após auditoria, o proxy não repete a RPC em falha de assinatura. Sem migration, grant, dados ou ativação de tráfego.
