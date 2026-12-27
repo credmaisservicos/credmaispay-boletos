@@ -108,6 +108,43 @@ test("an old attachment key stays on the server while its authorized operator re
   assert.deepEqual(calls, ["session read", "private key read", "audit", "download"]);
 });
 
+test("operator attachment route forwards the verified browser session to Go without following signed redirects", async () => {
+  const previousFetch = globalThis.fetch;
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  let upstreamOptions;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(String(url), `http://go-backend.internal:8080/api/operador/anexo/${id}`);
+    upstreamOptions = options;
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: "https://storage.example.invalid/signed.pdf?token=synthetic",
+        "cache-control": "no-store, private",
+        "set-cookie": "private=must-not-forward",
+      },
+    });
+  };
+  try {
+    const { GET } = loadTs("src/app/api/operador/anexo/[id]/route.ts", {
+      "@/lib/auth/access": { getAccessContext: async () => ({
+        membership: { active: true, role: "operator" },
+        client: { auth: { getSession: async () => ({ data: { session: { access_token: "verified-session-token" } } }) } },
+      }) },
+      "@/lib/supabase/admin": { createSupabaseAdminClient: () => assert.fail("Go proxy must not fall back to the admin path after upstream success") },
+    }, { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" });
+    const response = await GET(new Request("https://admin.example.invalid/", { signal: AbortSignal.timeout(5000) }), { params: Promise.resolve({ id }) });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), "https://storage.example.invalid/signed.pdf?token=synthetic");
+    assert.equal(response.headers.get("cache-control"), "no-store, private");
+    assert.equal(response.headers.get("set-cookie"), null);
+    assert.equal(upstreamOptions.headers.authorization, "Bearer verified-session-token");
+    assert.equal(upstreamOptions.redirect, "manual");
+    assert.equal(upstreamOptions.cache, "no-store");
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 test("SQL regression fixture covers staff visibility, operator access and private attachments", () => {
   const sql = read("tests/db/signature-attachment-rls.sql");
   for (const behavior of [

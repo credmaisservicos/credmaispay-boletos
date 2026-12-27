@@ -1,0 +1,87 @@
+# Migração incremental do backend para Go
+
+## Objetivo e limites
+
+Migrar o backend da aplicação para Go com Chi e acesso direto ao PostgreSQL via pgx/sqlc, preservando o frontend Next.js. Supabase Auth e MFA permanecem no primeiro estágio; o serviço Go valida as sessões existentes. Armazenamento, integrações financeiras, mensagens, bureau, IA e contratos públicos continuam com o comportamento atual durante a transição.
+
+Este plano não autoriza remoção de serviços, alteração destrutiva de dados, troca de contratos externos nem ativação em produção. A branch Astro existente fica separada e não é incorporada a esta trilha.
+
+## Estado observado
+
+- A arquitetura documentada ainda concentra frontend e backend em Next.js e usa Supabase Postgres/RLS/RPCs: `docs/arquitetura/backend-e-deploy.md` §§1.1–1.4.
+- O produto registra Next.js 16 e Supabase auto-hospedado em `PRODUCT.md` §“Decisões técnicas”.
+- No `origin/main` atualizado, o checkout contém 125 Route Handlers, sendo 66 em `src/app/api`, e 106 módulos em `src/app/actions`.
+- O `go.mod` e o serviço inicial descritos abaixo são o primeiro código Go desta trilha; ainda não há `sqlc.yaml` nem especificação OpenAPI raiz.
+- Leituras de páginas ainda usam cliente Supabase com a sessão e RLS; escritas passam por Server Actions e RPCs. Exemplos: `src/lib/supabase/server.ts`, `src/lib/auth/access.ts` e `src/app/actions/applications.ts`.
+- O banco guarda invariantes importantes em funções SQL. O documento de backend exige que autorização, unidade ativa e regras financeiras continuem verificadas no banco.
+- O serviço Go expõe liveness/readiness e a primeira leitura protegida do painel da loja. O consumidor Next segue ativo; a branch Astro contém trabalho local separado e foi preservada.
+- A base usa Go 1.27, Chi 5.5 e pgx 5.14. `GET /healthz` e `GET /readyz` estão implementados em `backend/internal/health/routes.go`; a readiness faz ping com limite de um segundo.
+- Na VPS de sandbox, `go test -race ./...`, `go vet ./...` e `go build` passaram no contêiner Go 1.27.5. O serviço também respondeu `ready` contra um PostgreSQL 17 descartável em rede Docker isolada; containers e rede do teste foram removidos.
+
+## Limites a preservar
+
+1. Next.js continua responsável pelas telas, navegação e renderização. Chamadas de tela podem ser adaptadas para o serviço Go quando uma fatia migrar.
+2. Supabase Auth/MFA continuam como autoridade de identidade inicialmente. Cookies, claims, MFA recente, convite e recuperação de sessão precisam manter a compatibilidade.
+3. Go usa conexões diretas ao PostgreSQL. Cada requisição autenticada deve carregar identidade e unidade ativa em uma transação, com contexto de sessão restrito à transação para impedir vazamento entre conexões do pool.
+4. RLS e funções SQL existentes permanecem ativas durante a migração. Não duplicar invariantes financeiras no Go nem conceder ao serviço privilégios amplos para contornar políticas.
+5. Preservar paths, métodos, payloads, códigos de resposta e autenticação dos endpoints públicos, API v1, webhooks e cron. Mudança de contrato requer versão e transição próprias.
+6. Efeitos externos mantêm reserva, idempotência, registro e conciliação; Asaas continua sendo o único provedor financeiro.
+7. Nenhuma migration destrutiva ou retirada do Supabase acontece no mesmo estágio que introduz o Go.
+
+## Plano por fases
+
+| Fase | Escopo | Limite | Prova para avançar |
+| --- | --- | --- | --- |
+| 0. Inventário de contratos | Agrupar rotas, Server Actions, leituras de páginas, RPCs, autorização, integrações e cron por domínio; identificar consumidores e semântica atual | Somente leitura e documentação; sem alterar runtime ou banco | Matriz com método/path, entrada, papel/escopo, RPC/tabelas, efeito externo e verificação existente para cada contrato migrável |
+| 1. Base Go | Chi, configuração, logs, shutdown, `/healthz` e `/readyz`, conexão pgx | Sem tráfego de negócio; sem dependência nova no Next | **Concluída:** testes unitários, ping em PostgreSQL 17 isolado, `go vet` e build reproduzível passaram |
+| 2. Identidade e contexto | Validar sessão Supabase/MFA, origem, papel, permissões e unidade ativa; estabelecer contexto RLS dentro da transação | Não alterar Auth, cookies nem política RLS | Casos de token inválido/expirado, papel insuficiente, MFA vencido e tentativa entre unidades negados; conexão reutilizada sem contexto residual |
+| 3. Leituras de baixo risco | Migrar um domínio de leitura por vez; Next encaminha as chamadas ao Go preservando a resposta | Sem gravação nem mudança de tela além do adaptador necessário | Comparação de payload e permissões, paginação, filtros e isolamento em PostgreSQL descartável |
+| 4. Escritas por domínio | Migrar Server Actions para operações Go, mantendo SQL/RPC que ainda seja a fonte da regra | Uma fatia por vez; manter caminho anterior disponível até comprovar equivalência | Testes de contrato, autorização, idempotência e regressão; diferença de resposta zero nos cenários cobertos |
+| 5. Públicos, jobs e integrações | Links por token, uploads/arquivos, webhooks, cron, filas e integrações externas | Migrar separadamente por risco; nenhuma chamada real em QA | Assinatura/autenticação, replay/deduplicação, reserva, retry e conciliação verificados com fakes ou ambiente isolado |
+| 6. Operação e retirada gradual | Docker/Coolify, métricas, alertas, limites, runbooks, tráfego por domínio e remoção posterior de handlers antigos | Retirar somente quando não houver consumidor e rollback estiver provado | Candidata isolada saudável, métricas e alarmes operacionais, rollback testado; produção exige fluxo de release e autorização já documentados |
+
+## Ordem inicial sugerida
+
+Após concluir a fase 0, escolher um fluxo de leitura sem dados sensíveis como primeira fatia. Evitar iniciar por pagamentos, decisão de crédito, documentos privados, Auth/MFA ou rotinas financeiras. A ordem final deve refletir os contratos e dependências encontrados no inventário, não apenas a estrutura de pastas.
+
+## Riscos e verificações obrigatórias
+
+- **Contexto RLS em pool:** executar cada operação com identidade e unidade vinculadas à transação; testar reuso da mesma conexão entre usuários/unidades.
+- **Privilégio de banco:** inventariar os papéis efetivos e ACLs antes de escolher o usuário do serviço Go. Não usar credencial de administrador como atalho.
+- **Auth/MFA:** confirmar método de validação e claims realmente emitidos pela instalação atual antes de codificar middleware.
+- **Server Components:** parte das leituras atuais não atravessa Route Handler. Migração exige adaptadores server-to-server ou uma camada de consulta compatível sem expor segredos ao navegador.
+- **RPCs:** a contagem e os consumidores precisam ser mapeados. Não reimplementar regra SQL em Go até que cada invariável tenha teste de equivalência.
+- **Dinheiro e integrações:** pagamentos, boletos e repasses não entram em modo sombra que gere efeitos duplicados; QA usa dublês e dados sintéticos.
+- **Estado Git:** esta trilha usa branch própria baseada no `origin/main` atualizado. A branch Astro com alterações não publicadas permanece intacta. A branch Go ainda precisa de validação, revisão e integração pelo fluxo documentado.
+
+## Critério de conclusão da migração
+
+Todos os contratos previstos no inventário têm implementação Go e consumidores migrados; as verificações de autorização, isolamento multiunidade, dados, integrações, jobs e contratos passam; o serviço tem release e rollback documentados; e a retirada do backend anterior ocorre apenas depois da prova de ausência de consumidores. Até lá, a migração é parcial e o Supabase permanece operacional.
+
+
+## Situacao em 26/12/2026
+
+- Fase 1 (base Go): concluida, com health/readiness e acesso pgx testados no PostgreSQL isolado.
+- Fase 0 (inventario): indice estatico inicial em [`go-backend-route-inventory.md`](go-backend-route-inventory.md), com os 66 Route Handlers de `src/app/api` e 106 modulos de Server Actions. A revisao de contratos, consumidores, autorizacao e efeitos ainda nao terminou.
+- Fase 2: middleware JWT e contexto transacional implementados; configuração de produção e login DB dedicado pendentes. Fase 3: uma leitura está implementada, mas ainda sem consumidor Next. Fases 4 a 6: pendentes; Next.js continua servindo a aplicação.
+- Sandboxing: a role `authenticated` consultada no banco de sandbox nao tem `BYPASSRLS`; o JWKS publica atual anuncia ES256. Esses dados nao confirmam a configuracao de producao.
+
+
+## Atualizacao da fase 2 (26/12/2026)
+
+- Criado `backend/internal/auth`: valida claims de usuario Supabase, algoritmo permitido, issuer, audience e expiracao. A camada suporta JWKS assinados de forma assimetrica e um construtor separado para HS256 legado; o segredo nao e carregado nem provisionado nesta etapa.
+- Criado `backend/internal/database`: instala `SET LOCAL ROLE authenticated`, claims completas verificadas e `x-active-store` em uma transacao. MFA e autorizacao continuam nas funcoes SQL/RLS atuais.
+- Teste de integracao em PostgreSQL 17 descartavel confirmou duas identidades isoladas em uma conexao reutilizada e sem vazamento do header de unidade.
+- O middleware esta montado somente na rota da fase 3 e apenas quando a configuracao JWT estiver completa. A role/login dedicado do servico, issuer efetivo, algoritmo/secret ativo de producao e adaptadores Next continuam pendentes.
+
+
+## Inicio da fase 3 (26/12/2026)
+
+- Implementada em Go a leitura equivalente de `GET /api/loja/home-insights`, ainda sem encaminhar o consumidor Next para o servico.
+- Consultas sqlc 1.32.0/pgx v5 chamam `store_benchmarks`, `store_customer_list` e `store_repurchase_candidates`; as permissoes `clientes_ler` e `vender`, o bloqueio por mensalidade e o aceite obrigatorio dos termos sao avaliados por funcoes SQL existentes.
+- Cada consulta usa sua propria transacao com claims verificadas, unidade ativa e `SET LOCAL ROLE authenticated`, preservando falhas independentes por bloco de informacao.
+- O endpoint retorna 403 sem unidade ativa, com bloqueio de mensalidade ou com aceite pendente dos termos, 503 quando a verificacao das permissoes falha, e `private, no-store` quando autorizado.
+- A fatia ainda nao tem equivalencia validada contra o PostgREST com dados de teste do produto e nao preserva o redirecionamento de tela da camada `requireStore`; portanto o consumidor Next continua sendo o unico caminho ativo. O adaptador precisa manter o gate de loja antes de encaminhar.
+- Implementada `GET /api/operador/anexo/{id}` com JWT Supabase, membership operador ativa, MFA AAL2, `operator_role` valido, termos aceitos, RLS, leitura privada de metadados, auditoria e Storage Supabase. O Route Handler Next encaminha a sessao validada ao Go apenas quando `GO_BACKEND_INTERNAL_URL` estiver definida; sem a variavel, conserva o fluxo atual. A configuração e a ativação em ambiente seguem pendentes.
+- As funções de autorização e leitura do caminho privado ficam em `private`, restringem `object_path` à chamada autenticada e gravam `customer_attachment.accessed`; grants diretos da tabela não foram ampliados. A migration, o teste SQL específico e a integração HTTP passaram em bancos descartáveis PostgreSQL 16/17. A suíte SQL completa teve 259/300 arquivos aprovados; falhas de pagamentos e relatórios também reproduziram no commit base limpo.
+- `backend/internal/storeinsights/schema.sql` e um arquivo de assinaturas para analise sqlc, nao uma migration nem uma fonte de schema para aplicar no banco.

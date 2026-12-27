@@ -1,0 +1,62 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
+)
+
+func TestLoadAuthVerifierFailsClosedWhenJWTConfigurationIsPartial(t *testing.T) {
+	for _, name := range []string{
+		"SUPABASE_JWT_MODE", "SUPABASE_JWT_ISSUER", "SUPABASE_JWT_AUDIENCE",
+		"SUPABASE_JWT_ALGORITHMS", "SUPABASE_JWKS_URL", "SUPABASE_JWT_SECRET",
+	} {
+		t.Setenv(name, "")
+	}
+	verifier, err := loadAuthVerifier(context.Background())
+	if err != nil || verifier != nil {
+		t.Fatalf("unconfigured verifier = (%v, %v), want (nil, nil)", verifier, err)
+	}
+
+	t.Setenv("SUPABASE_JWT_MODE", "jwks")
+	verifier, err = loadAuthVerifier(context.Background())
+	if err == nil || verifier != nil {
+		t.Fatalf("partial JWT configuration = (%v, %v), want (nil, error)", verifier, err)
+	}
+}
+
+func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
+	verifier, err := auth.NewHS256Verifier(auth.Config{
+		Issuer: "https://auth.example.test/auth/v1", Audience: "authenticated",
+	}, strings.Repeat("test-only-secret-", 3))
+	if err != nil {
+		t.Fatal("create test verifier")
+	}
+
+	tests := []struct {
+		name       string
+		verifier   *auth.Verifier
+		path       string
+		wantStatus int
+	}{
+		{name: "health route", path: "/healthz", wantStatus: http.StatusOK},
+		{name: "insights disabled without JWT configuration", path: "/api/loja/home-insights", wantStatus: http.StatusNotFound},
+		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
+		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
+		{name: "operator attachment preserves forbidden response", verifier: verifier, path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusForbidden},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, test.path, nil)
+			response := httptest.NewRecorder()
+			newRouter(nil, test.verifier, nil).ServeHTTP(response, request)
+			if response.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d", response.Code, test.wantStatus)
+			}
+		})
+	}
+}

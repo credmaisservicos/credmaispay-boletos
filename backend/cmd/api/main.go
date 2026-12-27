@@ -1,0 +1,157 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/auth"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/health"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/operatorattachments"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storage"
+	"github.com/credmaisservicos/credmaispay-boletos/backend/internal/storeinsights"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	if err := run(logger); err != nil {
+		logger.Error("backend stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelStartup()
+
+	db, err := pgxpool.New(startupCtx, databaseURL)
+	if err != nil {
+		return errors.New("could not configure PostgreSQL pool")
+	}
+	defer db.Close()
+
+	if err := db.Ping(startupCtx); err != nil {
+		return errors.New("could not connect to PostgreSQL")
+	}
+
+	address := os.Getenv("LISTEN_ADDR")
+	if address == "" {
+		address = ":8080"
+	}
+
+	verifier, err := loadAuthVerifier(startupCtx)
+	if err != nil {
+		return err
+	}
+	storageClient, err := loadStorageClient()
+	if err != nil {
+		return err
+	}
+	router := newRouter(db, verifier, storageClient)
+
+	server := &http.Server{
+		Addr:              address,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	serverErrors := make(chan error, 1)
+	go func() {
+		logger.Info("backend listening", "address", address)
+		serverErrors <- server.ListenAndServe()
+	}()
+
+	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	select {
+	case err := <-serverErrors:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-shutdownCtx.Done():
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(ctx); err != nil {
+			return err
+		}
+		return nil
+	}
+}
+
+func newRouter(db *pgxpool.Pool, verifier *auth.Verifier, storageClient *storage.Supabase) *chi.Mux {
+	router := chi.NewRouter()
+	router.Use(middleware.RequestID)
+	router.Use(middleware.Recoverer)
+	router.Use(middleware.Timeout(30 * time.Second))
+	if verifier != nil {
+		insights := storeinsights.NewHandler(db)
+		router.With(auth.RequireUser(verifier)).Get("/api/loja/home-insights", insights.Get)
+		var attachmentStorage operatorattachments.Storage
+		if storageClient != nil {
+			attachmentStorage = storageClient
+		}
+		attachments := operatorattachments.NewHandler(db, attachmentStorage)
+		router.With(auth.RequireUserWithFailure(verifier, operatorattachments.WriteAccessDenied)).Get("/api/operador/anexo/{id}", attachments.Get)
+	}
+	router.Mount("/", health.Routes(db))
+	return router
+}
+
+func loadStorageClient() (*storage.Supabase, error) {
+	baseURL := strings.TrimSpace(os.Getenv("SUPABASE_URL"))
+	if baseURL == "" {
+		baseURL = os.Getenv("NEXT_PUBLIC_SUPABASE_URL")
+	}
+	serviceKey := os.Getenv("SUPABASE_SECRET_KEY")
+	if strings.TrimSpace(baseURL) == "" || strings.TrimSpace(serviceKey) == "" {
+		return nil, nil
+	}
+	client, err := storage.NewSupabase(baseURL, serviceKey, nil)
+	if err != nil {
+		return nil, errors.New("could not configure private attachment storage")
+	}
+	return client, nil
+}
+
+func loadAuthVerifier(ctx context.Context) (*auth.Verifier, error) {
+	mode := strings.TrimSpace(os.Getenv("SUPABASE_JWT_MODE"))
+	if mode == "" {
+		return nil, nil
+	}
+	algorithms := strings.FieldsFunc(os.Getenv("SUPABASE_JWT_ALGORITHMS"), func(r rune) bool { return r == ',' })
+	for i := range algorithms {
+		algorithms[i] = strings.TrimSpace(algorithms[i])
+	}
+	config := auth.Config{
+		Mode:       mode,
+		JWKSURL:    os.Getenv("SUPABASE_JWKS_URL"),
+		Issuer:     os.Getenv("SUPABASE_JWT_ISSUER"),
+		Audience:   os.Getenv("SUPABASE_JWT_AUDIENCE"),
+		Algorithms: algorithms,
+	}
+	verifier, err := auth.NewSupabaseVerifier(ctx, config, os.Getenv("SUPABASE_JWT_SECRET"))
+	if err != nil {
+		return nil, errors.New("could not configure Supabase JWT verification")
+	}
+	return verifier, nil
+}
