@@ -5,7 +5,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const bucket = "application-documents";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Documento não encontrado.", { status: 404 });
 
@@ -13,6 +13,33 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!context?.membership?.active) return new Response("Acesso necessário.", { status: 401 });
   if (!["operator", "store_admin", "store_staff"].includes(context.membership.role)) return new Response("Acesso negado.", { status: 403 });
   if (context.membership.role === "operator" && !operatorCan(context.membership.operator_role, "credit")) return new Response("Acesso negado.", { status: 403 });
+
+  const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
+  if (backendURL) {
+    const { data: { session } } = await context.client.auth.getSession();
+    if (!session?.access_token) return new Response("Acesso necessário.", { status: 401 });
+    try {
+      const base = new URL(backendURL);
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+        throw new Error("invalid internal Go backend URL");
+      }
+      const headers: Record<string, string> = { authorization: `Bearer ${session.access_token}` };
+      if (context.membership.role !== "operator" && context.membership.store_id) {
+        headers["x-active-store"] = context.membership.store_id;
+      }
+      const upstream = await fetch(new URL(`/api/documentos/${encodeURIComponent(id)}`, base), {
+        method: "GET", headers, cache: "no-store", redirect: "manual", signal: request.signal,
+      });
+      const responseHeaders = new Headers();
+      for (const name of ["cache-control", "content-type", "location", "referrer-policy"]) {
+        const value = upstream.headers.get(name);
+        if (value) responseHeaders.set(name, value);
+      }
+      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+    } catch {
+      return new Response("Arquivo indisponível.", { status: 503 });
+    }
+  }
 
   const { data: document, error } = await context.client.from("application_documents")
     .select("id, object_path, storage_removed_at, document_type").eq("id", id).maybeSingle();
