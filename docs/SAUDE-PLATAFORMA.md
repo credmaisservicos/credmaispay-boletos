@@ -27,6 +27,8 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 
 - `GET /api/cliente/aceite/identidade` encaminha ao Go quando `GO_BACKEND_INTERNAL_URL` está configurado, mantendo o RPC existente e expondo somente o estado; sem essa configuração, o GET Next continua como fallback. O POST multipart e a captura permanecem no Next.
 - A fatia passou em `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, 1.980 testes Node e build Next de 334 rotas, tudo no sandbox isolado. Nenhuma migration ou ativação de produção foi feita.
+- `GET /api/operador/lojas/poderes/[id]` agora pode ser encaminhado ao Go após o gate de administrador do Next; o banco revalida `operator_can('admin')` e registra a auditoria antes da assinatura de 60 segundos. O bucket segue limitado a assinatura e a opção de download continua ativa.
+- A fatia passou em `go test -race ./...`, `go vet ./...`, `go build ./...`, lint, typecheck, 1.983 testes Node e build Next de 334 rotas no sandbox. Não houve migration, alteração de dados ou ativação em produção.
 
 ## Critério de saúde
 

@@ -84,12 +84,14 @@ func TestRouterKeepsHealthAndConditionallyProtectsInsights(t *testing.T) {
 		{name: "operator attachment disabled without JWT configuration", path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusNotFound},
 		{name: "store signup document disabled without JWT configuration", path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusNotFound},
 		{name: "operator function audit document disabled without JWT configuration", path: "/api/operador/auditoria/documento/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusNotFound},
+		{name: "store powers document disabled without JWT configuration", path: "/api/operador/lojas/poderes/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusNotFound},
 		{name: "insights rejects missing bearer", verifier: verifier, path: "/api/loja/home-insights", wantStatus: http.StatusUnauthorized},
 		{name: "operator finance summary rejects missing bearer", verifier: verifier, path: "/api/operador/financeiro/resumo", wantStatus: http.StatusUnauthorized},
 		{name: "operator receivables reject missing bearer", verifier: verifier, path: "/api/operador/financeiro/recebimentos", wantStatus: http.StatusUnauthorized},
 		{name: "operator attachment preserves forbidden response", verifier: verifier, path: "/api/operador/anexo/123e4567-e89b-12d3-a456-426614174001", wantStatus: http.StatusForbidden},
 		{name: "store signup document preserves forbidden response", verifier: verifier, path: "/api/operador/cadastros/123e4567-e89b-12d3-a456-426614174001/cartao-cnpj", wantStatus: http.StatusForbidden},
 		{name: "operator function audit document preserves forbidden response", verifier: verifier, path: "/api/operador/auditoria/documento/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusForbidden},
+		{name: "store powers document preserves forbidden response", verifier: verifier, path: "/api/operador/lojas/poderes/123e4567-e89b-12d3-a456-426614174000", wantStatus: http.StatusForbidden},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
