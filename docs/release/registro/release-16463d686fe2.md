@@ -23,4 +23,5 @@
 
 ## Observação pós-ativação
 
-- Iniciada às 01:49:50 UTC. Monitor remoto verifica a cada minuto o container, digest, BUILD_ID, cron e `/api/ready`; resultado final será registrado após 30 minutos.
+- Concluída às 02:19:51 UTC. Foram registrados 29 checks saudáveis e nenhuma falha; o monitor conferiu container, digest, BUILD_ID, cron e `/api/ready` até o fim da janela de 30 minutos.
+- A sessão SSH do primeiro monitor encerrou após o quinto check. Uma conferência independente confirmou container saudável e cron ativo; o monitor foi retomado às 01:58:26 UTC e acompanhou o restante da janela.
