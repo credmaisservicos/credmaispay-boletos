@@ -17,7 +17,11 @@ export async function proxy(request: NextRequest) {
   if (isHolidayRecessActive(request)) {
     if (isSafeMethod(request.method)) {
       if (request.nextUrl.pathname === "/recesso") return NextResponse.next({ request });
-      const response = NextResponse.rewrite(new URL("/recesso", request.url), { headers: { "Cache-Control": "no-store" } });
+      const destination = new URL("/recesso", request.url);
+      const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
+      const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+      if (forwardedProtocol === "https" && forwardedHost && forwardedHost !== destination.host) destination.protocol = "http:";
+      const response = NextResponse.rewrite(destination, { headers: { "Cache-Control": "no-store" } });
       return privateLinkHeaders(request, response);
     }
     return new NextResponse("Atendimento web em recesso até 27 de dezembro de 2026.", {

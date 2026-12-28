@@ -47,6 +47,19 @@ test("holiday page blocks web actions while preserving API, cron and webhook rou
   }
 });
 
+test("holiday rewrite uses the internal HTTP origin behind a TLS reverse proxy", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-12-24T12:00:00Z"));
+  const proxy = buildProxy();
+  const request = new NextRequest("https://localhost:3200/loja", {
+    headers: {
+      "X-Forwarded-Host": new URL(store).host,
+      "X-Forwarded-Proto": "https",
+    },
+  });
+  const page = await proxy(request);
+  assert.equal(page.headers.get("x-middleware-rewrite"), "http://localhost:3200/recesso");
+});
+
 test("single-host deployments allow only the configured HTTPS origin for writes", async () => {
   const staging = "https://staging.example.test";
   const send = (proxy, origin) => proxy(new NextRequest("http://127.0.0.1:3000/api/contratos/aceite", {
