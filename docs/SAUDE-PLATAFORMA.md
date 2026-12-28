@@ -28,7 +28,7 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - O gate de aplicação bloqueia painéis, rotas de usuário e API de parceiros até o horário de retomada. Só a associação ativa `operator/admin` mantém acesso ao painel operador; a decisão é repetida no servidor antes de ler dados ou executar ações.
 - Webhooks, cron e `/api/ready` continuam disponíveis. Sessões Supabase já emitidas continuam sujeitas às RLS existentes; este gate não revoga tokens nem altera políticas do banco.
 - O release `release-d6137fb510d8` foi ativado em produção às 17:58:41 UTC. O container ficou saudável; `/api/ready` e `/recesso` responderam HTTP 200, e a OpenAPI de parceiros respondeu HTTP 503 com `system_maintenance`. Evidências, backup e rollback estão no [registro do release](release/registro/release-d6137fb510d8.md).
-- A janela termina automaticamente em `2027-01-02T03:00:00Z` (meia-noite de Brasília). A observação operacional de 30 minutos está em andamento e será fechada no registro do release.
+- A observação de 30 minutos concluiu com 31/31 amostras saudáveis. Cron ativo, sem linhas de erro nos logs do app desde a ativação. A janela termina automaticamente em `2027-01-02T03:00:00Z` (meia-noite de Brasília).
 
 ## Snapshot histórico de 22/12/2026
 
