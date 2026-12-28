@@ -81,6 +81,11 @@ begin
         insert into public.audit_events (store_id, application_id, actor_id, event_type, details)
         values (v_sale.store_id, v_sale.application_id, null, 'payment.amount_mismatch',
           jsonb_build_object('sale_id', v_sale.id, 'expected_cents', v_sale.entry_cents, 'received_cents', p_amount_cents));
+      elsif p_amount_cents > v_sale.entry_cents then
+        v_outcome := 'amount_above_entry';
+        insert into public.audit_events (store_id, application_id, actor_id, event_type, details)
+        values (v_sale.store_id, v_sale.application_id, null, 'payment.amount_mismatch',
+          jsonb_build_object('sale_id', v_sale.id, 'expected_cents', v_sale.entry_cents, 'received_cents', p_amount_cents));
       else
         perform private.settle_entry(v_sale.id, p_paid_at, 'entry.paid', null, jsonb_build_object('method', 'bank'));
         v_outcome := 'entry_paid';
@@ -96,6 +101,11 @@ begin
           v_outcome := 'fee_settlement_while_grouped';
         elsif p_amount_cents < v_fee.amount_cents then
           v_outcome := 'amount_below_fee';
+          insert into public.audit_events (store_id, actor_id, event_type, details)
+          values (v_fee.store_id, null, 'payment.amount_mismatch',
+            jsonb_build_object('fee_id', v_fee.id, 'expected_cents', v_fee.amount_cents, 'received_cents', p_amount_cents));
+        elsif p_amount_cents > v_fee.amount_cents then
+          v_outcome := 'amount_above_fee';
           insert into public.audit_events (store_id, actor_id, event_type, details)
           values (v_fee.store_id, null, 'payment.amount_mismatch',
             jsonb_build_object('fee_id', v_fee.id, 'expected_cents', v_fee.amount_cents, 'received_cents', p_amount_cents));
@@ -124,6 +134,11 @@ begin
           v_outcome := 'already_paid';
         elsif p_amount_cents < v_topup.amount_cents then
           v_outcome := 'amount_below_topup';
+          insert into public.audit_events (store_id, actor_id, event_type, details)
+          values (v_topup.store_id, null, 'payment.amount_mismatch',
+            jsonb_build_object('topup_id', v_topup.id, 'expected_cents', v_topup.amount_cents, 'received_cents', p_amount_cents));
+        elsif p_amount_cents > v_topup.amount_cents then
+          v_outcome := 'amount_above_topup';
           insert into public.audit_events (store_id, actor_id, event_type, details)
           values (v_topup.store_id, null, 'payment.amount_mismatch',
             jsonb_build_object('topup_id', v_topup.id, 'expected_cents', v_topup.amount_cents, 'received_cents', p_amount_cents));

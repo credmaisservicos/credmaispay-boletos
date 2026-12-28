@@ -84,3 +84,24 @@ test("operator receivables keeps the Next RPC fallback without Go configuration"
   assert.equal(calls[0].name, "operator_billing_installment_page");
   assert.equal(calls[0].params.p_filter, "recebimentos:proximos");
 });
+
+test("operator receivables falls back to the Next RPC after a Go outage", async () => {
+  const rpcCalls = [];
+  const page = loadReceivablesPage(async () => ({
+    membership: { operator_role: "analyst" },
+    client: {
+      auth: { getSession: async () => ({ data: { session: { access_token: "operator-token" } } }) },
+      rpc: async (name, params) => {
+        rpcCalls.push({ name, params });
+        return { data: { page: 1, total: 0, summary: [], rows: [] }, error: null };
+      },
+    },
+  }), {
+    env: { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" },
+    fetch: async () => ({ ok: false, status: 503 }),
+  });
+  await page({ searchParams: Promise.resolve({}) });
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].name, "operator_billing_installment_page");
+  assert.equal(rpcCalls[0].params.p_filter, "recebimentos:proximos");
+});

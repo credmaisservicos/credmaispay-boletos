@@ -2,11 +2,13 @@
 
 Objetivo: telas organizadas e previsíveis, com o mesmo rigor do banco (regra num lugar só, contrato e teste). O alvo principal é a tela de computador (1280 a 1920 px); o celular é a adaptação.
 
-## Situação em 30/11/2026
+## Medição estática em 28/12/2026
 
-- 140 arquivos CSS (11,6 mil linhas), 635 seletores `html:root` e 130 `!important`, sem `@layer`.
+- 180 arquivos CSS, 525 ocorrências de `html:root` e 113 ocorrências de `!important`; não há `@layer` nos arquivos CSS de `src/`.
 - Camadas visuais que se sobrepõem por ordem de importação: `globals.css` → `tokens.css` → `mono.css` (skin monocromático, carregado depois para vencer as páginas) → `skin.css` → CSS de área (`loja-wave`, `loja-mobile`, `store-lists`, `operador-wave`) → CSS de página.
 - Consequência: cada ajuste de tela precisa vencer o skin com seletores mais fortes, e um ajuste global muda telas sem aviso.
+
+Esses números são uma contagem estática dos arquivos em `src/`, não uma lista de defeitos visuais. A migração para camadas continua como dívida de manutenção e precisa ser feita por blocos com comparação visual; a tentativa anterior de mover `mono.css` e `skin.css` inteiros mudou entre 5% e 22% dos pixels em 46 telas.
 
 ## Redesign Chronicle (10/12/2026)
 
@@ -41,6 +43,6 @@ node scripts/visual-snapshots.mjs capture .visual/depois
 node scripts/visual-snapshots.mjs compare .visual/antes .visual/depois   # lista as telas que mudaram e grava *.diff.png
 ```
 
-Medição de 30/11/2026: colocar `mono.css` e `skin.css` inteiros numa camada mudou as 46 telas capturadas (5% a 22% dos pixels), porque o skin depende de carregar por último. A migração do skin precisa ser por bloco de regras, não pelo arquivo inteiro.
+Na comparação de 30/11/2026, colocar `mono.css` e `skin.css` inteiros numa camada mudou as 46 telas capturadas (5% a 22% dos pixels), porque o skin depende de carregar por último. A migração do skin precisa ser por bloco de regras, não pelo arquivo inteiro.
 
 Sequência: (1) `list-toolbar`, `record-actions`, `action-controls` → `components`; (2) `mono.css` e `skin.css` → `skin`; (3) CSS de área → `areas`; (4) CSS de página → `pages`. As telas da loja vêm antes das do operador.

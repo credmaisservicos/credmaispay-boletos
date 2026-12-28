@@ -21,7 +21,7 @@ begin
   insert into auth.users(id,email) values(v_operator,v_operator || '@example.invalid');
   insert into public.user_memberships(user_id,role,operator_role) values(v_operator,'operator','finance');
   insert into public.installments(id,store_id,sale_id,installment_number,due_on,amount_cents,status,boleto_url)
-    values(v_installment,v_store,v_sale,1,v_today-3,10000,'issued','https://boleto.example.invalid/prefs');
+    values(v_installment,v_store,v_sale,1,v_today-30,10000,'issued','https://boleto.example.invalid/prefs');
   insert into public.notification_jobs(store_id, installment_id, channel, scheduled_on, reminder_kind, reminder_stage)
     select v_store, v_installment, delivery.channel, v_today, 'overdue_3', 1
     from (values ('email'), ('whatsapp')) delivery(channel) on conflict do nothing;

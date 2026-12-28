@@ -32,6 +32,34 @@ type Installment = {
 type InstallmentPage = { rows?: Installment[]; summary?: ReceivableSummaryRow[]; total?: number; page?: number } | null;
 type OperatorClient = Awaited<ReturnType<typeof requireOperator>>["client"];
 
+async function loadNextReceivablesPage(
+  client: OperatorClient,
+  input: { today: string; store: string; filter: string; query: string; page: number; from: string; to: string },
+) {
+  return client.rpc("operator_billing_installment_page", {
+    p_today: input.today,
+    p_store_id: input.store || null,
+    p_day: null,
+    p_filter: input.filter,
+    p_query: input.query,
+    p_page: input.page,
+    p_from: input.from || null,
+    p_to: input.to || null,
+  });
+}
+
+async function loadReceivablesPage(
+  client: OperatorClient,
+  backendURL: string | undefined,
+  input: { today: string; store: string; filter: string; query: string; page: number; from: string; to: string },
+) {
+  if (backendURL) {
+    const result = await loadGoReceivablesPage(client, backendURL, input);
+    if (!result.error) return result;
+  }
+  return loadNextReceivablesPage(client, input);
+}
+
 async function loadGoReceivablesPage(
   client: OperatorClient,
   backendURL: string,
@@ -46,8 +74,11 @@ async function loadGoReceivablesPage(
     for (const [key, value] of Object.entries({ today: input.today, store: input.store, filter: input.filter, q: input.query, page: String(input.page), from: input.from, to: input.to })) {
       if (value) target.searchParams.set(key, value);
     }
-    const result = await fetch(target, { headers: { authorization: `Bearer ${session.access_token}` }, cache: "no-store", redirect: "manual" });
-    if (!result.ok) return { data: null, error: new Error("Go backend request failed") };
+    const result = await fetch(target, { headers: { authorization: `Bearer ${session.access_token}` }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5_000) });
+    if (!result.ok) {
+      await result.body?.cancel();
+      return { data: null, error: new Error("Go backend request failed") };
+    }
     const value = await result.json() as InstallmentPage;
     if (!value || !Array.isArray(value.rows) || !Array.isArray(value.summary) || !Number.isSafeInteger(value.total) || !Number.isSafeInteger(value.page)) {
       return { data: null, error: new Error("Invalid Go receivables response") };
@@ -81,18 +112,7 @@ export default async function OperatorReceivablesPage({
   const pageNo = Math.max(1, Number(params.pagina) || 1);
   const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
   const [{ data: rawPage, error: listError }, { data: stores, error: storeError }] = await Promise.all([
-    backendURL
-      ? loadGoReceivablesPage(client, backendURL, { today, store, filter: `recebimentos:${view.key}`, query: search, page: pageNo, from: period.from, to: period.to })
-      : client.rpc("operator_billing_installment_page", {
-          p_today: today,
-          p_store_id: store || null,
-          p_day: null,
-          p_filter: `recebimentos:${view.key}`,
-          p_query: search,
-          p_page: pageNo,
-          p_from: period.from || null,
-          p_to: period.to || null,
-        }),
+    loadReceivablesPage(client, backendURL, { today, store, filter: `recebimentos:${view.key}`, query: search, page: pageNo, from: period.from, to: period.to }),
     loadOperatorStoreOptions(client),
   ]);
   const page = rawPage as InstallmentPage;

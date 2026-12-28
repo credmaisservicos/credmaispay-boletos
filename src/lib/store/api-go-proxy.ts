@@ -46,11 +46,12 @@ export async function proxyStoreApiImport(request: Request, resource: "produtos"
 async function proxyStoreApiRequest(request: Request, path: string, fallback: () => Promise<Response>) {
   const backendURL = process.env.GO_BACKEND_INTERNAL_URL?.trim();
   if (!backendURL) return fallback();
+  let upstream: Response;
   try {
     const base = new URL(backendURL);
     if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error("invalid internal Go backend URL");
     const incoming = new URL(request.url);
-    const upstream = await fetch(new URL(`${path}${incoming.search}`, base), {
+    upstream = await fetch(new URL(`${path}${incoming.search}`, base), {
       method: "GET",
       headers: {
         authorization: request.headers.get("authorization") ?? "",
@@ -58,12 +59,16 @@ async function proxyStoreApiRequest(request: Request, path: string, fallback: ()
       },
       cache: "no-store",
       redirect: "manual",
-      signal: request.signal,
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
     });
-    return proxyStoreApiResponse(upstream);
   } catch {
-    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return fallback();
   }
+  if (upstream.status >= 500) {
+    await upstream.body?.cancel();
+    return fallback();
+  }
+  return proxyStoreApiResponse(upstream);
 }
 
 function proxyStoreApiResponse(upstream: Response) {

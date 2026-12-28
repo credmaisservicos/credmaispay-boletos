@@ -18,17 +18,19 @@ export async function GET(request: Request) {
         headers: { authorization: `Bearer ${session.access_token}`, "x-active-store": storeId },
         cache: "no-store",
         redirect: "manual",
-        signal: request.signal,
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
       });
+      if (upstream.status >= 500) {
+        await upstream.body?.cancel();
+        throw new Error("Go home insights unavailable");
+      }
       const headers = new Headers();
       for (const name of ["cache-control", "content-type"]) {
         const value = upstream.headers.get(name);
         if (value) headers.set(name, value);
       }
       return new Response(upstream.body, { status: upstream.status, headers });
-    } catch {
-      return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
-    }
+    } catch { /* Read-only insights can safely use the existing Next implementation. */ }
   }
   const [benchmarks, birthdays, repurchase] = await Promise.all([
     client.rpc("store_benchmarks"),

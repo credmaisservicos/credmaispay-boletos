@@ -106,6 +106,22 @@ test("identity status preserves the feature switch and Next fallback", async () 
   assert.equal(fallback.calls.filter((call) => call.name === "customer_contract_face_capture_info").length, 1);
 });
 
+test("identity status falls back to Next after a Go server error", async () => {
+  const s = setup({ goBackendURL: "http://go.internal:8080", fetchImpl: async () => new Response("backend unavailable", { status: 503 }) });
+  const response = await s.GET();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { state: "collect" });
+  assert.equal(s.calls.filter((call) => call.name === "customer_contract_face_capture_info").length, 1);
+});
+
+test("identity status falls back to Next when the Go URL is invalid", async () => {
+  const s = setup({ goBackendURL: "ftp://go.internal:8080", fetchImpl: async () => { assert.fail("invalid Go URL must not be fetched"); } });
+  const response = await s.GET();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { state: "collect" });
+  assert.equal(s.calls.filter((call) => call.name === "customer_contract_face_capture_info").length, 1);
+});
+
 test("identity capture POST stays on the Next implementation when Go is configured", async () => {
   const s = setup({ goBackendURL: "http://go.internal:8080" });
   const response = await s.submit();

@@ -8,11 +8,18 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - As quatro migrações de 0561 a 0564 passaram juntas nos testes específicos em PostgreSQL descartável. O ambiente permanente não recebeu essas migrações.
 - A homologação da câmera real e dos provedores externos permanece separada. Os dados publicados e o histórico de fichas anteriores não foram reprocessados.
 
-## Referência atual
+## Revisão de 28/12/2026 — conciliação financeira e fallback
 
-- Data: 2026-12-22
-- Commit publicado em produção: `d22106e8eeb4ae298d111693f4b409645e357b98` (release `release-d22106e8eeb4`), declarado versão final em 22/12/2026; ver "Versão final — 22/12/2026" abaixo.
-- Produção ativa e saudável nos hosts CredCompras. A prévia de QA continua separada.
+- Pagamentos acima do valor de entrada, mensalidade ou recarga ficam na fila de conciliação, sem baixa automática nem opção de reprocessamento. O operador registra o tratamento externo com motivo e evidência. Excedentes de parcelas mantêm a regra existente de encargos.
+- Resumos financeiros, recebimentos, insights da loja e estado de identidade voltam à implementação Next em falha de rede/5xx do Go; as leituras Go têm timeout de 5 segundos. Escritas ambíguas não são repetidas e as rotas de documentos auditados preservam seu fluxo atual.
+- No sandbox: lint, typecheck, sincronização de funções SQL, 2.017/2.017 testes Node e 307/307 testes SQL passaram. O build de release ainda aguarda a integração do commit validado.
+- A migração global do CSS para `@layer` continua como dívida de manutenção. O trabalho precisa ser dividido por blocos e comparado visualmente; mover os skins inteiros já alterou 46 telas entre 5% e 22% dos pixels.
+
+## Snapshot histórico de 22/12/2026
+
+- Este retrato registra a referência usada em 22/12/2026; o SHA aqui não identifica a versão atual.
+- Para o estado publicado, use o registro do release mais recente em [`docs/release/registro/`](release/registro/). Ele contém commit, imagem, backup, rollback e conferência de saúde.
+- Produção e prévia de QA são ambientes distintos. Não conclua saúde atual apenas pela data deste snapshot.
 - Produto: crediário para lojas venderem parcelado no boleto/Pix; a CredMaisPay analisa o cliente, cobra as parcelas e antecipa à loja o valor elegível.
 - Stack: Next.js 16.4.6, React 19.3.0, TypeScript, pnpm 12.14.0 e Supabase auto-hospedado.
 

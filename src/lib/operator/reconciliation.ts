@@ -10,7 +10,7 @@ export const RECONCILIATION_KINDS = {
   },
   payment_problem: {
     label: "Pagamento em revisão",
-    help: "Pode ser um pagamento recebido antes do aceite do contrato, valor abaixo do devido, item cancelado/fechado, estorno ou contestação. Confira o contrato e o extrato antes de baixar manualmente; o tratamento depende do evento informado pelo banco.",
+    help: "Pode ser um pagamento recebido antes do aceite do contrato, valor diferente do devido, item cancelado/fechado, estorno ou contestação. Confira o contrato e o extrato antes de baixar manualmente; o tratamento depende do evento informado pelo banco.",
   },
   payout_event: {
     label: "Confirmação de antecipação sem par",
@@ -75,10 +75,13 @@ const OUTCOME_LABELS: Record<string, string> = {
   contract_consent_missing: "Pagamento recebido antes do aceite do contrato",
   installment_cancelled: "Parcela cancelada",
   amount_below_installment: "Valor abaixo da parcela",
+  amount_above_entry: "Valor acima da entrada; excedente sem destinação",
   entry_not_pending: "Entrada não estava pendente",
   amount_below_entry: "Valor abaixo da entrada",
+  amount_above_fee: "Valor acima da mensalidade; excedente sem destinação",
   fee_not_open: "Mensalidade não estava em aberto",
   amount_below_fee: "Valor abaixo da mensalidade",
+  amount_above_topup: "Valor acima da recarga; excedente sem destinação",
   fee_settlement_while_grouped: "Pagamento individual de mensalidade incluída em Pix conjunto",
   amount_mismatch_fee_batch: "Valor diferente do Pix conjunto de mensalidades",
   fee_batch_closed: "Pix conjunto de mensalidades já encerrado",

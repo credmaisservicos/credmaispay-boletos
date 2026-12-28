@@ -27,7 +27,9 @@ export async function GET(request: Request) {
   if (backendURL) {
     try {
       const base = new URL(backendURL);
-      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) return reply(503, "unavailable");
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+        throw new Error("invalid internal Go backend URL");
+      }
       const target = new URL("/api/cliente/aceite/identidade", base);
       target.searchParams.set("sale_id", saleId);
       const result = await fetch(target, {
@@ -35,14 +37,16 @@ export async function GET(request: Request) {
       });
       if (result.status === 401) return reply(401, "invalid_session");
       if (result.status === 409) return reply(409, "closed");
+      if (result.status >= 500) {
+        await result.body?.cancel();
+        throw new Error("Go identity status unavailable");
+      }
       if (result.status !== 200 || !(result.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return reply(503, "unavailable");
       const info = await result.json() as { state?: unknown };
-      if (typeof info.state !== "string" || !info.state) return reply(503, "unavailable");
-      if (!contractIdentityCaptureEnabled() && info.state !== "not_required") return reply(503, "unavailable");
+      if (typeof info.state !== "string" || !info.state) throw new Error("Go identity status invalid");
+      if (!contractIdentityCaptureEnabled() && info.state !== "not_required") throw new Error("Go identity status conflicts with feature switch");
       return NextResponse.json({ state: info.state }, { headers: noStore });
-    } catch {
-      return reply(503, "unavailable");
-    }
+    } catch { /* Status reads can safely use the existing Next implementation. */ }
   }
   const admin = createSupabaseAdminClient();
   if (!admin) return reply(503, "unavailable");
