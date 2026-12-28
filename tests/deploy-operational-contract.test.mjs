@@ -100,6 +100,15 @@ test("production activation accepts only the explicit partner API maintenance re
   assert.match(check, /Partner OpenAPI returned unexpected HTTP/);
 });
 
+test("release checks recognize the year-end maintenance screen and defer demo previews until it ends", () => {
+  const common = readFileSync(new URL("../deploy/release/common.sh", import.meta.url), "utf8");
+  const activate = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
+  const verify = readFileSync(new URL("../deploy/release/verify-candidate.sh", import.meta.url), "utf8");
+  assert.match(common, /Date\.now\(\) < Date\.parse\("2027-01-02T03:00:00Z"\)[\s\S]*SISTEMA EM MANUTENÇÃO[\s\S]*html\.includes\("2027"\)/);
+  assert.match(activate, /date -u -d '2027-01-02T03:00:00Z' \+%s[\s\S]*SISTEMA EM MANUTENÇÃO[\s\S]*grep -Fq '2027'/);
+  assert.match(verify, /2027-01-02T03:00:00Z[\s\S]*if "\$maintenance_active"; then[\s\S]*docker exec -i "\$candidate"[\s\S]*\/recesso[\s\S]*SISTEMA EM MANUTENÇÃO[\s\S]*Demo previews skipped[\s\S]*else[\s\S]*docker rm -f "\$candidate"[\s\S]*ENABLE_PRODUCTION_DEMO_PREVIEW=true[\s\S]*fi[\s\S]*if "\$candidate_started"; then[\s\S]*docker rm -f "\$candidate"/);
+});
+
 test("legacy Coolify baseline requires the exact production digest, BUILD_ID and archived manifest", () => {
   const activate = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
   const common = readFileSync(new URL("../deploy/release/common.sh", import.meta.url), "utf8");

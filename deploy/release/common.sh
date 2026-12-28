@@ -167,7 +167,9 @@ async function check() {
     const response = await fetch(base + "/entrar", options);
     assert.equal(response.status, 200, host + " login");
     const html = await response.text();
-    const maintenance = html.includes("Um breve descanso") && html.includes("Feliz Natal");
+    const maintenance = Date.now() < Date.parse("2027-01-02T03:00:00Z")
+      && ((html.includes("Um breve descanso") && html.includes("Feliz Natal"))
+        || (html.includes("SISTEMA EM MANUTENÇÃO") && html.includes("2027")));
     assert.ok(html.includes('class="auth-page"') || maintenance, host + " login or maintenance page");
     const css = html.match(/href="(\/_next\/static\/[^"]+\.css)"/);
     assert.ok(css, host + " CSS");
