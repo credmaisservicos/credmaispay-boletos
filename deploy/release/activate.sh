@@ -205,7 +205,7 @@ check_endpoints() {
     test "$status" = 200
     if ! is_recess_page "$response"; then grep -Fq '<title>CredCompras | Crediário para sua loja</title>' <<< "$response"; fi
     printf 'credcompras.com public site HTTP %s\n' "$status"
-    response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://api.credcompras.com/api/v1/openapi.json')
+    response=$(curl --max-time 10 --retry 1 --retry-max-time 2 -sS -w '\n%{http_code}' 'https://api.credcompras.com/api/v1/openapi.json')
     status=${response##*$'\n'}
     if [ "$status" = 200 ]; then
       grep -Fq '"openapi":"3.1.0"' <<< "$response"
