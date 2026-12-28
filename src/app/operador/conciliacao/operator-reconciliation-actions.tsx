@@ -2,7 +2,8 @@
 
 import { useActionState, useState, type ReactNode } from "react";
 import { recoverAsaasCharge, recoverStuckPayout, reopenAsaasRefund, resolveReconciliation, prepareReconciliationLink, confirmReconciliationLink } from "@/app/actions/reconciliation-resolution";
-import { reopenReconciliation, type FinancialState } from "@/app/actions/financial-management";
+import { reopenReconciliation } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 import type { ReconciliationRow } from "@/lib/operator/reconciliation";
 import { isAsaasDispute, isAsaasRefund } from "@/lib/operator/reconciliation";
 import type { RefundApproval } from "./operator-reconciliation-types";

@@ -128,7 +128,7 @@ test("ratings cards use full filtered totals independently of the list and CSV",
 });
 
 test("payout summary and monthly failures never render zero metrics or an empty chart", async () => {
-  const tree = await page("../src/app/operador/repasses/page.tsx", client({ rpc: { payout_status_summary: failure, payout_monthly: failure } }), {
+  const tree = await page("../src/app/operador/repasses/page.tsx", client({ rpc: { payout_status_summary: failure, operator_completed_payout_totals: failure } }), {
     "@/lib/operator/payouts": { ADVANCE_PAGE: 6, loadAdvanceQueue: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, gross_cents: 0, commission_cents: 0, oldest_at: null, error: null }), OPERATOR_PAYOUT_FILTERS: [{ key: "pendentes", label: "Pendentes", status: "pending" }], readOperatorPayoutFilters: () => ({ filter: { key: "pendentes", label: "Pendentes", status: "pending" } }), loadOperatorPayoutPage: async () => ({ rows: [], count: 0, page: 1, amount_cents: 0, by_customer: [], error: null }) },
     "@/lib/queries/batch": { selectByIds: async () => ({ data: [] }) },
     "@/lib/queries/billing": { loadSaleContexts: async () => new Map() },

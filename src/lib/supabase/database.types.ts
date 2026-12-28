@@ -10247,6 +10247,10 @@ export type Database = {
       };
       operator_customer_inbox_metrics: { Args: never; Returns: Json };
       operator_treasury_summary: { Args: { p_month: string }; Returns: Json };
+      operator_completed_payout_totals: {
+        Args: { p_from: string; p_to: string };
+        Returns: { amount_cents: number; commission_cents: number }[];
+      };
       operator_receipt_components: {
         Args: { p_from: string; p_to: string; p_store_id: string | null; p_segment: string | null };
         Returns: Json;

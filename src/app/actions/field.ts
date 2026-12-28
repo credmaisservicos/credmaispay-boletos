@@ -5,12 +5,13 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 import { getAccessContext } from "@/lib/auth/access";
 import { findOrInviteUser } from "@/lib/auth/invite";
 import { buyerCompanyFieldsFromForm, parseBuyerCompany } from "@/lib/billing/buyer-company";
 import { sendCustomerMessage } from "@/lib/messages/welcome";
 import { operatorCan } from "@/lib/operator/permissions";
+import { isPreviewMode } from "@/lib/preview/client";
 import { fieldReceiptCookie } from "@/lib/security/field-receipt.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseMoneyCents } from "@/lib/ui/money";
@@ -234,6 +235,33 @@ export async function decideFieldCommissionCancellation(_previous: FinancialStat
   revalidatePath("/operador/rua");
   revalidatePath("/rua/comissoes");
   return { success: "Decisão registrada na auditoria da comissão." };
+}
+
+export async function reassignFieldSeller(_previous: FinancialState, formData: FormData): Promise<FinancialState> {
+  if (await isPreviewMode()) return { error: "A prévia não grava alterações. Entre no ambiente conectado para concluir." };
+  const context = await getAccessContext();
+  if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "admin")) {
+    return { error: "Seu perfil não permite esta alteração." };
+  }
+  const id = z.uuid().safeParse(field(formData, "id"));
+  const coordinator = z.uuid().safeParse(field(formData, "coordinator_id"));
+  const previous = z.uuid().safeParse(field(formData, "previous_coordinator"));
+  const reason = field(formData, "reason");
+  if (!id.success || !coordinator.success || !previous.success || reason.length < 3 || reason.length > 300 || field(formData, "confirm") !== "yes") {
+    return { error: "Confira os dados, informe o motivo e marque a confirmação." };
+  }
+  const { error } = await context.client.rpc("reassign_field_seller", {
+    p_id: id.data,
+    p_coordinator_id: coordinator.data,
+    p_previous_coordinator: previous.data,
+    p_reason: reason,
+  });
+  if (error) return { error: "A alteração não foi salva. O registro pode ter mudado ou estar em situação incompatível. Atualize a página e confira os dados." };
+  for (const path of ["/operador/cobrancas", "/operador/cobrancas/lembretes", "/operador/cobranca-hoje", "/operador/vencidas", "/operador/mensalidades", "/operador/conciliacao", "/operador/repasses", "/operador/rua", "/loja/mensalidade", "/rua"]) revalidatePath(path);
+  revalidatePath("/operador/solicitacoes/[id]", "page");
+  revalidatePath("/loja/solicitacoes/[id]", "page");
+  revalidatePath("/crediario/carnes/[id]", "page");
+  return { success: "Alteração salva e registrada no histórico." };
 }
 
 /** Finance records the exact available amount already paid outside the system. */

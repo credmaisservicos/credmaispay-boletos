@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { AdminSubmit } from "@/components/operator/admin-form-controls";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 
 export function AdminRetryWebhook({ id, action }: { id: string; action: (previous: FinancialState, data: FormData) => Promise<FinancialState> }) {
   const form = useRef<HTMLFormElement>(null);

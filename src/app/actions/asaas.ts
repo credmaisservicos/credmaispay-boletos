@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getAccessContext } from "@/lib/auth/access";
 import { operatorCan } from "@/lib/operator/permissions";
 import { issueBoleto } from "@/lib/bank/boleto-charge";
-import type { FinancialState } from "./financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 export async function emitAsaasBoleto(_previous: FinancialState, data: FormData): Promise<FinancialState> {
   const context = await getAccessContext();
   if (!context?.membership?.active || context.membership.role !== "operator" || !operatorCan(context.membership.operator_role, "finance")) return { error: "Entre com um perfil financeiro para emitir boletos." };

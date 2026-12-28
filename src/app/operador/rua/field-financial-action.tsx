@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import type { FinancialState } from "@/app/actions/financial-management";
+import type { FinancialState } from "@/lib/actions/action-state";
 
 export function FieldFinancialAction({ action, hidden, label, warning, confirmLabel, children }: {
   action: (previous: FinancialState, data: FormData) => Promise<FinancialState>;
