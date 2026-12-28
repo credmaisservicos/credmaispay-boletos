@@ -97,6 +97,7 @@ test("production activation accepts only the explicit partner API maintenance re
   assert.match(check, /2027-01-02T03:00:00Z/);
   assert.match(check, /status.*= 503/);
   assert.match(check, /system_maintenance/);
+  assert.match(script, /curl --max-time 10 --retry 1 --retry-max-time 2 .*api\.credcompras\.com\/api\/v1\/openapi\.json/);
   assert.match(check, /Partner OpenAPI returned unexpected HTTP/);
 });
 
