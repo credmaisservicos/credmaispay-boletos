@@ -12,7 +12,9 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 
 - Pagamentos acima do valor de entrada, mensalidade ou recarga ficam na fila de conciliação, sem baixa automática nem opção de reprocessamento. O operador registra o tratamento externo com motivo e evidência. Excedentes de parcelas mantêm a regra existente de encargos.
 - Resumos financeiros, recebimentos, insights da loja e estado de identidade voltam à implementação Next em falha de rede/5xx do Go; as leituras Go têm timeout de 5 segundos. Escritas ambíguas não são repetidas e as rotas de documentos auditados preservam seu fluxo atual.
-- No sandbox: lint, typecheck, sincronização de funções SQL, 2.017/2.017 testes Node e 307/307 testes SQL passaram. O build de release ainda aguarda a integração do commit validado.
+- No sandbox: sincronização de funções SQL, lint e typecheck passaram; testes Node 2.017/2.017 e SQL 307/307 passaram. O build de produção do commit `e1be6c0dcb220f4bd7f292c9e39982671c7531f7` gerou 334/334 rotas.
+- O release `release-e1be6c0dcb22` foi ativado em produção às 04:02:46 UTC; a migration de conciliação foi aplicada depois do backup. Evidências e rollback estão no [registro do release](release/registro/release-e1be6c0dcb22.md).
+- A observação de 30 minutos concluiu sem falhas reais: 22 rodadas corrigidas passaram 11/11, e a verificação final confirmou prontidão 3/3, container saudável e cron ativo. O falso positivo do monitor para as classes extras do portal foi corrigido e integrado no PR #265; a suíte focada passou 6/6.
 - A migração global do CSS para `@layer` continua como dívida de manutenção. O trabalho precisa ser dividido por blocos e comparado visualmente; mover os skins inteiros já alterou 46 telas entre 5% e 22% dos pixels.
 
 ## Snapshot histórico de 22/12/2026
