@@ -7,10 +7,12 @@ const store = "https://store.example.test";
 const operator = "https://operator.example.test";
 function buildProxy(env = { NODE_ENV: "production", STORE_HOST: new URL(store).host, ADMIN_HOST: new URL(operator).host }) {
   const appHosts = loadTs("src/lib/public-app-hosts.ts", {}, env);
+  const maintenance = loadTs("src/lib/maintenance/year-end.ts", {}, env);
   return loadTs("src/proxy.ts", {
     "next/server": { NextResponse },
     "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
     "@/lib/public-app-hosts": appHosts,
+    "@/lib/maintenance/year-end": maintenance,
     "@/lib/preview/demo-link": { demoTokenSecondsLeft: () => 0, DEMO_PASS_COOKIE: "demo" },
     "@/lib/preview/policy.mjs": { shouldUsePreview: () => false, PREVIEW_ROLE_COOKIE: "role", PREVIEW_BROWSER_COOKIE: "browser" },
     "@/lib/ui/theme": loadTs("src/lib/ui/theme.ts"),
@@ -18,8 +20,8 @@ function buildProxy(env = { NODE_ENV: "production", STORE_HOST: new URL(store).h
 }
 
 test("protected write routes accept only a trusted browser origin before opening a session", async (t) => {
-  // This contract test covers normal operation after the scheduled holiday page expires.
-  t.mock.method(Date, "now", () => Date.parse("2026-12-28T03:00:00Z"));
+  // This contract test covers normal operation after the scheduled maintenance page expires.
+  t.mock.method(Date, "now", () => Date.parse("2027-01-02T03:00:00Z"));
   const proxy = buildProxy();
   const holidayPage = await proxy(new NextRequest(`${store}/recesso`));
   assert.equal(holidayPage.status, 200);
@@ -36,7 +38,7 @@ test("protected write routes accept only a trusted browser origin before opening
   }
 });
 
-test("holiday page blocks web actions while preserving API, cron and webhook routes", async (t) => {
+test("maintenance blocks non-admin panels and APIs while preserving operator, cron and webhook routes", async (t) => {
   t.mock.method(Date, "now", () => Date.parse("2026-12-24T12:00:00Z"));
   const proxy = buildProxy();
   const page = await proxy(new NextRequest(`${store}/loja`));
@@ -45,9 +47,26 @@ test("holiday page blocks web actions while preserving API, cron and webhook rou
   assert.equal(action.status, 503);
   const invalidOrigin = await proxy(new NextRequest(`${store}/c/public/pix`, { method: "POST", headers: { Origin: "https://other.example.test" } }));
   assert.equal(invalidOrigin.status, 403);
-  for (const path of ["/api/v1/produtos", "/api/webhooks/asaas", "/api/cron/notificacoes"]) {
+  for (const path of ["/api/v1/produtos", "/api/cliente/sair"]) {
+    const response = await proxy(new NextRequest(`${store}${path}`, { method: "POST", headers: { Origin: store } }));
+    assert.equal(response.status, 503, path);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+  for (const path of ["/api/webhooks/asaas", "/api/cron/notificacoes", "/api/ready"]) {
     assert.equal((await proxy(new NextRequest(`${store}${path}`, { method: "POST", headers: { Origin: store } }))).status, 200, path);
   }
+  const adminHome = await proxy(new NextRequest(`${operator}/`));
+  assert.equal(adminHome.status, 200);
+  assert.equal(adminHome.headers.get("x-middleware-rewrite"), null);
+  for (const path of ["/operador/conta", "/entrar", "/api/operador/anexo/abc", "/api/consultas/abc/pdf"]) {
+    const response = await proxy(new NextRequest(`${operator}${path}`));
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("x-middleware-rewrite"), null, path);
+  }
+  const partnerApi = await proxy(new NextRequest("https://api.example.test/api/v1/catalogo"));
+  assert.equal(partnerApi.status, 503);
+  const nonOperatorPanel = await proxy(new NextRequest(`${operator}/loja`));
+  assert.equal(nonOperatorPanel.headers.get("x-middleware-rewrite"), `${operator}/recesso`);
 });
 
 test("holiday rewrite uses the internal HTTP origin behind a TLS reverse proxy", async (t) => {
@@ -63,7 +82,8 @@ test("holiday rewrite uses the internal HTTP origin behind a TLS reverse proxy",
   assert.equal(page.headers.get("x-middleware-rewrite"), "http://localhost:3200/recesso");
 });
 
-test("single-host deployments allow only the configured HTTPS origin for writes", async () => {
+test("single-host deployments allow only the configured HTTPS origin for writes", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2027-01-02T03:00:00Z"));
   const staging = "https://staging.example.test";
   const send = (proxy, origin) => proxy(new NextRequest("http://127.0.0.1:3000/api/contratos/aceite", {
     method: "POST", headers: { Origin: origin, "X-Forwarded-Host": new URL(staging).host },
@@ -91,7 +111,8 @@ test("development accepts only the exact loopback origin for local routes", asyn
   }
 });
 
-test("private pages send a fresh report-only CSP nonce without changing static pages or APIs", async () => {
+test("private pages send a fresh report-only CSP nonce without changing static pages or APIs", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2027-01-02T03:00:00Z"));
   const proxy = buildProxy({ NODE_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: "https://db.example.test" });
   const page = path => proxy(new NextRequest(`${store}${path}`, { headers: { Accept: "text/html" } }));
   const first = await page("/entrar");

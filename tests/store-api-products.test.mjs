@@ -103,16 +103,19 @@ test("product writes require idempotency and return the same compact result on r
   assert.equal((await conflictResponse.json()).code, "idempotency_conflict");
 });
 
-test("only bearer-only API imports have a server-to-server exception to origin checks", async () => {
+test("only bearer-only API imports have a server-to-server exception to origin checks", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2027-01-02T03:00:00Z"));
   class NextResponse extends Response {
     static next() { return new NextResponse(); }
   }
   const env = { NODE_ENV: "production", STORE_HOST: "crediario.sejacredmais.com" };
   const appHosts = loadTs("src/lib/public-app-hosts.ts", {}, env);
+  const maintenance = loadTs("src/lib/maintenance/year-end.ts", {}, env);
   const { proxy } = loadTs("src/proxy.ts", {
     "next/server": { NextResponse },
     "@/lib/supabase/env": { getPublicSupabaseConfig: () => null },
     "@/lib/public-app-hosts": appHosts,
+    "@/lib/maintenance/year-end": maintenance,
     "@/lib/preview/demo-link": { demoTokenSecondsLeft: () => 0 },
     "@/lib/preview/policy.mjs": { shouldUsePreview: () => false },
   }, env);

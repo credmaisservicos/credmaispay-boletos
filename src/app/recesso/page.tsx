@@ -1,8 +1,8 @@
 import styles from "./recesso.module.css";
 
 export const metadata = {
-  title: "Festa de fim de ano | CredCompras",
-  description: "A equipe CredMaisPay deseja a você uma virada de ano cheia de alegria e conquistas. Feliz 2027!",
+  title: "Sistema em manutenção | CredCompras",
+  description: "A plataforma está em manutenção de fim de ano e será reaberta em 2 de janeiro de 2027.",
   robots: { index: false, follow: false },
 };
 
@@ -24,15 +24,21 @@ export default function RecessoPage() {
       </div>
       <section className={styles.card} aria-labelledby="recesso-title">
         <div className={styles.brand}><span className={styles.brandMark}>C</span> CredCompras</div>
+        <p className={styles.status} role="status"><span aria-hidden="true" /> SISTEMA EM MANUTENÇÃO</p>
         <div className={styles.eyebrow}><span aria-hidden="true" /> FESTA DE FIM DE ANO</div>
-        <h1 id="recesso-title">Que 2027<br />venha brilhando.</h1>
-        <p className={styles.message}>Obrigado por fazer parte de 2026. Que o novo ano traga bons encontros e grandes conquistas.</p>
+        <div className={styles.yearTransition} aria-label="De 2026 para 2027">
+          <span className={styles.yearFrom} aria-hidden="true">2026</span>
+          <span className={styles.yearArrow} aria-hidden="true">→</span>
+          <span className={styles.yearTo} aria-hidden="true">2027</span>
+        </div>
+        <h1 id="recesso-title">Estamos preparando<br />a virada do ano.</h1>
+        <p className={styles.message}>O acesso de lojas, clientes e demais usuários será retomado em 2 de janeiro de 2027, às 00h (horário de Brasília).</p>
         <div className={styles.rule} />
-        <p className={styles.greeting}>Um brinde a você e à sua família.</p>
+        <p className={styles.greeting}>Que o novo ano traga bons encontros e grandes conquistas.</p>
         <p className={styles.newYear}>Feliz Ano Novo <span aria-hidden="true">✦</span></p>
         <p className={styles.signature}>Com carinho, equipe CredMaisPay</p>
       </section>
-      <p className={styles.footer}>Obrigado por estar com a gente em mais um ano.</p>
+      <p className={styles.footer}>Agradecemos a compreensão.</p>
     </main>
   );
 }

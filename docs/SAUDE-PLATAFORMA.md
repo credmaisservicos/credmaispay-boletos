@@ -22,6 +22,13 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - `/recesso` agora celebra a virada de 2027 com fogos em SVG/CSS, layout responsivo e movimento reduzido. O bloqueio global de recesso encerrou às 03:00 UTC; a rota direta responde HTTP 200 sem reabrir manutenção nos demais hosts.
 - O release `release-3268f7624258` foi ativado às 05:04:23 UTC. Build, candidato isolado e rota `/recesso` passaram; `credcompras.com`, `loja.credcompras.com` e `admin.credcompras.com` ficaram saudáveis. Evidências, backup e rollback estão no [registro do release](release/registro/release-3268f7624258.md).
 
+## Manutenção temporária de fim de ano — 28/12/2026 a 02/01/2027
+
+- A tela `/recesso` informa manutenção e retomada em 02/01/2027 às 00h de Brasília, com a transição visual de 2026 para 2027 e fogos que respeitam movimento reduzido.
+- O gate de aplicação bloqueia painéis, rotas de usuário e API de parceiros até o horário de retomada. Só a associação ativa `operator/admin` mantém acesso ao painel operador; a decisão é repetida no servidor antes de ler dados ou executar ações.
+- Webhooks, cron e `/api/ready` continuam disponíveis. Sessões Supabase já emitidas continuam sujeitas às RLS existentes; este gate não revoga tokens nem altera políticas do banco.
+- A janela termina automaticamente em `2027-01-02T03:00:00Z` (meia-noite de Brasília). Registro do release, imagem, backup e health check ficam no registro correspondente após a ativação.
+
 ## Snapshot histórico de 22/12/2026
 
 - Este retrato registra a referência usada em 22/12/2026; o SHA aqui não identifica a versão atual.

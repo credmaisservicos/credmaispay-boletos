@@ -7,16 +7,22 @@ import { DEMO_PASS_COOKIE, demoTokenSecondsLeft } from "@/lib/preview/demo-link"
 import { isAllowedPreviewRequest, PREVIEW_BROWSER_COOKIE, PREVIEW_ROLE_COOKIE, PREVIEW_ROLES, shouldUsePreview } from "@/lib/preview/policy.mjs";
 import { sealQuery } from "@/lib/security/document-ref.mjs";
 import { storeDownloadHeaders } from "@/lib/store/active-unit.mjs";
+import { isYearEndMaintenanceActive, YEAR_END_MAINTENANCE_ENDS_AT } from "@/lib/maintenance/year-end";
 import { THEME_INIT_SCRIPT } from "@/lib/ui/theme";
 
 const CSP_REPORT_ONLY = "Content-Security-Policy-Report-Only";
-const RECESS_ENDS_AT = Date.parse("2026-12-28T03:00:00Z");
-
 export async function proxy(request: NextRequest) {
   if (!allowsBrowserWrite(request)) return new NextResponse("Origem da solicitação inválida.", { status: 403 });
-  if (isHolidayRecessActive(request)) {
+  if (isYearEndMaintenanceActive() && !isMaintenanceSystemPath(request.nextUrl.pathname) && !isOperatorAdminRequest(request)) {
+    if (request.nextUrl.pathname === "/recesso") return NextResponse.next({ request });
+    if (/^\/api(?:\/|$)/.test(request.nextUrl.pathname)) {
+      const retryAfter = Math.max(1, Math.ceil((YEAR_END_MAINTENANCE_ENDS_AT - Date.now()) / 1000));
+      return NextResponse.json({ error: "system_maintenance", message: "O sistema está em manutenção até 2 de janeiro de 2027." }, {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "Retry-After": String(retryAfter) },
+      });
+    }
     if (isSafeMethod(request.method)) {
-      if (request.nextUrl.pathname === "/recesso") return NextResponse.next({ request });
       const destination = new URL("/recesso", request.url);
       const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
       const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
@@ -24,9 +30,9 @@ export async function proxy(request: NextRequest) {
       const response = NextResponse.rewrite(destination, { headers: { "Cache-Control": "no-store" } });
       return privateLinkHeaders(request, response);
     }
-    return new NextResponse("Atendimento web em recesso até 27 de dezembro de 2026.", {
+    return new NextResponse("O sistema está em manutenção até 2 de janeiro de 2027.", {
       status: 503,
-      headers: { "Cache-Control": "no-store", "Retry-After": String(Math.ceil((RECESS_ENDS_AT - Date.now()) / 1000)) },
+      headers: { "Cache-Control": "no-store", "Retry-After": String(Math.max(1, Math.ceil((YEAR_END_MAINTENANCE_ENDS_AT - Date.now()) / 1000))) },
     });
   }
   const policy = documentPolicy(request);
@@ -113,20 +119,18 @@ export async function proxy(request: NextRequest) {
   return clearDemoCookies(response, clearDemoSessionCookies);
 }
 
-function isHolidayRecessActive(request: NextRequest) {
-  if (Date.now() >= RECESS_ENDS_AT || /^\/api(?:\/|$)/.test(request.nextUrl.pathname)) return false;
+function isMaintenanceSystemPath(pathname: string) {
+  return pathname === "/api/ready" || /^\/api\/(?:webhooks|cron)(?:\/|$)/.test(pathname);
+}
+
+function isOperatorAdminRequest(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host)
     .split(",")[0].trim().split(":")[0].toLowerCase();
-  const webHosts = new Set(publicAppHosts());
-  for (const value of [process.env.PUBLIC_SITE_URL, process.env.APP_URL]) {
-    if (!value) continue;
-    try { webHosts.add(new URL(value).hostname.toLowerCase()); } catch { /* Ignore invalid optional URLs. */ }
-  }
-  for (const value of [process.env.PUBLIC_API_URL, process.env.NEXT_PUBLIC_SUPABASE_URL]) {
-    if (!value) continue;
-    try { webHosts.delete(new URL(value).hostname.toLowerCase()); } catch { /* Ignore invalid optional URLs. */ }
-  }
-  return webHosts.has(host);
+  if (!configuredHosts("ADMIN_HOST", "ADMIN_HOST_ALIASES").includes(host)) return false;
+  const path = request.nextUrl.pathname;
+  if (path === "/" || /^\/(?:operador|entrar)(?:\/|$)/.test(path)
+    || ["/definir-senha", "/recuperar-senha", "/recesso"].includes(path)) return true;
+  return /^\/api\/(?:operador|consultas|contratos-loja|documentos|suporte\/anexo|solicitacoes\/anexo)(?:\/|$)/.test(path);
 }
 
 /** Store signup links carry a secret token: never indexed, cached or sent as referrer (next.config covers the other token routes). */
