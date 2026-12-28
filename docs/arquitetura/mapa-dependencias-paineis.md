@@ -1,9 +1,9 @@
 # Mapa de dependências dos painéis e plano de separação
 
 Data do mapa: 28/12/2026
-Commit observado: `98268d2e03fc8ed4e3b0b55e59c881b2e0825597`
+Commit observado: `dc9b16ae74055e5e3259e0433e77651829664f34`
 
-Revisão arquitetural: `main` em `98268d2e03fc8ed4e3b0b55e59c881b2e0825597`. As contagens de arquivos, rotas, código e imports foram refeitas nesta árvore.
+Revisão arquitetural: `main` em `dc9b16ae74055e5e3259e0433e77651829664f34`. As contagens de arquivos, rotas, código e imports foram refeitas nesta árvore.
 
 ## Objetivo
 
@@ -47,18 +47,18 @@ conta arquivos locais de destino únicos. Pacotes externos são excluídos.
 | Operador | 328 | 140 | 252 | 1.707 | 275 |
 | Loja, rede e rua | 249 | 129 | 199 | 1.531 | 283 |
 | Cliente e links privados | 108 | 35 | 102 | 345 | 91 |
-| Público e entrada | 28 | 16 | 23 | 74 | 33 |
+| Público e entrada | 28 | 17 | 23 | 74 | 33 |
 
 ## Rotas e layouts no `main` atual
 
-Contagem da árvore `main` no commit `98268d2e03fc8ed4e3b0b55e59c881b2e0825597`. Conta `page.tsx`, `route.ts` e `layout.tsx` sob as raízes indicadas; `src/app/api/**` fica fora das contagens de telas. O layout global `src/app/layout.tsx` entra uma vez em público/entrada.
+Contagem da árvore `main` no commit `dc9b16ae74055e5e3259e0433e77651829664f34`. Conta `page.tsx`, `route.ts` e `layout.tsx` sob as raízes indicadas; `src/app/api/**` fica fora das contagens de telas. Em público/entrada, inclui a página raiz `src/app/page.tsx` e o layout global `src/app/layout.tsx`.
 
 | Superfície | Raízes contadas | Rotas e layouts |
 | --- | --- | ---: |
 | Operador | `src/app/operador/**` | 140 |
 | Loja, rede e rua | `src/app/loja/**`, `src/app/unidades/**`, `src/app/rua/**` | 129 |
 | Cliente e links privados | `src/app/cliente/**`, `src/app/c/**`, `src/app/pagar/**`, `src/app/identidade/**`, `src/app/enviar/**`, `src/app/recibo/**` | 35 |
-| Público e entrada | raízes públicas da tabela anterior, `/recesso` e `src/app/layout.tsx` | 16 |
+| Público e entrada | raízes públicas da tabela anterior, `/recesso` e `src/app/layout.tsx` | 17 |
 
 ## Direção arquitetural baseada no System Design Primer
 
@@ -83,14 +83,16 @@ Antes de aprovar Redis, Kafka, novas réplicas, sharding ou uma aplicação por 
 3. Separar site público e portal de cliente; depois loja/rede; operador por último, retirando primeiro os imports e ações cruzados.
 4. Para cada corte, produzir artefato e rollback independentes, validar no sandbox e migrar um host de cada vez. Não mudar DNS ou produção durante a etapa de paridade.
 
-A extração atual foi feita com Graphify 0.9.92, em modo estrutural `--code-only
---no-cluster --force --max-workers 2`, com `--out` apontando para um diretório
-temporário novo, sobre os 4.201 arquivos de código detectados. O grafo limpo tem
-10.158 nós e 38.103 ligações em `graphify-out/graph.json` (arquivo ignorado pelo
-Git); a saída sem clustering evita misturar entidades semânticas da extração
-anterior. O escaneamento também encontrou 386 arquivos não código, ignorados
-nesse modo, e 213 arquivos sem tipo suportado. Dos arquivos de código, 2.311
-`.sql` não contribuíram porque
+Extração sobre o código de `98268d2e03fc8ed4e3b0b55e59c881b2e0825597`, com
+Graphify 0.9.92 e o comando `graphify . --code-only --no-cluster --force
+--max-workers 2 --out <diretório temporário>`, em uma saída temporária limpa. Os
+4.201 arquivos de código detectados geraram um grafo com 10.158 nós e 38.103
+ligações em `graphify-out/graph.json` (arquivo ignorado pelo Git). O código desse
+SHA é igual ao código no `main` atual
+`dc9b16ae74055e5e3259e0433e77651829664f34`; entre eles só mudou este documento.
+O escaneamento também encontrou 386 arquivos não código, ignorados nesse modo,
+e 213 arquivos sem tipo suportado. Dos arquivos de código, 2.311 `.sql` não
+contribuíram porque
 `tree_sitter_sql` não está disponível, 77 não produziram símbolos e
 `src/styles/tokens.css` foi ignorado pelo filtro de conteúdo sensível. Nenhuma
 dependência foi instalada.
