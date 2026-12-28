@@ -30,7 +30,7 @@ async function checkEndpoint({ name, url, kind }, mode, fetcher) {
       kind === "ready" ? /^\s*\{\s*"ready"\s*:\s*true\s*\}\s*$/.test(body)
         : kind === "site" ? body.includes("<title>CredCompras | Crediário para sua loja</title>")
           : kind === "openapi" ? /"openapi"\s*:\s*"3\.1\.0"/.test(body)
-            : mode === "live" && body.includes('class="auth-page"')
+            : mode === "live" && /<[a-z][^>]*\sclass="(?:[^"]*\s)?auth-page(?:\s[^"]*)?"/i.test(body)
     );
     return { name, http: response.status, status: available ? "available" : "failed" };
   } catch {
