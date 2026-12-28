@@ -205,9 +205,16 @@ check_endpoints() {
     printf 'credcompras.com public site HTTP %s\n' "$status"
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' 'https://api.credcompras.com/api/v1/openapi.json')
     status=${response##*$'\n'}
-    test "$status" = 200
-    grep -Fq '"openapi":"3.1.0"' <<< "$response"
-    printf 'api.credcompras.com partner OpenAPI HTTP %s\n' "$status"
+    if [ "$status" = 200 ]; then
+      grep -Fq '"openapi":"3.1.0"' <<< "$response"
+      printf 'api.credcompras.com partner OpenAPI HTTP %s\n' "$status"
+    elif [ "$target" = production ] && [ "$(date -u +%s)" -lt "$(date -u -d '2027-01-02T03:00:00Z' +%s)" ] \
+      && [ "$status" = 503 ] && grep -Fq '"error":"system_maintenance"' <<< "$response"; then
+      printf 'api.credcompras.com partner API is intentionally in maintenance (HTTP %s)\n' "$status"
+    else
+      echo "Partner OpenAPI returned unexpected HTTP $status." >&2
+      return 1
+    fi
     for api_host in api.credcompras.com api.sejacredmais.com; do
       status=$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "https://$api_host/rest/v1/")
       test "$status" = 401
