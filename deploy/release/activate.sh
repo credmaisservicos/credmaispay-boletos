@@ -254,12 +254,12 @@ save_rollback_archive
 apply_image() {
   local expected=$1
   if [ "$target" = production ]; then
-    docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" up -d --no-build --pull never --no-deps --wait --wait-timeout 120 app
+    docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" up -d --no-build --pull never --no-deps --force-recreate --wait --wait-timeout 120 app
     app=$(coolify_container "$coolify_app_service_uuid" app)
     ready "$app" "$expected"
     return
   fi
-  docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" up -d --no-build --pull never --no-deps --wait --wait-timeout 120 app
+  docker compose --project-directory "$compose" -f "$compose/docker-compose.yml" --project-name "$compose_project" up -d --no-build --pull never --no-deps --force-recreate --wait --wait-timeout 120 app
 }
 
 restore() {
