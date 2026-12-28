@@ -178,9 +178,6 @@ async function check() {
 }
 check().catch((error) => { console.error(error.message); process.exitCode = 1; });
 JS
-docker rm -f "$candidate" >/dev/null
-candidate_started=false
-
 if "$maintenance_active"; then
   docker exec -i "$candidate" node - <<'JS'
 const assert = require("node:assert/strict");
@@ -196,6 +193,8 @@ check().catch((error) => { console.error(error.message); process.exitCode = 1; }
 JS
   printf 'Demo previews skipped while year-end maintenance is active\n'
 else
+  docker rm -f "$candidate" >/dev/null
+  candidate_started=false
   docker run --pull never --network none --no-healthcheck --memory 512m --name "$preview" --detach \
     -e ENABLE_PRODUCTION_DEMO_PREVIEW=true -e APP_URL=https://preview.example.invalid "$digest" >/dev/null
   preview_started=true
@@ -218,5 +217,9 @@ async function check() {
 }
 check().catch((error) => { console.error(error.message); process.exitCode = 1; });
 JS
+fi
+if "$candidate_started"; then
+  docker rm -f "$candidate" >/dev/null
+  candidate_started=false
 fi
 printf '%s\n' "$digest" > candidate-verified.txt

@@ -173,6 +173,7 @@ check_endpoints() {
   check_internal_login "$app" "${hosts[@]}"
   local host status response
   is_recess_page() {
+    if [ "$(date -u +%s)" -ge "$(date -u -d '2027-01-02T03:00:00Z' +%s)" ]; then return 1; fi
     if grep -Fq 'Um breve descanso' <<< "$1" && grep -Fq 'Feliz Natal' <<< "$1"; then return 0; fi
     grep -Fq 'SISTEMA EM MANUTENÇÃO' <<< "$1" && grep -Fq '2027' <<< "$1"
   }
