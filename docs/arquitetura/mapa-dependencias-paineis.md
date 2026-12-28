@@ -3,6 +3,8 @@
 Data do mapa: 27/12/2026  
 Commit observado: `57cc87e41c1c2862f252abaa0161e544b622bed4`
 
+Revisão arquitetural: 28/12/2026, `main` em `2ba7a4e601d3ad8869f983b08b204fec0a56eccb`. A árvore recebeu mudanças depois do snapshot observado; as contagens abaixo permanecem históricas até serem recalculadas antes de qualquer extração.
+
 ## Objetivo
 
 Preparar repositórios separados sem mudar autenticação, RLS, rotas públicas,
@@ -32,8 +34,10 @@ isolado.
 
 ## Tamanho e acoplamento observado
 
-Contagem do snapshot atual. `files` inclui código e arquivos auxiliares do
-grupo; `rotas/layouts` conta arquivos `page`, `route` e `layout`.
+Contagem do snapshot do commit observado, não da árvore atual. `files` inclui
+código e arquivos auxiliares do grupo; `rotas/layouts` conta arquivos `page`,
+`route` e `layout`. Use os números como referência histórica, não como tamanho
+de migração.
 
 | Grupo | Arquivos | Rotas/layouts | Código | Dependências locais diretas fora do grupo |
 | --- | ---: | ---: | ---: | ---: |
@@ -42,10 +46,34 @@ grupo; `rotas/layouts` conta arquivos `page`, `route` e `layout`.
 | Cliente e links privados | 108 | 35 | 102 | 89 |
 | Público e entrada | 27 | 16 | 23 | 28 |
 
-O grafo estrutural atualizado encontrou 13.010 nós e 43.109 ligações. SQL não
-foi modelado nessa extração porque o parser `tree_sitter_sql` não está instalado;
-por isso, a dependência de migrations e funções SQL foi conferida separadamente
-pelos scripts e pela documentação do projeto.
+## Direção arquitetural baseada no System Design Primer
+
+O [System Design Primer](https://github.com/donnemartin/system-design-primer) reúne conceitos e trade-offs; ele não define um blueprint para copiar. Para este produto, a decisão é manter limites simples e adicionar infraestrutura só quando uma necessidade medida justificar o custo.
+
+| Área | Decisão atual | Rever quando |
+| --- | --- | --- |
+| Borda e roteamento | Manter Cloudflare e Traefik; hosts de loja, operador, cliente e público continuam roteando para a aplicação atual. Host separado não significa processo ou deploy separado. | Houver necessidade de isolamento de segurança ou disponibilidade que o proxy e a aplicação compartilhada não atendam. |
+| Aplicação web | Tratar Next.js como monólito modular: separar domínios e permissões por responsabilidade, preservando o shell e contratos compartilhados enquanto houver dependências diretas entre painéis. | Um domínio conseguir compilar, testar, implantar e reverter sem importar ações, autenticação ou componentes de outro. |
+| Go e visão | Manter serviços com fronteira HTTP e contratos próprios; preservar os adaptadores Next e o fallback por rota até provar paridade. Não ativar um serviço só porque é possível implantá-lo separadamente. | O contrato, a autorização, a observabilidade e o rollback estiverem validados no sandbox para cada fatia. |
+| Dados e consistência | Supabase/Postgres continua como fonte de verdade. RLS e funções SQL aplicam isolamento por unidade; dinheiro e efeitos financeiros continuam transacionais e idempotentes. | Réplicas ou partições só entram se medições mostrarem gargalo após ajustar consultas e índices, com orçamento explícito para dados defasados. |
+| Trabalho assíncrono | Reutilizar as filas no banco, cron, deduplicação, `skip locked`, idempotência e heartbeats já existentes. | O atraso e o volume medidos excederem as janelas operacionais e justificarem um broker separado. |
+| Cache | Cachear assets e conteúdo público que tolere atualização atrasada. Não compartilhar cache de sessão, dados por loja, pagamentos ou documentos privados. | Uma leitura segura e identificada como gargalo tiver limite de defasagem definido e teste de isolamento. |
+| Disponibilidade e escala | Manter candidata isolada, backup, health check e rollback no fluxo da VPS atual. Não adotar active-active, multi-região ou sharding sem metas de recuperação e evidência de capacidade. | Métricas de pico mostrarem saturação persistente ou um requisito de disponibilidade/recuperação exigir outra topologia. |
+
+Antes de aprovar Redis, Kafka, novas réplicas, sharding ou uma aplicação por painel, registrar tráfego de pico, latência p95/p99 por rota, taxa de erro e timeout, CPU/RAM, conexões e consultas lentas do Postgres, idade das filas e heartbeats. Os alvos numéricos de latência e disponibilidade ainda não estão definidos; devem ser decididos com uma linha de base operacional, sem presumir escala de entrevista.
+
+### Ordem de evolução
+
+1. Atualizar o inventário de arquivos, imports, rotas e contratos a partir do `main` atual; manter o monorepo como fonte de verdade enquanto isso.
+2. Consolidar a fronteira de Go e visão, com contrato versionado, testes de compatibilidade e fallback Next mantido.
+3. Separar site público e portal de cliente; depois loja/rede; operador por último, retirando primeiro os imports e ações cruzados.
+4. Para cada corte, produzir artefato e rollback independentes, validar no sandbox e migrar um host de cada vez. Não mudar DNS ou produção durante a etapa de paridade.
+
+A extração estrutural do snapshot do commit observado encontrou 13.010 nós e
+43.109 ligações. SQL não foi modelado nessa extração porque o parser
+`tree_sitter_sql` não estava instalado; por isso, a dependência de migrations e
+funções SQL foi conferida separadamente pelos scripts e pela documentação do
+projeto.
 
 ## Dependências compartilhadas
 
