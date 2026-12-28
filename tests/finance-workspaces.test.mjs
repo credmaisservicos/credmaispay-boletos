@@ -123,7 +123,10 @@ test("the operator finance page forwards its session to Go and uses its read-onl
   };
   const page = loadPage("operador", async () => ({
     membership: { operator_role: "finance" },
-    client: { auth: { getSession: async () => ({ data: { session: { access_token: "operator-token" } } }) } },
+    client: {
+      auth: { getSession: async () => ({ data: { session: { access_token: "operator-token" } } }) },
+      from: () => ({ select: () => ({ eq: () => ({ order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }) }),
+    },
   }), null, {
     env: { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" },
     fetch: async (url, init) => {
@@ -137,6 +140,52 @@ test("the operator finance page forwards its session to Go and uses its read-onl
   assert.equal(calls[0].init.headers.authorization, "Bearer operator-token");
   assert.equal(calls[0].init.cache, "no-store");
   assert.deepEqual(find(tree, "AdminMetric").map(metric => metric.value), ["BRL 900", "BRL 2000", "BRL 300", "BRL 10500"]);
+});
+
+test("operator finance falls back to Next reads when the Go snapshot is unavailable", async () => {
+  const calls = [];
+  const query = {
+    select: () => query, eq: () => query, is: () => query, gte: () => query, lte: () => query, order: () => query, range: () => query,
+    then: resolve => Promise.resolve({ data: [], error: null }).then(resolve),
+    maybeSingle: async () => ({ data: null, error: null }),
+  };
+  const page = loadPage("operador", async () => ({
+    user: { id: "operator-qa" },
+    membership: { operator_role: "finance" },
+    client: {
+      auth: { getSession: async () => ({ data: { session: { access_token: "operator-token" } } }) },
+      from: () => query,
+      rpc: async (name, params) => {
+        calls.push([name, params]);
+        if (name === "operator_treasury_summary") return { data: { fees_cents: 0, expenses_paid_cents: 0 }, error: null };
+        return { data: [], error: null };
+      },
+    },
+  }), null, {
+    env: { GO_BACKEND_INTERNAL_URL: "http://go-backend.internal:8080" },
+    fetch: async () => ({ ok: false, status: 503 }),
+  });
+  await page({ searchParams: Promise.resolve({}) });
+  assert.deepEqual(calls.map(([name]) => name).sort(), [
+    "operator_receivable_calendar", "operator_receivables_summary", "operator_receivables_summary", "operator_treasury_summary", "payout_status_summary",
+  ].sort());
+});
+
+test("operator finance reports a failed last-review read instead of hiding it as no history", async () => {
+  const query = {
+    select: () => query, eq: () => query, order: () => query, limit: () => query,
+    maybeSingle: async () => ({ data: null, error: { code: "offline" } }),
+    then: resolve => Promise.resolve({ data: [], error: null }).then(resolve),
+    is: () => query, gte: () => query, lte: () => query, range: () => query,
+  };
+  const page = loadPage("operador", async () => ({
+    user: { id: "operator-qa" }, membership: { operator_role: "finance" },
+    client: { from: () => query, rpc: async (name) => name === "operator_treasury_summary"
+      ? { data: { fees_cents: 0, expenses_paid_cents: 0 }, error: null } : { data: [], error: null } },
+  }));
+  const tree = await page({ searchParams: Promise.resolve({}) });
+  assert.equal(find(tree, "div").find(item => item.role === "alert")?.children, "Não foi possível consultar a última conferência.");
+  assert.ok(!find(tree, "Link").some(({ href }) => href?.includes("historico=1")));
 });
 
 test("the store workspace reads only the authorized unit and does not show zero after a failed read", async () => {

@@ -242,6 +242,14 @@ test("a new provider receipt for an already paid obligation opens review", async
   assert.equal((await r.json()).outcome, "operator_review");
   assert.ok(s.calls.some(call => call.rpc === "flag_payment_review"));
 });
+test("a receipt above an entry, fee or top-up is sent to operator review", async () => {
+  const s = receivedSetup(received, "amount_above_entry");
+  const response = await s.post({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { id: "pay_1" } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { outcome: "operator_review" });
+  assert.ok(s.calls.some(call => call.rpc === "flag_payment_review" && call.args.p_outcome === "amount_above_entry"));
+  assert.ok(s.writes.some(write => write.table === "asaas_receipts" && write.data.gross_cents === 40791));
+});
 test("a review persistence failure can be retried without accepting the payment", async () => {
   const retry = setup({ event: "PAYMENT_RECEIVED", payment: received, settlementOutcome: "already_paid", flagReviewErrors: 1 });
   retry.rows.asaas_operations = { id: "op", amount_cents: 40791, customer_id: "cus_1", billing_type: "BOLETO", remote_id: "pay_1", external_reference: "cmp_1" };

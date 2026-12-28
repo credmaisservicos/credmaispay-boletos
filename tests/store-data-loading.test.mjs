@@ -422,6 +422,36 @@ test("home insights forward only the server-resolved unit to Go when configured"
   }
 });
 
+test("home insights fall back to Next when Go returns a server error", async () => {
+  const previousURL = process.env.GO_BACKEND_INTERNAL_URL;
+  const previousFetch = globalThis.fetch;
+  process.env.GO_BACKEND_INTERNAL_URL = "http://go-backend:8080";
+  const calls = [];
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { access_token: "verified-session-token" } } }) },
+    async rpc(name) {
+      calls.push(name);
+      if (name === "store_benchmarks") return { data: { month_to_date_cents: 6200, last_month_same_day_cents: 10000 }, error: null };
+      return { data: [], error: null };
+    },
+  };
+  globalThis.fetch = async () => new Response("backend unavailable", { status: 503 });
+  try {
+    const route = loadModule("../src/app/api/loja/home-insights/route.ts", {
+      "@/lib/store/context": { requireStore: async () => ({ client, storeId: "active-store", membership: { role: "store_admin" } }) },
+      "@/lib/store/permissions": { storeCan: () => true },
+    });
+    const response = await route.GET(new Request("http://next.test/api/loja/home-insights"));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { canSell: true, monthToDateCents: 6200, lastMonthSameDayCents: 10000, birthdayCount: 0, repurchaseCount: 0 });
+    assert.deepEqual(calls, ["store_benchmarks", "store_customer_list", "store_repurchase_candidates"]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousURL === undefined) delete process.env.GO_BACKEND_INTERNAL_URL;
+    else process.env.GO_BACKEND_INTERNAL_URL = previousURL;
+  }
+});
+
 test("store greeting reuses the current membership display name", async () => {
   let loadedAccessContext = false;
   const context = loadModule("../src/lib/store/context.ts", {

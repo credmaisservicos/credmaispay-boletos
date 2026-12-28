@@ -66,6 +66,20 @@ test("store API lookup proxy preserves the customer CPF and request protocol pat
   assert.equal(calls[1][0], "http://go-backend:8080/api/v1/solicitacoes/CMP-2026-0001");
 });
 
+test("store API GET proxy returns to Next when Go is unavailable", async () => {
+  let fallbackCalled = false;
+  const { proxyStoreApiList } = loadTs("src/lib/store/api-go-proxy.ts", {
+    "server-only": {},
+    fetch: async () => new Response(null, { status: 503 }),
+  }, { GO_BACKEND_INTERNAL_URL: "http://go-backend:8080" });
+  const response = await proxyStoreApiList(new Request("https://qa-api.credcompras.com/api/v1/vendas"), "vendas", async () => {
+    fallbackCalled = true;
+    return Response.json({ source: "next" });
+  });
+  assert.equal(fallbackCalled, true);
+  assert.deepEqual(await response.json(), { source: "next" });
+});
+
 test("product import proxy forwards only the partner write contract and response headers", async () => {
   const calls = [];
   const env = { GO_BACKEND_INTERNAL_URL: "http://go-backend:8080" };

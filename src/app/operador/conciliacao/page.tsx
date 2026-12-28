@@ -150,7 +150,7 @@ export default async function OperatorReconciliationPage({ searchParams }: { sea
   const pageHref = (next: number) =>
     `/operador/conciliacao?${new URLSearchParams({ ...(showAll ? { tipo: "todas" } : kind ? { tipo: kind } : {}), pagina: String(next) })}`;
   const title = (row: ReconciliationRow) =>
-    row.kind === "payment_problem" && row.outcome?.startsWith("amount_below_")
+    row.kind === "payment_problem" && (row.outcome?.startsWith("amount_below_") || row.outcome?.startsWith("amount_above_"))
       ? "Divergência de valor"
       : row.outcome === "asaas:PAYMENT_REFUNDED"
         ? "Estorno"

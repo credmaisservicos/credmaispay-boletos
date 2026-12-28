@@ -18,7 +18,7 @@ CREATE OR REPLACE FUNCTION private.reconciliation_items_before_asaas_refunds() R
         order by o.created_at desc, o.id desc limit 1))
   from public.provider_webhook_events e
   where (e.outcome in ('unknown_charge', 'already_paid', 'installment_cancelled', 'amount_below_installment', 'entry_not_pending',
-      'amount_below_entry', 'fee_not_open', 'amount_below_fee', 'amount_below_topup', 'amount_below_payoff', 'payoff_installments_changed',
+      'amount_below_entry', 'amount_above_entry', 'fee_not_open', 'amount_below_fee', 'amount_above_fee', 'amount_below_topup', 'amount_above_topup', 'amount_below_payoff', 'payoff_installments_changed',
       'amount_below_bundle', 'bundle_installments_changed', 'amount_below_charge', 'contract_consent_missing',
       'amount_mismatch_fee_batch', 'fee_batch_closed', 'fee_batch_members_changed', 'fee_settlement_while_grouped')
       or (e.provider = 'asaas' and e.outcome like 'asaas:PAYMENT_%'))
