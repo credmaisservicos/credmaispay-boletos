@@ -1,9 +1,9 @@
 # Mapa de dependências dos painéis e plano de separação
 
-Data do mapa: 27/12/2026  
-Commit observado: `57cc87e41c1c2862f252abaa0161e544b622bed4`
+Data do mapa: 28/12/2026
+Commit observado: `98268d2e03fc8ed4e3b0b55e59c881b2e0825597`
 
-Revisão arquitetural: 28/12/2026, `main` em `36a0d87cc48285c3d0862e72e55612aec60e1d39`. As contagens de arquivos e imports abaixo são históricas; a contagem de rotas e layouts foi refeita neste SHA.
+Revisão arquitetural: `main` em `98268d2e03fc8ed4e3b0b55e59c881b2e0825597`. As contagens de arquivos, rotas, código e imports foram refeitas nesta árvore.
 
 ## Objetivo
 
@@ -34,21 +34,24 @@ isolado.
 
 ## Tamanho e acoplamento observado
 
-Contagem do snapshot do commit observado, não da árvore atual. `files` inclui
-código e arquivos auxiliares do grupo; `rotas/layouts` conta arquivos `page`,
-`route` e `layout`. Use os números como referência histórica, não como tamanho
-de migração.
+Contagem da árvore versionada do commit observado. `Arquivos` inclui todos os
+arquivos rastreados sob as raízes de cada grupo; `Código` conta os arquivos
+classificados no manifesto AST do Graphify. `Rotas/layouts` conta arquivos
+`page.tsx`, `route.ts` e `layout.tsx`. Importações externas ao grupo usam as
+relações `imports`, `imports_from`, `dynamic_import` e `re_exports`: o primeiro
+número conta pares únicos de arquivo de origem e arquivo importado; o segundo
+conta arquivos locais de destino únicos. Pacotes externos são excluídos.
 
-| Grupo | Arquivos | Rotas/layouts | Código | Dependências locais diretas fora do grupo |
-| --- | ---: | ---: | ---: | ---: |
-| Operador | 328 | 140 | 252 | 274 |
-| Loja, rede e rua | 249 | 129 | 199 | 279 |
-| Cliente e links privados | 108 | 35 | 102 | 89 |
-| Público e entrada | 27 | 16 | 23 | 28 |
+| Grupo | Arquivos | Rotas/layouts | Código | Pares de import fora do grupo | Destinos locais únicos |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Operador | 328 | 140 | 252 | 1.707 | 275 |
+| Loja, rede e rua | 249 | 129 | 199 | 1.531 | 283 |
+| Cliente e links privados | 108 | 35 | 102 | 345 | 91 |
+| Público e entrada | 28 | 16 | 23 | 74 | 33 |
 
 ## Rotas e layouts no `main` atual
 
-Contagem da árvore de código do commit `3268f76242584da299992701d11100c16055dcc4`, igual à árvore de código em `main` `36a0d87cc48285c3d0862e72e55612aec60e1d39` (as diferenças entre os commits não alteram `src`, `package.json`, lockfile, `public`, serviços ou testes). Conta `page.tsx`, `route.ts` e `layout.tsx` sob as raízes indicadas; a rota de API em `src/app/api/**` fica fora das contagens de telas. O layout global `src/app/layout.tsx` entra uma vez em público/entrada.
+Contagem da árvore `main` no commit `98268d2e03fc8ed4e3b0b55e59c881b2e0825597`. Conta `page.tsx`, `route.ts` e `layout.tsx` sob as raízes indicadas; `src/app/api/**` fica fora das contagens de telas. O layout global `src/app/layout.tsx` entra uma vez em público/entrada.
 
 | Superfície | Raízes contadas | Rotas e layouts |
 | --- | --- | ---: |
@@ -80,11 +83,23 @@ Antes de aprovar Redis, Kafka, novas réplicas, sharding ou uma aplicação por 
 3. Separar site público e portal de cliente; depois loja/rede; operador por último, retirando primeiro os imports e ações cruzados.
 4. Para cada corte, produzir artefato e rollback independentes, validar no sandbox e migrar um host de cada vez. Não mudar DNS ou produção durante a etapa de paridade.
 
-A extração estrutural do snapshot do commit observado encontrou 13.010 nós e
-43.109 ligações. SQL não foi modelado nessa extração porque o parser
-`tree_sitter_sql` não estava instalado; por isso, a dependência de migrations e
-funções SQL foi conferida separadamente pelos scripts e pela documentação do
-projeto.
+A extração atual foi feita com Graphify 0.9.92, em modo estrutural `--code-only
+--no-cluster --force --max-workers 2`, com `--out` apontando para um diretório
+temporário novo, sobre os 4.201 arquivos de código detectados. O grafo limpo tem
+10.158 nós e 38.103 ligações em `graphify-out/graph.json` (arquivo ignorado pelo
+Git); a saída sem clustering evita misturar entidades semânticas da extração
+anterior. O escaneamento também encontrou 386 arquivos não código, ignorados
+nesse modo, e 213 arquivos sem tipo suportado. Dos arquivos de código, 2.311
+`.sql` não contribuíram porque
+`tree_sitter_sql` não está disponível, 77 não produziram símbolos e
+`src/styles/tokens.css` foi ignorado pelo filtro de conteúdo sensível. Nenhuma
+dependência foi instalada.
+
+O diagnóstico estrutural reportou 87 autoarestas e 686 grupos de arestas com os
+mesmos extremos e relações diferentes; uma projeção para grafo direcionado
+simples colapsaria 686 arestas. O JSON bruto mantém as 38.103 ligações. Migrations
+e funções SQL continuam conferidas separadamente pelos scripts e pela
+documentação do projeto.
 
 ## Dependências compartilhadas
 
