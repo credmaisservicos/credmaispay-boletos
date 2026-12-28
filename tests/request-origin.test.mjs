@@ -21,6 +21,9 @@ test("protected write routes accept only a trusted browser origin before opening
   // This contract test covers normal operation after the scheduled holiday page expires.
   t.mock.method(Date, "now", () => Date.parse("2026-12-28T03:00:00Z"));
   const proxy = buildProxy();
+  const holidayPage = await proxy(new NextRequest(`${store}/recesso`));
+  assert.equal(holidayPage.status, 200);
+  assert.equal(holidayPage.headers.get("x-middleware-rewrite"), null);
   for (const path of ["/api/cliente/sair", "/api/suporte/anexo", "/c/public/pix", "/pagar/public/pix"]) {
     for (const origin of ["https://other.example.test", "null", undefined]) {
       const request = new NextRequest(`${store}${path}`, { method: "POST", headers: origin ? { Origin: origin } : {} });
