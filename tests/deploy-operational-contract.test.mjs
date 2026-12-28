@@ -90,6 +90,16 @@ test("production customer portal checks its actual customer login markup on new 
   assert.match(script, /https:\/\/crediario\.sejacredmais\.com\/cliente'[\s\S]*?grep -Fq 'class="auth-page capp-login"'/);
 });
 
+test("production activation accepts only the explicit partner API maintenance response before its cutoff", () => {
+  const script = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
+  const check = script.slice(script.indexOf("api.credcompras.com/api/v1/openapi.json"), script.indexOf("for api_host in"));
+  assert.match(check, /status.*= 200/);
+  assert.match(check, /2027-01-02T03:00:00Z/);
+  assert.match(check, /status.*= 503/);
+  assert.match(check, /system_maintenance/);
+  assert.match(check, /Partner OpenAPI returned unexpected HTTP/);
+});
+
 test("legacy Coolify baseline requires the exact production digest, BUILD_ID and archived manifest", () => {
   const activate = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
   const common = readFileSync(new URL("../deploy/release/common.sh", import.meta.url), "utf8");

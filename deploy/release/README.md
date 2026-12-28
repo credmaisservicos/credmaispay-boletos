@@ -62,6 +62,8 @@ bash "$release/activate.sh" production "$release"
 
 `--check` consulta a imagem, os registros e os endpoints antes de ativar. A ativação guarda a imagem anterior em um arquivo com SHA-256 dentro do release. Staging e produção reutilizam o arquivo quando o digest anterior coincide. Se as verificações falharem depois da troca, a ativação recupera a imagem anterior e confere o app.
 
+Durante a manutenção de fim de ano até `2027-01-02T03:00:00Z`, o preflight de produção aceita a OpenAPI de parceiros somente quando retorna HTTP 503 com `system_maintenance`. Depois do prazo, a resposta precisa voltar a HTTP 200 com OpenAPI 3.1.0; os endpoints Supabase continuam verificados separadamente.
+
 Para usar o rollback compacto no Docker com armazenamento OCI, crie `rollback-basis.txt` na raiz `/opt/crediario/releases`. A única linha contém o caminho relativo de um arquivo de reversão completo, no formato `<sha-do-release>/rollback-image-<digest>.tar.gz`. Confira o `.sha256` antes de selecionar a base e retenha o arquivo e o checksum enquanto qualquer cópia compacta depender deles. Cada cópia fixa o caminho e o hash da base utilizados. Os arquivos completos existentes continuam aceitos, e releases sem essa configuração usam o formato completo.
 
 A ativação confere a reconstrução antes de substituir o contêiner. A cópia compacta fica em `rollback-image-<digest>.oci/`. Para repetir a verificação, use `python3 -I "$release/rollback_oci.py" restore "$release" sha256:<digest> >/dev/null`. A rotação de `rollback-basis.txt` afeta apenas novas cópias.
