@@ -14,6 +14,10 @@ O Chronicle v3.0.0 passa a ser a base visual integral do painel da loja. A decis
 
 O painel usa apenas módulos, dados, ações e permissões do CredMais. As páginas e fixtures de demonstração do Chronicle não entram na experiência CredMais. Autenticação, RLS, isolamento entre lojas, unidade ativa, integrações e separação entre loja e operador permanecem como estão. A validação inicial e a prévia da migração ocorrem no sandbox. A promoção para produção segue o processo de release documentado.
 
+### Linguagem visual compartilhada (27/12/2026)
+
+A referência OrbynAdmin orienta a moldura dos painéis de loja e operador: navegação leve, superfícies claras, bordas discretas, espaçamento consistente e azul CredMais. Na loja, Chronicle continua fornecendo os componentes e fluxos das páginas; no operador, permanecem os componentes e papéis atuais. A adaptação visual está em [`orbyn-panels-adoption.md`](orbyn-panels-adoption.md) e `src/styles/orbyn-panels.css`.
+
 ## Regras para código novo
 
 1. **Tokens** (`src/styles/tokens.css`): cores, espaços, raios, tipografia e larguras. Página não define cor nem tamanho fixo; usa `var(--...)`.

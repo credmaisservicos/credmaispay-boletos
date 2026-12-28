@@ -189,7 +189,7 @@ export function AppShellClient({ children, area, storeName, roleLabel, blocked, 
       : [{ label: item.label, items: [item] }]));
   const erpTrail = [erpGroups.find((group) => current && group.items.includes(current.item))?.label ?? currentGroup?.label, current?.item.label, current?.tab.label].filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index);
 
-  return <div className={`dashboard-shell${area === "store" ? " store-shell" : area === "operator" ? " operator-shell" : ""}${erp ? " erp-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
+  return <div className={`dashboard-shell${area === "store" || area === "operator" ? " orbyn-panel" : ""}${area === "store" ? " store-shell" : area === "operator" ? " operator-shell" : ""}${erp ? " erp-shell" : ""}${menuOpen ? " menu-open" : ""}`} data-bar-title={barTitle ? "" : undefined}>
     <PendingFeedback />
     <a href="#conteudo" className="skip-link">Pular para o conteúdo</a>
     <div className="dashboard-frame">

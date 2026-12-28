@@ -267,7 +267,7 @@ export function OpShell({
 
   return (
     <div
-      className={`op-proto admin-console operator-shell erp-shell op-shell${collapsed ? " collapsed" : ""}${navOpen ? " nav-open" : ""}`}
+      className={`op-proto orbyn-panel admin-console operator-shell erp-shell op-shell${collapsed ? " collapsed" : ""}${navOpen ? " nav-open" : ""}`}
     >
       <a href="#conteudo" className="admin-skip-link">
         Pular para o conteúdo
@@ -409,7 +409,7 @@ export function OpShell({
               <Icon name="layers" size={19} />
             </button>
             <b>CredCompras</b>
-            <span style={{ color: "#9db8dc", fontSize: 12.5 }}>Painel do Operador</span>
+            <span style={{ color: "var(--orbyn-muted)", fontSize: 12.5 }}>Painel do Operador</span>
             <span style={{ flex: 1 }} />
             <Link className="icon-btn bell-wrap" href="/operador/notificacoes" aria-label="Avisos para você">
               <Icon name="bell" size={19} />

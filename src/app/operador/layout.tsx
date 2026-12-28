@@ -27,6 +27,7 @@ import "@/styles/erp.css";
 import "@/styles/operator-theme.css";
 import "@/styles/op-proto.css";
 import "@/styles/op-proto-app.css";
+import "@/styles/orbyn-panels.css";
 
 // The operator panel uses Inter, as in the "Painel do Operador" prototype.
 const text = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-op", display: "swap" });
