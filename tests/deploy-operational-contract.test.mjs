@@ -84,6 +84,12 @@ test("staging activation recreates the app in its own Compose project", () => {
   assert.match(script, /staging\)\s+compose=\/opt\/crediario-staging\s+compose_project=crediario_staging_app/);
 });
 
+test("activation forces Compose to use the stable tag's newly selected digest", () => {
+  const script = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
+  const apply = script.slice(script.indexOf("apply_image() {"), script.indexOf("\nrestore() {"));
+  assert.equal([...apply.matchAll(/--force-recreate/g)].length, 2);
+});
+
 test("production customer portal checks its actual customer login markup on new and legacy hosts", () => {
   const script = readFileSync(new URL("../deploy/release/activate.sh", import.meta.url), "utf8");
   assert.match(script, /https:\/\/cliente\.credcompras\.com\/cliente'[\s\S]*?grep -Fq 'class="auth-page capp-login"'/);
