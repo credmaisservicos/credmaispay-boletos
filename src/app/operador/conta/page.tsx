@@ -43,7 +43,7 @@ export default async function OperatorAccountPage() {
               <dd>{roleLabel}</dd>
             </div>
           </dl>
-          <div className="row-actions">
+          <div className="a2-account-settings">
             <AdminAccessEmailForm />
             <AdminSetPasswordForm email={user.email ?? ""} />
           </div>
