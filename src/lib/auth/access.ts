@@ -6,6 +6,7 @@ import { requestUnitSelection } from "@/lib/store/active-unit.ts";
 import { requireDownloadUnit, unitState } from "@/lib/store/active-unit.mjs";
 import { operatorRoleOf } from "@/lib/operator/permissions";
 import { operatorFunction } from "@/lib/operator/function-roles";
+import { isYearEndMaintenanceActive, isYearEndMaintenanceAdminMembership } from "@/lib/maintenance/year-end";
 
 export type Membership = {
   role: "operator" | "store_admin" | "store_staff" | "field_agent";
@@ -32,7 +33,9 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
 }) {
   // Access depends on the request session; never prerender it, even when the build has no Supabase env.
   await connection();
-  if (await isPreviewMode()) return { ...(await getPreviewAccessContext(previewRoles)), unit: SINGLE_UNIT, operatorFunction: null };
+  const preview = await isPreviewMode();
+  if (isYearEndMaintenanceActive() && preview) redirect("/recesso");
+  if (preview) return { ...(await getPreviewAccessContext(previewRoles)), unit: SINGLE_UNIT, operatorFunction: null };
   const passwordSetupQuery = options?.allowScopedPasswordSetup ? "?senha=1" : "";
   const activeTermsUnit = options?.allowPendingAccessTerms ? options.activeTermsUnit : undefined;
   let client = await createSupabaseServerClient(activeTermsUnit ? { unit: activeTermsUnit } : undefined);
@@ -41,6 +44,14 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
   const { data: { user }, error: userError } = await client.auth.getUser();
   if (userError || !user) return null;
 
+  const { data: membership, error: membershipError } = await client
+    .from("user_memberships")
+    .select("role, store_id, active, operator_role, staff_profile, staff_permissions, display_name")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const maintenanceMembership = membershipError ? null : membership;
+  if (isYearEndMaintenanceActive() && !isYearEndMaintenanceAdminMembership(maintenanceMembership)) redirect("/recesso");
+
   // Two-factor: with a verified factor, only a session confirmed by the code (aal2) gets access.
   // The database enforces the same rule (private.mfa_satisfied) for direct API calls.
   const mfaEnabled = (user.factors ?? []).some((factor) => factor.status === "verified");
@@ -48,12 +59,6 @@ export async function getAccessContext(previewRoles?: Membership["role"][], opti
     const { data: level } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
     if (level?.currentLevel !== "aal2") redirect(`/entrar/verificar${passwordSetupQuery}`);
   }
-
-  const { data: membership, error: membershipError } = await client
-    .from("user_memberships")
-    .select("role, store_id, active, operator_role, staff_profile, staff_permissions, display_name")
-    .eq("user_id", user.id)
-    .maybeSingle();
 
   if (!membershipError && membership?.active && membership.role === "operator_function") {
     if (!mfaEnabled && options?.allowScopedPasswordSetup) {

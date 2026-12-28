@@ -9,6 +9,7 @@ function context({ role = "operator", operatorRole = "admin", factors = [], leve
     "next/navigation": { redirect: path => { throw Error(path); } },
     "next/server": { connection: async () => undefined },
     "@/lib/preview/client": { isPreviewMode: async () => false },
+    "@/lib/maintenance/year-end": { isYearEndMaintenanceActive: () => false, isYearEndMaintenanceAdminMembership: () => true },
     "@/lib/operator/permissions": loadTs("src/lib/operator/permissions.ts"),
     "@/lib/operator/function-roles": loadTs("src/lib/operator/function-roles.ts"),
     "@/lib/store/active-unit.ts": { requestUnitSelection: async () => ({}) },

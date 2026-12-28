@@ -159,6 +159,7 @@ test("an unscoped multi-unit download cannot reuse the browser cookie to read da
       "next/navigation": {},
       "next/server": { connection: async () => {} },
       "@/lib/preview/client": { isPreviewMode: async () => false },
+      "@/lib/maintenance/year-end": { isYearEndMaintenanceActive: () => false, isYearEndMaintenanceAdminMembership: () => true },
       "@/lib/supabase/server": {
         createSupabaseServerClient: async (options) => options?.unit === "invalid" ? deniedClient : storeClient,
       },
