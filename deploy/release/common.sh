@@ -163,7 +163,7 @@ const base = "http://127.0.0.1:3000";
 
 async function check() {
   for (const host of process.argv.slice(2)) {
-    const options = { headers: { host }, redirect: "manual", signal: AbortSignal.timeout(8_000) };
+    const options = { headers: { "x-forwarded-host": host }, redirect: "manual", signal: AbortSignal.timeout(8_000) };
     const response = await fetch(base + "/entrar", options);
     assert.equal(response.status, 200, host + " login");
     const html = await response.text();

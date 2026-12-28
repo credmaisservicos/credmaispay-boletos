@@ -164,12 +164,12 @@ docker exec -i "$candidate" node - "$site_host" "$customer_host" "$admin_host" <
 const assert = require("node:assert/strict");
 const [siteHost, customerHost, adminHost] = process.argv.slice(2);
 async function check() {
-  const site = await fetch("http://127.0.0.1:3000/", { headers: { host: siteHost }, signal: AbortSignal.timeout(8_000) });
+  const site = await fetch("http://127.0.0.1:3000/", { headers: { "x-forwarded-host": siteHost }, signal: AbortSignal.timeout(8_000) });
   assert.equal(site.status, 200, siteHost + " public root");
   assert.match(await site.text(), /CredCompras/);
-  const customer = await fetch("http://127.0.0.1:3000/cliente", { headers: { host: customerHost }, signal: AbortSignal.timeout(8_000) });
+  const customer = await fetch("http://127.0.0.1:3000/cliente", { headers: { "x-forwarded-host": customerHost }, signal: AbortSignal.timeout(8_000) });
   assert.equal(customer.status, 200, customerHost + " customer portal");
-  const operator = await fetch("http://127.0.0.1:3000/operador/saude", { headers: { host: adminHost }, redirect: "manual", signal: AbortSignal.timeout(8_000) });
+  const operator = await fetch("http://127.0.0.1:3000/operador/saude", { headers: { "x-forwarded-host": adminHost }, redirect: "manual", signal: AbortSignal.timeout(8_000) });
   assert.equal(operator.status, 307);
   assert.match(operator.headers.get("location"), /\/entrar(?:$|\?)/);
   console.log(siteHost + " public root HTTP 200");
