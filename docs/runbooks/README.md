@@ -59,7 +59,7 @@ node deploy/monitor-externo.mjs maintenance
 node deploy/monitor-externo.mjs live
 ```
 
-Use `maintenance` durante a manutenção pública e `live` após abrir os painéis. O comando verifica operador, loja, barreira de autenticação da API e prontidão. Durante a manutenção, a prontidão pode aparecer como inacessível externamente. O código 1 indica falha de disponibilidade.
+Use `maintenance` durante a manutenção pública e `live` após abrir os painéis. O comando verifica o site público, os logins de operador, loja e cliente, a OpenAPI, a barreira de autenticação do PostgREST e a prontidão. Durante a manutenção, a prontidão pode aparecer como inacessível externamente. O código 1 indica falha de disponibilidade.
 
 O argumento `--notify` envia um relatório compacto de falha ao webhook HTTPS autorizado em `CREDMAIS_HEALTH_ALERT_URL`. Use `CREDMAIS_HEALTH_ALERT_TOKEN` quando o destino exigir autenticação. Ao agendar, configure o serviço externo para agrupar falhas repetidas e enviar o aviso ao responsável.
 
