@@ -17,6 +17,11 @@ A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise,
 - A observação de 30 minutos concluiu sem falhas reais: 22 rodadas corrigidas passaram 11/11, e a verificação final confirmou prontidão 3/3, container saudável e cron ativo. O falso positivo do monitor para as classes extras do portal foi corrigido e integrado no PR #265; a suíte focada passou 6/6.
 - A migração global do CSS para `@layer` continua como dívida de manutenção. O trabalho precisa ser dividido por blocos e comparado visualmente; mover os skins inteiros já alterou 46 telas entre 5% e 22% dos pixels.
 
+## Atualização de 28/12/2026 — aviso de virada
+
+- `/recesso` agora celebra a virada de 2027 com fogos em SVG/CSS, layout responsivo e movimento reduzido. O bloqueio global de recesso encerrou às 03:00 UTC; a rota direta responde HTTP 200 sem reabrir manutenção nos demais hosts.
+- O release `release-3268f7624258` foi ativado às 05:04:23 UTC. Build, candidato isolado e rota `/recesso` passaram; `credcompras.com`, `loja.credcompras.com` e `admin.credcompras.com` ficaram saudáveis. Evidências, backup e rollback estão no [registro do release](release/registro/release-3268f7624258.md).
+
 ## Snapshot histórico de 22/12/2026
 
 - Este retrato registra a referência usada em 22/12/2026; o SHA aqui não identifica a versão atual.
