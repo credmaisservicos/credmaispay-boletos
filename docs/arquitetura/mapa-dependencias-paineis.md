@@ -3,7 +3,7 @@
 Data do mapa: 27/12/2026  
 Commit observado: `57cc87e41c1c2862f252abaa0161e544b622bed4`
 
-Revisão arquitetural: 28/12/2026, `main` em `2ba7a4e601d3ad8869f983b08b204fec0a56eccb`. A árvore recebeu mudanças depois do snapshot observado; as contagens abaixo permanecem históricas até serem recalculadas antes de qualquer extração.
+Revisão arquitetural: 28/12/2026, `main` em `36a0d87cc48285c3d0862e72e55612aec60e1d39`. As contagens de arquivos e imports abaixo são históricas; a contagem de rotas e layouts foi refeita neste SHA.
 
 ## Objetivo
 
@@ -45,6 +45,17 @@ de migração.
 | Loja, rede e rua | 249 | 129 | 199 | 279 |
 | Cliente e links privados | 108 | 35 | 102 | 89 |
 | Público e entrada | 27 | 16 | 23 | 28 |
+
+## Rotas e layouts no `main` atual
+
+Contagem da árvore de código do commit `3268f76242584da299992701d11100c16055dcc4`, igual à árvore de código em `main` `36a0d87cc48285c3d0862e72e55612aec60e1d39` (as diferenças entre os commits não alteram `src`, `package.json`, lockfile, `public`, serviços ou testes). Conta `page.tsx`, `route.ts` e `layout.tsx` sob as raízes indicadas; a rota de API em `src/app/api/**` fica fora das contagens de telas. O layout global `src/app/layout.tsx` entra uma vez em público/entrada.
+
+| Superfície | Raízes contadas | Rotas e layouts |
+| --- | --- | ---: |
+| Operador | `src/app/operador/**` | 140 |
+| Loja, rede e rua | `src/app/loja/**`, `src/app/unidades/**`, `src/app/rua/**` | 129 |
+| Cliente e links privados | `src/app/cliente/**`, `src/app/c/**`, `src/app/pagar/**`, `src/app/identidade/**`, `src/app/enviar/**`, `src/app/recibo/**` | 35 |
+| Público e entrada | raízes públicas da tabela anterior, `/recesso` e `src/app/layout.tsx` | 16 |
 
 ## Direção arquitetural baseada no System Design Primer
 
@@ -120,8 +131,9 @@ serem removidos de um repositório.
 
 ### Go
 
-Existem 24 arquivos Next que leem `GO_BACKEND_INTERNAL_URL`. O proxy preserva o
-fallback Next quando a variável não está configurada. O binário Go registra
+No `main` atual, 24 arquivos em `src` leem `GO_BACKEND_INTERNAL_URL` (comando:
+`rg -l GO_BACKEND_INTERNAL_URL src`). O proxy preserva o fallback Next quando
+a variável não está configurada. O binário Go registra
 famílias de rotas para:
 
 - readiness e saúde;
