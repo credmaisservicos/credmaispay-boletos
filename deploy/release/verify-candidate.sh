@@ -84,7 +84,9 @@ fi
 candidate=crediario-boletos-check-$short
 preview=crediario-boletos-demo-$short
 docker container inspect "$candidate" >/dev/null 2>&1 && exit 3
-docker container inspect "$preview" >/dev/null 2>&1 && exit 3
+maintenance_active=false
+if [ "$(date -u +%s)" -lt "$(date -u -d '2027-01-02T03:00:00Z' +%s)" ]; then maintenance_active=true; fi
+if ! "$maintenance_active"; then docker container inspect "$preview" >/dev/null 2>&1 && exit 3; fi
 envfile=$(mktemp "$PWD/check-env.XXXXXXXX")
 hostfile=$(mktemp "$PWD/check-hosts.XXXXXXXX")
 candidate_started=false
@@ -179,11 +181,26 @@ JS
 docker rm -f "$candidate" >/dev/null
 candidate_started=false
 
-docker run --pull never --network none --no-healthcheck --memory 512m --name "$preview" --detach \
-  -e ENABLE_PRODUCTION_DEMO_PREVIEW=true -e APP_URL=https://preview.example.invalid "$digest" >/dev/null
-preview_started=true
-wait_for_http "$preview" /entrar
-docker exec -i "$preview" node - <<'JS'
+if "$maintenance_active"; then
+  docker exec -i "$candidate" node - <<'JS'
+const assert = require("node:assert/strict");
+async function check() {
+  const response = await fetch("http://127.0.0.1:3000/recesso", { signal: AbortSignal.timeout(8_000) });
+  assert.equal(response.status, 200, "maintenance page");
+  const html = await response.text();
+  assert.ok(html.includes("SISTEMA EM MANUTENÇÃO"), "maintenance marker");
+  assert.ok(html.includes("2027"), "year-end reopening date");
+  console.log("Candidate maintenance page HTTP 200");
+}
+check().catch((error) => { console.error(error.message); process.exitCode = 1; });
+JS
+  printf 'Demo previews skipped while year-end maintenance is active\n'
+else
+  docker run --pull never --network none --no-healthcheck --memory 512m --name "$preview" --detach \
+    -e ENABLE_PRODUCTION_DEMO_PREVIEW=true -e APP_URL=https://preview.example.invalid "$digest" >/dev/null
+  preview_started=true
+  wait_for_http "$preview" /entrar
+  docker exec -i "$preview" node - <<'JS'
 const assert = require("node:assert/strict");
 async function check() {
   for (const [path, role, marker] of [
@@ -201,4 +218,5 @@ async function check() {
 }
 check().catch((error) => { console.error(error.message); process.exitCode = 1; });
 JS
+fi
 printf '%s\n' "$digest" > candidate-verified.txt

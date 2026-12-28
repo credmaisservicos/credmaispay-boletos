@@ -16,6 +16,8 @@ Num release autorizado, compare o inventário do banco com as migrations do mani
 
 Envie também `common.sh`, `verify-candidate.sh`, `apply-migrations.sh`, `activate.sh`, `rollback_oci.py` e `cron-pause.sh` do mesmo commit para `/opt/crediario/releases/<sha de 12 caracteres>`. Em produção, esses comandos encontram app e banco pelos UUIDs/labels do Coolify e ativam a imagem pelo Compose do recurso Crediario. A VPS atual não tem staging separado. O cron e os backups já estão instalados em `/opt/crediario`; não substitua esses scripts sem conferir os caminhos e serviços da topologia atual. O verificador confere o manifesto, o hash, a imagem e o BUILD_ID. Também confere a revisão e a arquitetura da imagem de runtime e a sequência de camadas herdadas pelo candidato. Com uma base de runtime anterior, compara os módulos Linux e os documentos incluídos no runtime com a versão publicada. Ele valida autenticação, assets e prévias em contêineres temporários.
 
+Durante a manutenção de fim de ano, as checagens aceitam a tela `SISTEMA EM MANUTENÇÃO` nos hosts públicos, validam `/recesso` no candidato e adiam as prévias de demonstração até o encerramento da janela.
+
 ```bash
 bash "$release/verify-candidate.sh" "$release"
 bash "$release/activate.sh" --check production "$release"

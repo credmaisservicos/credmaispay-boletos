@@ -173,7 +173,8 @@ check_endpoints() {
   check_internal_login "$app" "${hosts[@]}"
   local host status response
   is_recess_page() {
-    grep -Fq 'Um breve descanso' <<< "$1" && grep -Fq 'Feliz Natal' <<< "$1"
+    if grep -Fq 'Um breve descanso' <<< "$1" && grep -Fq 'Feliz Natal' <<< "$1"; then return 0; fi
+    grep -Fq 'SISTEMA EM MANUTENÇÃO' <<< "$1" && grep -Fq '2027' <<< "$1"
   }
   for host in "${hosts[@]}"; do
     response=$(curl --max-time 10 --retry 1 -sS -w '\n%{http_code}' "https://$host/entrar?release=$short")
