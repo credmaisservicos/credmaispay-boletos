@@ -5,6 +5,7 @@
 //   ... change the styles, rebuild and restart ...
 //   node scripts/visual-snapshots.mjs capture .visual/depois
 //   node scripts/visual-snapshots.mjs compare .visual/antes .visual/depois
+// For a sandbox with separate canonical hosts, set STORE_BASE and ADMIN_BASE to those hosts.
 // Desktop (1920 x 1080) is the main target; 390 x 844 checks the phone layout. A screen whose differing pixels pass
 // VISUAL_THRESHOLD (percent, default 0.5) is listed with a red diff image next to it, and the command exits with 1.
 import { spawn } from "node:child_process";
@@ -20,6 +21,8 @@ const SCREENS = {
 };
 const SIZES = [{ tag: "desk", width: 1920, height: 1080, mobile: false }, { tag: "mob", width: 390, height: 844, mobile: true }];
 const BASE = process.env.BASE ?? "http://localhost:3918";
+const BASES = { store: process.env.STORE_BASE ?? BASE, operator: process.env.ADMIN_BASE ?? BASE };
+const PREVIEW_PAPERS = { store: "loja", operator: "operador" };
 const BROWSER = process.env.BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const PORT = Number(process.env.CDP_PORT ?? 9340);
 // Clocks and relative times change between runs; they are hidden so they never count as a difference.
@@ -42,15 +45,25 @@ async function capture(out) {
     const pending = new Map();
     socket.onmessage = (event) => { const message = JSON.parse(event.data); pending.get(message.id)?.(message.result); pending.delete(message.id); };
     const send = (method, params = {}) => new Promise((resolve) => { const n = ++id; pending.set(n, resolve); socket.send(JSON.stringify({ id: n, method, params })); });
-    const open = async (url) => { await send("Page.navigate", { url }); await sleep(Number(process.env.WAIT ?? 4000)); };
+    const open = async (url) => {
+      await send("Page.navigate", { url });
+      await sleep(Number(process.env.WAIT ?? 4000));
+      const navigation = await send("Runtime.evaluate", {
+        expression: "performance.getEntriesByType('navigation')[0]?.responseStatus",
+        returnByValue: true,
+      });
+      const status = navigation.result?.value;
+      if (typeof status === "number" && status >= 400) throw new Error(`HTTP ${status}: ${url}`);
+    };
     await send("Page.enable");
     await send("Emulation.setFocusEmulationEnabled", { enabled: true });
     for (const [role, paths] of Object.entries(SCREENS)) {
-      await open(`${BASE}/previa?papel=${role}`);
+      const base = BASES[role];
+      await open(`${base}/previa?papel=${PREVIEW_PAPERS[role]}`);
       for (const size of SIZES) {
         await send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: size.mobile });
         for (const path of paths) {
-          await open(BASE + path);
+          await open(base + path);
           await send("Runtime.evaluate", { expression: `document.head.insertAdjacentHTML("beforeend", ${JSON.stringify(`<style>${FREEZE}</style>`)})` });
           await sleep(300);
           const height = Math.min(4000, (await send("Runtime.evaluate", { expression: "document.documentElement.scrollHeight", returnByValue: true })).result.value);

@@ -1,0 +1,289 @@
+/*
+ * OrbynAdmin-inspired visual layer for the CredMais panels.
+ *
+ * The reference template is MIT-licensed, but this file only reuses its visual
+ * direction. CredMais keeps its own routes, data, authorization and components.
+ * Scope every rule to .orbyn-panel so the public site and customer portal stay
+ * unchanged.
+ */
+
+.orbyn-panel {
+  --orbyn-bg: #f7f8fb;
+  --orbyn-surface: #ffffff;
+  --orbyn-surface-soft: #f2f4f8;
+  --orbyn-line: #e4e8ef;
+  --orbyn-line-strong: #cbd3df;
+  --orbyn-ink: #172033;
+  --orbyn-muted: #68758a;
+  --orbyn-primary: #1559c9;
+  --orbyn-primary-soft: #eaf1fd;
+  --orbyn-on-primary: #ffffff;
+  --orbyn-radius: 0.75rem;
+  --orbyn-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 10px 28px rgb(15 23 42 / 5%);
+  background: var(--orbyn-bg);
+  color: var(--orbyn-ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.orbyn-panel :is(button, input, select, textarea) { font: inherit; }
+.orbyn-panel :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--orbyn-primary);
+  outline-offset: 2px;
+}
+
+/* Store shell: the reference's bordered workspace and quiet sidebar. */
+.store-shell.orbyn-panel {
+  --canvas: var(--orbyn-bg);
+  --surface: var(--orbyn-surface);
+  --surface-soft: var(--orbyn-surface-soft);
+  --line: var(--orbyn-line);
+  --line-strong: var(--orbyn-line-strong);
+  --ink: var(--orbyn-ink);
+  --muted: var(--orbyn-muted);
+  --brand: var(--orbyn-primary);
+  --brand-soft: var(--orbyn-primary-soft);
+  --brand-deep: #0f469e;
+  --accent: var(--orbyn-primary);
+  --sh-ring: var(--orbyn-primary);
+  --admin-ink: var(--orbyn-ink);
+  --admin-muted: var(--orbyn-muted);
+  --admin-line: var(--orbyn-line);
+  --admin-line-soft: var(--orbyn-line);
+  --admin-head: var(--orbyn-surface-soft);
+  --admin-surface: var(--orbyn-surface);
+  --admin-canvas: var(--orbyn-bg);
+  --admin-accent: var(--orbyn-primary);
+  --admin-select: var(--orbyn-primary-soft);
+  --radius-card: var(--orbyn-radius);
+  --radius-control: 0.55rem;
+}
+
+html[data-theme="dark"] .store-shell.orbyn-panel {
+  --orbyn-bg: #151b25;
+  --orbyn-surface: #1d2632;
+  --orbyn-surface-soft: #263241;
+  --orbyn-line: #354252;
+  --orbyn-line-strong: #4b5b6e;
+  --orbyn-ink: #eef3f8;
+  --orbyn-muted: #aab7c6;
+  --orbyn-primary: #81aff6;
+  --orbyn-primary-soft: #263c5c;
+  --orbyn-on-primary: #11243f;
+  --canvas: var(--orbyn-bg);
+  --surface: var(--orbyn-surface);
+  --surface-soft: var(--orbyn-surface-soft);
+  --line: var(--orbyn-line);
+  --line-strong: var(--orbyn-line-strong);
+  --ink: var(--orbyn-ink);
+  --muted: var(--orbyn-muted);
+  --brand: var(--orbyn-primary);
+  --brand-soft: var(--orbyn-primary-soft);
+  --brand-deep: #b2d0ff;
+  --accent: var(--orbyn-primary);
+  --sh-ring: var(--orbyn-primary);
+  --admin-ink: var(--orbyn-ink);
+  --admin-muted: var(--orbyn-muted);
+  --admin-line: var(--orbyn-line);
+  --admin-line-soft: var(--orbyn-line);
+  --admin-head: var(--orbyn-surface-soft);
+  --admin-surface: var(--orbyn-surface);
+  --admin-canvas: var(--orbyn-bg);
+  --admin-accent: var(--orbyn-primary);
+  --admin-select: var(--orbyn-primary-soft);
+}
+
+html[data-theme="contrast"] .store-shell.orbyn-panel {
+  --orbyn-bg: #fff;
+  --orbyn-surface: #fff;
+  --orbyn-surface-soft: #f3f6ff;
+  --orbyn-line: #151515;
+  --orbyn-line-strong: #151515;
+  --orbyn-ink: #111;
+  --orbyn-muted: #303030;
+  --orbyn-primary: #0033bb;
+  --orbyn-primary-soft: #eef3ff;
+  --orbyn-on-primary: #ffffff;
+  --canvas: var(--orbyn-bg);
+  --surface: var(--orbyn-surface);
+  --surface-soft: var(--orbyn-surface-soft);
+  --line: var(--orbyn-line);
+  --line-strong: var(--orbyn-line-strong);
+  --ink: var(--orbyn-ink);
+  --muted: var(--orbyn-muted);
+  --brand: var(--orbyn-primary);
+  --brand-soft: var(--orbyn-primary-soft);
+  --brand-deep: var(--orbyn-primary);
+  --accent: var(--orbyn-primary);
+  --sh-ring: var(--orbyn-primary);
+}
+
+.store-shell.orbyn-panel .dashboard-frame { grid-template-columns: 264px minmax(0, 1fr); background: var(--orbyn-bg); }
+.store-shell.orbyn-panel .app-sidebar { width: 264px; padding: 1rem 0.75rem 0.75rem; border-right: 1px solid var(--orbyn-line); background: var(--orbyn-surface); }
+.store-shell.orbyn-panel .sidebar-brand { min-height: 2.5rem; margin: 0 0.5rem 1rem; }
+.store-shell.orbyn-panel .sidebar-workspace { min-height: 3.25rem; margin-bottom: 1rem; border: 1px solid var(--orbyn-line); border-radius: var(--orbyn-radius); background: var(--orbyn-surface-soft); box-shadow: none; }
+.store-shell.orbyn-panel .sidebar-group-label { padding: 0.75rem 0.5rem 0.35rem; color: var(--orbyn-muted); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.store-shell.orbyn-panel .rail-button { min-height: 2.25rem; border-radius: 0.5rem; color: var(--orbyn-muted); font-size: 0.8125rem; }
+.store-shell.orbyn-panel .rail-button:hover:not([aria-current="page"]) { background: var(--orbyn-surface-soft); color: var(--orbyn-ink); }
+.store-shell.orbyn-panel .rail-button[aria-current="page"] { background: var(--orbyn-primary-soft); color: var(--orbyn-primary); font-weight: 700; }
+.store-shell.orbyn-panel .dashboard-main { min-width: 0; background: var(--orbyn-bg); }
+.store-shell.orbyn-panel .topbar { min-height: 4rem; padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--orbyn-line); background: var(--orbyn-surface); box-shadow: none; }
+.store-shell.orbyn-panel .topbar-caption, .store-shell.orbyn-panel .topbar-context { color: var(--orbyn-muted); }
+.store-shell.orbyn-panel .topbar-brand strong { color: var(--orbyn-ink); font-size: 0.9375rem; letter-spacing: -0.015em; }
+.store-shell.orbyn-panel .store-topbar-search, .store-shell.orbyn-panel .command-palette-trigger { border: 1px solid var(--orbyn-line); border-radius: 0.55rem; background: var(--orbyn-surface-soft); box-shadow: none; }
+.store-shell.orbyn-panel main { width: min(100%, 105rem); margin-inline: auto; padding: 1.5rem 1.5rem 5rem; }
+.store-shell.orbyn-panel .chronicle-page { gap: 1rem; }
+.store-shell.orbyn-panel :is(.chronicle-widget, .metric-card, .ob-card, .lv-card, .action-card, .next-step-card, .table-card) { border: 1px solid var(--orbyn-line); border-radius: var(--orbyn-radius); background: var(--orbyn-surface); box-shadow: var(--orbyn-shadow); }
+.store-shell.orbyn-panel .page-content > :is(.panel, .detail-card, .form-panel) { border: 1px solid var(--orbyn-line); border-radius: var(--orbyn-radius); background: var(--orbyn-surface); box-shadow: var(--orbyn-shadow); }
+.store-shell.orbyn-panel .chronicle-widget { padding: 1.125rem; }
+.store-shell.orbyn-panel .chronicle-button, .store-shell.orbyn-panel .button-primary, .store-shell.orbyn-panel .button-secondary { min-height: 2.25rem; border-radius: 0.5rem; font-weight: 650; }
+.store-shell.orbyn-panel .chronicle-button[data-primary], .store-shell.orbyn-panel .button-primary { border-color: var(--orbyn-primary); background: var(--orbyn-primary); color: var(--orbyn-on-primary); }
+.store-shell.orbyn-panel .data-table { border-color: var(--orbyn-line); background: var(--orbyn-surface); }
+.store-shell.orbyn-panel .data-table th { background: var(--orbyn-surface-soft); color: var(--orbyn-muted); font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* Operator shell: same workspace language, preserving the existing nav logic. */
+.op-proto.orbyn-panel { --navy: var(--orbyn-ink); --navy-2: #232d43; --blue: var(--orbyn-primary); --blue-dark: #0f469e; --blue-soft: var(--orbyn-primary-soft); --ink: var(--orbyn-ink); --muted: var(--orbyn-muted); --faint: #8b96a8; --bg: var(--orbyn-bg); --card: var(--orbyn-surface); --line: var(--orbyn-line); --line-2: #edf0f5; --shadow: var(--orbyn-shadow); background: var(--orbyn-bg); color: var(--orbyn-ink); }
+.op-proto.orbyn-panel.admin-console.op-shell {
+  --admin-ink: var(--orbyn-ink);
+  --admin-navy: var(--orbyn-ink);
+  --admin-muted: var(--orbyn-muted);
+  --admin-faint: #8b96a8;
+  --admin-line: var(--orbyn-line);
+  --admin-line-soft: var(--orbyn-line);
+  --admin-surface: var(--orbyn-surface);
+  --admin-head: var(--orbyn-surface-soft);
+  --admin-canvas: var(--orbyn-bg);
+  --admin-accent: var(--orbyn-primary);
+  --admin-select: var(--orbyn-primary-soft);
+  --op-blue: var(--orbyn-primary);
+  --op-blue-dark: #0f469e;
+  --op-blue-soft: var(--orbyn-primary-soft);
+}
+.op-proto.orbyn-panel .sidebar { width: 264px; border-right: 1px solid var(--orbyn-line); background: var(--orbyn-surface); color: var(--orbyn-muted); box-shadow: 2px 0 12px rgb(15 23 42 / 3%); }
+.op-proto.orbyn-panel .brand { padding: 1rem 1rem 0.75rem; }
+.op-proto.orbyn-panel .brand { border-bottom-color: var(--orbyn-line); }
+.op-proto.orbyn-panel .brand-mark { background: var(--orbyn-primary-soft); color: var(--orbyn-primary); }
+.op-proto.orbyn-panel .brand-name { color: var(--orbyn-ink); }
+.op-proto.orbyn-panel .brand-sub { color: var(--orbyn-muted); }
+.op-proto.orbyn-panel .nav { padding: 0.25rem 0.75rem 0.875rem; }
+.op-proto.orbyn-panel .nav-group-label { color: var(--orbyn-muted); }
+.op-proto.orbyn-panel .nav-item { min-height: 2.25rem; border-radius: 0.5rem; color: var(--orbyn-muted); }
+.op-proto.orbyn-panel .nav-item:hover { background: var(--orbyn-surface-soft); color: var(--orbyn-ink); }
+.op-proto.orbyn-panel .nav-item.active { background: var(--orbyn-primary-soft); color: var(--orbyn-primary); box-shadow: none; }
+.op-proto.orbyn-panel .ajustes-toggle.active { background: var(--orbyn-primary-soft); color: var(--orbyn-primary); }
+.op-proto.orbyn-panel .ajustes-toggle.active .ajustes-chev { color: var(--orbyn-primary); }
+.op-proto.orbyn-panel .ajustes-pop { border-color: var(--orbyn-line); background: var(--orbyn-surface); box-shadow: var(--orbyn-shadow); }
+.op-proto.orbyn-panel .ajustes-pop-label { color: var(--orbyn-muted); }
+.op-proto.orbyn-panel .sidebar-foot { border-top-color: var(--orbyn-line); }
+.op-proto.orbyn-panel .foot-user .who b { color: var(--orbyn-ink); }
+.op-proto.orbyn-panel .foot-user .who span { color: var(--orbyn-muted); }
+.op-proto.orbyn-panel .count { background: var(--orbyn-surface-soft); color: var(--orbyn-muted); }
+.op-proto.orbyn-panel .nav-item.active .count { background: var(--orbyn-primary); color: var(--orbyn-on-primary); }
+.op-proto.orbyn-panel .main { margin-left: 264px; background: var(--orbyn-bg); }
+.op-proto.orbyn-panel.collapsed .sidebar { width: 66px; }
+.op-proto.orbyn-panel.collapsed .main { margin-left: 66px; }
+.op-proto.orbyn-panel .topbar { min-height: 4rem; padding: 0 1.5rem; border-bottom: 1px solid var(--orbyn-line); background: var(--orbyn-surface); box-shadow: none; }
+.op-proto.orbyn-panel .crumb-root { color: var(--orbyn-muted); }
+.op-proto.orbyn-panel .crumb-current { color: var(--orbyn-ink); }
+.op-proto.orbyn-panel .topbar-search { border: 1px solid var(--orbyn-line); border-radius: 0.55rem; background: var(--orbyn-surface-soft); box-shadow: none; }
+.op-proto.orbyn-panel .topbar-search:hover, .op-proto.orbyn-panel .topbar-icon:hover { border-color: var(--orbyn-line-strong); background: var(--orbyn-surface); color: var(--orbyn-primary); box-shadow: none; }
+.op-proto.orbyn-panel .topbar-avatar { background: var(--orbyn-primary); }
+.op-proto.orbyn-panel .content { width: min(100%, 105rem); padding: 1.5rem 1.5rem 5rem; }
+.op-proto.orbyn-panel .screen-head h1 { color: var(--orbyn-ink); letter-spacing: -0.025em; }
+.op-proto.orbyn-panel :is(.a2-panel, .metric, .admin-panel, .ob-card, .table-card, .hero-card) { border: 1px solid var(--orbyn-line); border-radius: var(--orbyn-radius); background: var(--orbyn-surface); box-shadow: var(--orbyn-shadow); }
+.op-proto.orbyn-panel .metric { padding: 1rem; }
+.op-proto.orbyn-panel :is(.btn, .a2-button) { min-height: 2.25rem; border-radius: 0.5rem; font-weight: 650; }
+.op-proto.orbyn-panel :is(.btn-primary, .a2-button.is-primary) { border-color: var(--orbyn-primary); background: var(--orbyn-primary); color: var(--orbyn-on-primary); }
+.op-proto.orbyn-panel :is(.input, .a2-field input, .a2-field select, .a2-field textarea) { border-color: var(--orbyn-line); border-radius: 0.5rem; background: var(--orbyn-surface); }
+.op-proto.orbyn-panel .tabs .tab.active { border-color: var(--orbyn-primary); color: var(--orbyn-primary); }
+
+@media (max-width: 900px) {
+  .op-proto.orbyn-panel .content { padding: 1rem 1rem 6rem; }
+  .op-proto.orbyn-panel .main, .op-proto.orbyn-panel.collapsed .main { margin-left: 0; }
+  .op-proto.orbyn-panel .sidebar, .op-proto.orbyn-panel.collapsed .sidebar { width: min(292px, 88vw); display: none; }
+  .op-proto.orbyn-panel.nav-open .sidebar { display: flex; }
+  .op-proto.orbyn-panel .topbar { display: none; }
+  .op-proto.orbyn-panel .mobilebar { border-bottom: 1px solid var(--orbyn-line); background: var(--orbyn-surface); color: var(--orbyn-ink); box-shadow: 0 2px 12px rgb(15 23 42 / 6%); }
+  .op-proto.orbyn-panel .mobilebar .icon-btn:hover { background: var(--orbyn-surface-soft); }
+}
+
+@media (max-width: 850px) {
+  .store-shell.orbyn-panel .dashboard-frame { grid-template-columns: minmax(0, 1fr); }
+  .store-shell.orbyn-panel .app-sidebar { width: min(92vw, 370px); }
+  .store-shell.orbyn-panel main { padding: 1rem 1rem 6rem; }
+}
+
+@media (min-width: 851px) {
+  .store-shell.orbyn-panel.erp-shell .dashboard-frame {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    margin: 0;
+  }
+  .store-shell.orbyn-panel.erp-shell .app-sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-self: start;
+    width: 264px;
+    height: 100vh;
+    min-height: 100vh;
+  }
+  .store-shell.orbyn-panel.erp-shell .dashboard-main {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    background: var(--orbyn-bg);
+  }
+  .store-shell.orbyn-panel.erp-shell .dashboard-main > main { flex: 1; }
+  .store-shell.orbyn-panel.erp-shell :is(.erp-brand, .erp-modules) { display: none; }
+  .store-shell.orbyn-panel.erp-shell .topbar-brand {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+  .store-shell.orbyn-panel.erp-shell .topbar {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    min-height: 4rem;
+    height: 4rem;
+    gap: 1rem;
+    padding: 0 1.5rem;
+    border-bottom: 1px solid var(--orbyn-line);
+    color: var(--orbyn-ink);
+    background: var(--orbyn-surface);
+  }
+  .store-shell.orbyn-panel.erp-shell .topbar-actions { min-width: 0; flex: 0 1 auto; gap: 0.625rem; }
+  .store-shell.orbyn-panel.erp-shell .topbar :is(button, a, summary):not(.erp-module):not(.erp-brand):not(.erp-menu a) {
+    border-color: var(--orbyn-line);
+    color: var(--orbyn-ink);
+    background: var(--orbyn-surface);
+  }
+  .store-shell.orbyn-panel.erp-shell .topbar .store-topbar-search {
+    border: 1px solid var(--orbyn-line);
+    border-radius: 0.55rem;
+    color: var(--orbyn-muted);
+    background: var(--orbyn-surface-soft);
+  }
+  .store-shell.orbyn-panel.erp-shell .topbar .store-topbar-search input {
+    border: 0;
+    color: var(--orbyn-ink);
+    background: transparent;
+    box-shadow: none;
+  }
+  .store-shell.orbyn-panel.erp-shell .erp-docs { background: var(--orbyn-surface-soft); }
+  .store-shell.orbyn-panel.erp-shell .erp-doc { border-color: var(--orbyn-line); background: var(--orbyn-surface); }
+  .store-shell.orbyn-panel.erp-shell .erp-doc[data-current] { border-color: var(--orbyn-line); color: var(--orbyn-primary); background: var(--orbyn-surface); }
+  .store-shell.orbyn-panel.erp-shell .erp-status { border-top-color: var(--orbyn-line); background: var(--orbyn-surface); }
+  .store-shell.orbyn-panel.erp-shell .mobile-menu-button,
+  .store-shell.orbyn-panel.erp-shell .mobile-tabbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbyn-panel *, .orbyn-panel *::before, .orbyn-panel *::after { transition-duration: 0.001ms; animation-duration: 0.001ms; }
+}
