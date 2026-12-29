@@ -49,6 +49,7 @@ test("home opens Pix in one tap and only offers an existing boleto Pix when the 
     "react/jsx-runtime": jsxRuntime, react: { Suspense: ({ children }) => children },
     "next/link": { default: link }, "lucide-react": new Proxy({}, { get: () => nothing }),
     "@/components/intent-link": { IntentLink: link },
+    "@/components/orbyn/primitives": loadTs("src/components/orbyn/primitives.tsx", { "react/jsx-runtime": jsxRuntime }),
     "@/components/copy-button": { CopyButton: ({ label }) => React.createElement("button", null, label) },
     "@/lib/bank/asaas": { getBankConfig: () => ({ environment: "sandbox" }) },
     "@/lib/bank/boleto-pix": { customerBoletoPix: async (...args) => { calls.push(args); return boletoPix; } },

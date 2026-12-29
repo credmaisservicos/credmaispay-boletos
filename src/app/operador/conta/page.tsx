@@ -31,7 +31,7 @@ export default async function OperatorAccountPage() {
         />
         <AdminMetric label="Acesso desde" value={user.created_at ? formatDateTime(user.created_at) : "—"} hint="Conta do operador" />
       </AdminMetrics>
-      <div className="grid-2">
+      <div className="a2-account-columns">
         <AdminPanel title="Seus dados">
           <dl className="a2-account-facts">
             <div>
@@ -48,7 +48,7 @@ export default async function OperatorAccountPage() {
             <AdminSetPasswordForm email={user.email ?? ""} />
           </div>
         </AdminPanel>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="a2-account-security">
           <AdminPanel title="Segurança da conta">
             <AdminMessageFactorSettings initialFactor={phoneFactor} />
           </AdminPanel>

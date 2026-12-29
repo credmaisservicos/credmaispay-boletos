@@ -2,8 +2,7 @@ import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { ArrowRight, BookOpen, CheckCircle2, Circle, Clock3, FilePlus2, Hourglass, Receipt, ShoppingBag } from "lucide-react";
 import { ErrorNote } from "@/components/ui";
-import { PageHeader } from "@/components/chronicle/page-header";
-import { Widget, WidgetHeader, WidgetValue } from "@/components/chronicle/widget";
+import { OrbynCard, OrbynCardContent, OrbynCardDescription, OrbynCardFooter, OrbynCardHeader, OrbynCardTitle, OrbynPageHeader } from "@/components/orbyn/primitives";
 import { WaitTimer } from "@/components/wait-timer";
 import { OverviewPriorities, type StorePriorityItem } from "./overview-priorities";
 import { QueuePauseNotice, loadQueuePause } from "@/components/store/queue-pause-notice";
@@ -14,7 +13,7 @@ import { loadStoreHome } from "@/lib/store/load-home";
 import { storeCan } from "@/lib/store/permissions";
 import { storeSetupProgress } from "@/lib/store/setup-progress.mjs";
 import { applicationStatusClass, formatCents, formatDay, STORE_APPLICATION_STATUS_LABELS, todayInBrazil } from "@/lib/ui/labels";
-import "./chronicle-overview.css";
+import "./orbyn-overview.css";
 
 export default async function StoreHomePage({ searchParams }: { searchParams: Promise<{ permissao?: string }> }) {
   const context = await requireStore();
@@ -107,16 +106,16 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
       id: row.id,
       customer: <span className="overview-record"><span className="overview-avatar" aria-hidden>{initials(name)}</span><span><IntentLink href={href} className="table-link" aria-label={`Abrir solicitação ${row.protocol} de ${name}`}>{name}</IntentLink><small>{row.protocol}</small></span></span>,
       product: <>{row.sale_description ?? "Produto não informado"}<small>{row.proposed_installment_count} parcelas · {PAYMENT_FREQUENCY_LABELS[row.proposed_payment_frequency].toLowerCase()}</small></>,
-      status: <span className="chronicle-status-badge" data-tone={applicationStatusClass(row.status)}><span aria-hidden />{STORE_APPLICATION_STATUS_LABELS[row.status] ?? row.status}</span>,
+      status: <span className="ob-overview-status" data-tone={applicationStatusClass(row.status)}><span aria-hidden />{STORE_APPLICATION_STATUS_LABELS[row.status] ?? row.status}</span>,
       amount: formatCents(row.proposed_sale_amount_cents),
-      action: readyToComplete ? <Link className="chronicle-button" data-primary href={`${href}/venda#confirmar-venda`}>Concluir venda</Link>
-        : row.status === "needs_information" ? <Link className="chronicle-button" href={`${href}#pendencia`}>Ver pendência</Link> : null,
+      action: readyToComplete ? <Link className="ob-overview-button" data-primary href={`${href}/venda#confirmar-venda`}>Concluir venda</Link>
+        : row.status === "needs_information" ? <Link className="ob-overview-button" href={`${href}#pendencia`}>Ver pendência</Link> : null,
     };
   });
 
   const notices = [
     dueSetup && <div key="setup" className="form-error" role="alert">A taxa de adesão venceu em {formatDay(dueSetup.due_on)}. Se não for paga, a loja é bloqueada para novas solicitações e vendas. <Link href="/loja/mensalidade" className="font-bold underline action-control">Pagar agora</Link></div>,
-    !dueSetup && dueFees.length > 0 && <div key="fees" className="form-error" role="alert"><span className="inline-flex" aria-hidden><Receipt size={18} /></span><span className="grid gap-1"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="chronicle-button">Pagar com Pix</Link></div>,
+    !dueSetup && dueFees.length > 0 && <div key="fees" className="form-error" role="alert"><span className="inline-flex" aria-hidden><Receipt size={18} /></span><span className="grid gap-1"><strong>{dueFees.length === 1 ? "Mensalidade do sistema vencida" : `${dueFees.length} mensalidades do sistema vencidas`}</strong><small>Total de {formatCents(dueFees.reduce((sum, fee) => sum + Number(fee.amount_cents), 0))}</small></span><Link href="/loja/mensalidade" className="ob-overview-button">Pagar com Pix</Link></div>,
   ];
 
   const updates = [
@@ -127,105 +126,115 @@ export default async function StoreHomePage({ searchParams }: { searchParams: Pr
 
   const caption = "As 5 solicitações mais recentes, conforme seu perfil";
 
-  return <div className="chronicle-page chronicle-overview store-home">
-    <PageHeader title={greeting}
-      description={<>{storeName} · {dayLabel} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></>}
-      actions={<>
-        {storeCan(membership, "clientes_ler") && <Link href="/loja/clientes" className="chronicle-button">Clientes</Link>}
-        {storeCan(membership, "propostas_criar") && <Link href="/loja/solicitacoes/nova" className="chronicle-button" data-primary><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
-      </>} />
+  const metrics = [
+    { label: "Vendas hoje", value: summaryUnavailable ? "—" : todaySalesCount, caption: summaryUnavailable ? "Resumo indisponível" : formatCents(todaySoldCents), icon: ShoppingBag, href: null },
+    { label: "Em análise", value: inReview.error ? "—" : Number(inReview.count ?? 0), caption: inReview.error ? "Contagem indisponível" : "Com a CredCompras", icon: Clock3, href: canRead ? "/loja/solicitacoes?filtro=andamento" : null },
+    { label: "Aguardando na loja", value: summaryUnavailable ? "—" : waitingNow, caption: summaryUnavailable ? "Contagem indisponível" : "Clientes aguardando análise", icon: Hourglass, href: canRead ? "/loja/solicitacoes?filtro=andamento&loja=1" : null },
+    seesMoney
+      ? { label: "Ainda vai cair na sua conta", value: payoutUnavailable ? "—" : formatCents(toReceive), caption: payoutUnavailable ? "Valor indisponível" : "Em conferência pela CredCompras ou já a caminho", icon: Receipt, href: "/loja/repasses" }
+      : { label: "Prontas para concluir", value: actionable.error || approvalValidityError ? "—" : approvedToComplete, caption: "Análises aprovadas dentro do prazo", icon: CheckCircle2, href: canRead ? "/loja/solicitacoes?filtro=acao" : null },
+  ];
+
+  return <div className="orbyn-overview store-home">
+    <OrbynPageHeader title={greeting}
+      description={<>{storeName} · {dayLabel} · atualizado às <time dateTime={consultedAt}>{new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(consultedAt))}</time></>}>
+      {storeCan(membership, "clientes_ler") && <Link href="/loja/clientes" className="ob-overview-button">Clientes</Link>}
+      {storeCan(membership, "propostas_criar") && <Link href="/loja/solicitacoes/nova" className="ob-overview-button" data-primary><FilePlus2 size={16} aria-hidden /> Nova solicitação</Link>}
+    </OrbynPageHeader>
 
     <div className="overview-alerts">
       {(summaryUnavailable || inReview.error || payoutUnavailable) && <ErrorNote retry>Alguns indicadores não puderam ser carregados. Os valores indisponíveis aparecem como —.</ErrorNote>}
       {noPermission && <div className="form-error" role="alert">Seu perfil não tem acesso a essa área. Fale com o responsável da loja.</div>}
-      {!terms && <form action={acceptStaffTerms} className="chronicle-widget">
-        <WidgetHeader title="Termo de responsabilidade" />
-        <p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredCompras qualquer suspeita de fraude.</p>
-        <div><button className="chronicle-button" data-primary type="submit">Li e aceito</button></div>
-      </form>}
+      {!terms && <OrbynCard>
+        <OrbynCardHeader><OrbynCardTitle>Termo de responsabilidade</OrbynCardTitle></OrbynCardHeader>
+        <OrbynCardContent><form action={acceptStaffTerms} className="ob-overview-terms">
+          <p>Ao usar o painel, você se compromete a: cadastrar dados verdadeiros conforme os documentos; não compartilhar dados de clientes (LGPD); não cobrar parcelas no caixa nem emitir boletos próprios; e informar à CredCompras qualquer suspeita de fraude.</p>
+          <div><button className="ob-overview-button" data-primary type="submit">Li e aceito</button></div>
+        </form></OrbynCardContent>
+      </OrbynCard>}
       {notices}
-      {updates.length > 0 && <Widget className="overview-updates" aria-label="Avisos">
-        <WidgetHeader title="Avisos" />
-        <ul>{updates.map((item) => item && <li key={item.key}>{item}</li>)}</ul>
-      </Widget>}
     </div>
 
-    <div className="overview-main">
-      <Widget className="overview-focus" aria-label="Atendimento e pendências">
-        <WidgetHeader title="Acompanhar hoje" icon={Clock3} action={canRead && <Link className="chronicle-button" href="/loja/solicitacoes">Solicitações <ArrowRight size={14} aria-hidden /></Link>} />
-        <QueuePauseNotice client={client} />
-        {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="overview-counter">
-          <div><p>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</p><strong>{counterName}</strong></div>
-          <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
-          <p>Próxima ação: CredCompras</p>
-          <div className="chronicle-header-actions"><Link className="chronicle-button" data-primary href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar solicitação</Link><WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /></div>
-        </div> : <p className="overview-muted">Nenhum cliente aguardando análise agora.</p>}
-        <section id="pendencias" className="overview-pending" aria-labelledby="store-next-actions">
-          <h3 id="store-next-actions">Pendências para resolver <span>{todosUnavailable ? "—" : todos.length}</span></h3>
+    <section className="ob-overview-metrics" aria-label={`Movimento de hoje, ${formatDay(today)}`}>
+      {metrics.map(({ label, value, caption: metricCaption, icon: MetricIcon, href }) => <OrbynCard key={label} className="ob-overview-metric" aria-label={label}>
+        <OrbynCardContent>
+          <div className="ob-overview-metric-label"><span>{label}</span><MetricIcon size={16} aria-hidden /></div>
+          <div className="ob-overview-metric-value"><strong>{value}</strong>{href && <Link className="ob-overview-metric-link" href={href} aria-label={`Abrir: ${label}`}><ArrowRight size={16} aria-hidden /></Link>}</div>
+          <p className="overview-muted">{metricCaption}</p>
+        </OrbynCardContent>
+      </OrbynCard>)}
+    </section>
+
+    <div className="ob-overview-work">
+      <OrbynCard className="ob-overview-priorities" id="pendencias" aria-labelledby="store-next-actions">
+        <OrbynCardHeader>
+          <div className="ob-overview-card-heading"><OrbynCardTitle id="store-next-actions">Pendências para resolver</OrbynCardTitle><span className="ob-overview-count">{todosUnavailable ? "—" : todos.length}</span></div>
+          <OrbynCardDescription>Próximas ações da loja e dos clientes</OrbynCardDescription>
+        </OrbynCardHeader>
+        <OrbynCardContent>
           {todosUnavailable && <ErrorNote retry>Não foi possível carregar todas as pendências.</ErrorNote>}
           {!todosUnavailable && <OverviewPriorities items={todos} />}
-        </section>
-      </Widget>
-
-      <div className="overview-indicators">
-        <Widget aria-label="Em análise">
-          <WidgetHeader title="Em análise" icon={Clock3} action={canRead && <Link className="chronicle-button" href="/loja/solicitacoes?filtro=andamento" aria-label="Abrir solicitações em análise"><ArrowRight size={15} aria-hidden /></Link>} />
-          <WidgetValue value={inReview.error ? "—" : Number(inReview.count ?? 0)} caption={inReview.error ? "Contagem indisponível" : "Com a CredCompras"} />
-        </Widget>
-        <Widget aria-label="Aguardando na loja">
-          <WidgetHeader title="Aguardando na loja" icon={Hourglass} action={canRead && <Link className="chronicle-button" href="/loja/solicitacoes?filtro=andamento&loja=1" aria-label="Abrir solicitações de clientes aguardando na loja"><ArrowRight size={15} aria-hidden /></Link>} />
-          <WidgetValue value={summaryUnavailable ? "—" : waitingNow} caption={summaryUnavailable ? "Contagem indisponível" : "Clientes aguardando análise"} />
-        </Widget>
+        </OrbynCardContent>
+        {canRead && <OrbynCardFooter><Link className="ob-overview-text-link" href="/loja/solicitacoes">Abrir solicitações <ArrowRight size={14} aria-hidden /></Link></OrbynCardFooter>}
+      </OrbynCard>
+      <div className="ob-overview-side">
+        <OrbynCard aria-labelledby="store-counter-title">
+          <OrbynCardHeader><OrbynCardTitle id="store-counter-title">Acompanhar hoje</OrbynCardTitle><OrbynCardDescription>Atendimento no balcão</OrbynCardDescription></OrbynCardHeader>
+          <OrbynCardContent>
+            <QueuePauseNotice client={client} />
+            {recent.error ? <ErrorNote retry>Não foi possível consultar os atendimentos. Atualize a página.</ErrorNote> : counterRequest ? <div className="overview-counter">
+              <div><p>{counterRequest.protocol} · {counterRequest.status === "in_review" ? "em análise" : "aguardando operador"}</p><strong>{counterName}</strong></div>
+              <p>{counterRequest.sale_description ?? "Produto não informado"} · {counterRequest.proposed_installment_count} × {formatCents(counterRequest.proposed_installment_cents)} · {PAYMENT_FREQUENCY_LABELS[counterRequest.proposed_payment_frequency].toLowerCase()}</p>
+              <p>Próxima ação: CredCompras</p>
+              <div className="ob-overview-actions"><Link className="ob-overview-button" data-primary href={`/loja/solicitacoes/${counterRequest.id}`}>Acompanhar solicitação</Link><WaitTimer since={counterRequest.submitted_at ?? counterRequest.created_at} /></div>
+            </div> : <p className="overview-muted">Nenhum cliente aguardando análise agora.</p>}
+          </OrbynCardContent>
+        </OrbynCard>
+        {updates.length > 0 && <OrbynCard className="overview-updates" aria-label="Avisos">
+          <OrbynCardHeader><OrbynCardTitle>Avisos</OrbynCardTitle><OrbynCardDescription>Atualizações para sua loja</OrbynCardDescription></OrbynCardHeader>
+          <OrbynCardContent><ul>{updates.map((item) => item && <li key={item.key}>{item}</li>)}</ul></OrbynCardContent>
+        </OrbynCard>}
       </div>
     </div>
 
-    <section className="overview-metrics" aria-label={`Movimento de hoje, ${formatDay(today)}`}>
-      <Widget aria-label="Vendas de hoje">
-        <WidgetHeader title="Vendas hoje" icon={ShoppingBag} />
-        <WidgetValue value={summaryUnavailable ? "—" : todaySalesCount} caption={summaryUnavailable ? "Resumo indisponível" : formatCents(todaySoldCents)} />
-      </Widget>
-      {seesMoney ? <Widget aria-label="Valor a receber">
-        <WidgetHeader title="Ainda vai cair na sua conta" icon={Receipt} action={<Link href="/loja/repasses" className="chronicle-button" aria-label="Abrir antecipações"><ArrowRight size={15} aria-hidden /></Link>} />
-        <WidgetValue value={payoutUnavailable ? "—" : formatCents(toReceive)} caption={payoutUnavailable ? "Valor indisponível" : "Em conferência pela CredCompras ou já a caminho"} />
-      </Widget> : <Widget aria-label="Prontas para concluir">
-        <WidgetHeader title="Prontas para concluir" icon={CheckCircle2} action={canRead && <Link className="chronicle-button" href="/loja/solicitacoes?filtro=acao" aria-label="Abrir solicitações prontas para concluir"><ArrowRight size={15} aria-hidden /></Link>} />
-        <WidgetValue value={actionable.error || approvalValidityError ? "—" : approvedToComplete} caption="Análises aprovadas dentro do prazo" />
-      </Widget>}
-    </section>
+    <div className="ob-overview-activity">
+      <OrbynCard className="overview-recent" aria-labelledby="store-recent-applications">
+        <OrbynCardHeader>
+          <div className="ob-overview-card-heading"><OrbynCardTitle id="store-recent-applications">Solicitações recentes</OrbynCardTitle>{canRead && <Link href="/loja/solicitacoes" className="ob-overview-text-link">Ver todas <ArrowRight size={14} aria-hidden /></Link>}</div>
+          <OrbynCardDescription>{caption}</OrbynCardDescription>
+        </OrbynCardHeader>
+        <OrbynCardContent className="ob-overview-recent-content">
+          {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
+          {!recent.error && !recentRequests.length && <p className="overview-muted">As solicitações da loja aparecerão aqui.</p>}
+          {!recent.error && recentRequests.length > 0 && <>
+            <div className="overview-table-scroll" role="region" tabIndex={0} aria-label={caption}>
+              <table className="overview-table">
+                <caption className="screen-reader-only">{caption}</caption>
+                <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="overview-amount">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
+                <tbody>{recentRequests.map(({ id, customer, product, status, amount, action }) => <tr key={id}><td>{customer}</td><td>{product}</td><td>{status}</td><td className="overview-amount">{amount}</td><td>{action}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <ol className="overview-recent-list" role="list" aria-labelledby="store-recent-applications">{recentRequests.map(({ id, customer, product, status, amount, action }) => <li key={id}>
+              <div>{customer}<dl><div><dt className="screen-reader-only">Situação</dt><dd>{status}</dd></div><div><dt className="screen-reader-only">Produto</dt><dd>{product}</dd></div><div><dt className="screen-reader-only">Valor</dt><dd>{amount}</dd></div></dl></div>
+              {action}
+            </li>)}</ol>
+          </>}
+        </OrbynCardContent>
+      </OrbynCard>
 
-    <div className="overview-activity">
-      <Widget className="overview-recent" aria-labelledby="store-recent-applications">
-        <WidgetHeader title={<span id="store-recent-applications">Solicitações recentes</span>} icon={FilePlus2} action={canRead && <Link href="/loja/solicitacoes" className="chronicle-button">Ver todas <ArrowRight size={14} aria-hidden /></Link>} />
-        {recent.error && <ErrorNote retry>Não foi possível carregar as solicitações. Atualize a página ou procure o administrador.</ErrorNote>}
-        {!recent.error && !recentRequests.length && <p className="overview-muted">As solicitações da loja aparecerão aqui.</p>}
-        {!recent.error && recentRequests.length > 0 && <>
-          <div className="overview-table-scroll" role="region" tabIndex={0} aria-label={caption}>
-            <table className="overview-table">
-              <caption className="screen-reader-only">{caption}</caption>
-              <thead><tr><th scope="col">Cliente</th><th scope="col">Produto</th><th scope="col">Situação</th><th scope="col" className="overview-amount">Valor</th><th scope="col"><span className="screen-reader-only">Ação</span></th></tr></thead>
-              <tbody>{recentRequests.map(({ id, customer, product, status, amount, action }) => <tr key={id}><td>{customer}</td><td>{product}</td><td>{status}</td><td className="overview-amount">{amount}</td><td>{action}</td></tr>)}</tbody>
-            </table>
-          </div>
-          <ol className="overview-recent-list" role="list" aria-labelledby="store-recent-applications">{recentRequests.map(({ id, customer, product, status, amount, action }) => <li key={id}>
-            <div>{customer}<dl><div><dt className="screen-reader-only">Situação</dt><dd>{status}</dd></div><div><dt className="screen-reader-only">Produto</dt><dd>{product}</dd></div><div><dt className="screen-reader-only">Valor</dt><dd>{amount}</dd></div></dl></div>
-            {action}
-          </li>)}</ol>
-        </>}
-      </Widget>
-
-      {showSetup && <Widget className="overview-setup" aria-labelledby="store-start-title">
-        <WidgetHeader title={<span id="store-start-title">Primeiros passos</span>} icon={CheckCircle2} action={<span>{setupDone} de {setupSteps.length}</span>} />
-        <div className="overview-checklist">
+      {showSetup && <OrbynCard className="overview-setup" aria-labelledby="store-start-title">
+        <OrbynCardHeader><div className="ob-overview-card-heading"><OrbynCardTitle id="store-start-title">Primeiros passos</OrbynCardTitle><span className="ob-overview-count">{setupDone} de {setupSteps.length}</span></div><OrbynCardDescription>Prepare sua loja para a primeira venda</OrbynCardDescription></OrbynCardHeader>
+        <OrbynCardContent><div className="overview-checklist">
           {nextSetup && <p>Próximo: {nextSetup.label}. {nextSetup.hint}</p>}
           <progress value={setupDone} max={setupSteps.length} aria-label="Primeiros passos concluídos" />
           <ol>{setupSteps.map((step) => <li key={step.key}>
             {step.done ? <CheckCircle2 size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
             <span className="grow">{step.done ? step.label : <Link href={step.href}>{step.label}</Link>}<span className="screen-reader-only">{step.done ? ", feito" : ", pendente"}</span></span>
-            <Link className="chronicle-button" href={`/loja/tutorial/${step.guide}`} aria-label={`Guia: ${step.label}`}><BookOpen size={14} aria-hidden /> Guia</Link>
+            <Link className="ob-overview-button" href={`/loja/tutorial/${step.guide}`} aria-label={`Guia: ${step.label}`}><BookOpen size={14} aria-hidden /> Guia</Link>
           </li>)}</ol>
-          {membership.role === "store_admin" && <div className="chronicle-header-actions"><Link className="chronicle-button" href="/loja/equipe">Convidar equipe</Link><Link className="chronicle-button" href="/loja/divulgacao">Divulgar ficha online</Link></div>}
-        </div>
-      </Widget>}
+        </div></OrbynCardContent>
+        {membership.role === "store_admin" && <OrbynCardFooter className="ob-overview-actions"><Link className="ob-overview-button" href="/loja/equipe">Convidar equipe</Link><Link className="ob-overview-button" href="/loja/divulgacao">Divulgar ficha online</Link></OrbynCardFooter>}
+      </OrbynCard>}
     </div>
   </div>;
 }

@@ -3,9 +3,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
-import { OpShell } from "@/components/op/op-shell";
+import { OrbynOperatorShell as OpShell } from "@/components/orbyn/operator-shell";
 import { FeedbackPop } from "@/components/erp/feedback-pop";
-import { ButtonColors } from "@/components/erp/button-colors";
 import { InlineModals } from "@/components/erp/inline-modals";
 import { Suspense } from "react";
 import { AdminPreviewNotice } from "@/components/operator/admin-preview-notice";
@@ -27,7 +26,7 @@ import "@/styles/erp.css";
 import "@/styles/operator-theme.css";
 import "@/styles/op-proto.css";
 import "@/styles/op-proto-app.css";
-import "@/styles/orbyn-panels.css";
+import "@/components/orbyn/orbyn.css";
 
 // The operator panel uses Inter, as in the "Painel do Operador" prototype.
 const text = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-op", display: "swap" });
@@ -66,6 +65,6 @@ export default async function OperatorLayout({ children }: { children: ReactNode
     <AdminPreviewNotice />
     <AdminDeadlineNotice />
     {children}
-    <Suspense fallback={null}><FeedbackPop /></Suspense><InlineModals /><ButtonColors />
+    <Suspense fallback={null}><FeedbackPop /></Suspense><InlineModals />
   </OpShell></div>;
 }

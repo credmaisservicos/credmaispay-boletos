@@ -17,16 +17,23 @@ const SCREENS = {
   store: ["/loja", "/loja/solicitacoes", "/loja/clientes", "/loja/produtos", "/loja/financeiro", "/loja/repasses", "/loja/ajuda",
     "/loja/suporte", "/loja/conta", "/loja/integracoes", "/loja/fichas", "/loja/divulgacao", "/loja/tutorial"],
   operator: ["/operador", "/operador/fila", "/operador/lojas", "/operador/cobrancas", "/operador/financeiro", "/operador/repasses",
-    "/operador/configuracoes", "/operador/suporte", "/operador/clientes", "/operador/relatorios", "/operador/vendas", "/operador/whatsapp"],
+    "/operador/configuracoes", "/operador/suporte", "/operador/clientes", "/operador/relatorios", "/operador/vendas", "/operador/whatsapp", "/operador/conta"],
+  customer: ["/cliente/inicio", "/cliente/pagamentos", "/cliente/compras", "/cliente/avisos", "/cliente/mais", "/cliente/ajuda",
+    "/cliente/atendimento", "/cliente/documentos", "/cliente/financas", "/cliente/historico", "/cliente/indique", "/cliente/lojas",
+    "/cliente/negociar", "/cliente/oportunidades", "/cliente/pos-venda", "/cliente/seguranca", "/cliente/simular"],
 };
 const SIZES = [{ tag: "desk", width: 1920, height: 1080, mobile: false }, { tag: "mob", width: 390, height: 844, mobile: true }];
 const BASE = process.env.BASE ?? "http://localhost:3918";
-const BASES = { store: process.env.STORE_BASE ?? BASE, operator: process.env.ADMIN_BASE ?? BASE };
-const PREVIEW_PAPERS = { store: "loja", operator: "operador" };
+const BASES = { store: process.env.STORE_BASE ?? BASE, operator: process.env.ADMIN_BASE ?? BASE, customer: process.env.CUSTOMER_BASE };
+const PREVIEW_PATHS = { store: "/previa?papel=loja", operator: "/previa?papel=operador", customer: "/cliente/demonstracao" };
+const PREVIEW_HOMES = { store: "/loja", operator: "/operador/fila", customer: "/cliente/inicio" };
+const ROLE_PREFIXES = { store: "/loja", operator: "/operador", customer: "/cliente/" };
+const ROLE_FILTER = process.env.VISUAL_ROLES?.split(",").map((role) => role.trim()).filter(Boolean);
+const PATH_FILTER = process.env.VISUAL_PATHS?.split(",").map((path) => path.trim()).filter(Boolean);
 const BROWSER = process.env.BROWSER ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const PORT = Number(process.env.CDP_PORT ?? 9340);
 // Clocks and relative times change between runs; they are hidden so they never count as a difference.
-const FREEZE = `time, .om-live, [data-visual-ignore] { visibility: hidden !important; } *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }`;
+const FREEZE = `nextjs-portal { display: none !important; } time, .om-live, [data-visual-ignore] { visibility: hidden !important; } *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function capture(out) {
@@ -43,31 +50,56 @@ async function capture(out) {
     await new Promise((resolve) => { socket.onopen = resolve; });
     let id = 0;
     const pending = new Map();
-    socket.onmessage = (event) => { const message = JSON.parse(event.data); pending.get(message.id)?.(message.result); pending.delete(message.id); };
-    const send = (method, params = {}) => new Promise((resolve) => { const n = ++id; pending.set(n, resolve); socket.send(JSON.stringify({ id: n, method, params })); });
+    socket.onmessage = (event) => { const message = JSON.parse(event.data); pending.get(message.id)?.(message); pending.delete(message.id); };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const n = ++id;
+      const timer = setTimeout(() => { pending.delete(n); reject(new Error(`${method}: timed out`)); }, 15_000);
+      pending.set(n, (message) => {
+        clearTimeout(timer);
+        if (message.error) reject(new Error(`${method}: ${message.error.message}`));
+        else resolve(message.result);
+      });
+      socket.send(JSON.stringify({ id: n, method, params }));
+    });
     const open = async (url) => {
       await send("Page.navigate", { url });
       await sleep(Number(process.env.WAIT ?? 4000));
       const navigation = await send("Runtime.evaluate", {
-        expression: "performance.getEntriesByType('navigation')[0]?.responseStatus",
+        expression: "({ status: performance.getEntriesByType('navigation')[0]?.responseStatus, pathname: location.pathname })",
         returnByValue: true,
       });
-      const status = navigation.result?.value;
+      const { status, pathname } = navigation.result?.value ?? {};
       if (typeof status === "number" && status >= 400) throw new Error(`HTTP ${status}: ${url}`);
+      return pathname;
     };
     await send("Page.enable");
     await send("Emulation.setFocusEmulationEnabled", { enabled: true });
-    for (const [role, paths] of Object.entries(SCREENS)) {
+    for (const [role, allPaths] of Object.entries(SCREENS)) {
+      if (ROLE_FILTER?.length && !ROLE_FILTER.includes(role)) continue;
+      if (role === "customer" && !BASES.customer) {
+        if (ROLE_FILTER?.includes(role)) throw new Error("Set CUSTOMER_BASE to capture the customer panel.");
+        continue;
+      }
+      const paths = PATH_FILTER?.length ? allPaths.filter((path) => PATH_FILTER.includes(path)) : allPaths;
+      if (!paths.length) continue;
       const base = BASES[role];
-      await open(`${base}/previa?papel=${PREVIEW_PAPERS[role]}`);
-      for (const size of SIZES) {
+      const previewHome = await open(`${base}${PREVIEW_PATHS[role]}`);
+      if (previewHome !== PREVIEW_HOMES[role]) throw new Error(`${role} preview unavailable: expected ${PREVIEW_HOMES[role]}, got ${previewHome}`);
+      const sizes = role === "customer" ? [...SIZES, { tag: "compact", width: 360, height: 800, mobile: true }] : SIZES;
+      for (const size of sizes) {
         await send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: size.mobile });
         for (const path of paths) {
-          await open(base + path);
+          const pathname = await open(base + path);
+          if (!pathname?.startsWith(ROLE_PREFIXES[role])) throw new Error(`${role} route redirected outside its panel: ${path} -> ${pathname}`);
           await send("Runtime.evaluate", { expression: `document.head.insertAdjacentHTML("beforeend", ${JSON.stringify(`<style>${FREEZE}</style>`)})` });
           await sleep(300);
-          const height = Math.min(4000, (await send("Runtime.evaluate", { expression: "document.documentElement.scrollHeight", returnByValue: true })).result.value);
-          const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: size.width, height, scale: 1 } });
+          const shot = size.mobile
+            ? await send("Page.captureScreenshot", { format: "png" })
+            : await send("Page.captureScreenshot", {
+              format: "png",
+              captureBeyondViewport: true,
+              clip: { x: 0, y: 0, width: size.width, height: Math.min(4000, (await send("Runtime.evaluate", { expression: "document.documentElement.scrollHeight", returnByValue: true })).result.value), scale: 1 },
+            });
           const name = `${role}${path.replace(/[^a-z0-9]+/gi, "_")}-${size.tag}.png`;
           writeFileSync(join(out, name), Buffer.from(shot.data, "base64"));
           console.log(`captured ${name}`);

@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { ReactNode } from "react";
-import { AppShellClient, type ShellNavGroup } from "@/components/shell/app-shell-client";
+import type { ShellNavGroup } from "@/components/shell/app-shell-client";
+import { OrbynStoreShell as AppShellClient } from "@/components/orbyn/store-shell";
 import type { NavCounts } from "@/lib/nav-counts";
 import { operatorHomeHref, operatorNavigation } from "@/lib/operator/navigation";
 import { operatorCan } from "@/lib/operator/permissions";

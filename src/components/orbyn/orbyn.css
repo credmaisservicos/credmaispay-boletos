@@ -1,0 +1,177 @@
+/* OrbynAdmin 6c2796f: inset sidebar, header, card slots and dashboard spacing.
+   Adapted under MIT; attribution in docs/design/orbyn. Scoped to the new panels. */
+.orbyn-app {
+  --ob-bg: #fff; --ob-surface: #fff; --ob-sidebar: #fafafa; --ob-soft: #f4f4f5;
+  --ob-ink: #18181b; --ob-muted: #65656d; --ob-line: #e4e4e7; --ob-primary: #18181b;
+  --ob-on-primary: #fff; --ob-radius: 12px; --ob-nav-width: 260px;
+  --canvas: var(--ob-bg); --surface: var(--ob-surface); --surface-soft: var(--ob-soft);
+  --ink: var(--ob-ink); --muted: var(--ob-muted); --line: var(--ob-line); --brand: var(--ob-primary);
+  --brand-soft: var(--ob-soft); --brand-deep: var(--ob-ink); --on-brand: var(--ob-on-primary);
+  --bg: var(--ob-bg); --card: var(--ob-surface); --blue: var(--ob-primary); --blue-soft: var(--ob-soft);
+  --blue-dark: var(--ob-ink); --navy: var(--ob-ink); --neutral-bg: var(--ob-soft);
+  --admin-ink: var(--ob-ink); --admin-muted: var(--ob-muted); --admin-line: var(--ob-line);
+  --admin-line-soft: var(--ob-line); --admin-head: var(--ob-sidebar); --admin-surface: var(--ob-surface);
+  --admin-canvas: var(--ob-bg); --admin-accent: var(--ob-primary); --admin-select: var(--ob-soft);
+  color: var(--ob-ink); background: var(--ob-bg); font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+html[data-theme="dark"] .orbyn-app {
+  --ob-bg: #18181b; --ob-surface: #202024; --ob-sidebar: #1d1d21; --ob-soft: #2c2c31;
+  --ob-ink: #fafafa; --ob-muted: #b0b0ba; --ob-line: #38383f; --ob-primary: #fafafa; --ob-on-primary: #18181b;
+}
+html[data-theme="contrast"] .orbyn-app {
+  --ob-bg: #fff; --ob-surface: #fff; --ob-sidebar: #fff; --ob-soft: #eee;
+  --ob-ink: #000; --ob-muted: #222; --ob-line: #000; --ob-primary: #000; --ob-on-primary: #fff;
+}
+.orbyn-app * { box-sizing: border-box; }
+.orbyn-app.orbyn-app.store-shell {
+  --canvas: var(--ob-bg); --surface: var(--ob-surface); --surface-soft: var(--ob-soft); --line: var(--ob-line);
+  --ink: var(--ob-ink); --muted: var(--ob-muted); --brand: var(--ob-primary); --brand-soft: var(--ob-soft);
+  --brand-deep: var(--ob-ink); --on-brand: var(--ob-on-primary); --accent: var(--ob-primary);
+}
+.orbyn-app :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid #496bdd; outline-offset: 3px; }
+.orbyn-app button { cursor: pointer; }
+.orbyn-app button:disabled { cursor: not-allowed; }
+.orbyn-app.ob-panel { display: grid; grid-template-columns: var(--ob-nav-width) minmax(0, 1fr); min-height: 100dvh; height: auto; }
+.orbyn-app.ob-collapsed { --ob-nav-width: 84px; }
+.orbyn-app .ob-sidebar { position: sticky; top: 8px; display: flex; flex-direction: column; height: calc(100dvh - 16px); min-width: 0; margin: 8px 0 8px 8px; border: 1px solid var(--ob-line); border-radius: 14px; background: var(--ob-sidebar); overflow: hidden; }
+.orbyn-app .ob-workspace { display: flex; gap: 11px; align-items: center; padding: 20px 16px; color: var(--ob-ink); text-decoration: none; flex-shrink: 0; }
+.orbyn-app .ob-workspace-mark { flex-shrink: 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; color: var(--ob-on-primary); background: var(--ob-primary); }
+.orbyn-app .ob-workspace .ob-nav-copy { min-width: 0; flex: 1; }
+.orbyn-app .ob-workspace strong { font-size: 16px; display: block; letter-spacing: -.5px; }
+.orbyn-app .ob-workspace small { display: block; color: var(--ob-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.orbyn-app .ob-navigation { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 2px 10px 18px; scrollbar-width: thin; }
+.orbyn-app .ob-nav-group { padding-top: 18px; }
+.orbyn-app .ob-group-label { display: block; padding: 0 10px 8px; color: var(--ob-muted); font-size: 11px; font-weight: 600; }
+.orbyn-app .ob-nav-entry { position: relative; }
+.orbyn-app .ob-nav-link { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 10px; min-height: 38px; border-radius: 7px; color: var(--ob-ink); font-size: 13px; text-decoration: none; }
+.orbyn-app .ob-nav-link > svg { width: 17px; height: 17px; flex-shrink: 0; }
+.orbyn-app .ob-nav-link > .ob-nav-copy { flex: 1; min-width: 0; }
+.orbyn-app .ob-nav-link:hover, .orbyn-app .ob-nav-link[aria-current="page"] { background: var(--ob-soft); color: var(--ob-ink); }
+.orbyn-app .ob-nav-link[aria-current="page"] { font-weight: 700; }
+.orbyn-app .ob-nav-entry:has(.ob-submenu) > .ob-nav-link { padding-right: 30px; }
+.orbyn-app .nav-count, .orbyn-app .ob-bell-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 19px; padding: 0 5px; border-radius: 5px; background: var(--ob-soft); color: var(--ob-ink); font-size: 10px; font-weight: 700; }
+.orbyn-app .ob-bell-count { position: absolute; top: 0; right: -5px; background: var(--ob-primary); color: var(--ob-on-primary); }
+.orbyn-app .ob-submenu { margin: 0; border: 0; background: none; padding: 0; }
+.orbyn-app .ob-submenu > summary { position: absolute; right: 3px; top: 5px; display: grid; place-items: center; height: 28px; width: 25px; padding: 0; cursor: pointer; list-style: none; border: 0; }
+.orbyn-app .ob-submenu > summary::after, .orbyn-app .ob-submenu > summary::before { display: none; }
+.orbyn-app .ob-submenu > summary::-webkit-details-marker { display: none; }
+.orbyn-app .ob-submenu[open] > summary svg { transform: rotate(90deg); }
+.orbyn-app .ob-submenu > div { display: grid; margin: 3px 8px 8px 18px; padding-left: 13px; border-left: 1px solid var(--ob-line); }
+.orbyn-app .ob-submenu a { padding: 6px; border-radius: 6px; color: var(--ob-muted); text-decoration: none; font-size: 12px; }
+.orbyn-app .ob-submenu a:hover, .orbyn-app .ob-submenu a[aria-current="page"] { color: var(--ob-ink); background: var(--ob-soft); }
+.orbyn-app .ob-sidebar-footer { display: flex; align-items: center; padding: 12px; gap: 4px; border-top: 1px solid var(--ob-line); }
+.orbyn-app .ob-sidebar-footer form { margin: 0; }
+.orbyn-app .ob-user { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; color: var(--ob-ink); text-decoration: none; }
+.orbyn-app .ob-user .ob-nav-copy { min-width: 0; }
+.orbyn-app .ob-user strong, .orbyn-app .ob-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orbyn-app .ob-user strong { font-size: 12px; }
+.orbyn-app .ob-user small { font-size: 10px; color: var(--ob-muted); }
+.orbyn-app .ob-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--ob-soft); border: 1px solid var(--ob-line); display: grid; place-items: center; flex-shrink: 0; font-size: 11px; font-weight: 700; }
+.orbyn-app .ob-inset { min-width: 0; display: flex; flex-direction: column; }
+.orbyn-app .ob-topbar { min-height: 64px; padding: 10px 24px; display: flex; align-items: center; gap: 13px; border-bottom: 1px solid var(--ob-line); background: var(--ob-bg); }
+.orbyn-app .ob-icon-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; min-width: 36px; padding: 0; border: 0; background: transparent; color: var(--ob-ink); border-radius: 7px; text-decoration: none; }
+.orbyn-app .ob-icon-button:hover { background: var(--ob-soft); }
+.orbyn-app .ob-breadcrumb { display: flex; align-items: center; gap: 10px; border-left: 1px solid var(--ob-line); padding-left: 18px; font-size: 12px; min-width: 0; }
+.orbyn-app .ob-breadcrumb span { color: var(--ob-muted); white-space: nowrap; }
+.orbyn-app .ob-breadcrumb strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orbyn-app .ob-topbar-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.orbyn-app .ob-topbar .unit-switcher > summary { border-radius: 8px; max-width: 190px; }
+.orbyn-app .ob-topbar .palette-trigger { display: inline-flex; align-items: center; gap: 10px; min-width: 190px; height: 36px; padding: 0 12px; border: 1px solid var(--ob-line); border-radius: 8px; color: var(--ob-muted); background: var(--ob-surface); font-size: 12px; }
+.orbyn-app .ob-topbar .palette-trigger kbd { margin-left: auto; border: 1px solid var(--ob-line); border-radius: 4px; padding: 1px 5px; font-size: 10px; }
+.orbyn-app .ob-topbar .ob-theme { position: relative; display: flex; align-items: center; justify-content: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 4px; min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ob-ink); box-shadow: none; }
+.orbyn-app .ob-topbar .ob-theme select { position: absolute; inset: 0; width: 100%; min-width: 0; height: 100%; min-height: 0; opacity: 0; padding: 0; border: 0; cursor: pointer; }
+.orbyn-app .ob-topbar .ob-theme { overflow: clip; }
+.orbyn-app .ob-topbar .notification-button { display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ob-ink); }
+.orbyn-app .ob-theme option { font-size: 14px; }
+.orbyn-app .ob-content, .orbyn-app.store-shell #conteudo.ob-content { flex: 1; width: 100%; min-width: 0; max-width: 1920px; margin: 0 auto; padding: 28px; background: var(--ob-bg); min-height: auto; overflow-wrap: break-word; }
+.orbyn-app .ob-footer { display: flex; justify-content: space-between; gap: 16px; padding: 16px 28px; border-top: 1px solid var(--ob-line); color: var(--ob-muted); font-size: 11px; }
+.orbyn-app .ob-footer a { display: inline-flex; gap: 6px; align-items: center; color: var(--ob-muted); text-decoration: none; }
+.orbyn-app .ob-skip { position: fixed; top: -100px; left: 16px; z-index: 10000; padding: 12px; background: var(--ob-surface); color: var(--ob-ink); }
+.orbyn-app .ob-skip:focus { top: 12px; }
+.orbyn-app .ob-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; width: min(320px, 90vw); height: 100dvh; max-height: 100dvh; max-width: 90vw; border: 0; background: var(--ob-sidebar); color: var(--ob-ink); }
+.orbyn-app .ob-drawer::backdrop { background: rgb(0 0 0 / 40%); }
+.orbyn-app .ob-drawer-body { display: flex; flex-direction: column; height: 100%; position: relative; }
+.orbyn-app .ob-close { position: absolute; top: 5px; right: 5px; }
+.orbyn-app .ob-mobile-toggle, .orbyn-app .ob-mobile-nav { display: none; }
+.orbyn-app.ob-collapsed .ob-sidebar .ob-nav-copy, .orbyn-app.ob-collapsed .ob-sidebar .ob-group-label, .orbyn-app.ob-collapsed .ob-sidebar .ob-submenu, .orbyn-app.ob-collapsed .ob-sidebar .nav-count { display: none; }
+.orbyn-app.ob-collapsed .ob-sidebar .ob-workspace { padding: 20px 16px; }
+.orbyn-app.ob-collapsed .ob-sidebar .ob-nav-link { justify-content: center; padding: 10px; }
+.orbyn-app.ob-collapsed .ob-sidebar .ob-sidebar-footer { flex-direction: column; }
+.orbyn-app .ob-section-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--ob-line); margin-bottom: 24px; overflow-x: auto; }
+.orbyn-app .ob-section-tabs a { display: flex; gap: 6px; padding: 10px 12px; white-space: nowrap; text-decoration: none; color: var(--ob-muted); font-size: 12px; border-bottom: 2px solid transparent; }
+.orbyn-app .ob-section-tabs a[aria-current="page"] { color: var(--ob-ink); border-color: var(--ob-primary); font-weight: 700; }
+
+/* Slot names follow the original Orbyn card; semantic headings remain native. */
+.orbyn-app .ob-page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+.orbyn-app .ob-page-header h1 { color: var(--ob-ink); font-size: clamp(23px, 2vw, 30px); line-height: 1.2; letter-spacing: -1px; font-weight: 700; margin: 0; }
+.orbyn-app .ob-page-header p { color: var(--ob-muted); font-size: 13px; line-height: 1.6; margin: 6px 0 0; }
+.orbyn-app .ob-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.orbyn-app .ob-eyebrow { display: block; font-size: 11px; color: var(--ob-muted); margin-bottom: 8px; }
+.orbyn-app .ob-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px 0; border: 1px solid var(--ob-line); border-radius: var(--ob-radius); background: var(--ob-surface); color: var(--ob-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 2%); }
+.orbyn-app .ob-card-header { padding: 0 20px; display: grid; gap: 5px; }
+.orbyn-app .ob-card-title { margin: 0; color: var(--ob-ink); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.orbyn-app .ob-card-description { margin: 0; color: var(--ob-muted); font-size: 12px; }
+.orbyn-app .ob-card-content { padding: 0 20px; min-width: 0; }
+.orbyn-app .ob-card-footer { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--ob-line); background: var(--ob-sidebar); border-radius: 0 0 var(--ob-radius) var(--ob-radius); }
+.orbyn-app .ob-card:has(> .ob-card-footer:last-child) { padding-bottom: 0; }
+.orbyn-app .ob-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 38px; padding: 8px 14px; border: 1px solid var(--ob-primary); border-radius: 8px; background: var(--ob-primary); color: var(--ob-on-primary); font-size: 12px; font-weight: 600; text-decoration: none; }
+.orbyn-app .ob-button.is-secondary { background: var(--ob-surface); color: var(--ob-ink); border-color: var(--ob-line); }
+
+/* Existing domain screens receive the template surfaces without changing actions. */
+.orbyn-app.orbyn-app .ob-content :is(.a2-panel, .chronicle-widget, .op-card, .capp-card) { border-color: var(--ob-line); border-radius: var(--ob-radius); background: var(--ob-surface); box-shadow: none; }
+.orbyn-app.orbyn-app .ob-content :is(.a2-metric, .metric-card, .chronicle-stat) { border: 1px solid var(--ob-line); border-radius: var(--ob-radius); background: var(--ob-surface); }
+.orbyn-app.orbyn-app .ob-content :is(.a2-heading, .chronicle-page-header) h1 { font-size: 26px; letter-spacing: -.8px; color: var(--ob-ink); }
+.orbyn-app.orbyn-app .ob-content :is(.a2-panel-heading, .chronicle-widget-header) { border-color: var(--ob-line); background: transparent; }
+.orbyn-app.orbyn-app .ob-content :is(.a2-table, .data-table, .chronicle-table) th { color: var(--ob-muted); background: var(--ob-sidebar); font-weight: 500; }
+.orbyn-app.orbyn-app .ob-content :is(.a2-table, .data-table, .chronicle-table) td { border-color: var(--ob-line); }
+.orbyn-app.orbyn-app .ob-content :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) { max-width: 100%; border-radius: 7px; border-color: var(--ob-line); background-color: var(--ob-surface); color: var(--ob-ink); }
+.orbyn-app.orbyn-app .ob-content :is(.a2-button, .button-primary, .button-secondary, .btn) { border-radius: 7px; }
+.orbyn-app.orbyn-app .ob-content .a2-button:not(.is-secondary, .is-danger), .orbyn-app.orbyn-app .ob-content .button-primary { background: var(--ob-primary); border-color: var(--ob-primary); color: var(--ob-on-primary); }
+.orbyn-app.orbyn-app .ob-content .a2-button.is-secondary, .orbyn-app.orbyn-app .ob-content .button-secondary { background: var(--ob-surface); border-color: var(--ob-line); color: var(--ob-ink); }
+.orbyn-app.orbyn-app .ob-content .chronicle-page { max-width: none; }
+.orbyn-app.orbyn-app .ob-content > .loja-wave { padding: 0; margin: 0; }
+.orbyn-app.orbyn-app .ob-content .settings-content { min-width: 0; }
+.orbyn-app.orbyn-app .ob-content :is(.a2-account-grid, .operator-account-grid) { align-items: start; }
+
+@media (max-width: 1150px) {
+  .orbyn-app { --ob-nav-width: 230px; }
+  .orbyn-app .ob-topbar { padding: 10px 16px; }
+  .orbyn-app .ob-breadcrumb > span, .orbyn-app .ob-breadcrumb > svg { display: none; }
+  .orbyn-app .ob-content, .orbyn-app.store-shell #conteudo.ob-content { padding: 22px; }
+}
+@media (max-width: 850px) {
+  .orbyn-app.ob-panel { display: block; }
+  .orbyn-app .ob-sidebar, .orbyn-app .ob-desktop-toggle { display: none; }
+  .orbyn-app .ob-mobile-toggle { display: inline-flex; }
+  .orbyn-app .ob-topbar { min-height: 58px; padding: 8px 12px; gap: 8px; }
+  .orbyn-app .ob-breadcrumb { padding-left: 10px; }
+  .orbyn-app .ob-topbar-tools { gap: 2px; }
+  .orbyn-app .ob-topbar .live-indicator { display: none; }
+  .orbyn-app .ob-topbar:has(.unit-switcher) .ob-breadcrumb { display: none; }
+  .orbyn-app .ob-topbar .unit-switcher { min-width: 0; }
+  .orbyn-app .ob-topbar .unit-switcher > summary { max-width: 140px; min-height: 36px; }
+  .orbyn-app .ob-topbar .palette-trigger { min-width: 36px; width: 36px; padding: 8px; border: 0; }
+  .orbyn-app .ob-topbar .palette-trigger > span, .orbyn-app .ob-topbar .palette-trigger kbd { display: none; }
+  .orbyn-app .ob-account { display: none; }
+  .orbyn-app .ob-content, .orbyn-app.store-shell #conteudo.ob-content { padding: 20px 16px 30px; }
+  .orbyn-app .ob-footer { margin-bottom: 68px; padding: 16px; }
+  .orbyn-app .ob-mobile-nav { position: fixed; z-index: 40; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-around; gap: 4px; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); background: var(--ob-surface); border-top: 1px solid var(--ob-line); }
+  .orbyn-app .ob-mobile-nav :is(a, button) { min-height: 48px; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px; color: var(--ob-muted); background: none; border: 0; text-decoration: none; border-radius: 7px; }
+  .orbyn-app .ob-mobile-nav [aria-current="page"] { color: var(--ob-ink); background: var(--ob-soft); }
+  .orbyn-app .ob-mobile-nav svg { width: 19px; height: 19px; }
+  .orbyn-app .ob-mobile-nav span { font-size: 10px; line-height: 1.2; text-align: center; }
+  .orbyn-app .ob-page-header h1 { font-size: 24px; }
+  .orbyn-app .ob-page-header { gap: 12px; }
+  .orbyn-app .ob-theme { padding: 4px; }
+  .orbyn-app .ob-theme select { width: 17px; }
+  .orbyn-app .ob-section-tabs { margin-bottom: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbyn-app *, .orbyn-app *::before, .orbyn-app *::after { scroll-behavior: auto; animation-duration: .01ms; transition-duration: .01ms; }
+}
+@media print {
+  .orbyn-app.ob-panel { display: block; }
+  .orbyn-app :is(.ob-sidebar, .ob-topbar, .ob-mobile-nav, .ob-footer, .ob-drawer, .ob-skip) { display: none; }
+  .orbyn-app .ob-content, .orbyn-app.store-shell #conteudo.ob-content { max-width: none; padding: 0; margin: 0; }
+}
