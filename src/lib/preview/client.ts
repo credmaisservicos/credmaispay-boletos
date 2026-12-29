@@ -174,7 +174,7 @@ function createPreviewClient(scope: string | null, user: User, networkAdmin = fa
   } as unknown as SupabaseClient;
 }
 
-const previewUser = (id: string, email: string) => ({ id, email, app_metadata: {}, user_metadata: {}, aud: "authenticated", created_at: new Date(0).toISOString() }) as User;
+const previewUser = (id: string, email: string) => ({ id, email, app_metadata: {}, user_metadata: {}, aud: "authenticated", created_at: "2026-11-16T12:10:00.000Z" }) as User;
 
 /**
  * The area being opened decides the preview role, so the operator and store panels stay

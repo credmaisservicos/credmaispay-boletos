@@ -367,7 +367,7 @@ test("home omits financial reads for sellers and keeps them for financial profil
     for (const deferred of ["store_benchmarks", "store_customer_list", "store_repurchase_candidates"]) assert.equal(reads.includes(deferred), false, deferred);
     // Admin-only reads (goal gauge, NPS survey, first steps) never run for staff.
     for (const adminOnly of ["store_insights", "store_nps", "store_products", "store_payout_account", "store_onboarding_status"]) assert.equal(reads.includes(adminOnly), false, `${staffProfile}: ${adminOnly}`);
-    assert.equal(nodes(tree, (node) => node.props?.["aria-label"] === (seesMoney ? "Valor a receber" : "Prontas para concluir")).length, 1);
+    assert.equal(nodes(tree, (node) => node.props?.["aria-label"] === (seesMoney ? "Ainda vai cair na sua conta" : "Prontas para concluir")).length, 1);
   }
 });
 
@@ -538,8 +538,8 @@ test("home highlights only an open counter request and keeps monthly sales befor
   const counter = nodes(tree, node => node.props?.className === "overview-counter")[0];
   assert.ok(counter);
   assert.equal(nodes(counter, node => node.type === "Link")[0].props.href, `/loja/solicitacoes/${rows[1].id}`);
-  const widgets = nodes(tree, node => node.type === "Widget");
-  const salesIndex = widgets.findIndex(node => node.props["aria-label"] === "Vendas de hoje");
+  const widgets = nodes(tree, node => node.type === "OrbynCard");
+  const salesIndex = widgets.findIndex(node => node.props["aria-label"] === "Vendas hoje");
   assert.ok(salesIndex >= 0 && salesIndex < widgets.findIndex(node => node.props["aria-labelledby"] === "store-recent-applications"));
 });
 

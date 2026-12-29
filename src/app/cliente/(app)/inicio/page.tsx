@@ -15,6 +15,7 @@ import { dayLong, localDay, money } from "../format";
 import { HomeExtras } from "./home-extras";
 import { paymentListHref, requestThreadHref, supportHref } from "../navigation.mjs";
 import { homePaymentFocus, paymentAction } from "../payment-state";
+import { OrbynCard, OrbynCardContent, OrbynCardDescription, OrbynCardFooter, OrbynCardHeader, OrbynPageHeader } from "@/components/orbyn/primitives";
 import "./customer-dashboard.css";
 
 export default async function CustomerHomePage({ searchParams }: { searchParams: Promise<{ acordo?: string; oferta?: string }> }) {
@@ -24,13 +25,15 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   if (overview.registration) {
     const { store, slug, active } = overview.registration;
     return <div className="customer-dashboard">
-      <header className="capp-home-heading"><h1>Olá, {overview.name.split(/\s+/)[0]}.</h1><p className="capp-muted">Seu cadastro está vinculado à {store}.</p></header>
-      <section className="capp-home-hero is-clear" aria-labelledby="customer-registration-next">
+      <OrbynPageHeader title={`Olá, ${overview.name.split(/\s+/)[0]}.`} description={`Seu cadastro está vinculado à ${store}.`} />
+      <OrbynCard className="oc-registration" aria-labelledby="customer-registration-next">
+        <OrbynCardContent className="capp-home-hero is-clear">
         <ShoppingBag size={28} aria-hidden />
         <h2 id="customer-registration-next">Seu app está pronto</h2>
         <p className="capp-home-hero-detail">Você ainda está sem compras neste cadastro. Consulte a loja para conhecer as condições de crédito.</p>
         {active && <NextLink href={`/ficha/${encodeURIComponent(slug)}`} className="capp-home-hero-cta">Preencher ficha de crédito <ChevronRight size={17} aria-hidden /></NextLink>}
-      </section>
+        </OrbynCardContent>
+      </OrbynCard>
     </div>;
   }
   const consultedAt = new Date();
@@ -82,10 +85,9 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
   const featuredProgress = `${featuredPaid} de ${featuredPlan.length} ${featuredAgreement ? "pagamentos do acordo pagos" : "parcelas pagas"}`;
 
   return <div className="customer-dashboard">
-    <header className="capp-home-heading customer-dashboard-heading">
-      <h1>Olá, {overview.name?.trim().split(/\s+/)[0] || "cliente"}.</h1>
+    <OrbynPageHeader className="customer-dashboard-heading" eyebrow="Visão geral" title={`Olá, ${overview.name?.trim().split(/\s+/)[0] || "cliente"}.`} description="Acompanhe suas compras, pagamentos e próximos passos.">
       <p className="customer-dashboard-updated">Consultado em <time dateTime={consultedAt.toISOString()}>{consultedLabel}</time></p>
-    </header>
+    </OrbynPageHeader>
 
     {received.length > 0 && <p className="capp-toast is-good customer-dashboard-feedback" role="status"><CheckCircle2 size={18} aria-hidden /><span>Pagamento recebido: {received.map((item) => item.label).join(", ")}.</span></p>}
     {answered === "accepted" && <p className="capp-toast is-good" role="status">Acordo aceito! A CredCompras vai confirmar e os novos boletos aparecem aqui.</p>}
@@ -93,11 +95,34 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
     {answered === "erro" && <p className="capp-toast is-bad" role="alert">Não foi possível registrar o seu pedido de acordo. Tente novamente.</p>}
     {answered === "expired" && <p className="capp-toast is-bad" role="alert">Esta proposta não está mais disponível.</p>}
 
-    <section className="capp-finance-section customer-dashboard-priority" aria-labelledby="customer-next-step-title">
-      <div className="capp-section-head">
-        <h2 id="customer-next-step-title">Próximo passo</h2>
+    <section className="customer-dashboard-summary" aria-labelledby="customer-summary-title">
+      <div className="capp-section-head"><div><h2 id="customer-summary-title">Resumo do mês</h2><p className="capp-muted capp-month-label">{month.label}</p></div><Link className="action-control" href="/cliente/pagamentos">Ver pagamentos <ChevronRight size={16} aria-hidden /></Link></div>
+      <div className="oc-stats-grid">
+        <Link href={`/cliente/pagamentos?status=pagos&periodo=${month.period}`} className="oc-stat-link"><OrbynCard className="oc-stat-card">
+          <OrbynCardHeader className="oc-stat-heading"><span>Pago neste mês</span><CheckCircle2 size={18} aria-hidden /></OrbynCardHeader>
+          <OrbynCardContent><strong className="sensitive-value oc-stat-value">{money(month.paid)}</strong></OrbynCardContent>
+          <OrbynCardFooter><span className="customer-dashboard-stat-note">Pela data do pagamento registrado</span></OrbynCardFooter>
+        </OrbynCard></Link>
+        <Link href={`/cliente/pagamentos?status=aberto&periodo=${month.period}`} className="oc-stat-link"><OrbynCard className="oc-stat-card">
+          <OrbynCardHeader className="oc-stat-heading"><span>A vencer neste mês</span><Wallet size={18} aria-hidden /></OrbynCardHeader>
+          <OrbynCardContent><strong className="sensitive-value oc-stat-value">{money(month.upcoming)}</strong></OrbynCardContent>
+          <OrbynCardFooter><span className="customer-dashboard-stat-note">Vencimentos ainda em aberto</span></OrbynCardFooter>
+        </OrbynCard></Link>
+        <Link href="/cliente/pagamentos?status=atraso" className="oc-stat-link"><OrbynCard className="oc-stat-card">
+          <OrbynCardHeader className="oc-stat-heading"><span>Total em atraso</span><AlertTriangle size={18} aria-hidden /></OrbynCardHeader>
+          <OrbynCardContent><strong className="sensitive-value oc-stat-value">{money(month.overdue)}</strong></OrbynCardContent>
+          <OrbynCardFooter><span className="customer-dashboard-stat-note">Todos os meses até hoje</span></OrbynCardFooter>
+        </OrbynCard></Link>
       </div>
-      <div className={`capp-home-hero${featured && !pendingContract ? "" : " is-clear"}`}>
+    </section>
+
+    <div className="oc-home-overview">
+    <OrbynCard className="customer-dashboard-priority" aria-labelledby="customer-next-step-title">
+      <OrbynCardHeader>
+        <h2 id="customer-next-step-title">Próximo passo</h2>
+        <OrbynCardDescription>O que precisa da sua atenção agora.</OrbynCardDescription>
+      </OrbynCardHeader>
+      <OrbynCardContent className={`capp-home-hero${featured && !pendingContract ? "" : " is-clear"}`}>
         {pendingContract ? <>
           <FileSignature size={30} aria-hidden />
           <h3 id="customer-priority-title">Revise e aceite o contrato</h3>
@@ -138,11 +163,12 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
           <p className="capp-home-hero-detail">{overview.purchases.length ? "Consulte seus recibos e acompanhe os detalhes das suas compras." : "Quando fizer uma compra, os próximos pagamentos aparecem aqui."}</p>
           <NextLink href={overview.purchases.length ? "/cliente/pagamentos?status=pagos" : "/cliente/lojas"} className="capp-home-hero-cta">{overview.purchases.length ? "Ver meus recibos" : "Conhecer lojas parceiras"}<ChevronRight size={17} aria-hidden /></NextLink>
         </>}
-      </div>
-    </section>
+      </OrbynCardContent>
+    </OrbynCard>
 
-    <section className="capp-section capp-home-purchases" aria-labelledby="customer-purchases-title">
-      <div className="capp-section-head"><div><h2 id="customer-purchases-title">Suas compras</h2><p className="capp-muted">{purchases.length ? "Acompanhe suas compras mais recentes." : "Seus produtos e contratos ficam aqui."}</p></div><Link className="action-control" href="/cliente/compras">Ver todas <ChevronRight size={16} aria-hidden /></Link></div>
+    <OrbynCard className="capp-home-purchases" aria-labelledby="customer-purchases-title">
+      <OrbynCardHeader className="capp-section-head"><div><h2 id="customer-purchases-title">Suas compras</h2><OrbynCardDescription>{purchases.length ? "Acompanhe suas compras mais recentes." : "Seus produtos e contratos ficam aqui."}</OrbynCardDescription></div><Link className="action-control" href="/cliente/compras">Ver todas <ChevronRight size={16} aria-hidden /></Link></OrbynCardHeader>
+      <OrbynCardContent>
       {!purchases.length && <div className="capp-empty"><span><ShoppingBag size={30} aria-hidden /></span><strong>Nenhuma compra ainda</strong><small>Suas compras no crediário aparecerão aqui.</small><Link href="/cliente/lojas" className="capp-button is-secondary">Conhecer lojas parceiras</Link></div>}
       <div className="capp-list">{purchases.map((purchase) => {
         const pending = items.filter((item) => item.purchase.sale_id === purchase.sale_id);
@@ -161,13 +187,16 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
           <span className="capp-purchase-end"><span className={`capp-pill ${cancelled ? "" : overdue ? "is-bad" : finished ? "is-good" : "is-info"}`}>{status}</span><ChevronRight size={18} aria-hidden /></span>
         </Link>;
       })}</div>
-    </section>
+      </OrbynCardContent>
+    </OrbynCard>
+    </div>
 
-    <section className="capp-finance-section" aria-labelledby="customer-payments-title">
-      <div className="capp-section-head">
+    <OrbynCard className="oc-home-payments" aria-labelledby="customer-payments-title">
+      <OrbynCardHeader className="capp-section-head">
         <h2 id="customer-payments-title">Meus pagamentos</h2>
         <Link href="/cliente/pagamentos" className="action-control">Ver todos <ChevronRight size={16} aria-hidden /></Link>
-      </div>
+      </OrbynCardHeader>
+      <OrbynCardContent className="oc-home-payments-content">
       {featured && featuredPlan.length > 0 && <Link href={`/cliente/compras/${featured.purchase.sale_id}`} className="capp-card customer-dashboard-carne" aria-label={`${featuredProgress}. ${featured.purchase.product}. Ver a compra`}>
         <span className="customer-dashboard-ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" /><circle cx="32" cy="32" r="26" pathLength={1} style={{ strokeDasharray: `${featuredPaid / featuredPlan.length} 1` }} /></svg></span>
         <span><strong>{featuredProgress}</strong><small>{featured.purchase.product}. Faltam <span className="sensitive-value">{money(featuredLeft)}</span>.</small></span>
@@ -193,7 +222,8 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
         </div> : <Link href="/cliente/pagamentos?status=pagos" className="capp-row"><span className="capp-row-icon"><ReceiptText size={20} aria-hidden /></span><span className="capp-row-main"><strong>Histórico e recibos</strong><small>Os recibos aparecem após a confirmação do pagamento.</small></span><ChevronRight size={18} aria-hidden /></Link>}
         {openProof && <Link href={requestThreadHref(openProof.key)} className="capp-row"><span className="capp-row-icon"><Headset size={20} aria-hidden /></span><span className="capp-row-main"><strong>Pedido de conferência em análise</strong><small>{openProof.product ? `${openProof.product} · ` : ""}Aberto em <time dateTime={openProof.day}>{dayLong(openProof.day)}</time></small><small>Acompanhar no Atendimento</small></span><ChevronRight size={18} aria-hidden /></Link>}
       </div>
-    </section>
+      </OrbynCardContent>
+    </OrbynCard>
 
     <Suspense fallback={null}><Proposals token={token} /></Suspense>
     <Suspense fallback={null}><AgreementOffers token={token} result={offerResult} /></Suspense>
@@ -207,16 +237,6 @@ export default async function CustomerHomePage({ searchParams }: { searchParams:
         <Link href="/cliente/atendimento"><span><Headset size={23} aria-hidden /></span>Atendimento</Link>
       </nav>
     </section>
-
-    <section className="capp-section customer-dashboard-summary" aria-labelledby="customer-summary-title">
-      <div className="capp-section-head"><div><h2 id="customer-summary-title">Resumo do mês</h2><p className="capp-muted capp-month-label">{month.label}</p></div><Link className="action-control" href="/cliente/pagamentos">Ver pagamentos <ChevronRight size={16} aria-hidden /></Link></div>
-      <div className="capp-month-summary">
-        <Link href={`/cliente/pagamentos?status=pagos&periodo=${month.period}`}><span className="capp-stat-icon is-good"><CheckCircle2 size={21} aria-hidden /></span><small>Pago neste mês</small><strong className="sensitive-value">{money(month.paid)}</strong><span className="customer-dashboard-stat-note">Pela data do pagamento registrado</span></Link>
-        <Link href={`/cliente/pagamentos?status=aberto&periodo=${month.period}`}><span className="capp-stat-icon"><Wallet size={21} aria-hidden /></span><small>A vencer neste mês</small><strong className="sensitive-value">{money(month.upcoming)}</strong><span className="customer-dashboard-stat-note">Vencimentos ainda em aberto</span></Link>
-        <Link href="/cliente/pagamentos?status=atraso"><span className={`capp-stat-icon${month.overdue ? " is-bad" : ""}`}><AlertTriangle size={21} aria-hidden /></span><small>Total em atraso</small><strong className="sensitive-value">{money(month.overdue)}</strong><span className="customer-dashboard-stat-note">Todos os meses até hoje</span></Link>
-      </div>
-    </section>
-
 
     <Suspense fallback={null}><HomeExtras token={token} cpf={overview.cpf} /></Suspense>
   </div>;

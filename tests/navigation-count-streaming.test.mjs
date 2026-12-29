@@ -41,6 +41,10 @@ function loadComponent(relative, pathname = "/loja") {
     if (name === "@/lib/ui/navigation-preferences.mjs") return nativeRequire("../src/lib/ui/navigation-preferences.mjs");
     if (name === "@/app/actions/auth") return { signOut: "/sair" };
     if (name === "@/components/shell/app-shell-client") return loadComponent("components/shell/app-shell-client.tsx", pathname);
+    if (name === "@/components/orbyn/store-shell") return loadComponent("components/orbyn/store-shell.tsx", pathname);
+    if (name === "./panel-shell") return loadComponent("components/orbyn/panel-shell.tsx", pathname);
+    if (name === "./navigation.mjs") return nativeRequire("../src/components/orbyn/navigation.mjs");
+    if (name.endsWith(".css")) return {};
     if (name === "@/components/chronicle/settings") return loadComponent("components/chronicle/settings.tsx", pathname);
     if (name === "./page-header" && relative === "components/chronicle/settings.tsx")
       return loadComponent("components/chronicle/page-header.tsx", pathname);
@@ -62,8 +66,8 @@ test("the server shell only renders the active panel's tools and icons", () => {
   const operator = renderToStaticMarkup(React.createElement(AppShell, { ...slots, area: "operator", operatorRole: "finance" }));
   assert.match(operator, />Ferramentas do operador</);
   assert.doesNotMatch(operator, /Trocar unidade|Tour da loja/);
-  assert.match(operator, /class="rail-button"[^>]*>\s*<svg[^>]* width="16"/);
-  assert.match(operator, /class="tab-icon"[^>]*>\s*<svg[^>]* width="20"/);
+  assert.match(operator, /class="ob-nav-link"[^>]*>\s*<svg[^>]* width="16"/);
+  assert.match(operator, /class="ob-mobile-nav"[\s\S]*<svg/);
   const store = renderToStaticMarkup(React.createElement(AppShell, { ...slots, area: "store", role: "store_admin", networkAdmin: true }));
   assert.match(store, /href="\/unidades\/equipe"/);
   assert.doesNotMatch(store, /href="\/unidades\/(pendencias|financeiro|resumo)"/, "inside a store the network keeps one entry");
@@ -182,7 +186,7 @@ test("consulta CPF e importação de clientes seguem as permissões de suas rota
 test("atalhos móveis indicam Solicitações ao abrir uma solicitação", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/solicitacoes/nova");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
-  const mobileNav = html.match(/<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const mobileNav = html.match(/<nav class="ob-mobile-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   assert.match(mobileNav, /href="\/loja\/solicitacoes" aria-current="page"[^>]*>[\s\S]*?Solicitações/);
   assert.deepEqual(
     [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map((match) => match[1]),
@@ -194,7 +198,7 @@ test("atalhos do financeiro e do analista levam às suas rotinas", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/operador/conciliacao");
   const mobileNav = (operatorRole) =>
     renderToStaticMarkup(React.createElement(AppShell, { area: "operator", operatorRole })).match(
-      /<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s,
+      /<nav class="ob-mobile-nav"[^>]*>(.*?)<\/nav>/s,
     )?.[1] ?? "";
   assert.match(mobileNav("finance"), /href="\/operador\/conciliacao" aria-current="page"/);
   assert.doesNotMatch(mobileNav("finance"), /href="\/operador\/financeiro"/);
@@ -227,23 +231,23 @@ test("a loja abre a ajuda contextual e mantém mural e metas em Mais ferramentas
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const member = { role: "store_admin" };
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
-  const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const sidebar = html.match(/<nav class="ob-navigation"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const paths = storeNavigation(member)
     .filter((group) => !group.tools)
     .flatMap(({ items }) => items.flatMap(({ tabs }) => tabs.map(({ href }) => href)));
   assert.match(html, /href="\/loja\/ajuda\?tela=%2Floja%2Frepasses"/);
-  assert.doesNotMatch(sidebar, /href="\/loja\/(ajuda|tutorial|treinamento|suporte|novidades)"/);
+  assert.match(sidebar, /href="\/loja\/ajuda"/, "a ajuda continua acessível no novo menu");
   for (const path of ["/loja/mural", "/loja/desempenho"]) assert.ok(!paths.includes(path), path);
-  const tools = sidebar.split("<span>Mais ferramentas</span>")[1] ?? "";
+  const tools = sidebar.split('<span class="ob-group-label">Mais ferramentas</span>')[1] ?? "";
   for (const path of ["/loja/mural", "/loja/desempenho"]) assert.ok(tools.includes(`href="${path}"`), path);
   const { AppShell: HelpShell } = loadComponent("components/app-shell.tsx", "/loja/ajuda");
   const help = renderToStaticMarkup(React.createElement(HelpShell, { area: "store", ...member }));
-  const helpTabs = help.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const helpTabs = help.match(/<nav class="ob-section-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   for (const path of ["ajuda", "tutorial", "treinamento", "novidades", "suporte"])
     assert.ok(helpTabs.includes(`href="/loja/${path}"`), path);
 });
 
-test("a loja tem oito entradas no dia a dia e o resto fechado em Mais ferramentas", () => {
+test("a loja mantém oito entradas no dia a dia e agrupa o restante em Mais ferramentas", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/fichas");
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const member = { role: "store_admin" };
@@ -266,20 +270,21 @@ test("a loja tem oito entradas no dia a dia e o resto fechado em Mais ferramenta
     ],
   );
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", ...member }));
-  const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  const mobile = html.match(/<nav class="mobile-tabbar"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const sidebar = html.match(/<nav class="ob-navigation"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const mobile = html.match(/<nav class="ob-mobile-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   assert.match(sidebar, /<a(?=[^>]*href="\/loja\/fichas")(?=[^>]*aria-current="page")/);
-  assert.match(sidebar, /<details class="sidebar-fold">/);
+  assert.match(sidebar, /class="ob-group-label">Mais ferramentas<\/span>/);
   assert.match(mobile, /<button[^>]*aria-current="location"/);
 });
 
-test("uma ferramenta aberta mantém seu grupo aberto e todas as abas à vista", () => {
+test("uma ferramenta aberta mantém seu grupo e todas as abas à vista", () => {
   const { AppShell } = loadComponent("components/app-shell.tsx", "/loja/consultas");
   const html = renderToStaticMarkup(React.createElement(AppShell, { area: "store", role: "store_admin" }));
-  const sidebar = html.match(/<nav class="sidebar-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
-  assert.match(sidebar, /<details class="sidebar-fold" open=""><summary[^>]*><span>Mais ferramentas<\/span>/);
+  const sidebar = html.match(/<nav class="ob-navigation"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  assert.match(sidebar, /class="ob-group-label">Mais ferramentas<\/span>/);
+  assert.match(sidebar, /<details class="ob-submenu" open="">/);
   assert.match(sidebar, /href="\/loja\/perfil"/);
-  const tabs = html.match(/<nav class="module-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  const tabs = html.match(/<nav class="ob-section-tabs"[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
   const { storeNavigation } = loadComponent("lib/store/navigation.ts");
   const consultations = storeNavigation({ role: "store_admin" })
     .flatMap((group) => group.items)
@@ -346,7 +351,7 @@ test("settings uses a single section navigator with only the store member's avai
   assert.ok(nav);
   assert.match(nav, /href="\/loja\/notificacoes\/preferencias" aria-current="page"/);
   assert.equal([...nav.matchAll(/<a /g)].length, 7);
-  assert.doesNotMatch(owner, /class="module-tabs"/);
+  assert.doesNotMatch(owner, /class="ob-section-tabs"/);
   assert.match(owner, /value="\/loja\/notificacoes\/preferencias" selected=""/);
   const seller = render({ role: "store_staff", staffProfile: "vendedor" });
   const sellerNav = seller.match(/<nav class="settings-nav"[^>]*>(.*?)<\/nav>/s)?.[1];

@@ -46,3 +46,7 @@ node scripts/visual-snapshots.mjs compare .visual/antes .visual/depois   # lista
 Na comparação de 30/11/2026, colocar `mono.css` e `skin.css` inteiros numa camada mudou as 46 telas capturadas (5% a 22% dos pixels), porque o skin depende de carregar por último. A migração do skin precisa ser por bloco de regras, não pelo arquivo inteiro.
 
 Sequência: (1) `list-toolbar`, `record-actions`, `action-controls` → `components`; (2) `mono.css` e `skin.css` → `skin`; (3) CSS de área → `areas`; (4) CSS de página → `pages`. As telas da loja vêm antes das do operador.
+
+## Reconstrução Orbyn no sandbox — 28/12/2026
+
+O usuário escolheu usar os templates OrbynAdmin diretamente. A branch de revisão substitui a moldura dos três painéis e as páginas iniciais com componentes adaptados do template MIT, mantendo os contratos do produto. Referência, cobertura e limites: [Orbyn no sandbox](../design/orbyn/README.md). Esta etapa não autoriza promoção para produção.

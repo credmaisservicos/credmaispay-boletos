@@ -1,5 +1,13 @@
 # Saúde e foco da plataforma
 
+## Prévia Orbyn em revisão — 28/12/2026
+
+- Os painéis administrador, loja e cliente receberam a composição do template OrbynAdmin MIT: navegação, cabeçalhos, cartões e páginas iniciais. As telas de domínio mantêm loaders, permissões e ações existentes. Detalhes em [Orbyn no sandbox](design/orbyn/README.md).
+- A branch `sandbox/orbyn-three-panels-20261228` está isolada no sandbox. Não houve integração em main, migration ou alteração de produção; a aprovação visual continua pendente.
+- Foram capturadas 13 rotas em 30 imagens, com desktop de 1920 px, celular de 390 px e cliente também em 360 px. O smoke test adicional validou busca, foco/Escape, recolhimento do menu, navegação móvel, favoritos, tema e ocultação de valores; 11 estados sem extrapolar a largura da tela e sem exceções JavaScript.
+- Validação final no servidor: lint, TypeScript e build passaram; 2.030/2.030 testes Node, sem falhas, cancelamentos ou testes ignorados. O build gerou 334/334 rotas. A prévia foi reaberta após as verificações.
+- Dados de demonstração e gravações bloqueadas. Essa validação não homologa operações financeiras nem provedores externos.
+
 ## Revisão de 24/12/2026 em ambiente de testes
 
 A branch `melhoria/fluxo-credito-2412` reúne as correções de ficha, análise, acompanhamento do aceite e recebimentos. O [roteiro de verificação](REVISAO-FLUXO-CREDITO-2412.md) descreve os cenários e as diferenças entre os relatórios.

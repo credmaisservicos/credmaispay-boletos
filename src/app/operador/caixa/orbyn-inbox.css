@@ -1,0 +1,192 @@
+/* OrbynAdmin dashboard: stat cards, two-column work area and activity list. */
+.orbyn-app .orbyn-inbox {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+  color: var(--ob-ink);
+}
+
+.orbyn-app .orbyn-inbox .ob-page-header { margin-bottom: 0; }
+
+.orbyn-inbox .ob-inbox-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.orbyn-inbox .ob-inbox-metric-label,
+.orbyn-inbox .ob-inbox-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.orbyn-inbox .ob-inbox-metric-label {
+  color: var(--ob-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.orbyn-inbox .ob-inbox-metric-label svg { flex: none; }
+.orbyn-inbox .ob-inbox-value {
+  display: block;
+  margin-block: 0.625rem;
+  font-size: 1.875rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.orbyn-inbox .ob-inbox-muted {
+  margin: 0;
+  color: var(--ob-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.orbyn-inbox .ob-inbox-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.orbyn-inbox .ob-inbox-side { display: grid; gap: 1rem; min-width: 0; }
+.orbyn-inbox .ob-inbox-queue { min-width: 0; }
+.orbyn-inbox .ob-inbox-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--ob-line);
+  overflow-x: auto;
+}
+
+.orbyn-inbox .ob-inbox-tabs a {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--ob-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.orbyn-inbox .ob-inbox-tabs a[aria-current="page"] {
+  border-bottom-color: var(--ob-primary);
+  color: var(--ob-ink);
+  font-weight: 600;
+}
+
+.orbyn-inbox .ob-inbox-tabs span,
+.orbyn-inbox .ob-inbox-badge {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--ob-radius);
+  background: var(--ob-soft);
+  color: var(--ob-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.orbyn-app .orbyn-inbox .ob-inbox-queue-content { padding: 0; }
+.orbyn-app .orbyn-inbox .task-list { display: grid; gap: 0; }
+.orbyn-app .orbyn-inbox .task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.orbyn-inbox .ob-inbox-category + .ob-inbox-category,
+.orbyn-app .orbyn-inbox .task-row + .task-row { border-top: 1px solid var(--ob-line); }
+.orbyn-app .orbyn-inbox .task-icon {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  place-items: center;
+  border-radius: var(--ob-radius);
+  background: var(--ob-soft);
+  color: var(--ob-muted);
+}
+
+.orbyn-app .orbyn-inbox .task-body { grid-column: 2; min-width: 0; }
+.orbyn-app .orbyn-inbox .task-title { color: var(--ob-ink); font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
+.orbyn-app .orbyn-inbox .task-sub { margin-top: 0.25rem; color: var(--ob-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.orbyn-app .orbyn-inbox .task-row > .sla { grid-column: 2; grid-row: 2; justify-self: start; margin: 0; font-size: 0.75rem; }
+.orbyn-app .orbyn-inbox .task-row > :is(.btn, .ob-inbox-button) { grid-column: 3; grid-row: 1 / span 2; }
+
+.orbyn-app .orbyn-inbox .ob-inbox-button,
+.orbyn-app .orbyn-inbox .task-row > .btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ob-line);
+  border-radius: calc(var(--ob-radius) - 4px);
+  background: var(--ob-surface);
+  color: var(--ob-ink);
+  box-shadow: none;
+  text-decoration: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.orbyn-app .orbyn-inbox .ob-inbox-button[data-primary],
+.orbyn-app .orbyn-inbox .task-row > .btn {
+  background: var(--ob-primary);
+  color: var(--ob-on-primary, var(--ob-surface));
+  border-color: var(--ob-primary);
+}
+
+.orbyn-inbox .ob-inbox-more { padding: 0 1rem 0.875rem 4rem; }
+.orbyn-inbox .ob-inbox-text-link { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ob-ink); text-decoration: none; font-size: 0.8125rem; font-weight: 500; }
+.orbyn-inbox .ob-inbox-text-link:hover { text-decoration: underline; }
+.orbyn-inbox .ob-inbox-empty { padding: 2rem 1rem; text-align: center; }
+.orbyn-inbox .ob-inbox-empty h3 { margin: 0 0 0.5rem; font-size: 0.9375rem; font-weight: 500; }
+.orbyn-inbox .ob-inbox-empty p { max-width: 50ch; margin: 0 auto; color: var(--ob-muted); font-size: 0.875rem; }
+.orbyn-inbox .ob-inbox-notices,
+.orbyn-inbox .ob-inbox-shortcuts { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.orbyn-inbox .ob-inbox-notices li { display: flex; align-items: flex-start; gap: 0.75rem; }
+.orbyn-inbox .ob-inbox-notice-icon { display: grid; flex: none; width: 2rem; height: 2rem; place-items: center; border-radius: 50%; background: var(--ob-soft); color: var(--ob-muted); }
+.orbyn-inbox .ob-inbox-notices a { min-width: 0; color: var(--ob-ink); text-decoration: none; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.orbyn-inbox .ob-inbox-notices a:hover strong { text-decoration: underline; }
+.orbyn-inbox .ob-inbox-notices strong { font-weight: 500; }
+.orbyn-inbox .ob-inbox-notices a > span { display: block; margin-top: 0.25rem; color: var(--ob-muted); font-size: 0.75rem; }
+.orbyn-inbox .ob-inbox-summary { display: grid; gap: 0.875rem; margin: 0; }
+.orbyn-inbox .ob-inbox-summary > div { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.8125rem; }
+.orbyn-inbox .ob-inbox-summary dt { color: var(--ob-muted); }
+.orbyn-inbox .ob-inbox-summary dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; }
+.orbyn-inbox .ob-inbox-health { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--ob-line); color: var(--ob-muted); text-decoration: none; font-size: 0.8125rem; }
+.orbyn-inbox .ob-inbox-health strong { margin-left: auto; color: var(--ob-ink); font-weight: 500; }
+.orbyn-inbox .ob-inbox-shortcuts li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; color: var(--ob-muted); font-size: 0.75rem; }
+.orbyn-inbox .ob-inbox-shortcuts kbd { justify-self: start; padding: 0.125rem 0.25rem; border: 1px solid var(--ob-line); border-radius: calc(var(--ob-radius) - 8px); background: var(--ob-soft); color: var(--ob-ink); font-size: 0.6875rem; }
+.orbyn-app .orbyn-inbox :is(a, button):focus-visible { outline: 2px solid var(--ob-primary); outline-offset: 3px; }
+
+@media (max-width: 1199px) {
+  .orbyn-inbox .ob-inbox-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orbyn-inbox .ob-inbox-grid { grid-template-columns: minmax(0, 1fr); }
+  .orbyn-inbox .ob-inbox-side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+@media (max-width: 639px) {
+  .orbyn-inbox .ob-inbox-metrics,
+  .orbyn-inbox .ob-inbox-side { grid-template-columns: minmax(0, 1fr); }
+  .orbyn-app .orbyn-inbox .task-row { grid-template-columns: auto minmax(0, 1fr); }
+  .orbyn-app .orbyn-inbox .task-row > :is(.btn, .ob-inbox-button) { grid-column: 2; grid-row: 3; justify-self: start; }
+  .orbyn-inbox .ob-inbox-card-heading { flex-wrap: wrap; }
+}

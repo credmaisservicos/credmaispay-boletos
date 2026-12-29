@@ -15,7 +15,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, ""
  * The native modal <dialog> traps focus, makes the page inert and closes on Esc; the list follows the
  * combobox pattern (arrow keys move the active option, Enter opens it).
  */
-export function CommandPalette({ entries, area, pinned = [], recent = [], onTogglePin }: { entries: PaletteEntry[]; area: "store" | "operator"; pinned?: PaletteEntry[]; recent?: PaletteEntry[]; onTogglePin?: (href: string) => void }) {
+export function CommandPalette({ entries, area, pinned = [], recent = [], onTogglePin, label }: { entries: PaletteEntry[]; area: "store" | "operator"; pinned?: PaletteEntry[]; recent?: PaletteEntry[]; onTogglePin?: (href: string) => void; label?: string }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -75,7 +75,7 @@ export function CommandPalette({ entries, area, pinned = [], recent = [], onTogg
   useEffect(() => { document.getElementById(`${listId}-${current}`)?.scrollIntoView({ block: "nearest" }); }, [current, listId]);
 
   return <>
-    <button type="button" className="palette-trigger" onClick={open} aria-label="Ir para uma tela (Ctrl+K)" title="Ir para uma tela (Ctrl+K)" aria-haspopup="dialog"><Command size={16} aria-hidden /><kbd aria-hidden>K</kbd></button>
+    <button type="button" className="palette-trigger" onClick={open} aria-label="Ir para uma tela (Ctrl+K)" title="Ir para uma tela (Ctrl+K)" aria-haspopup="dialog">{label ? <><Search size={16} aria-hidden /><span>{label}</span></> : <Command size={16} aria-hidden />}<kbd aria-hidden>K</kbd></button>
     <dialog ref={dialog} className="command-palette" aria-label="Ir para uma tela" onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className="command-palette-box">
         <div className="command-palette-field">

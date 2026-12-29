@@ -6,9 +6,9 @@ type Step = { title: string; text: string; targets: string[]; sell?: boolean };
 
 const STEPS: Step[] = [
   { title: "Conheça o painel da loja", text: "Veja onde ficam as tarefas do dia a dia. Você pode fechar o tour e voltar pela Ajuda quando precisar.", targets: [] },
-  { title: "Encontre as tarefas da loja", text: "Use o menu para abrir as áreas disponíveis para seu acesso. No celular, toque em Mais para abrir o menu completo.", targets: ['.sidebar-nav a[href="/loja"]', ".mobile-tabbar", ".mobile-menu-button"] },
-  { title: "Nova solicitação", text: "Abra o módulo Solicitações para acompanhar a fila ou iniciar uma proposta.", targets: ['.sidebar-nav a[href="/loja/solicitacoes"]', '.hc-shortcuts a[href="/loja/solicitacoes/nova"]'], sell: true },
-  { title: "Simulador", text: "Confira as condições do crediário dentro do módulo Simulador.", targets: ['.sidebar-nav a[href="/loja/simulador"]'], sell: true },
+  { title: "Encontre as tarefas da loja", text: "Use o menu para abrir as áreas disponíveis para seu acesso. No celular, toque em Menu para abrir todas as opções.", targets: ['[data-panel-navigation] a[href="/loja"]', "[data-panel-mobile-navigation]", "[data-panel-menu-trigger]", '.sidebar-nav a[href="/loja"]', ".mobile-tabbar", ".mobile-menu-button"] },
+  { title: "Nova solicitação", text: "Abra o módulo Solicitações para acompanhar a fila ou iniciar uma proposta.", targets: ['[data-panel-navigation] a[href="/loja/solicitacoes"]', '.orbyn-overview a[href="/loja/solicitacoes/nova"]', '.sidebar-nav a[href="/loja/solicitacoes"]', '.hc-shortcuts a[href="/loja/solicitacoes/nova"]'], sell: true },
+  { title: "Simulador", text: "Confira as condições do crediário dentro do módulo Simulador.", targets: ['[data-panel-navigation] a[href="/loja/simulador"]', '.sidebar-nav a[href="/loja/simulador"]'], sell: true },
   { title: "Central de ajuda", text: "Quando tiver uma dúvida, procure um guia da tela, abra o tutorial, o treinamento ou o suporte.", targets: ["#help-search", ".store-help-fab"] },
 ];
 
